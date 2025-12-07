@@ -1,0 +1,24 @@
+package net.democracycraft.homelandSecurity.api.data;
+
+import net.democracycraft.homelandSecurity.src.data.TimeDtoImp;
+
+import java.util.Calendar;
+
+public interface TimeDto extends Dto{
+
+    int hour();
+
+    int minute();
+
+    int second();
+
+    static TimeDto now(){
+        Calendar calendar = Calendar.getInstance();
+
+        int minute = calendar.get(Calendar.MINUTE);
+        int second = calendar.get(Calendar.SECOND);
+        int hour = calendar.get(Calendar.HOUR_OF_DAY);
+
+        return new TimeDtoImp(minute,second,hour);
+    }
+}
