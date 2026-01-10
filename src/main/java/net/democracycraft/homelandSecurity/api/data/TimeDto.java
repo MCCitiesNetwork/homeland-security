@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.api.data;
 
-import net.democracycraft.homelandSecurity.src.data.TimeDtoImp;
+import net.democracycraft.homelandSecurity.internal.data.TimeDtoImp;
 
 import java.util.Calendar;
 

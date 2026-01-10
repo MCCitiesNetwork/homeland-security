@@ -1,7 +1,11 @@
 package net.democracycraft.homelandSecurity.api.gameplay.roles.victim;
 
 import net.democracycraft.homelandSecurity.api.gameplay.roles.CrimeRole;
+import net.democracycraft.homelandSecurity.api.gameplay.roles.EntityRole;
 
-public interface Victim extends CrimeRole {
-
+/**
+ * Generic victim role.
+ * <p>
+ */
+public interface Victim extends EntityRole, CrimeRole {
 }

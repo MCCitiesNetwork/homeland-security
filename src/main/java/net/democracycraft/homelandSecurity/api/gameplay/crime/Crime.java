@@ -6,11 +6,11 @@ import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
 
 import java.util.List;
 
-public interface Crime {
+public interface Crime<VictimType extends Victim, PerpetratorType extends Perpetrator> {
 
     KeyedDescribable getDescribable();
 
-    List<Perpetrator> getPerpetrators();
+    List<PerpetratorType> getPerpetrators();
 
-    Victim getVictim();
+    VictimType getVictim();
 }

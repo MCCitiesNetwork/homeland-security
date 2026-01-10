@@ -1,16 +1,19 @@
 package net.democracycraft.homelandSecurity.api.gameplay.investigation;
 
-import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
+import net.democracycraft.homelandSecurity.api.data.DtoMutable;
+import net.democracycraft.homelandSecurity.api.data.investigation.InvestigationDto;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ClueManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.Victim;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 
-import java.util.List;
+import java.util.Collection;
 import java.util.UUID;
 
-public interface Investigation {
+public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleType extends Perpetrator>
+        extends DtoMutable<InvestigationDto> {
 
     void setStatus(InvestigationStatus status);
 
@@ -20,19 +23,22 @@ public interface Investigation {
 
     UUID getUniqueIdentifier();
 
-    Victim getVictim();
+    VictimRoleType getVictim();
 
-    List<Perpetrator> getPerpetrators();
+    Collection<PerpetratorRoleType> getPerpetrators();
 
     InvestigationStatus getStatus();
 
     Location getCrimeLocation();
 
-    List<Clue> getClues();
+    /**
+     * @return clue manager scoped to this investigation.
+     */
+    ClueManager getClueManager();
 
-    boolean isClue(Clue clue);
+    Collection<Clue<?>> getClues();
 
-    boolean isCorpse(Corpse corpse);
+    boolean isClue(Clue<?> clue);
 
     boolean isSelfDefence();
 }

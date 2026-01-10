@@ -1,8 +1,8 @@
 package net.democracycraft.homelandSecurity.api.gameplay.service;
 
-import net.democracycraft.homelandSecurity.api.gameplay.death.cause.registry.DeathCauseRegistry;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 
 public interface HomelandSecurityGameplayService {
 
-    DeathCauseRegistry getDeathCauseRegistry();
+    InvestigationManager getInvestigationManager();
 }

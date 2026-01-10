@@ -4,3 +4,5 @@ main: net.democracycraft.homelandSecurity.HomelandSecurity
 api-version: '1.21'
 load: STARTUP
 authors: [ Alepando ]
+depend:
+  - VaultStorage

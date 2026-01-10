@@ -2,9 +2,8 @@ package net.democracycraft.homelandSecurity.api.gameplay.roles;
 
 import org.bukkit.Location;
 
-public interface CrimeRole extends PlayerRole {
+public interface CrimeRole extends EntityRole {
 
-    double distanceAtScene();
+    Location locationAtCrime();
 
-    Location getLocationAtScene();
 }

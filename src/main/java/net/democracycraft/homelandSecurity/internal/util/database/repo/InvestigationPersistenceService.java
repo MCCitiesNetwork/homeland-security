@@ -1,0 +1,18 @@
+package net.democracycraft.homelandSecurity.internal.util.database.repo;
+
+import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
+
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * High-level persistence service used by the InvestigationManager.
+ */
+public interface InvestigationPersistenceService {
+
+    /** Loads all persisted investigations into memory. */
+    CompletableFuture<Void> loadAllAsync();
+
+    /** Persists a single investigation snapshot (currently murder investigations only). */
+    CompletableFuture<Void> saveAsync(MurderInvestigationDto dto);
+}
+

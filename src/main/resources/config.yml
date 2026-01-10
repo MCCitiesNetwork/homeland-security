@@ -1,0 +1,9 @@
+mysql:
+  enabled: true
+  host: "localhost"
+  port: 3306
+  database: "homeland_security"
+  user: "root"
+  password: ""
+  useSSL: false
+

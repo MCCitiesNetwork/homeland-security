@@ -9,7 +9,7 @@ version = "1.0.0"
 
 repositories {
     mavenCentral()
-    maven("https://jitpack.io")
+    maven(uri("https://jitpack.io"))
     maven("https://repo.papermc.io/repository/maven-public/") {
         name = "papermc-repo"
     }
@@ -19,17 +19,19 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
-    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
-    implementation("com.github.MCCitiesNetwork:VaultStorage:master-SNAPSHOT")
-    compileOnly("com.github.retrooper:packetevents-spigot:2.10.1")
+    implementation("com.github.MCCitiesNetwork:DemocracyLib:fcf84a03f2")
+    implementation("com.github.retrooper:packetevents-spigot:2.10.1")
 }
 
 tasks {
     runServer {
-        // Configure the Minecraft version for our task.
-        // This is the only required configuration besides applying the plugin.
-        // Your plugin's jar (or shadowJar if present) will be used automatically.
-        minecraftVersion("1.21")
+        minecraftVersion("1.21.8")
+
+    }
+    shadowJar {
+        configurations = listOf(project.configurations.runtimeClasspath.get())
+
+        archiveClassifier.set("")
     }
 }
 
