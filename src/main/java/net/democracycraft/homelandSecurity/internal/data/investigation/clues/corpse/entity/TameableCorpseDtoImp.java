@@ -14,7 +14,7 @@ public class TameableCorpseDtoImp extends EntityCorpseDtoImp implements Tameable
     private final String collarColor;
 
     public TameableCorpseDtoImp(UUID investigationUniqueIdentifier, UUID tameableOwnerUniqueIdentifier, UUID uniqueIdentifier, TimestampDto timeOfDeath, LocationDto location, UUID entityUniqueIdentifier, String entityType, String petSerializedComponentName, String collarColor) {
-        super(uniqueIdentifier, timeOfDeath, location, entityUniqueIdentifier, entityType, investigationUniqueIdentifier);
+        super(uniqueIdentifier, entityUniqueIdentifier, timeOfDeath, location, entityType, investigationUniqueIdentifier);
         this.tameableOwnerUniqueIdentifier = tameableOwnerUniqueIdentifier;
         this.petSerializedComponentName = petSerializedComponentName;
         this.collarColor = collarColor;

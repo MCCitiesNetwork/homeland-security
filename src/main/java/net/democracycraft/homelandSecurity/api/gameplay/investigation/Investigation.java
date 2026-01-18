@@ -6,6 +6,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ClueMa
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.Victim;
+import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 
@@ -37,6 +38,8 @@ public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleTyp
     ClueManager getClueManager();
 
     Collection<Clue<?>> getClues();
+
+    CrimeScene<?> getCrimeScene();
 
     boolean isClue(Clue<?> clue);
 

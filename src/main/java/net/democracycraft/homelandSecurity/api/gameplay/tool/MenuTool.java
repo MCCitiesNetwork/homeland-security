@@ -4,7 +4,7 @@ import io.papermc.paper.dialog.Dialog;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 
-public interface MenuTool<T, EventType extends Event> extends Tool<T, EventType> {
+public interface MenuTool<ParameterType, EventType extends Event> extends Tool<ParameterType, EventType> {
 
     @NotNull Dialog getMenu();
 

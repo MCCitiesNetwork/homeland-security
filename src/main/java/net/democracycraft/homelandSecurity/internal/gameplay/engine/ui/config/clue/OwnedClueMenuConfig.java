@@ -6,14 +6,14 @@ import org.jetbrains.annotations.Range;
 
 public abstract class OwnedClueMenuConfig extends ClueMenuConfig {
 
-    private final Component ownerName;
+    private final Component ownerInfo;
 
-    protected OwnedClueMenuConfig(@Range(from = 1, to = 1024) int clueTitleWidth, @Range(from = 1, to = 1024) int clueDescriptionWidth, @NotNull Component ownerName, @NotNull Component title) {
-        super(clueTitleWidth, clueDescriptionWidth, title);
-        this.ownerName = ownerName;
+    protected OwnedClueMenuConfig(@NotNull Component clueTitle, @NotNull Component clueDescription, @Range(from = 1, to = 1024) int clueTitleWidth, @Range(from = 1, to = 1024) int clueDescriptionWidth, @NotNull Component ownerInfo, @NotNull Component title) {
+        super(clueTitleWidth, clueDescriptionWidth, title, clueTitle, clueDescription);
+        this.ownerInfo = ownerInfo;
     }
 
-    public @NotNull Component getOwnerName() {
-        return ownerName;
+    public @NotNull Component getOwnerInfo() {
+        return ownerInfo;
     }
 }

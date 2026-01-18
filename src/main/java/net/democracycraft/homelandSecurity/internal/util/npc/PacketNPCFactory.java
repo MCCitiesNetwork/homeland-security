@@ -13,6 +13,8 @@ import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.wrapper.play.server.*;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.jetbrains.annotations.Contract;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 
@@ -30,7 +32,7 @@ public class PacketNPCFactory {
     // This controls the visibility of the Cape, Jacket, Sleeves, Pants, and Hat.
     private static final int INDEX_SKIN_PARTS = 17;
 
-    public static WrapperPlayServerPlayerInfoUpdate createInfoPacket(UserProfile profile, boolean add) {
+    public static @NonNull WrapperPlayServerPlayerInfoUpdate createInfoPacket(UserProfile profile, boolean add) {
         EnumSet<WrapperPlayServerPlayerInfoUpdate.Action> actions = add ?
                 EnumSet.of(
                         WrapperPlayServerPlayerInfoUpdate.Action.ADD_PLAYER,
@@ -53,7 +55,7 @@ public class PacketNPCFactory {
         return new WrapperPlayServerPlayerInfoUpdate(actions, Collections.singletonList(info));
     }
 
-    public static WrapperPlayServerPlayerInfoUpdate createInfoPacket(UserProfile profile, boolean add, Component customName) {
+    public static @NonNull WrapperPlayServerPlayerInfoUpdate createInfoPacket(UserProfile profile, boolean add, Component customName) {
         EnumSet<WrapperPlayServerPlayerInfoUpdate.Action> actions = add ?
                 EnumSet.of(
                         WrapperPlayServerPlayerInfoUpdate.Action.ADD_PLAYER,
@@ -76,7 +78,8 @@ public class PacketNPCFactory {
         return new WrapperPlayServerPlayerInfoUpdate(actions, Collections.singletonList(info));
     }
 
-    public static WrapperPlayServerSpawnEntity createSpawnPacket(int entityId, UserProfile profile, Location loc) {
+    @Contract("_, _, _ -> new")
+    public static @NonNull WrapperPlayServerSpawnEntity createSpawnPacket(int entityId, @NonNull UserProfile profile, @NonNull Location loc) {
 
         com.github.retrooper.packetevents.protocol.world.Location packetLocation = new com.github.retrooper.packetevents.protocol.world.Location(loc.getX(), loc.getY(), loc.getZ(), loc.getYaw(), loc.getPitch());
 
@@ -95,7 +98,8 @@ public class PacketNPCFactory {
      * Constructs the metadata packet to initialize the NPC state.
      *
      */
-    public static WrapperPlayServerEntityMetadata createInitialMetadataPacket(int entityId) {
+    @Contract("_ -> new")
+    public static @NonNull WrapperPlayServerEntityMetadata createInitialMetadataPacket(int entityId) {
         List<EntityData<?>> meta = new ArrayList<>();
 
         meta.add(new EntityData<>(INDEX_SKIN_PARTS, EntityDataTypes.BYTE, (byte) 127));
@@ -107,17 +111,20 @@ public class PacketNPCFactory {
         return new WrapperPlayServerEntityMetadata(entityId, meta);
     }
 
-    public static WrapperPlayServerPlayerInfoRemove createRemoveInfoPacket(UUID uuid) {
+    @Contract("_ -> new")
+    public static @NonNull WrapperPlayServerPlayerInfoRemove createRemoveInfoPacket(UUID uuid) {
         return new WrapperPlayServerPlayerInfoRemove(Collections.singletonList(uuid));
     }
 
-    public static WrapperPlayServerEntityMetadata createPoseMetadataPacket(int entityId, EntityPose pose) {
+    @Contract("_, _ -> new")
+    public static @NonNull WrapperPlayServerEntityMetadata createPoseMetadataPacket(int entityId, EntityPose pose) {
         List<EntityData<?>> meta = new ArrayList<>();
         meta.add(new EntityData<>(INDEX_ENTITY_POSE, EntityDataTypes.ENTITY_POSE, pose));
         return new WrapperPlayServerEntityMetadata(entityId, meta);
     }
 
-    public static WrapperPlayServerEntityTeleport createTeleportPacket(int entityId, Location loc) {
+    @Contract("_, _ -> new")
+    public static @NonNull WrapperPlayServerEntityTeleport createTeleportPacket(int entityId, @NonNull Location loc) {
         return new WrapperPlayServerEntityTeleport(
                 entityId,
                 new Vector3d(loc.getX(), loc.getY(), loc.getZ()),
@@ -127,15 +134,23 @@ public class PacketNPCFactory {
         );
     }
 
-    public static WrapperPlayServerEntityEquipment createEquipmentPacket(int entityId, Map<EquipmentSlot, ItemStack> equipment) {
+    @Contract("_, _ -> new")
+    public static @NonNull WrapperPlayServerEntityEquipment createEquipmentPacket(int entityId, @NonNull Map<EquipmentSlot, ItemStack> equipment) {
         List<Equipment> list = new ArrayList<>();
-        for (Map.Entry<EquipmentSlot, ItemStack> e : equipment.entrySet()) {
-            list.add(new Equipment(e.getKey(), e.getValue()));
+        for (Map.Entry<EquipmentSlot, ItemStack> stackEntry : equipment.entrySet()) {
+            list.add(new Equipment(stackEntry.getKey(), stackEntry.getValue()));
         }
         return new WrapperPlayServerEntityEquipment(entityId, list);
     }
 
-    public static WrapperPlayServerDestroyEntities createDestroyPacket(int... entityIds) {
+    @Contract("_ -> new")
+    public static @NonNull WrapperPlayServerDestroyEntities createDestroyPacket(int... entityIds) {
         return new WrapperPlayServerDestroyEntities(entityIds);
+    }
+
+    @Contract("_, _ -> new")
+    public static @NonNull WrapperPlayServerEntityHeadLook createHeadLookPacket(int entityId, @NonNull Location loc) {
+
+        return new WrapperPlayServerEntityHeadLook(entityId, loc.getYaw());
     }
 }

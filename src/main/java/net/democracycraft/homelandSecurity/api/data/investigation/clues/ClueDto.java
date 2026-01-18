@@ -3,6 +3,7 @@ package net.democracycraft.homelandSecurity.api.data.investigation.clues;
 import net.democracycraft.homelandSecurity.api.data.Dto;
 import net.democracycraft.homelandSecurity.api.data.KeyedDescribableDto;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
 
@@ -11,11 +12,11 @@ import java.util.UUID;
  */
 public interface ClueDto extends Dto {
 
-    UUID getUniqueIdentifier();
+    @NotNull UUID getUniqueIdentifier();
 
-    KeyedDescribableDto keyedDescribable();
+    @NotNull KeyedDescribableDto keyedDescribable();
 
-    LocationDto location();
+    @NotNull LocationDto location();
 
-    UUID investigationUniqueIdentifier();
+    @NotNull UUID investigationUniqueIdentifier();
 }

@@ -5,10 +5,13 @@ import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestig
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.MurderPerpetrator;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.MurderVictim;
+import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import org.jetbrains.annotations.NotNull;
 
 public interface MurderInvestigation extends Investigation<MurderVictim, MurderPerpetrator> {
     boolean isCorpse(@NotNull Corpse<?> corpse);
+
+    @NotNull Corpse<?> getCorpse();
 
     /**
      * @return fight snapshot associated with this murder investigation.
@@ -17,4 +20,7 @@ public interface MurderInvestigation extends Investigation<MurderVictim, MurderP
 
     @Override
     @NotNull MurderInvestigationDto toDto();
+
+    @Override
+    @NotNull MurderCrimeScene getCrimeScene();
 }

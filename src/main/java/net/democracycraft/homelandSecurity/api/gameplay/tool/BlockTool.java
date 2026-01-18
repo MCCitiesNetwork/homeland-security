@@ -4,7 +4,7 @@ import org.bukkit.block.Block;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 
-public interface BlockTool<T, EventType extends Event> extends Tool<T, EventType> {
+public interface BlockTool<ParameterType, EventType extends Event> extends Tool<ParameterType, EventType> {
 
     @NotNull Block getBlock();
 

@@ -1,9 +1,11 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
 
+import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
+import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import net.democracycraft.homelandSecurity.internal.data.investigation.MurderInvestigationDtoImp;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ClueManager;
@@ -13,6 +15,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.MurderPerpetrator;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.MurderVictim;
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
+import net.democracycraft.homelandSecurity.internal.gameplay.scene.MurderCrimeSceneImp;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
@@ -31,6 +34,7 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
     private final boolean selfDefence;
     private final Corpse<?> corpse;
     private final FightDto fight;
+    private final MurderCrimeScene murderCrimeScene;
 
     public MurderInvestigationImp(@NotNull UUID uniqueIdentifier,
                                   @NotNull MurderVictim victim,
@@ -49,8 +53,8 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
         this.selfDefence = selfDefence;
         this.corpse = Objects.requireNonNull(corpse, "corpse");
         this.fight = Objects.requireNonNull(fight, "fight");
-
-        // Ensure corpse is always a clue inside this investigation's manager.
+        this.murderCrimeScene = new MurderCrimeSceneImp(this, HomelandSecurityApi.getInstance());
+        // ensure corpse is always a clue inside this investigation's manager
         this.clueManager.addClue(this.corpse);
     }
 
@@ -67,11 +71,6 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
     @Override
     public Location getCrimeLocation() {
         return crimeLocation;
-    }
-
-    @Override
-    public ClueManager getClueManager() {
-        return super.getClueManager();
     }
 
     @Override
@@ -92,6 +91,11 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
     @Override
     public boolean isCorpse(@NotNull Corpse<?> corpse) {
         return this.corpse.getUniqueIdentifier().equals(corpse.getUniqueIdentifier());
+    }
+
+    @Override
+    public @NotNull Corpse<?> getCorpse() {
+        return corpse;
     }
 
     @Override
@@ -123,5 +127,10 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
                 fight,
                 deathCause
         );
+    }
+
+    @Override
+    public @NotNull MurderCrimeScene getCrimeScene() {
+        return murderCrimeScene;
     }
 }

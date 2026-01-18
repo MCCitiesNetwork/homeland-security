@@ -5,6 +5,6 @@ import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 
-public interface Tool<T, EventType extends Event> extends EventActivable<T,EventType> {
+public interface Tool<ParameterType, EventType extends Event> extends EventActivable<ParameterType,EventType> {
     @NotNull KeyedDescribable getKeyedDescribable();
 }

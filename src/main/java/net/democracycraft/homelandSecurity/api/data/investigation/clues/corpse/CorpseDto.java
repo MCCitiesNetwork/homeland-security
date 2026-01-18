@@ -4,10 +4,10 @@ import net.democracycraft.homelandSecurity.api.data.KeyedDescribableDto;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
+import net.democracycraft.homelandSecurity.api.data.investigation.clues.OwnedClueDto;
+import org.jspecify.annotations.NonNull;
 
-import java.util.UUID;
-
-public interface CorpseDto extends ClueDto {
+public interface CorpseDto extends OwnedClueDto {
 
     TimestampDto getTimeOfDeath();
 
@@ -15,7 +15,7 @@ public interface CorpseDto extends ClueDto {
 
     /** Bridge for {@link ClueDto#location()}. */
     @Override
-    default LocationDto location() {
+    default @NonNull LocationDto location() {
         return getLocation();
     }
 
@@ -25,7 +25,7 @@ public interface CorpseDto extends ClueDto {
      * Implementations can override this to provide more specific keys/text.
      */
     @Override
-    default KeyedDescribableDto keyedDescribable() {
+    default @NonNull KeyedDescribableDto keyedDescribable() {
         return net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseKeyedDescribables.defaultCorpseKeyedDescribable();
     }
 }

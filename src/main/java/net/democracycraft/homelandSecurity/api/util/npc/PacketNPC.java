@@ -3,6 +3,7 @@ package net.democracycraft.homelandSecurity.api.util.npc;
 import com.github.retrooper.packetevents.protocol.entity.pose.EntityPose;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.npc.PacketNPCImp;
 import net.democracycraft.homelandSecurity.internal.util.npc.PlayerSnapshot;
 import org.bukkit.Location;
@@ -40,15 +41,19 @@ public interface PacketNPC extends NPC {
      */
     void setEquipment(Player player, Map<EquipmentSlot, ItemStack> equipment);
 
+    void setHeadRotation(@NotNull Player player,@NotNull Location location);
+
     @NotNull
-    @Contract("_ -> new")
-    static PacketNPC fromPlayer(Player player){
-        return new PacketNPCImp(player);
+    @Contract("_,_ -> new")
+    static PacketNPC fromPlayer(Player player, HomelandSecurity plugin){
+        return new PacketNPCImp(player, plugin);
     }
 
     @NotNull
-    @Contract("_ -> new")
-    static PacketNPC fromSnapshot(PlayerSnapshot snapshot){
-        return new PacketNPCImp(snapshot);
+    @Contract("_,_ -> new")
+    static PacketNPC fromSnapshot(PlayerSnapshot snapshot, HomelandSecurity plugin){
+        return new PacketNPCImp(snapshot, plugin);
     }
+
+    int getEntityId();
 }

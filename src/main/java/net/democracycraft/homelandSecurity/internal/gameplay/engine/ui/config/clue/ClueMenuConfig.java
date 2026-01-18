@@ -12,10 +12,24 @@ public abstract class ClueMenuConfig implements DialogConfig {
 
     private final Component title;
 
-    protected ClueMenuConfig(@Range(from = 1, to = 1024) int clueTitleWidth, @Range(from = 1, to = 1024) int clueDescriptionWidth, Component title) {
+    private final Component clueTitle;
+
+    private final Component clueDescription;
+
+    protected ClueMenuConfig(@Range(from = 1, to = 1024) int clueTitleWidth, @Range(from = 1, to = 1024) int clueDescriptionWidth, Component title, Component clueTitle, Component clueDescription) {
         this.clueTitleWidth = clueTitleWidth;
         this.clueDescriptionWidth = clueDescriptionWidth;
         this.title = title;
+        this.clueTitle = clueTitle;
+        this.clueDescription = clueDescription;
+    }
+
+    public Component getClueTitle() {
+        return clueTitle;
+    }
+
+    public Component getClueDescription() {
+        return clueDescription;
     }
 
     public int getClueDescriptionWidth() {

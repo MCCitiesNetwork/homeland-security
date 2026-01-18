@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
+import io.papermc.paper.entity.CollarColorable;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.EntityCorpse;
@@ -16,6 +18,7 @@ import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.Wolf;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.ByteBuffer;
@@ -49,11 +52,12 @@ public final class ClueCollector {
                                                                    @NotNull FightDto fight,
                                                                    @NotNull List<byte[]> victimWeaponBytesList,
                                                                    @NotNull Map<UUID, List<byte[]>> weaponsByAttacker,
-                                                                   @NotNull Map<UUID, List<byte[]>> projectileBytesByShooter) {
+                                                                   @NotNull Map<UUID, List<byte[]>> projectileBytesByShooter,
+                                                                   @NotNull HomelandSecurity plugin) {
         UUID investigationUniqueIdentifier = UUID.randomUUID();
         List<Clue<?>> clues = new ArrayList<>();
 
-        EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath);
+        EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath,plugin);
         clues.add(corpse);
 
         addItemEvidenceClues(
@@ -80,12 +84,13 @@ public final class ClueCollector {
                                                                    @NotNull FightDto fight,
                                                                    @NotNull List<byte[]> victimWeaponBytesList,
                                                                    @NotNull Map<UUID, List<byte[]>> weaponsByAttacker,
-                                                                   @NotNull Map<UUID, List<byte[]>> projectileBytesByShooter) {
+                                                                   @NotNull Map<UUID, List<byte[]>> projectileBytesByShooter,
+                                                                   @NotNull HomelandSecurity plugin) {
 
         UUID investigationUniqueIdentifier = UUID.randomUUID();
         List<Clue<?>> clues = new ArrayList<>();
 
-        EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath);
+        EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath, plugin);
         clues.add(corpse);
 
         addItemEvidenceClues(
@@ -161,15 +166,17 @@ public final class ClueCollector {
     private static @NotNull PlayerCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,
                                                       @NotNull Player victim,
                                                       @NotNull Location location,
-                                                      @NotNull TimestampDto timeOfDeath) {
+                                                      @NotNull TimestampDto timeOfDeath,
+                                                      @NotNull HomelandSecurity plugin) {
         UUID corpseId = UUID.randomUUID();
-        return new PlayerCorpseImp(victim, investigationUniqueIdentifier, corpseId, location, timeOfDeath);
+        return new PlayerCorpseImp(victim, investigationUniqueIdentifier, corpseId, location, timeOfDeath, plugin);
     }
 
     private static @NotNull TameableCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,
                                                         @NotNull Tameable victim,
                                                         @NotNull Location location,
-                                                        @NotNull TimestampDto timeOfDeath) {
+                                                        @NotNull TimestampDto timeOfDeath,
+                                                        @NotNull HomelandSecurity plugin) {
         if (victim.getOwnerUniqueId() == null) {
             throw new IllegalArgumentException("Unsupported tameable corpse: missing owner UUID (" + victim.getType() + ")");
         }
@@ -177,8 +184,8 @@ public final class ClueCollector {
         UUID corpseId = UUID.randomUUID();
 
         DyeColor collar = null;
-        if (victim instanceof org.bukkit.entity.Wolf wolf) {
-            collar = wolf.getCollarColor();
+        if (victim instanceof CollarColorable collarColorable) {
+            collar = collarColorable.getCollarColor();
         }
 
         return new TameableCorpseImp(
@@ -190,7 +197,8 @@ public final class ClueCollector {
                 timeOfDeath,
                 location,
                 victim.name(),
-                collar
+                collar,
+                plugin
         );
     }
 }

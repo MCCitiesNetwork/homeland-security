@@ -1,9 +1,11 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity;
 
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.TameableCorpseDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.TameableCorpse;
+import net.democracycraft.homelandSecurity.internal.util.npc.EntityNPCImp;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.DyeColor;
@@ -12,6 +14,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -22,8 +25,8 @@ public class TameableCorpseImp extends EntityCorpseImp<TameableCorpseDto> implem
     private final DyeColor collarColor;
     private final TameableCorpseDto data;
 
-    public TameableCorpseImp(EntityType entityType, UUID investigationUniqueIdentifier, UUID ownerUniqueIdentifier, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, TimestampDto timeOfDeath, Location location, Component tameableName, @Nullable DyeColor collarColor) {
-        super(investigationUniqueIdentifier, entityType, entityUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, location);
+    public TameableCorpseImp(EntityType entityType, UUID investigationUniqueIdentifier, UUID ownerUniqueIdentifier, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, TimestampDto timeOfDeath, Location location, Component tameableName, @Nullable DyeColor collarColor, HomelandSecurity plugin) {
+        super(investigationUniqueIdentifier, entityType, entityUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, location, new EntityNPCImp(entityType, location, plugin));
         this.ownerUniqueIdentifier = ownerUniqueIdentifier;
         this.tameableName = tameableName;
         this.collarColor = collarColor;
@@ -61,7 +64,7 @@ public class TameableCorpseImp extends EntityCorpseImp<TameableCorpseDto> implem
     }
 
     @Override
-    public @NotNull UUID getOwnerUniqueIdentifier() {
+    public @NotNull UUID getTameableOwnerUniqueIdentifier() {
         return ownerUniqueIdentifier;
     }
 
@@ -71,13 +74,18 @@ public class TameableCorpseImp extends EntityCorpseImp<TameableCorpseDto> implem
     }
 
     @Override
-    public void spawn(Player player) {
-
+    public void spawn(@NonNull Player player) {
+        getNPC().spawn(player);
     }
 
     @Override
-    public void despawn(Player player) {
+    public void despawn(@NonNull Player player) {
+        getNPC().despawn(player);
+    }
 
+    @Override
+    public void destroy() {
+        getNPC().destroy();
     }
 
     @Override

@@ -12,6 +12,7 @@ import org.bukkit.block.BrushableBlock;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 public class PacketBrushableAdapterImp extends BrushableAdapterImp implements PacketBrushableAdapter {
 
@@ -56,7 +57,7 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
         brushable.update(true, false);
     }
 
-    private WrapperPlayServerBlockChange buildPacket(BlockData data){
+    private @NonNull WrapperPlayServerBlockChange buildPacket(BlockData data){
 
         var pos = SpigotConversionUtil.fromBukkitLocation(location);
 
@@ -66,7 +67,7 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
     }
 
     @Override
-    public void setBrushItem(ItemStack item) {
+    public void setBrushItem(@NonNull ItemStack item) {
         super.setBrushItem(item);
         this.animator.setItem(item);
     }

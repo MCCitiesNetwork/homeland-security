@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.api.data.investigation.clues;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.UUID;
 
 /**
@@ -7,6 +9,6 @@ import java.util.UUID;
  */
 public interface OwnedClueDto extends ClueDto {
 
-    UUID clueOwnerUniqueIdentifier();
+    @NotNull UUID clueOwnerUniqueIdentifier();
 }
 

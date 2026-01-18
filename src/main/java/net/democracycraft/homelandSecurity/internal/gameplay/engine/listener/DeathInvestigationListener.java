@@ -12,6 +12,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
@@ -23,13 +24,18 @@ public class DeathInvestigationListener implements Listener {
 
     private final FightManager fightManager;
 
-    public DeathInvestigationListener(@NotNull FightManager fightManager) {
-        this.fightManager = fightManager;
+    private final HomelandSecurity plugin;
+
+    public DeathInvestigationListener(@NotNull HomelandSecurity plugin) {
+        this.fightManager = plugin.getFightManager();
+        this.plugin = plugin;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityDeath(@NotNull EntityDeathEvent event) {
         LivingEntity victimEntity = event.getEntity();
+
+        Entity killer = event.getDamageSource().getCausingEntity();
 
         if (!isSupportedVictim(victimEntity)) return;
 
@@ -53,7 +59,8 @@ public class DeathInvestigationListener implements Listener {
                     fight,
                     victimWeaponBytesList,
                     weaponsByAttacker,
-                    projectileBytesByShooter
+                    projectileBytesByShooter,
+                    plugin
             );
         } else {
             Tameable tameable = (Tameable) victimEntity;
@@ -64,9 +71,19 @@ public class DeathInvestigationListener implements Listener {
                     fight,
                     victimWeaponBytesList,
                     weaponsByAttacker,
-                    projectileBytesByShooter
+                    projectileBytesByShooter,
+                    plugin
             );
         }
+
+        if(killer instanceof Player killerPlayer) {
+            investigation.getCrimeScene().showBorders(killerPlayer);
+            investigation.getCrimeScene().showCluesDisplay(killerPlayer);
+
+
+            investigation.getVictim().getCorpse().spawn(killerPlayer);
+        }
+
 
         HomelandSecurity.getInstance().getLogger().info("Created murder investigation=" + investigation.getUniqueIdentifier()
                 + " victim=" + victimEntity.getUniqueId()

@@ -1,4 +1,4 @@
-package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable;
+package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener;
 
 import com.github.retrooper.packetevents.event.PacketListenerAbstract;
 import com.github.retrooper.packetevents.event.PacketListenerPriority;
@@ -17,6 +17,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 public class BrushablePacketListener extends PacketListenerAbstract {
 
@@ -36,7 +37,7 @@ public class BrushablePacketListener extends PacketListenerAbstract {
         }
     }
 
-    private void handleBlockChange(PacketSendEvent event) {
+    private void handleBlockChange(@NonNull PacketSendEvent event) {
         if (!(event.getPlayer() instanceof Player player)) return;
 
         WrapperPlayServerBlockChange packet = new WrapperPlayServerBlockChange(event);
@@ -49,7 +50,7 @@ public class BrushablePacketListener extends PacketListenerAbstract {
         event.markForReEncode(true);
     }
 
-    private void handleBlockChangeProgress(PacketSendEvent event) {
+    private void handleBlockChangeProgress(@NonNull PacketSendEvent event) {
         if (!(event.getPlayer() instanceof Player player)) return;
 
         WrapperPlayServerBlockChange packet = new WrapperPlayServerBlockChange(event);
@@ -75,7 +76,7 @@ public class BrushablePacketListener extends PacketListenerAbstract {
         event.markForReEncode(true);
     }
 
-    private void handleBrushableRefresh(PacketSendEvent event) {
+    private void handleBrushableRefresh(@NonNull PacketSendEvent event) {
         if (!(event.getPlayer() instanceof Player player)) return;
 
         WrapperPlayServerBlockChange packet = new WrapperPlayServerBlockChange(event);
@@ -90,7 +91,7 @@ public class BrushablePacketListener extends PacketListenerAbstract {
         event.markForReEncode(true);
     }
 
-    private void setProgress(Block originalBlock) {
+    private void setProgress(@NonNull Block originalBlock) {
         if (originalBlock.getBlockData() instanceof Brushable brushable) {
             int dustedStage = brushable.getDusted();
 

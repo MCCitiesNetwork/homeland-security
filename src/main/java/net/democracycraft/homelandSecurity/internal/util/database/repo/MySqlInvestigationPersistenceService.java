@@ -39,6 +39,8 @@ import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.entity.EntityType;
+import org.jetbrains.annotations.Contract;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -55,6 +57,7 @@ public final class MySqlInvestigationPersistenceService implements Investigation
     private final DatabaseService databaseService;
     private final Logger logger;
     private final InvestigationManager investigationManager;
+    private final HomelandSecurity plugin;
 
     private final List<InvestigationLoadModule> loadModules = List.of(
             new BaseInvestigationsLoadModule(),
@@ -65,19 +68,16 @@ public final class MySqlInvestigationPersistenceService implements Investigation
             new CorpseCluesLoadModule()
     );
 
-    public MySqlInvestigationPersistenceService(MySQLManager mysql, DatabaseService db, InvestigationManager investigationManager) {
+    public MySqlInvestigationPersistenceService(MySQLManager mysql, DatabaseService db, @NonNull HomelandSecurity plugin) {
         this.mysql = Objects.requireNonNull(mysql, "mysql");
         this.databaseService = Objects.requireNonNull(db, "db");
-        this.investigationManager = Objects.requireNonNull(investigationManager, "investigationManager");
+        this.investigationManager = Objects.requireNonNull(plugin.getInvestigationManager(), "investigationManager");
+        this.plugin = plugin;
         this.logger = Logger.getLogger(MySqlInvestigationPersistenceService.class.getName());
     }
 
-    public MySqlInvestigationPersistenceService(MySQLManager mysql, DatabaseService db) {
-        this(mysql, db, net.democracycraft.homelandSecurity.HomelandSecurity.getInstance().getInvestigationManager());
-    }
-
     @Override
-    public CompletableFuture<Void> loadAllAsync() {
+    public @NonNull CompletableFuture<Void> loadAllAsync() {
         CompletableFuture<Void> future = new CompletableFuture<>();
 
         mysql.runAsync(() -> {
@@ -146,7 +146,8 @@ public final class MySqlInvestigationPersistenceService implements Investigation
         return future;
     }
 
-    private MurderInvestigationImp toDomain(MurderInvestigationDto dto) {
+    @Contract("_ -> new")
+    private @NonNull MurderInvestigationImp toDomain(MurderInvestigationDto dto) {
         Objects.requireNonNull(dto, "dto");
 
         if (!(dto.corpse() instanceof EntityCorpseDto entityCorpseDto)) {
@@ -208,9 +209,9 @@ public final class MySqlInvestigationPersistenceService implements Investigation
         );
     }
 
-    private static ItemClue toItemClue(ItemClueDto dto, UUID investigationId) {
+    @Contract("_, _ -> new")
+    private static @NonNull ItemClue toItemClue(@NonNull ItemClueDto dto, UUID investigationId) {
         var kd = dto.keyedDescribable();
-        NamespacedKey key = new NamespacedKey(kd.keyNamespace(), kd.keyValue());
 
         Location location = dto.location().asBukkitLocation();
 
@@ -227,7 +228,7 @@ public final class MySqlInvestigationPersistenceService implements Investigation
         );
     }
 
-    private static Location resolveLethalLocation(Collection<DamageDto> attacks, UUID victimUuid) {
+    private static Location resolveLethalLocation(@NonNull Collection<DamageDto> attacks, UUID victimUuid) {
         for (DamageDto d : attacks) {
             if (d != null && victimUuid.equals(d.getVictimUniqueIdentifier()) && d.wasLethal()) {
                 return d.getLocation().asBukkitLocation();
@@ -242,7 +243,8 @@ public final class MySqlInvestigationPersistenceService implements Investigation
         throw new IllegalStateException("Unable to resolve crime location: no damages for victim=" + victimUuid);
     }
 
-    private Corpse<?> toCorpse(CorpseDto corpseDto) {
+    @Contract("null -> fail")
+    private @NonNull Corpse<?> toCorpse(CorpseDto corpseDto) {
         if (corpseDto instanceof PlayerCorpseDto playerCorpseDto) {
             MojangService<HomelandSecurity> ms = HomelandSecurity.getInstance().getMojangService();
             UUID entityUuid = playerCorpseDto.getEntityUniqueIdentifier();
@@ -263,7 +265,8 @@ public final class MySqlInvestigationPersistenceService implements Investigation
                     playerCorpseDto.getTimeOfDeath(),
                     playerCorpseDto.location().asBukkitLocation(),
                     name,
-                    skin
+                    skin,
+                    plugin
             );
         }
 
@@ -284,7 +287,8 @@ public final class MySqlInvestigationPersistenceService implements Investigation
                     tameable.getTimeOfDeath(),
                     tameable.location().asBukkitLocation(),
                     PlainTextComponentSerializer.plainText().deserialize(tameable.getPetSerializedComponentName()),
-                    collar
+                    collar,
+                    plugin
             );
         }
 
@@ -292,7 +296,7 @@ public final class MySqlInvestigationPersistenceService implements Investigation
     }
 
     @Override
-    public CompletableFuture<Void> saveAsync(MurderInvestigationDto dto) {
+    public @NonNull CompletableFuture<Void> saveAsync(MurderInvestigationDto dto) {
         CompletableFuture<Void> future = new CompletableFuture<>();
 
         mysql.runAsync(() -> {

@@ -22,6 +22,8 @@ public interface PacketBrushableManager {
 
     @Nullable BrushableAnimator getAnimator(Block block);
 
+    void restoreAll();
+
 
 
 

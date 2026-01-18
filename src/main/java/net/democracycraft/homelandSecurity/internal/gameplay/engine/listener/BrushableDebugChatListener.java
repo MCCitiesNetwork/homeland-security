@@ -2,7 +2,6 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseKeyedDescribables;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
@@ -20,6 +19,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Optional;
 
@@ -83,9 +83,9 @@ public class BrushableDebugChatListener implements Listener {
         }.runTask(plugin);
     }
 
-    private static void setBrushable(Player player, HomelandSecurity plugin) {
+    private static void setBrushable(@NonNull Player player, @NonNull HomelandSecurity plugin) {
         Location location = player.getLocation();
-        PacketBrushableAdapter adapter = PacketBrushableAdapter.from(
+        PacketBrushableAdapter adapter = PacketBrushableAdapter.of(
                 player.getWorld().getHighestBlockAt(location).getLocation(),
                 player.getInventory().getItemInMainHand()
         );

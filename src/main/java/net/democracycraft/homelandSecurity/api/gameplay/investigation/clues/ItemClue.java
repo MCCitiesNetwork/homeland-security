@@ -19,9 +19,7 @@ import java.util.UUID;
 public interface ItemClue extends OwnedClue<ItemClueDto> {
 
 
-    ItemStack getItem();
-
-    @NotNull ItemDisplay getItemDisplay(@NotNull Location location);
+    @NotNull ItemStack getItem();
 
     // factory methods ------
 

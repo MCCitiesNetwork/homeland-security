@@ -12,7 +12,7 @@ public interface TameableCorpse extends EntityCorpse<TameableCorpseDto> {
 
     @NotNull Optional<DyeColor> getCollarColor();
 
-    @NotNull UUID getOwnerUniqueIdentifier();
+    @NotNull UUID getTameableOwnerUniqueIdentifier();
 
     @NotNull Component getTameableName();
 

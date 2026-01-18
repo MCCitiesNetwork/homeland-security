@@ -11,7 +11,7 @@ import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.internal.data.*;
 import net.democracycraft.homelandSecurity.internal.data.damage.*;
 import net.democracycraft.homelandSecurity.internal.data.investigation.MurderInvestigationDtoImp;
-import net.democracycraft.homelandSecurity.internal.data.investigation.clues.ItemClueDtoImp;
+import net.democracycraft.homelandSecurity.internal.data.investigation.clues.item.ItemClueDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.investigation.clues.corpse.entity.PlayerCorpseDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.investigation.clues.corpse.entity.TameableCorpseDtoImp;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.*;

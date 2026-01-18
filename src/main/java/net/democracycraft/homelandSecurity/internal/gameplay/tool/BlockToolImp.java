@@ -6,7 +6,7 @@ import org.bukkit.block.Block;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 
-public abstract class BlockToolImp<T, EventType extends Event> extends ToolImp<T, EventType> implements BlockTool<T, EventType> {
+public abstract class BlockToolImp<ParameterType, EventType extends Event> extends ToolImp<ParameterType, EventType> implements BlockTool<ParameterType, EventType> {
 
     private final Block block;
 

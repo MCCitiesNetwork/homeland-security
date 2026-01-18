@@ -17,8 +17,8 @@ public class ItemClueScannerMenuConfig extends ItemClueMenuConfig {
 
     private final Component nextAvailableClueButtonLabel;
 
-    public ItemClueScannerMenuConfig(@Range(from = 1, to = 1024) int clueTitleWidth, @Range(from = 1, to = 1024) int clueDescriptionWidth, @NotNull Component ownerName, @NotNull Component title, @Range(from = 1, to = 256) int itemClueDisplayWidth, @Range(from = 1, to = 256) int itemClueDisplayHeight, @Range(from = 1, to = 1024) int scanClueButtonWidth, Component scanClueButtonLabel, @Range(from = 1, to = 1024) int nextAvailableClueButtonWidth, Component nextAvailableClueButtonLabel) {
-        super(clueTitleWidth, clueDescriptionWidth, ownerName, title, itemClueDisplayWidth, itemClueDisplayHeight);
+    public ItemClueScannerMenuConfig(@NotNull Component clueTitle, @NotNull Component clueDescription, @Range(from = 1, to = 1024) int clueTitleWidth, @Range(from = 1, to = 1024) int clueDescriptionWidth, @NotNull Component ownerName, @NotNull Component title, @Range(from = 1, to = 256) int itemClueDisplayWidth, @Range(from = 1, to = 256) int itemClueDisplayHeight, @Range(from = 1, to = 1024) int scanClueButtonWidth, Component scanClueButtonLabel, @Range(from = 1, to = 1024) int nextAvailableClueButtonWidth, Component nextAvailableClueButtonLabel) {
+        super(clueTitle, clueDescription, clueTitleWidth, clueDescriptionWidth, ownerName, title, itemClueDisplayWidth, itemClueDisplayHeight);
         this.scanClueButtonWidth = scanClueButtonWidth;
         this.scanClueButtonLabel = scanClueButtonLabel;
         this.nextAvailableClueButtonWidth = nextAvailableClueButtonWidth;
@@ -44,6 +44,8 @@ public class ItemClueScannerMenuConfig extends ItemClueMenuConfig {
     @Contract(" -> new")
     public static @NotNull ItemClueScannerMenuConfig test() {
         return new ItemClueScannerMenuConfig(
+                Component.text("Test Clue Title"), // clueTitle
+                Component.text("Test Clue Description"), // clueDescription
                 400,                                      // clueTitleWidth
                 800,                                      // clueDescriptionWidth
                 Component.text("Test"),                // ownerName

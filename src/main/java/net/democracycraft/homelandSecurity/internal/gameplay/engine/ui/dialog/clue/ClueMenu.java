@@ -17,12 +17,12 @@ public abstract class ClueMenu<ClueType extends Clue<?>, ClueMenuConfigType exte
 
     @DialogBody(id = "clue_title", order = 1)
     public PlainMessageDialogBody getClueTitle(){
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(clue.getKeyedDescribable().describable().name());
+        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getClueTitle(), config.getClueTitleWidth());
     }
 
     @DialogBody(id = "clue_description", order = 3) // leave room for display at order second
     public PlainMessageDialogBody getClueDescription(){
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(clue.getKeyedDescribable().describable().description());
+        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getClueDescription(), config.getClueDescriptionWidth());
     }
 
 }

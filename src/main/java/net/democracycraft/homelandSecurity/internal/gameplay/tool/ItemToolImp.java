@@ -6,7 +6,7 @@ import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-public abstract class ItemToolImp<T, EventType extends Event> extends ToolImp<T, EventType> implements ItemTool<T, EventType> {
+public abstract class ItemToolImp<ParameterType, EventType extends Event> extends ToolImp<ParameterType, EventType> implements ItemTool<ParameterType, EventType> {
 
     private final ItemStack itemStack;
 

@@ -14,20 +14,20 @@ public abstract class EntityCorpseDtoImp extends CorpseDtoImp implements EntityC
     private final UUID entityUniqueIdentifier;
     private final String entityType;
 
-    public EntityCorpseDtoImp(UUID uniqueIdentifier, TimestampDto timeOfDeath, LocationDto location, UUID entityUniqueIdentifier, String entityType, UUID investigationUniqueIdentifier) {
-        super(uniqueIdentifier, timeOfDeath, location, investigationUniqueIdentifier);
+    public EntityCorpseDtoImp(UUID uniqueIdentifier, UUID entityUniqueIdentifier, TimestampDto timeOfDeath, LocationDto location, String entityType, UUID investigationUniqueIdentifier) {
+        super(uniqueIdentifier, entityUniqueIdentifier, timeOfDeath, location, investigationUniqueIdentifier);
         this.entityUniqueIdentifier = entityUniqueIdentifier;
         this.entityType = entityType;
     }
 
     public EntityCorpseDtoImp(UUID entityUniqueIdentifier, String entityType, LocationDto location, UUID investigationUniqueIdentifier) {
-        super(UUID.randomUUID(), TimestampDto.now(), location,investigationUniqueIdentifier);
+        super(UUID.randomUUID(), entityUniqueIdentifier, TimestampDto.now(), location,investigationUniqueIdentifier);
         this.entityUniqueIdentifier = entityUniqueIdentifier;
         this.entityType = entityType;
     }
 
-    public EntityCorpseDtoImp(@NotNull Entity entity, UUID investigationUniqueIdentifier) {
-        super(UUID.randomUUID(), TimestampDto.now(), LocationDto.of(entity.getLocation()),investigationUniqueIdentifier);
+    public EntityCorpseDtoImp(@NotNull Entity entity, UUID investigationUniqueIdentifier, UUID entityUniqueIdentifier) {
+        super(UUID.randomUUID(), entityUniqueIdentifier, TimestampDto.now(), LocationDto.of(entity.getLocation()),investigationUniqueIdentifier);
         this.entityUniqueIdentifier = entity.getUniqueId();
         this.entityType = entity.getType().name();
     }

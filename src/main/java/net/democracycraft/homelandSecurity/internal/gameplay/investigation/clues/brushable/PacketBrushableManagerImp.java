@@ -98,6 +98,13 @@ public class PacketBrushableManagerImp implements PacketBrushableManager {
         return adapter.getAnimator();
     }
 
+    @Override
+    public void restoreAll() {
+        for (PacketBrushableAdapter adapter : adapters.values()) {
+            adapter.restore();
+        }
+    }
+
     private @Nullable PacketBrushableAdapter getPacketBrushableAdapterFromBlock(Block block) {
         BlockPositionDto targetLocation = BlockPositionDto.of(block);
         return adapters.get(targetLocation);

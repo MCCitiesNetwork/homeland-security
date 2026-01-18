@@ -1,8 +1,9 @@
-package net.democracycraft.homelandSecurity.internal.data.investigation.clues;
+package net.democracycraft.homelandSecurity.internal.data.investigation.clues.item;
 
 import net.democracycraft.homelandSecurity.api.data.KeyedDescribableDto;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ItemClueDto;
+import net.democracycraft.homelandSecurity.internal.data.investigation.clues.OwnedClueDtoImp;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;

@@ -7,7 +7,7 @@ import net.democracycraft.homelandSecurity.internal.data.DescribableDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.KeyedDescribableDtoImp;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ItemClueDto;
-import net.democracycraft.homelandSecurity.internal.data.investigation.clues.ItemClueDtoImp;
+import net.democracycraft.homelandSecurity.internal.data.investigation.clues.item.ItemClueDtoImp;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
 import net.democracycraft.homelandSecurity.internal.util.DescribableImp;
 import net.democracycraft.homelandSecurity.internal.util.KeyedDescribableImp;
@@ -16,16 +16,11 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.World;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -97,21 +92,6 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
         return item.clone();
     }
 
-    @Contract(pure = true)
-    @Override
-    public @NotNull ItemDisplay getItemDisplay(@NotNull Location location) {
-        World world = location.getWorld();
-
-        ItemDisplay itemDisplay = world.spawn(location, ItemDisplay.class);
-
-        itemDisplay.setItemStack(getItem());
-
-        itemDisplay.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
-
-        itemDisplay.getTransformation().getScale().add(1,1,1);
-
-        return itemDisplay;
-    }
 
     @Override
     public @NotNull ItemClueDto toDto() {

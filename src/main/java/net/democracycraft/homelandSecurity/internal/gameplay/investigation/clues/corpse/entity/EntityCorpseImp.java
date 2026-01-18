@@ -5,6 +5,7 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.EntityCorpseDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.EntityCorpse;
 import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
+import net.democracycraft.homelandSecurity.api.util.npc.NPC;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.CorpseImp;
 import net.democracycraft.homelandSecurity.internal.util.DescribableImp;
 import net.democracycraft.homelandSecurity.internal.util.KeyedDescribableImp;
@@ -15,6 +16,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Locale;
 import java.util.UUID;
@@ -26,29 +28,38 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
     private final UUID entityUniqueIdentifier;
     private final KeyedDescribable keyedDescribable;
     protected final Class<? extends Entity> entityClass;
+    private final NPC npc;
 
-    public EntityCorpseImp(UUID investigationUniqueIdentifier, @NotNull EntityType entityType, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, TimestampDto timeOfDeath, Location location) {
-        super(investigationUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, location);
+    public EntityCorpseImp(UUID investigationUniqueIdentifier, @NotNull EntityType entityType, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, TimestampDto timeOfDeath, Location location, NPC npc) {
+        super(investigationUniqueIdentifier, corpseUniqueIdentifier, entityUniqueIdentifier, timeOfDeath, location);
+        this.npc = npc;
         this.entityType = entityType;
         this.entityUniqueIdentifier = entityUniqueIdentifier;
         keyedDescribable = defineKeyedDescribable(Component.text(entityType.name()));
         this.entityClass = entityType.getEntityClass();
     }
 
-    public EntityCorpseImp(UUID investigationUniqueIdentifier, @NotNull EntityType entityType, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, Location corpseLocation) {
-        super(investigationUniqueIdentifier,corpseUniqueIdentifier , corpseLocation);
+    public EntityCorpseImp(UUID investigationUniqueIdentifier, @NotNull EntityType entityType, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, Location corpseLocation, NPC npc) {
+        super(investigationUniqueIdentifier,entityUniqueIdentifier ,corpseUniqueIdentifier , corpseLocation);
+        this.npc = npc;
         this.entityType = entityType;
         this.entityUniqueIdentifier = entityUniqueIdentifier;
         keyedDescribable = defineKeyedDescribable(Component.text(entityType.name()));
         this.entityClass = entityType.getEntityClass();
     }
 
-    public EntityCorpseImp(UUID investigationUniqueIdentifier, @NotNull Entity entity, UUID corpseUniqueIdentifier, Location location) {
-        super(investigationUniqueIdentifier, corpseUniqueIdentifier, location);
+    public EntityCorpseImp(UUID investigationUniqueIdentifier, @NotNull Entity entity, UUID corpseUniqueIdentifier, Location location, NPC npc) {
+        super(investigationUniqueIdentifier, entity.getUniqueId(), corpseUniqueIdentifier, location);
+        this.npc = npc;
         this.entityType = entity.getType();
         this.entityUniqueIdentifier = entity.getUniqueId();
         keyedDescribable = defineKeyedDescribable(entity.name());
         this.entityClass = entityType.getEntityClass();
+    }
+
+    @Override
+    public @NonNull NPC getNPC() {
+        return npc;
     }
 
     @Override

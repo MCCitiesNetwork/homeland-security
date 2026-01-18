@@ -2,30 +2,37 @@ package net.democracycraft.homelandSecurity;
 
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.PacketEventsAPI;
+import com.github.retrooper.packetevents.event.PacketListenerAbstract;
 import io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder;
 import net.democracycraft.democracyLib.api.DemocracyLibApi;
-import net.democracycraft.democracyLib.api.config.github.GitHubGistConfiguration;
 import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.management.NPCManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableManager;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.corpse.CorpseInteractListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.NPCInteractionListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.PacketNPCInteractListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.FightManagerImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.InvestigationManagerImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.*;
-import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.BrushablePacketListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.BrushablePacketListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.NPCManagerImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.PacketBrushableManagerImp;
 import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
 import net.democracycraft.homelandSecurity.internal.util.database.DatabaseService;
 import net.democracycraft.homelandSecurity.internal.util.database.MySQLManager;
-import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationPersistenceService;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MySqlInvestigationPersistenceService;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi {
+
+    private NPCManager npcManager;
 
     private static HomelandSecurity instance = null;
 
@@ -54,17 +61,16 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         packetEventsAPI = SpigotPacketEventsBuilder.build(this);
         PacketEvents.setAPI(packetEventsAPI);
         packetEventsAPI.load();
-        packetEventsAPI.getEventManager().registerListener(new BrushablePacketListener(packetBrushableManager));
 
+        registerPacketListeners(
+                new BrushablePacketListener(packetBrushableManager),
+                new AsyncCrimeSceneListener(this),
+                new PacketNPCInteractListener(this)
+        );
+
+        npcManager = new NPCManagerImp();
         investigationManager = new InvestigationManagerImp();
         fightManager = new FightManagerImp();
-    }
-
-    private void registerListeners(Listener... listeners) {
-        for (Listener listener : listeners) {
-            getServer().getPluginManager().registerEvents(listener, this);
-        }
-
     }
 
     @Override
@@ -80,8 +86,10 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         registerListeners(
                 projectileShotListener,
                 new DamageRecordListener(fightManager, projectileShotListener),
-                new DeathInvestigationListener(fightManager),
-                new BrushableDebugChatListener(this)
+                new DeathInvestigationListener(this),
+                new BrushableDebugChatListener(this),
+                new NPCInteractionListener(this),
+                new CorpseInteractListener(this)
         );
 
         // --- Database bootstrap
@@ -100,11 +108,11 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
             // Wire persistence immediately so early investigations are not lost.
             if (investigationManager instanceof InvestigationManagerImp imp) {
-                persistence = new MySqlInvestigationPersistenceService(mySQLManager, databaseService);
+                persistence = new MySqlInvestigationPersistenceService(mySQLManager, databaseService, this);
                 imp.setPersistence(persistence);
                 getLogger().info("Persistence wired into InvestigationManager.");
             } else {
-                persistence = new MySqlInvestigationPersistenceService(mySQLManager, databaseService);
+                persistence = new MySqlInvestigationPersistenceService(mySQLManager, databaseService, this);
             }
 
             mySQLManager.runAsync(() -> {
@@ -135,14 +143,40 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         if (mySQLManager != null) {
             mySQLManager.disconnect();
         }
+
+        packetBrushableManager.restoreAll();
     }
+
+
+    private void registerPacketListeners(PacketListenerAbstract @NotNull ... listeners){
+        for (PacketListenerAbstract listener : listeners) {
+            packetEventsAPI.getEventManager().registerListener(listener);
+        }
+    }
+
+    private void registerListeners(Listener @NonNull ... listeners) {
+        for (Listener listener : listeners) {
+            getServer().getPluginManager().registerEvents(listener, this);
+        }
+
+    }
+
 
     @NotNull
     public static HomelandSecurity getInstance() {
         if(instance == null){
-            throw new IllegalStateException("PacketEventsAPI is not initialized yet.");
+            throw new IllegalStateException("HomelandSecurity is not initialized yet.");
         }
         return instance;
+    }
+
+
+    @Override
+    public @NotNull NPCManager getNPCManager() {
+        if(npcManager == null){
+            npcManager = new NPCManagerImp();
+        }
+        return npcManager;
     }
 
     @NotNull

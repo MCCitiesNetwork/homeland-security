@@ -13,6 +13,6 @@ public abstract class OwnedClueMenu<OwnedClueType extends OwnedClue<?>,OwnedClue
 
     @DialogBody(id = "owner_info", order = 4)
     public PlainMessageDialogBody getOwnerInfo(){
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getOwnerName());
+        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getOwnerInfo());
     }
 }

@@ -11,11 +11,11 @@ import java.util.UUID;
 public class PlayerCorpseDtoImp extends EntityCorpseDtoImp implements PlayerCorpseDto {
 
     public PlayerCorpseDtoImp(UUID investigationUniqueIdentifier, UUID corpseId, TimestampDto timeOfDeath, LocationDto location, UUID entityUniqueIdentifier) {
-        super(corpseId, timeOfDeath, location, entityUniqueIdentifier, "PLAYER", investigationUniqueIdentifier);
+        super(corpseId, entityUniqueIdentifier, timeOfDeath, location, "PLAYER", investigationUniqueIdentifier);
     }
 
     public PlayerCorpseDtoImp(UUID investigationUniqueIdentifier, @NotNull Player player, TimestampDto timeOfDeath, LocationDto location, UUID corpseId) {
-        super(corpseId, timeOfDeath, location, player.getUniqueId(), "PLAYER", investigationUniqueIdentifier);
+        super(corpseId, player.getUniqueId(),  timeOfDeath, location, "PLAYER", investigationUniqueIdentifier);
     }
 
 }

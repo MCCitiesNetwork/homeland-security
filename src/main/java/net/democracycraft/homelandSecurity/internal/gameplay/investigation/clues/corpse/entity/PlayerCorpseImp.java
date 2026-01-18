@@ -18,6 +18,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Map;
@@ -32,28 +33,28 @@ public class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> implements
 
     private final KeyedDescribable keyedDescribable;
 
-    private final NPC npc;
+    private final HomelandSecurity plugin;
 
-    public PlayerCorpseImp(UUID investigationUniqueIdentifier, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, TimestampDto timeOfDeath, Location location, String name, @NotNull SkinDto skin) {
-        super(investigationUniqueIdentifier, EntityType.PLAYER, entityUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, location);
+    public PlayerCorpseImp(UUID investigationUniqueIdentifier, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, TimestampDto timeOfDeath, Location location, String name, @NotNull SkinDto skin, HomelandSecurity plugin) {
+        super(investigationUniqueIdentifier, EntityType.PLAYER, entityUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, location, createNPC(entityUniqueIdentifier, name, skin, location, plugin));
+        this.plugin = plugin;
         defineMojangService();
         data = PlayerCorpseDto.of(investigationUniqueIdentifier, entityUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, LocationDto.of(location));
         keyedDescribable = defineKeyedDescribable(Component.text(EntityType.PLAYER.name()));
-
-        UserProfile userProfile = new UserProfile(entityUniqueIdentifier, name, List.of(new TextureProperty("textures",skin.value(), skin.signature())));
-
-        PlayerSnapshot playerSnapshot = new PlayerSnapshot(userProfile, location, Map.of() /*Maybe add Inventory dto later*/);
-
-        npc = PacketNPC.fromSnapshot(playerSnapshot);
-
     }
 
-    public PlayerCorpseImp(Player player, UUID investigationUniqueIdentifier, UUID corpseUniqueIdentifier, Location location, TimestampDto timeOfDeath) {
-        super(investigationUniqueIdentifier ,player, corpseUniqueIdentifier, location);
+    public PlayerCorpseImp(Player player, UUID investigationUniqueIdentifier, UUID corpseUniqueIdentifier, Location location, TimestampDto timeOfDeath, HomelandSecurity plugin) {
+        super(investigationUniqueIdentifier ,player, corpseUniqueIdentifier, location, PacketNPC.fromPlayer(player, plugin));
+        this.plugin = plugin;
         defineMojangService();
         data = PlayerCorpseDto.of(investigationUniqueIdentifier, player, corpseUniqueIdentifier, LocationDto.of(location), timeOfDeath);
         keyedDescribable = defineKeyedDescribable(player.name());
-        npc = PacketNPC.fromPlayer(player);
+    }
+
+    private static PacketNPC createNPC(UUID entityUniqueIdentifier, String name, SkinDto skin, Location location, HomelandSecurity plugin) {
+        UserProfile userProfile = new UserProfile(entityUniqueIdentifier, name, List.of(new TextureProperty("textures",skin.value(), skin.signature())));
+        PlayerSnapshot playerSnapshot = new PlayerSnapshot(userProfile, location, Map.of());
+        return PacketNPC.fromSnapshot(playerSnapshot, plugin);
     }
 
     @Override
@@ -67,18 +68,22 @@ public class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> implements
     }
 
     @Override
-    public void spawn(Player player) {
-        npc.spawn(player);
+    public void spawn(@NonNull Player player) {
+        getNPC().spawn(player);
     }
 
     @Override
-    public void despawn(Player player) {
-        npc.despawn(player);
+    public void despawn(@NonNull Player player) {
+        getNPC().despawn(player);
     }
 
-    private void defineMojangService() {
-        HomelandSecurity homelandSecurity = HomelandSecurity.getInstance();
-        mojangService = homelandSecurity.getMojangService();
+    @Override
+    public void destroy() {
+        //TODO destroy npc;
+    }
+
+    private void defineMojangService() {;
+        mojangService = plugin.getMojangService();
     }
 
     @Override

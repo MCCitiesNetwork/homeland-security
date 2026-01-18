@@ -6,10 +6,11 @@ import org.bukkit.Location;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 public interface PacketBrushableAdapter extends BrushableAdapter {
 
-    void setBrushItem(ItemStack item);
+    void setBrushItem(@NonNull ItemStack item);
 
     @NotNull Location getLocation();
 
@@ -19,7 +20,7 @@ public interface PacketBrushableAdapter extends BrushableAdapter {
 
     @NotNull
     @Contract("_, _ -> new")
-    static PacketBrushableAdapter from(Location location, ItemStack item){
+    static PacketBrushableAdapter of(Location location, ItemStack item){
         return new PacketBrushableAdapterImp(location, item);
     }
 }

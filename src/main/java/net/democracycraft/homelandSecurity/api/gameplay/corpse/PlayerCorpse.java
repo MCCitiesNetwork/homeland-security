@@ -8,4 +8,5 @@ public interface PlayerCorpse extends EntityCorpse<PlayerCorpseDto> {
 
     CompletableFuture<String> getName();
 
+
 }

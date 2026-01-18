@@ -4,7 +4,7 @@ import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-public interface ItemTool<T, EventType extends Event> extends Tool<T, EventType> {
+public interface ItemTool<ParameterType, EventType extends Event> extends Tool<ParameterType, EventType> {
 
     @NotNull ItemStack getItemStack();
 
