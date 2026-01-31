@@ -9,6 +9,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.Victim;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 import java.util.UUID;
@@ -20,26 +21,26 @@ public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleTyp
 
     void setTitle(Component title);
 
-    Component getTitle();
+    @NotNull Component getTitle();
 
-    UUID getUniqueIdentifier();
+    @NotNull UUID getUniqueIdentifier();
 
-    VictimRoleType getVictim();
+    @NotNull VictimRoleType getVictim();
 
-    Collection<PerpetratorRoleType> getPerpetrators();
+    @NotNull Collection<PerpetratorRoleType> getPerpetrators();
 
-    InvestigationStatus getStatus();
+    @NotNull InvestigationStatus getStatus();
 
-    Location getCrimeLocation();
+    @NotNull Location getCrimeLocation();
 
     /**
      * @return clue manager scoped to this investigation.
      */
-    ClueManager getClueManager();
+    @NotNull ClueManager getClueManager();
 
-    Collection<Clue<?>> getClues();
+    @NotNull Collection<Clue<?>> getClues();
 
-    CrimeScene<?> getCrimeScene();
+    @NotNull CrimeScene<?> getCrimeScene();
 
     boolean isClue(Clue<?> clue);
 

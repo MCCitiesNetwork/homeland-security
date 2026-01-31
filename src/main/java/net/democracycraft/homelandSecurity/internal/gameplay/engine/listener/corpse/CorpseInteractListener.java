@@ -7,15 +7,18 @@ import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.corpse.HomelandSecurityCorpseInteractEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.ClueSearchInitMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.ClueSearchInitMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.search.ClueSearchInitMenu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
+
+import java.util.Map;
 
 public class CorpseInteractListener implements Listener {
 
@@ -38,19 +41,24 @@ public class CorpseInteractListener implements Listener {
 
 
         api.getMojangService().getSkin(corpse.getClueOwnerUniqueIdentifier()).thenAccept(skinDto -> {
+            if(skinDto == null){
+                player.sendMessage(Component.text("Could not retrieve skin data for corpse clue.", NamedTextColor.RED));
+                return;
+            }
             ClueSearchInitMenuConfig menuConfig = new ClueSearchInitMenuConfig(
-                    Component.text("Corpse clue", NamedTextColor.AQUA),
-                    (corpseName).color(NamedTextColor.RED).append(Component.text("'s Corpse", NamedTextColor.GRAY)),
+                  "<aqua>Corpse clue</aqua>",
+                    "<gray>%player%" + " 's</gray> <red>corpse</red>",
                     200,
                     200,
-                    Component.text("¡Start the search to get all the clues!", NamedTextColor.GRAY),
-                    Component.text("Clue Search Menu"),
+                   "<gold>Start the search to get all the clues!</gold>",
+                   "<gray>Clue Search Menu<>/gray>",
                     skinDto,
                     20,
                     20,
-                    Component.text("Start Search"),
-                    Component.text("Begin searching for clues related to this ").append(Component.text("corpse", NamedTextColor.RED)),
-                    200
+                    "Start Search",
+                    "Begin searching for clues related to this ",
+                    200,
+                    Map.of("%player%", PlainTextComponentSerializer.plainText().serialize(corpseName))
             );
 
             new BukkitRunnable(){

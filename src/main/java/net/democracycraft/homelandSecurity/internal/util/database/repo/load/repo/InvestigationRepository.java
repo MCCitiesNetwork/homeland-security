@@ -26,11 +26,11 @@ public final class InvestigationRepository {
 
     public void upsertBase(Connection conn, InvestigationDto dto, String investigationType) {
         dao.upsert(conn, new InvestigationsTableDaoImp(
-                dto.uniqueIdentifier(),
+               dto.createdAt().toEpochMilliUtc(),
                 investigationType,
-                dto.titlePlainText(),
                 dto.status(),
-               dto.createdAt().toEpochMilliUtc()
+                dto.titlePlainText(),
+                dto.uniqueIdentifier()
         ));
     }
 

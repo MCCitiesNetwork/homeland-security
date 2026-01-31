@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
-import net.democracycraft.homelandSecurity.api.data.damage.AttackerDamageDto;
-import net.democracycraft.homelandSecurity.api.data.damage.DamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import org.jetbrains.annotations.NotNull;
@@ -61,7 +61,7 @@ public class FightManagerImp implements FightManager {
             byVictim.computeIfAbsent(victimId, k -> ConcurrentHashMap.newKeySet()).add(fight);
         }
 
-        for (AttackerDamageDto ad : fight.getDamageManager().getDamagesByType(AttackerDamageDto.class)) {
+        for (AttackerAttackDto ad : fight.getDamageManager().getDamagesByType(AttackerAttackDto.class)) {
             UUID attackerId = ad.getAttackerUniqueIdentifier();
             byAttacker.computeIfAbsent(attackerId, k -> ConcurrentHashMap.newKeySet()).add(fight);
         }
@@ -89,7 +89,7 @@ public class FightManagerImp implements FightManager {
             }
         }
 
-        for (AttackerDamageDto ad : fight.getDamageManager().getDamagesByType(AttackerDamageDto.class)) {
+        for (AttackerAttackDto ad : fight.getDamageManager().getDamagesByType(AttackerAttackDto.class)) {
             UUID attackerId = ad.getAttackerUniqueIdentifier();
 
             Set<FightDto> set = byAttacker.get(attackerId);
@@ -101,8 +101,8 @@ public class FightManagerImp implements FightManager {
     }
 
     private static @Nullable UUID inferredVictimId(@NotNull FightDto fight) {
-        for (DamageDto damageDto : fight.getAttacks()) {
-            return damageDto.getVictimUniqueIdentifier();
+        for (AttackDto attackDto : fight.getAttacks()) {
+            return attackDto.getVictimUniqueIdentifier();
         }
         return null;
     }

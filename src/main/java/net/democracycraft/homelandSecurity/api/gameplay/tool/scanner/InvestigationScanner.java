@@ -5,12 +5,13 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue
 import net.democracycraft.homelandSecurity.api.gameplay.tool.BlockTool;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.MenuTool;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
 
-public interface InvestigationScanner extends BlockTool<Clue<?>, PlayerInteractEvent>, MenuTool<Clue<?>, PlayerInteractEvent> {
+public interface InvestigationScanner extends MenuTool<PlayerInteractEvent>, BlockTool<PlayerInteractEvent>  {
 
-    Optional<Investigation<?,?>> scanClue(Clue<?> clue);
+    @NotNull Optional<Investigation<?,?>> scanClue(@NotNull Clue<?> clue);
 
 }

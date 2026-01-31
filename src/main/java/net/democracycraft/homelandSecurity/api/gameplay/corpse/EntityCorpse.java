@@ -9,9 +9,9 @@ import java.util.UUID;
 
 public interface EntityCorpse<EntityCorpseDataType extends EntityCorpseDto> extends Corpse<EntityCorpseDataType> {
 
-    EntityType getEntityType();
+    @NotNull EntityType getEntityType();
 
-    UUID getEntityUniqueIdentifier();
+    @NotNull UUID getEntityUniqueIdentifier();
 
     @NotNull NPC getNPC();
 }

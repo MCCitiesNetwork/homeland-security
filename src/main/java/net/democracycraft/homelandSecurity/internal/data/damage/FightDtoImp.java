@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.damage;
 
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
-import net.democracycraft.homelandSecurity.api.data.damage.DamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.DamageManager;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.DamageManagerImp;
@@ -19,21 +19,21 @@ public class FightDtoImp implements FightDto {
 
     private final TimestampDto fightStart;
     private TimestampDto fightEnd;
-    private final List<DamageDto> attacks;
+    private final List<AttackDto> attacks;
     private final DamageManager damageManager;
     private final Set<UUID> involvedPlayers;
     private final UUID fightUniqueIdentifier;
 
     public FightDtoImp(@NotNull TimestampDto fightStart,
                        @NotNull TimestampDto fightEnd,
-                       @NotNull Collection<DamageDto> attacks,
+                       @NotNull Collection<AttackDto> attacks,
                        @NotNull Collection<UUID> involvedPlayers,
                        @NotNull UUID fightUniqueIdentifier) {
         this.fightStart = Objects.requireNonNull(fightStart, "fightStart");
         this.fightEnd = Objects.requireNonNull(fightEnd, "fightEnd");
         this.attacks = new ArrayList<>(Objects.requireNonNull(attacks, "attacks"));
         this.damageManager = new DamageManagerImp();
-        for (DamageDto attack : this.attacks) {
+        for (AttackDto attack : this.attacks) {
             this.damageManager.addDamage(attack);
         }
         this.involvedPlayers = new HashSet<>(Objects.requireNonNull(involvedPlayers, "involvedPlayers"));
@@ -50,10 +50,10 @@ public class FightDtoImp implements FightDto {
     /**
      * Adds a new damage entry to this fight.
      */
-    public void addAttack(@NotNull DamageDto damageDto) {
-        Objects.requireNonNull(damageDto, "damageDto");
-        this.attacks.add(damageDto);
-        this.damageManager.addDamage(damageDto);
+    public void addAttack(@NotNull AttackDto attackDto) {
+        Objects.requireNonNull(attackDto, "damageDto");
+        this.attacks.add(attackDto);
+        this.damageManager.addDamage(attackDto);
     }
 
     /**
@@ -82,7 +82,7 @@ public class FightDtoImp implements FightDto {
     }
 
     @Override
-    public @NotNull Collection<DamageDto> getAttacks() {
+    public @NotNull Collection<AttackDto> getAttacks() {
         return Collections.unmodifiableList(attacks);
     }
 

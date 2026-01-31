@@ -5,6 +5,7 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBl
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.BrushableAnimator;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
+import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -19,8 +20,8 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
     private final WrapperPlayServerBlockChange blockChangePacket;
     private final BrushableAnimator animator;
 
-    public PacketBrushableAdapterImp(@NotNull Location location, @NotNull ItemStack item) {
-        super(location, item);
+    public PacketBrushableAdapterImp(@NotNull Location location, @NotNull ItemStack item, @NotNull BrushableAdapterConfig config) {
+        super(location, item, config);
 
         this.blockChangePacket = buildPacket(snapshot);
         this.animator = new BrushableAnimatorImp(brushItem,location);

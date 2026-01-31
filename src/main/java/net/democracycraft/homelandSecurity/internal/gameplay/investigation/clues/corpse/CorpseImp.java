@@ -3,14 +3,13 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clue
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
-import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.ClueImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.OwnedClueImp;
 import net.democracycraft.homelandSecurity.internal.util.DescribableImp;
 import net.democracycraft.homelandSecurity.internal.util.KeyedDescribableImp;
 import net.democracycraft.homelandSecurity.internal.util.namespace.HomelandSecurityNamespacedKey;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.UUID;
 
@@ -44,7 +43,7 @@ public abstract class CorpseImp<CorpseDataType extends CorpseDto> extends OwnedC
 
 
     @Override
-    public TimestampDto getTimeOfDeath() {
+    public @NonNull TimestampDto getTimeOfDeath() {
         return timestamp;
     }
 

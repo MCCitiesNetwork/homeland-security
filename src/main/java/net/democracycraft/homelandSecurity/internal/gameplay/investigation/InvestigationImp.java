@@ -18,6 +18,7 @@ import java.util.UUID;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.Victim;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Base Investigation implementation.
@@ -59,22 +60,22 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
     }
 
     @Override
-    public Component getTitle() {
+    public @NonNull Component getTitle() {
         return title;
     }
 
     @Override
-    public UUID getUniqueIdentifier() {
+    public @NonNull UUID getUniqueIdentifier() {
         return uniqueIdentifier;
     }
 
     @Override
-    public InvestigationStatus getStatus() {
+    public @NonNull InvestigationStatus getStatus() {
         return status;
     }
 
     @Override
-    public ClueManager getClueManager() {
+    public @NonNull ClueManager getClueManager() {
         return clueManager;
     }
 

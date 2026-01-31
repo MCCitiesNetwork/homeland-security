@@ -8,6 +8,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpet
 import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationPersistenceService;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -199,7 +200,7 @@ public class InvestigationManagerImp implements InvestigationManager {
     }
 
     @Override
-    public @NotNull Collection<Investigation<?, ?>> getInvestigationsByClue(Clue<?> clue) {
+    public @NotNull Collection<Investigation<?, ?>> getInvestigationsByClue(@NonNull Clue<?> clue) {
         Objects.requireNonNull(clue, "clue");
         List<Investigation<?, ?>> out = new ArrayList<>();
         for (Investigation<?, ?> investigation : byId.values()) {

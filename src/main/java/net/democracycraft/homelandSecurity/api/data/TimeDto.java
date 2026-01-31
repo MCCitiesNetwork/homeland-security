@@ -1,6 +1,8 @@
 package net.democracycraft.homelandSecurity.api.data;
 
 import net.democracycraft.homelandSecurity.internal.data.TimeDtoImp;
+import org.jetbrains.annotations.Contract;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Calendar;
 
@@ -12,7 +14,8 @@ public interface TimeDto extends Dto{
 
     int second();
 
-    static TimeDto now(){
+    @Contract("-> new")
+    static @NonNull TimeDto now(){
         Calendar calendar = Calendar.getInstance();
 
         int minute = calendar.get(Calendar.MINUTE);

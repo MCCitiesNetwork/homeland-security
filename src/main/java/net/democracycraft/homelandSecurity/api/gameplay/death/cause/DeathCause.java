@@ -20,21 +20,21 @@ public enum DeathCause {
     public static @NotNull DeathCause fromFight(@NotNull FightDto fight) {
         var dm = fight.getDamageManager();
 
-        int projectile = size(dm.getDamagesByType(ProjectileDamageDto.class));
-        int weapon = size(dm.getDamagesByType(WeaponDamageDto.class));
-        int entity = size(dm.getDamagesByType(EntityDamageDto.class));
+        int projectile = size(dm.getDamagesByType(ProjectileAttackDto.class));
+        int weapon = size(dm.getDamagesByType(WeaponAttackDto.class));
+        int entity = size(dm.getDamagesByType(EntityAttackDto.class));
 
         // Prefer the lethal hit if we have one.
-        DamageDto lethal = findLethal(fight.getAttacks());
+        AttackDto lethal = findLethal(fight.getAttacks());
         if (lethal != null) {
             switch (lethal) {
-                case ProjectileDamageDto ignored -> {
+                case ProjectileAttackDto ignored -> {
                     return SHOT;
                 }
-                case WeaponDamageDto ignored -> {
+                case WeaponAttackDto ignored -> {
                     return MELEE;
                 }
-                case EntityDamageDto ignored -> {
+                case EntityAttackDto ignored -> {
                     return ENTITY;
                 }
                 default -> {
@@ -54,9 +54,9 @@ public enum DeathCause {
         return c == null ? 0 : c.size();
     }
 
-    private static DamageDto findLethal(@NotNull Collection<DamageDto> attacks) {
-        for (DamageDto damageDto : attacks) {
-            if (damageDto != null && damageDto.wasLethal()) return damageDto;
+    private static AttackDto findLethal(@NotNull Collection<AttackDto> attacks) {
+        for (AttackDto attackDto : attacks) {
+            if (attackDto != null && attackDto.wasLethal()) return attackDto;
         }
         return null;
     }

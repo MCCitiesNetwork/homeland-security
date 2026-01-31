@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.util.database.entity.tables.implementation;
 
+import net.democracycraft.homelandSecurity.internal.util.database.annotations.PersistenceConstructor;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.InvestigationsTableDao;
 
 import java.util.Objects;
@@ -16,12 +17,13 @@ public final class InvestigationsTableDaoImp implements InvestigationsTableDao {
     private final String status;
     private final long createdAtEpochMs;
 
-    public InvestigationsTableDaoImp(UUID uuid, String investigationType, String titlePlainText, String status, long createdAtEpochMs) {
-        this.uuid = Objects.requireNonNull(uuid, "uuid");
-        this.investigationType = Objects.requireNonNull(investigationType, "investigationType");
-        this.titlePlainText = titlePlainText;
-        this.status = status;
+    @PersistenceConstructor({"created_at_epoch_ms", "investigation_type", "status", "title_plain_text", "uuid"})
+    public InvestigationsTableDaoImp(long createdAtEpochMs, String investigationType, String status, String titlePlainText, UUID uuid) {
         this.createdAtEpochMs = createdAtEpochMs;
+        this.investigationType = Objects.requireNonNull(investigationType, "investigationType");
+        this.status = status;
+        this.titlePlainText = titlePlainText;
+        this.uuid = Objects.requireNonNull(uuid, "uuid");
     }
 
     @Override

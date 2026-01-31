@@ -1,10 +1,14 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.scene;
 
 import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
+import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
+import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
+import net.democracycraft.homelandSecurity.api.util.npc.NPC;
+import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -17,26 +21,32 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
-public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation> implements MurderCrimeScene {
+public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, MurderCrimeSceneConfig> implements MurderCrimeScene {
 
     private final List<PacketBrushableAdapter> brushableAdapters;
 
     private boolean brushablesActivated = false;
 
-    public MurderCrimeSceneImp(@NonNull MurderInvestigation investigation, @NotNull HomelandSecurityApi api) {
-        super(investigation, api);
+    public MurderCrimeSceneImp(@NonNull MurderInvestigation investigation, @NotNull HomelandSecurityApi api, @NotNull MurderCrimeSceneConfig config) {
+        super(investigation, api, config);
 
         List<ItemClue> itemClues = investigation.getClueManager().getCluesByType(ItemClue.class).stream().toList();
 
         Map<ItemClue, Location> clueLocations = mapCluesToLocations(
                 itemClues,
                 investigation.getCrimeLocation(),
-                10, //TODO make configurable (default value mentioned on the project doc)
-                5 //TODO make configurable
+                config.getClueGenerationRadius(),
+                config.getClueGenerationYTolerance()
         );
 
         this.brushableAdapters = clueLocations.entrySet().stream()
-                .map(entry -> PacketBrushableAdapter.of(entry.getValue(), entry.getKey().getItem()))
+                .map(entry -> PacketBrushableAdapter
+                        .of(
+                                entry.getValue(),
+                                entry.getKey().getItem(),
+                                api.getBrushableAdapterConfig()
+                        )
+                )
                 .collect(Collectors.toList());
 
     }
@@ -90,10 +100,21 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation> impl
     @Override
     public void managePlayerEntry(Player player) {
         // Player is deep inside -> Show Wall
-        this.showBorders(player);
-        this.investigation.getCorpse().spawn(player);
+        boolean viewer = false;
+
+        Corpse<?> corpse = this.investigation.getCorpse();
+        if(corpse instanceof PlayerCorpse playerCorpse){
+            NPC npc = playerCorpse.getNPC();
+            if (npc.getViewers().contains(player.getUniqueId())){
+                viewer = true;
+            }
+        }
+        if (!viewer){
+            corpse.spawn(player);
+        }
         if (investigation.getPerpetrators().stream().anyMatch(perpetrator -> perpetrator.uniqueIdentifier().equals(player.getUniqueId()))) {
             // only show clue displays to perpetrators on entry
+            this.showBorders(player);
             this.showCluesDisplay(player);
         }
     }

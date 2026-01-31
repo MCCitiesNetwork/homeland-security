@@ -6,6 +6,7 @@ import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.E
 import net.democracycraft.homelandSecurity.internal.data.investigation.clues.corpse.CorpseDtoImp;
 import org.bukkit.entity.Entity;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.UUID;
 
@@ -33,12 +34,12 @@ public abstract class EntityCorpseDtoImp extends CorpseDtoImp implements EntityC
     }
 
     @Override
-    public UUID getEntityUniqueIdentifier(){
+    public @NonNull UUID getEntityUniqueIdentifier(){
         return entityUniqueIdentifier;
     }
 
     @Override
-    public String getEntityType(){
+    public @NonNull String getEntityType(){
         return entityType;
     }
 

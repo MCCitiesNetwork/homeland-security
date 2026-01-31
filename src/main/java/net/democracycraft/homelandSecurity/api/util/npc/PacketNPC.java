@@ -7,11 +7,14 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.npc.PacketNPCImp;
 import net.democracycraft.homelandSecurity.internal.util.npc.PlayerSnapshot;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Collection;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Contract for an in-game NPC controlled via PacketEvents.
@@ -24,14 +27,14 @@ public interface PacketNPC extends NPC {
      * @param player target player receiving the update
      * @param pose desired entity pose (e.g., STANDING, SLEEPING)
      */
-    void setPose(Player player, EntityPose pose);
+    void setPose(@NotNull Player player,@NotNull  EntityPose pose);
 
     /**
      * Teleports the NPC to the given location for the given player.
      * @param player target player receiving the update
      * @param location destination location (world, x/y/z, yaw/pitch)
      */
-    void teleport(Player player, Location location);
+    void teleport(@NotNull Player player,@NotNull Location location);
 
     /**
      * Sets equipment of the NPC for the given player.
@@ -39,21 +42,22 @@ public interface PacketNPC extends NPC {
      * @param player target player receiving the update
      * @param equipment map of slot -> item to apply
      */
-    void setEquipment(Player player, Map<EquipmentSlot, ItemStack> equipment);
+    void setEquipment(@NotNull Player player,@NotNull  Map<EquipmentSlot, ItemStack> equipment);
 
     void setHeadRotation(@NotNull Player player,@NotNull Location location);
 
     @NotNull
     @Contract("_,_ -> new")
-    static PacketNPC fromPlayer(Player player, HomelandSecurity plugin){
+    static PacketNPC fromPlayer(@NotNull Player player, @NotNull HomelandSecurity plugin){
         return new PacketNPCImp(player, plugin);
     }
 
     @NotNull
     @Contract("_,_ -> new")
-    static PacketNPC fromSnapshot(PlayerSnapshot snapshot, HomelandSecurity plugin){
+    static PacketNPC fromSnapshot(@NotNull PlayerSnapshot snapshot, @NotNull HomelandSecurity plugin){
         return new PacketNPCImp(snapshot, plugin);
     }
 
     int getEntityId();
+
 }

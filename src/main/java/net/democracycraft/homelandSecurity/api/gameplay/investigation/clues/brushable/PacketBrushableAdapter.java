@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable;
 
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBlockChange;
+import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.PacketBrushableAdapterImp;
 import org.bukkit.Location;
 import org.bukkit.inventory.ItemStack;
@@ -19,8 +20,8 @@ public interface PacketBrushableAdapter extends BrushableAdapter {
     @NotNull BrushableAnimator getAnimator();
 
     @NotNull
-    @Contract("_, _ -> new")
-    static PacketBrushableAdapter of(Location location, ItemStack item){
-        return new PacketBrushableAdapterImp(location, item);
+    @Contract("_, _, _ -> new")
+    static PacketBrushableAdapter of(@NotNull Location location,@NotNull ItemStack item, @NotNull BrushableAdapterConfig config){
+        return new PacketBrushableAdapterImp(location, item, config);
     }
 }

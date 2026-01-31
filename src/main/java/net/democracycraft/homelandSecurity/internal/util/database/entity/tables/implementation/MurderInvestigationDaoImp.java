@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.util.database.entity.tables.implementation;
 
+import net.democracycraft.homelandSecurity.internal.util.database.annotations.PersistenceConstructor;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.MurderInvestigationDao;
 
 import java.util.Objects;
@@ -13,11 +14,12 @@ public final class MurderInvestigationDaoImp implements MurderInvestigationDao {
     private final UUID corpseClueInvestigationUuid;
     private final String deathCause;
 
-    public MurderInvestigationDaoImp(UUID investigationUuid, boolean selfDefence, UUID corpseClueInvestigationUuid, String deathCause) {
-        this.investigationUuid = Objects.requireNonNull(investigationUuid, "investigationUuid");
-        this.selfDefence = selfDefence;
+    @PersistenceConstructor({"corpse_clue_investigation_uuid", "death_cause", "investigation_uuid", "self_defence"})
+    public MurderInvestigationDaoImp(UUID corpseClueInvestigationUuid, String deathCause, UUID investigationUuid, boolean selfDefence) {
         this.corpseClueInvestigationUuid = corpseClueInvestigationUuid;
         this.deathCause = Objects.requireNonNull(deathCause, "deathCause");
+        this.investigationUuid = Objects.requireNonNull(investigationUuid, "investigationUuid");
+        this.selfDefence = selfDefence;
     }
 
     @Override

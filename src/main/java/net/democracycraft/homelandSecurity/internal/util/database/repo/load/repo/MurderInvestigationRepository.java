@@ -35,9 +35,9 @@ public final class MurderInvestigationRepository {
         // corpse clue row identity is the investigation UUID
         dao.upsert(conn, new MurderInvestigationDaoImp(
                 dto.uniqueIdentifier(),
-                dto.selfDefence(),
+                dto.deathCause().name(),
                 dto.uniqueIdentifier(),
-                dto.deathCause().name()
+                dto.selfDefence()
         ));
     }
 }

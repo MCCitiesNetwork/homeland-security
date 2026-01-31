@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.util.database.entity.tables.implementation;
 
+import net.democracycraft.homelandSecurity.internal.util.database.annotations.PersistenceConstructor;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PlayerCorpseClueTableDao;
 
 import java.util.Objects;
@@ -33,6 +34,23 @@ public final class PlayerCorpseClueTableDaoImp implements PlayerCorpseClueTableD
     private final UUID corpseUuid;
     private final long timeOfDeathEpochMs;
 
+    @PersistenceConstructor({
+            "investigation_uuid",
+            "clue_type",
+            "key",
+            "namespace",
+            "name",
+            "description",
+            "world_uuid",
+            "x",
+            "y",
+            "z",
+            "yaw",
+            "pitch",
+            "owner_uuid",
+            "uuid",
+            "time_of_death_epoch_ms"
+    })
     public PlayerCorpseClueTableDaoImp(
             UUID investigationUuid,
             String clueType,

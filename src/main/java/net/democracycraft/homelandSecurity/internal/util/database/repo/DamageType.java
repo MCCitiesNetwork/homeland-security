@@ -12,13 +12,13 @@ public enum DamageType {
     ANONYMOUS;
 
     /**
-     * Resolves the canonical {@link DamageType} for a {@link DamageDto} instance.
+     * Resolves the canonical {@link DamageType} for a {@link AttackDto} instance.
      */
-    public static DamageType fromDto(DamageDto dto) {
-        if (dto instanceof ProjectileDamageDto) return PROJECTILE;
-        if (dto instanceof WeaponDamageDto) return WEAPON;
-        if (dto instanceof EntityDamageDto) return ENTITY;
-        if (dto instanceof AnonymousDamageDto) return ANONYMOUS;
+    public static DamageType fromDto(AttackDto dto) {
+        if (dto instanceof ProjectileAttackDto) return PROJECTILE;
+        if (dto instanceof WeaponAttackDto) return WEAPON;
+        if (dto instanceof EntityAttackDto) return ENTITY;
+        if (dto instanceof AnonymousAttackDto) return ANONYMOUS;
         return ANONYMOUS;
     }
 

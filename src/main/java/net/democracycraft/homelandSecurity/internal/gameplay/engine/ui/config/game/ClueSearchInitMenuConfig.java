@@ -1,35 +1,43 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game;
 
+import net.democracycraft.democracyLib.api.config.ConfigValue;
+import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue.CorpseClueMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.InvestigationScannerMainMenuConfig;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
+import java.util.Map;
+
+@Configurable(name = "GeneratedClueSearchInitMenuConfig")
 public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
 
-    private final Component startSearchButtonLabel;
+    @ConfigValue(fieldName = "start-search-button-label")
+    private final String startSearchButtonLabel;
 
-    private final Component startSearchButtonTooltip;
+    @ConfigValue(fieldName = "start-search-button-tooltip")
+    private final String startSearchButtonTooltip;
 
-    private final @Range(from = 1, to = 1024) int startSearchButtonWidth;
+    @ConfigValue(fieldName = "start-search-button-width")
+    private final int startSearchButtonWidth;
 
     public ClueSearchInitMenuConfig(
-            @NotNull Component clueTitle,
-            @NotNull Component clueDescription,
+            @NotNull String clueTitle,
+            @NotNull String clueDescription,
             @Range(from = 1, to = 1024) int clueTitleWidth,
             @Range(from = 1, to = 1024) int clueDescriptionWidth,
-            @NotNull Component ownerInfo,
-            @NotNull Component title,
-            @Nullable SkinDto corpseSkin,
+            @NotNull String ownerInfo,
+            @NotNull String title,
+            @NotNull SkinDto corpseSkin,
             @Range(from = 1, to = 256) int corpseHeadDisplayHeight,
             @Range(from = 1, to = 256) int corpseHeadDisplayWidth,
-            @NotNull Component startSearchButtonLabel,
-            @NotNull Component startSearchButtonTooltip,
-            @Range(from = 1, to = 1024) int startSearchButtonWidth) {
+            @NotNull String startSearchButtonLabel,
+            @NotNull String startSearchButtonTooltip,
+            @Range(from = 1, to = 1024) int startSearchButtonWidth,
+            @NotNull Map<String, String> placeholders
+    ) {
         super(
                 clueTitle,
                 clueDescription,
@@ -37,21 +45,43 @@ public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
                 clueDescriptionWidth,
                 ownerInfo,
                 title,
-                corpseSkin,
+                corpseSkin.value(),
+                corpseSkin.signature(),
                 corpseHeadDisplayHeight,
-                corpseHeadDisplayWidth
+                corpseHeadDisplayWidth,
+                placeholders
         );
         this.startSearchButtonLabel = startSearchButtonLabel;
         this.startSearchButtonTooltip = startSearchButtonTooltip;
         this.startSearchButtonWidth = startSearchButtonWidth;
     }
 
+
+    public ClueSearchInitMenuConfig(@NotNull GeneratedClueSearchInitMenuConfig config, @NotNull Map<String, String>placeholders) {
+        super(
+                config.getClueNameMiniMessage(),
+                config.getClueDescriptionMiniMessage(),
+                config.getClueTitleWidth(),
+                config.getClueDescriptionWidth(),
+                config.getOwnerInfoMiniMessage(),
+                config.getClueMenuTitleMiniMessage(),
+                config.getSkinValue(),
+                config.getSkinSignature(),
+                config.getCorpseHeadDisplayHeight(),
+                config.getCorpseHeadDisplayWidth(),
+               placeholders
+        );
+        this.startSearchButtonLabel = config.getStartSearchButtonLabel();
+        this.startSearchButtonTooltip = config.getStartSearchButtonTooltip();
+        this.startSearchButtonWidth = config.getStartSearchButtonWidth();
+    }
+
     public @NotNull Component getStartSearchButtonLabel() {
-        return startSearchButtonLabel;
+        return MiniMessageUtil.parseOrPlain(startSearchButtonLabel,placeholders);
     }
 
     public @NotNull Component getStartSearchButtonTooltip() {
-        return startSearchButtonTooltip;
+        return MiniMessageUtil.parseOrPlain(startSearchButtonTooltip,placeholders);
     }
 
     public int getStartSearchButtonWidth() {

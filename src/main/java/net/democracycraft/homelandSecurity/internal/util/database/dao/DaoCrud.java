@@ -3,7 +3,9 @@ package net.democracycraft.homelandSecurity.internal.util.database.dao;
 import net.democracycraft.homelandSecurity.internal.util.database.MySQLManager;
 import net.democracycraft.homelandSecurity.internal.util.database.annotations.Table;
 import net.democracycraft.homelandSecurity.internal.util.database.table.DaoIntrospector;
+import org.jspecify.annotations.NonNull;
 
+import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Method;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -25,8 +27,10 @@ public abstract class DaoCrud<DaoType extends Dao> {
     protected final Class<DaoType> daoType;
     protected final String tableName;
     protected final List<DaoIntrospector.DaoColumnSpec> columns;
-    // Keep the declared implementation type available for future infra reuse.
     protected final Class<? extends Dao> implementationType;
+
+    private final MethodHandle constructorHandle;
+    private final DaoIntrospector.DaoColumnSpec[] constructorColumns;
 
     protected DaoCrud(MySQLManager mysql, Class<DaoType> daoType) {
         this.mysql = Objects.requireNonNull(mysql, "mysql");
@@ -34,7 +38,26 @@ public abstract class DaoCrud<DaoType extends Dao> {
         Table table = DaoIntrospector.requireDaoTableAnnotation(daoType);
         this.tableName = table.value();
         this.implementationType = table.implementation();
-        this.columns = List.copyOf(DaoIntrospector.columnsFromDao(daoType));
+        this.columns = DaoIntrospector.columnsFromDao(daoType);
+
+        try {
+            var tuple = DaoIntrospector.resolveConstructor(implementationType, columns);
+            MethodHandle hSpreader = tuple.handle();
+            String[] paramNames = tuple.paramNames();
+
+            if (paramNames != null) {
+                this.constructorColumns = new DaoIntrospector.DaoColumnSpec[paramNames.length];
+                for (int i = 0; i < paramNames.length; i++) {
+                    this.constructorColumns[i] = findColumn(paramNames[i]);
+                }
+                this.constructorHandle = hSpreader.asSpreader(Object[].class, paramNames.length);
+            } else {
+                this.constructorColumns = null;
+                this.constructorHandle = hSpreader;
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to resolve suitable constructor for " + implementationType.getName(), e);
+        }
     }
 
     /** Inserts and returns the auto-generated key (if any). */
@@ -46,19 +69,19 @@ public abstract class DaoCrud<DaoType extends Dao> {
         Objects.requireNonNull(conn, "conn");
         Objects.requireNonNull(entity, "entity");
 
-        List<DaoIntrospector.DaoColumnSpec> insertCols = columns.stream().filter(c -> !c.autoIncrement()).toList();
-        String colNames = insertCols.stream().map(c -> "`" + c.name() + "`").collect(Collectors.joining(","));
-        String placeholders = insertCols.stream().map(c -> "?").collect(Collectors.joining(","));
+        List<DaoIntrospector.DaoColumnSpec> insertCols = columns.stream().filter(daoColumnSpec -> !daoColumnSpec.autoIncrement()).toList();
+        String colNames = insertCols.stream().map(daoColumnSpec -> "`" + daoColumnSpec.name() + "`").collect(Collectors.joining(","));
+        String placeholders = insertCols.stream().map(daoColumnSpec -> "?").collect(Collectors.joining(","));
 
         String sql = "INSERT INTO `" + tableName + "` (" + colNames + ") VALUES (" + placeholders + ");";
-        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (PreparedStatement preparedStatement = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             for (int i = 0; i < insertCols.size(); i++) {
-                Object v = valueFor(entity, insertCols.get(i));
-                ps.setObject(i + 1, normalize(v));
+                Object value = valueFor(entity, insertCols.get(i));
+                preparedStatement.setObject(i + 1, normalize(value));
             }
-            ps.executeUpdate();
-            try (var rs = ps.getGeneratedKeys()) {
-                if (rs.next()) return rs.getLong(1);
+            preparedStatement.executeUpdate();
+            try (var preparedStatementGeneratedKeys = preparedStatement.getGeneratedKeys()) {
+                if (preparedStatementGeneratedKeys.next()) return preparedStatementGeneratedKeys.getLong(1);
             }
             return -1L;
         } catch (Exception e) {
@@ -90,12 +113,12 @@ public abstract class DaoCrud<DaoType extends Dao> {
                 .collect(Collectors.joining(","));
 
         String sql = "INSERT INTO `" + tableName + "` (" + names + ") VALUES (" + placeholders + ") ON DUPLICATE KEY UPDATE " + updates + ";";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement preparedStatement = conn.prepareStatement(sql)) {
             for (int i = 0; i < allCols.size(); i++) {
-                Object v = valueFor(entity, allCols.get(i));
-                ps.setObject(i + 1, normalize(v));
+                Object value = valueFor(entity, allCols.get(i));
+                preparedStatement.setObject(i + 1, normalize(value));
             }
-            ps.executeUpdate();
+            preparedStatement.executeUpdate();
         } catch (Exception e) {
             throw new RuntimeException("upsert failed for table=" + tableName, e);
         }
@@ -124,11 +147,11 @@ public abstract class DaoCrud<DaoType extends Dao> {
         String selectCols = columns.stream().map(c -> "`" + c.name() + "`").collect(Collectors.joining(","));
         String sql = "SELECT " + selectCols + " FROM `" + tableName + "`" + (whereSql.isBlank() ? "" : " WHERE " + whereSql) + ";";
 
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (PreparedStatement preparedStatement = conn.prepareStatement(sql)) {
             for (int i = 0; i < params.size(); i++) {
-                ps.setObject(i + 1, normalize(params.get(i)));
+                preparedStatement.setObject(i + 1, normalize(params.get(i)));
             }
-            try (ResultSet rs = ps.executeQuery()) {
+            try (ResultSet rs = preparedStatement.executeQuery()) {
                 return materialize(rs);
             }
         } catch (Exception e) {
@@ -139,12 +162,12 @@ public abstract class DaoCrud<DaoType extends Dao> {
     public Optional<DaoType> selectOneWhere(Connection conn, String whereSql, List<Object> params) {
         List<DaoType> all = selectWhere(conn, whereSql, params);
         if (all.isEmpty()) return Optional.empty();
-        return Optional.of(all.get(0));
+        return Optional.of(all.getFirst());
     }
 
     /**
      * SELECT * FROM table WHERE column IN (..)
-     *
+     *<br>
      * Uses chunking to avoid too long SQL.
      */
     public List<DaoType> selectIn(Connection conn, String column, Collection<?> values) {
@@ -164,26 +187,26 @@ public abstract class DaoCrud<DaoType extends Dao> {
             String where = "`" + column + "` IN (" + placeholders + ")";
 
             List<Object> params = new ArrayList<>(chunk.size());
-            for (Object v : chunk) params.add(v);
+            params.addAll(chunk);
 
             out.addAll(selectWhere(conn, where, params));
         }
         return out;
     }
 
-    protected List<DaoType> materialize(ResultSet rs) throws Exception {
+    protected List<DaoType> materialize(@NonNull ResultSet resultSet) throws Exception {
         List<DaoType> out = new ArrayList<>();
 
-        ResultSetMetaData md = rs.getMetaData();
-        int colCount = md.getColumnCount();
+        ResultSetMetaData resultSetMetaData = resultSet.getMetaData();
+        int colCount = resultSetMetaData.getColumnCount();
 
         // Column labels -> values per row
-        while (rs.next()) {
+        while (resultSet.next()) {
             Map<String, Object> row = new LinkedHashMap<>();
             for (int i = 1; i <= colCount; i++) {
-                String label = md.getColumnLabel(i);
-                if (label == null || label.isBlank()) label = md.getColumnName(i);
-                row.put(label, rs.getObject(i));
+                String label = resultSetMetaData.getColumnLabel(i);
+                if (label == null || label.isBlank()) label = resultSetMetaData.getColumnName(i);
+                row.put(label, resultSet.getObject(i));
             }
             out.add(materializeViaImplementation(row));
         }
@@ -193,53 +216,40 @@ public abstract class DaoCrud<DaoType extends Dao> {
 
     @SuppressWarnings("unchecked")
     protected DaoType materializeViaImplementation(Map<String, Object> row) {
-        Class<? extends Dao> impl = Objects.requireNonNull(implementationType, "implementationType");
-        if (!daoType.isAssignableFrom(impl)) {
-            throw new IllegalStateException("@Table(implementation) " + impl.getName() + " does not implement " + daoType.getName());
-        }
-
-        // Prefer a Map-based constructor if the implementation provides it
         try {
-            var mapCtor = impl.getDeclaredConstructor(Map.class);
-            mapCtor.setAccessible(true);
-            return (DaoType) mapCtor.newInstance(row);
-        } catch (NoSuchMethodException ignored) {
-            // Fall through to column-ordered constructor.
+            if (constructorColumns == null) {
+                // Map constructor
+                return (DaoType) constructorHandle.invoke(row);
+            } else {
+                // Args constructor
+                Object[] args = new Object[constructorColumns.length];
+                for (int i = 0; i < constructorColumns.length; i++) {
+                    DaoIntrospector.DaoColumnSpec col = constructorColumns[i];
+                    Object raw = valueFromRow(row, col.name());
+                    // We need the type to coerce.
+                    args[i] = coerce(raw, col.javaType());
+                }
+                // Handle is already adapted to accept Object[] via asSpreader
+                return (DaoType) constructorHandle.invoke(args);
+            }
         } catch (Throwable t) {
-            throw new RuntimeException("Failed to materialize " + daoType.getName() + " via Map ctor: " + impl.getName(), t);
-        }
-
-        // Fallback: match constructor parameters to DAO columns (deterministic order from DaoIntrospector)
-        Object[] args = new Object[columns.size()];
-        Class<?>[] paramTypes = new Class<?>[columns.size()];
-        for (int i = 0; i < columns.size(); i++) {
-            DaoIntrospector.DaoColumnSpec c = columns.get(i);
-            Object raw = valueFromRow(row, c.name());
-            args[i] = coerce(raw, c.javaType());
-            paramTypes[i] = c.javaType();
-        }
-
-        try {
-            var ctor = impl.getDeclaredConstructor(paramTypes);
-            ctor.setAccessible(true);
-            return (DaoType) ctor.newInstance(args);
-        } catch (NoSuchMethodException e) {
-            throw new IllegalStateException(
-                    "No compatible constructor found for " + impl.getName() + ". Expected either (Map<String,Object>) or (" +
-                            Arrays.stream(paramTypes).map(Class::getSimpleName).collect(Collectors.joining(",")) + ")",
-                    e
-            );
-        } catch (Throwable t) {
-            throw new RuntimeException("Failed to materialize " + daoType.getName() + " via ctor: " + impl.getName(), t);
+             throw new RuntimeException("Materialization failed for " + daoType.getName(), t);
         }
     }
 
-    protected Object valueFromRow(Map<String, Object> row, String columnName) {
+    private DaoIntrospector.@NonNull DaoColumnSpec findColumn(String name) {
+        for (var daoColumnSpec : columns) {
+            if (daoColumnSpec.name().equalsIgnoreCase(name)) return daoColumnSpec;
+        }
+        throw new IllegalArgumentException("Unknown column: " + name + " in DAO " + daoType.getName());
+    }
+
+    protected Object valueFromRow(@NonNull Map<String, Object> row, String columnName) {
         // Column labels may come back with different casing depending on driver.
         if (row.containsKey(columnName)) return row.get(columnName);
-        for (var e : row.entrySet()) {
-            if (e.getKey() != null && e.getKey().equalsIgnoreCase(columnName)) {
-                return e.getValue();
+        for (var stringObjectEntry : row.entrySet()) {
+            if (stringObjectEntry.getKey() != null && stringObjectEntry.getKey().equalsIgnoreCase(columnName)) {
+                return stringObjectEntry.getValue();
             }
         }
         return null;
@@ -267,14 +277,36 @@ public abstract class DaoCrud<DaoType extends Dao> {
 
         if (returnType == String.class) return String.valueOf(raw);
 
-        if ((returnType == int.class || returnType == Integer.class) && raw instanceof Number n) return n.intValue();
-        if ((returnType == long.class || returnType == Long.class) && raw instanceof Number n) return n.longValue();
-        if ((returnType == double.class || returnType == Double.class) && raw instanceof Number n) return n.doubleValue();
-        if ((returnType == float.class || returnType == Float.class) && raw instanceof Number n) return n.floatValue();
+        switch (raw) {
+            case Number number when (returnType == int.class || returnType == Integer.class) -> {
+                return number.intValue();
+            }
+            case Number number when (returnType == long.class || returnType == Long.class) -> {
+                return number.longValue();
+            }
+            case Number number when (returnType == double.class || returnType == Double.class) -> {
+                return number.doubleValue();
+            }
+            case Number number when (returnType == float.class || returnType == Float.class) -> {
+                return number.floatValue();
+            }
+            default -> {
+            }
+        }
         if (returnType == boolean.class || returnType == Boolean.class) {
-            if (raw instanceof Boolean b) return b;
-            if (raw instanceof Number n) return n.intValue() != 0;
-            if (raw instanceof String s) return s.equalsIgnoreCase("true") || s.equals("1");
+            switch (raw) {
+                case Boolean bool -> {
+                    return bool;
+                }
+                case Number number -> {
+                    return number.intValue() != 0;
+                }
+                case String string -> {
+                    return string.equalsIgnoreCase("true") || string.equals("1");
+                }
+                default -> {
+                }
+            }
         }
 
         if (returnType == byte[].class) {
@@ -284,9 +316,9 @@ public abstract class DaoCrud<DaoType extends Dao> {
         return raw;
     }
 
-    private Object valueFor(DaoType entity, DaoIntrospector.DaoColumnSpec col) throws Exception {
-        Method m = col.method();
-        return m.invoke(entity);
+    private Object valueFor(DaoType entity, DaoIntrospector.@NonNull DaoColumnSpec col) throws Exception {
+        Method method = col.method();
+        return method.invoke(entity);
     }
 
     protected Object normalize(Object value) {

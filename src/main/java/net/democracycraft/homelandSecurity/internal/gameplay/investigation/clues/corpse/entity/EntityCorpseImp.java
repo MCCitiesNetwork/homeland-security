@@ -63,12 +63,12 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
     }
 
     @Override
-    public EntityType getEntityType() {
+    public @NonNull EntityType getEntityType() {
         return entityType;
     }
 
     @Override
-    public UUID getEntityUniqueIdentifier() {
+    public @NonNull UUID getEntityUniqueIdentifier() {
         return entityUniqueIdentifier;
     }
 

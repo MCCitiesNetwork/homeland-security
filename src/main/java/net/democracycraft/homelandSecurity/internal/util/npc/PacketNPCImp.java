@@ -14,8 +14,7 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class PacketNPCImp extends NPCImp implements PacketNPC  {
@@ -27,8 +26,10 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
     private final PacketEventsAPI<?> packetEvents;
 
+    private final List<UUID> viewers = new ArrayList<>();
+
     public PacketNPCImp(@NotNull PlayerSnapshot playerSnapshot, @NonNull HomelandSecurity plugin) {
-        super(plugin);
+        super(plugin, playerSnapshot.location());
         this.location = playerSnapshot.location();
         this.packetEvents = plugin.getPacketEventsAPI();
         this.entityId = ThreadLocalRandom.current().nextInt(1000000, 2000000);
@@ -41,7 +42,7 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     }
 
     public PacketNPCImp(@NotNull Player player, @NonNull HomelandSecurity plugin) {
-        super(plugin);
+        super(plugin, player.getLocation());
         PlayerSnapshot snapshot = PlayerSnapshot.extractFromPlayer(player, false);
 
         this.location = snapshot.location();
@@ -56,13 +57,12 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     }
 
     @Override
-    public UUID getUniqueIdentifier() {
+    public @NonNull UUID getUniqueIdentifier() {
         return profile.getUUID();
     }
 
     @Override
     public void spawn(@NotNull Player player) {
-
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createInfoPacket(profile, true));
 
@@ -78,11 +78,12 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
         WrapperPlayServerEntityHeadLook headPacket = new WrapperPlayServerEntityHeadLook(entityId, headYaw);
         packetEvents.getPlayerManager().sendPacket(player, headPacket);
 
-        if(isBlockBehind(location,1)){
+        if(isBlockBehind(location,2)){
             setPose(player, EntityPose.SWIMMING);
         }else{
             setPose(player, EntityPose.SLEEPING);
         }
+        viewers.add(player.getUniqueId());
     }
 
     private boolean isBlockBehind(@NonNull Location loc, int distance) {
@@ -101,23 +102,30 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createRemoveInfoPacket(profile.getUUID()));
+
+        viewers.remove(player.getUniqueId());
     }
 
     @Override
     public void destroy() {
+        for (UUID viewer : viewers) {
+            Player player = plugin.getServer().getPlayer(viewer);
+            if (player != null && player.isOnline()) {
+                despawn(player);
+            }
+        }
+        viewers.clear();
         plugin.getNPCManager().removeNPC(this);
-
-        // should go away by garbage collection
     }
 
     @Override
-    public void setPose(Player player, EntityPose pose) {
+    public void setPose(@NonNull Player player, @NonNull EntityPose pose) {
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createPoseMetadataPacket(entityId, pose));
     }
 
     @Override
-    public void teleport(Player player, Location newLocation) {
+    public void teleport(@NonNull Player player, @NonNull Location newLocation) {
 
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createTeleportPacket(entityId, newLocation));
@@ -125,7 +133,7 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
 
     @Override
-    public void setEquipment(Player player, Map<EquipmentSlot, ItemStack> equipment) {
+    public void setEquipment(@NonNull Player player, @NonNull Map<EquipmentSlot, ItemStack> equipment) {
         if (equipment == null || equipment.isEmpty()) return;
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createEquipmentPacket(entityId, equipment));
@@ -141,5 +149,6 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     public int getEntityId() {
         return entityId;
     }
+
 
 }

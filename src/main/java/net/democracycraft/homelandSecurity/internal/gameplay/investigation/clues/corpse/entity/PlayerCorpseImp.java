@@ -10,7 +10,6 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.PlayerCorpseDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
-import net.democracycraft.homelandSecurity.api.util.npc.NPC;
 import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
 import net.democracycraft.homelandSecurity.internal.util.npc.PlayerSnapshot;
 import net.kyori.adventure.text.Component;
@@ -35,30 +34,69 @@ public class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> implements
 
     private final HomelandSecurity plugin;
 
-    public PlayerCorpseImp(UUID investigationUniqueIdentifier, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, TimestampDto timeOfDeath, Location location, String name, @NotNull SkinDto skin, HomelandSecurity plugin) {
-        super(investigationUniqueIdentifier, EntityType.PLAYER, entityUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, location, createNPC(entityUniqueIdentifier, name, skin, location, plugin));
+    public PlayerCorpseImp(@NotNull UUID investigationUniqueIdentifier,
+                           @NotNull UUID entityUniqueIdentifier,
+                           @NotNull UUID corpseUniqueIdentifier,
+                           @NotNull TimestampDto timeOfDeath,
+                           @NotNull Location location,
+                           @NotNull String name,
+                           @NotNull SkinDto skin,
+                           @NotNull HomelandSecurity plugin) {
+        super(
+                investigationUniqueIdentifier,
+                EntityType.PLAYER,
+                entityUniqueIdentifier,
+                corpseUniqueIdentifier,
+                timeOfDeath,
+                location,
+                createNPC(
+                        entityUniqueIdentifier,
+                        name,
+                        skin,
+                        location,
+                        plugin
+                )
+        );
         this.plugin = plugin;
         defineMojangService();
-        data = PlayerCorpseDto.of(investigationUniqueIdentifier, entityUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, LocationDto.of(location));
+        data = PlayerCorpseDto.of(
+                investigationUniqueIdentifier,
+                entityUniqueIdentifier,
+                corpseUniqueIdentifier,
+                timeOfDeath,
+                LocationDto.of(location)
+        );
         keyedDescribable = defineKeyedDescribable(Component.text(EntityType.PLAYER.name()));
     }
 
-    public PlayerCorpseImp(Player player, UUID investigationUniqueIdentifier, UUID corpseUniqueIdentifier, Location location, TimestampDto timeOfDeath, HomelandSecurity plugin) {
-        super(investigationUniqueIdentifier ,player, corpseUniqueIdentifier, location, PacketNPC.fromPlayer(player, plugin));
+    public PlayerCorpseImp(@NotNull Player player,
+                           @NotNull UUID investigationUniqueIdentifier,
+                           @NotNull UUID corpseUniqueIdentifier,
+                           @NotNull Location location,
+                           @NotNull TimestampDto timeOfDeath,
+                           @NotNull HomelandSecurity plugin
+    ) {
+        super(
+                investigationUniqueIdentifier,
+                player,
+                corpseUniqueIdentifier,
+                location,
+                PacketNPC.fromPlayer(player, plugin)
+        );
         this.plugin = plugin;
         defineMojangService();
         data = PlayerCorpseDto.of(investigationUniqueIdentifier, player, corpseUniqueIdentifier, LocationDto.of(location), timeOfDeath);
         keyedDescribable = defineKeyedDescribable(player.name());
     }
 
-    private static PacketNPC createNPC(UUID entityUniqueIdentifier, String name, SkinDto skin, Location location, HomelandSecurity plugin) {
+    private static @NonNull PacketNPC createNPC(@NotNull UUID entityUniqueIdentifier, @NotNull String name, @NotNull SkinDto skin, @NotNull Location location, @NotNull HomelandSecurity plugin) {
         UserProfile userProfile = new UserProfile(entityUniqueIdentifier, name, List.of(new TextureProperty("textures",skin.value(), skin.signature())));
         PlayerSnapshot playerSnapshot = new PlayerSnapshot(userProfile, location, Map.of());
         return PacketNPC.fromSnapshot(playerSnapshot, plugin);
     }
 
     @Override
-    public CompletableFuture<String> getName() {
+    public @NotNull CompletableFuture<String> getName() {
         return mojangService.getName(getEntityUniqueIdentifier());
     }
 
@@ -79,7 +117,7 @@ public class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> implements
 
     @Override
     public void destroy() {
-        //TODO destroy npc;
+        getNPC().destroy();
     }
 
     private void defineMojangService() {;

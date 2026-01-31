@@ -4,6 +4,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ClueMa
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,7 +48,7 @@ public class ClueManagerImp implements ClueManager {
      * @return a snapshot containing all unique clues currently registered.
      */
     @Override
-    public Collection<Clue<?>> getClues() {
+    public @NonNull Collection<Clue<?>> getClues() {
         return cluesByType.values().stream()
                 .flatMap(List::stream)
                 .collect(Collectors.toSet());
@@ -64,7 +65,7 @@ public class ClueManagerImp implements ClueManager {
      */
     @Override
     @SuppressWarnings("unchecked")
-    public <ClueType extends Clue<?>> Collection<ClueType> getCluesByType(Class<ClueType> clueTypeClass) {
+    public <ClueType extends Clue<?>> @NonNull Collection<ClueType> getCluesByType(@NonNull Class<ClueType> clueTypeClass) {
         return (Collection<ClueType>) cluesByType.computeIfAbsent(
                 clueTypeClass,
                 clueClass -> Collections.synchronizedList(new ArrayList<>())
@@ -82,7 +83,7 @@ public class ClueManagerImp implements ClueManager {
      * @param <ClueType> The specific type of the clue.
      */
     @Override
-    public <ClueType extends Clue<?>> void addClue(ClueType clue) {
+    public <ClueType extends Clue<?>> void addClue(@NonNull ClueType clue) {
         if (clue == null) return;
 
         UUID id = Objects.requireNonNull(clue.getUniqueIdentifier(), "clue.getUniqueIdentifier()");
@@ -114,7 +115,7 @@ public class ClueManagerImp implements ClueManager {
      * @param clue The clue instance to remove. If {@code null}, the call is ignored.
      */
     @Override
-    public void removeClue(Clue<?> clue) {
+    public void removeClue(@NonNull Clue<?> clue) {
         if (clue == null) return;
 
         UUID id = clue.getUniqueIdentifier();

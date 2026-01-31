@@ -1,22 +1,32 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool;
 
+import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
+import java.util.Map;
+
 public abstract class ToolMenuConfig implements DialogConfig {
 
-    private final @Range(from = 1, to = 1024) int titleWidth;
+    @ConfigValue(fieldName = "title-width")
+    private final int titleWidth;
 
-    private final @Range(from = 1, to = 1024) int descriptionWidth;
+    @ConfigValue(fieldName = "description-width")
+    private final int descriptionWidth;
 
-    private final Component title;
+    @ConfigValue(fieldName = "title-mini-message")
+    private final String title;
 
-    protected ToolMenuConfig(@Range(from = 1, to = 1024) int titleWidth, @Range(from = 1, to = 1024) int descriptionWidth, @NotNull Component title) {
+    protected final Map<String,String> placeholders;
+
+    protected ToolMenuConfig(@Range(from = 1, to = 1024) int titleWidth, @Range(from = 1, to = 1024) int descriptionWidth, @NotNull String title, Map<String, String> placeholders) {
         this.titleWidth = titleWidth;
         this.descriptionWidth = descriptionWidth;
         this.title = title;
+        this.placeholders = placeholders;
     }
 
     public @Range(from = 1, to = 1024) int titleWidth() {
@@ -29,6 +39,6 @@ public abstract class ToolMenuConfig implements DialogConfig {
 
     @Override
     public Component title() {
-        return title;
+        return MiniMessageUtil.parseOrPlain(title,placeholders);
     }
 }

@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.roles.perpetrator;
 
-import net.democracycraft.homelandSecurity.api.data.damage.DamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.MurderPerpetrator;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
@@ -14,17 +14,17 @@ import java.util.UUID;
  */
 public final class MurderPerpetratorImp extends PerpetratorImp implements MurderPerpetrator {
 
-    private final List<DamageDto> attacks;
+    private final List<AttackDto> attacks;
 
     public MurderPerpetratorImp(@NotNull UUID uniqueIdentifier,
                                 @NotNull Location locationAtCrime,
-                                @NotNull List<DamageDto> attacks) {
+                                @NotNull List<AttackDto> attacks) {
         super(uniqueIdentifier, locationAtCrime);
         this.attacks = List.copyOf(Objects.requireNonNull(attacks, "attacks"));
     }
 
     @Override
-    public @NotNull List<DamageDto> attacks() {
+    public @NotNull List<AttackDto> attacks() {
         return attacks;
     }
 }

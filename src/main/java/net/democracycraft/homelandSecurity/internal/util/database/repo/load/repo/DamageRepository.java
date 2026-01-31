@@ -25,23 +25,23 @@ public final class DamageRepository {
         this(new DamagesTableDaoCrud(mysql));
     }
 
-    public void insert(Connection conn, UUID investigationUuid, DamageDto dto) {
+    public void insert(Connection conn, UUID investigationUuid, AttackDto dto) {
         dao.upsert(conn, toDao(investigationUuid, dto));
     }
 
-    private static DamagesTableDaoImp toDao(UUID investigationUuid, DamageDto dto) {
+    private static DamagesTableDaoImp toDao(UUID investigationUuid, AttackDto dto) {
         LocationDto loc = dto.getLocation();
 
         String type = DamageType.fromDto(dto).name();
-        UUID attackerUuid = (dto instanceof AttackerDamageDto attackerDamageDto) ? attackerDamageDto.getAttackerUniqueIdentifier() : null;
-        String damagerEntityType = (dto instanceof EntityDamageDto entityDamageDto) ? entityDamageDto.getEntityType() : null;
+        UUID attackerUuid = (dto instanceof AttackerAttackDto attackerDamageDto) ? attackerDamageDto.getAttackerUniqueIdentifier() : null;
+        String damagerEntityType = (dto instanceof EntityAttackDto entityDamageDto) ? entityDamageDto.getEntityType() : null;
 
-        byte[] weaponBytes = (dto instanceof WeaponDamageDto weaponDamageDto) ? weaponDamageDto.getWeaponBytes() : null;
-        byte[] projectileBytes = (dto instanceof ProjectileDamageDto projectileDamageDto) ? projectileDamageDto.getProjectileBytes() : null;
+        byte[] weaponBytes = (dto instanceof WeaponAttackDto weaponDamageDto) ? weaponDamageDto.getWeaponBytes() : null;
+        byte[] projectileBytes = (dto instanceof ProjectileAttackDto projectileDamageDto) ? projectileDamageDto.getProjectileBytes() : null;
 
-        Double distance = (dto instanceof ProjectileDamageDto projectileDamageDto) ? projectileDamageDto.distanceFromTarget() : null;
-        Double yaw = (dto instanceof ProjectileDamageDto projectileDamageDto) ? projectileDamageDto.yawAngleAtShot() : null;
-        Double pitch = (dto instanceof ProjectileDamageDto projectileDamageDto) ? projectileDamageDto.pitchAngleAtShot() : null;
+        Double distance = (dto instanceof ProjectileAttackDto projectileDamageDto) ? projectileDamageDto.distanceFromTarget() : null;
+        Double yaw = (dto instanceof ProjectileAttackDto projectileDamageDto) ? projectileDamageDto.yawAngleAtShot() : null;
+        Double pitch = (dto instanceof ProjectileAttackDto projectileDamageDto) ? projectileDamageDto.pitchAngleAtShot() : null;
 
         return new DamagesTableDaoImp(
                 dto.getUniqueIdentifier(),

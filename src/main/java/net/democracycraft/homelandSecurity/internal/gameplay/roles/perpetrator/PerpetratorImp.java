@@ -1,13 +1,11 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.roles.perpetrator;
 
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * Base implementation for {@link Perpetrator}.
@@ -30,11 +28,6 @@ public abstract class PerpetratorImp implements Perpetrator {
     @Override
     public @NotNull Location locationAtCrime() {
         return locationAtCrime;
-    }
-
-    @Override
-    public @NotNull CompletableFuture<Component> getName() {
-        return CompletableFuture.completedFuture(Component.text(uniqueIdentifier.toString()));
     }
 
 }

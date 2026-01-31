@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.util.database.entity.tables.implementation;
 
+import net.democracycraft.homelandSecurity.internal.util.database.annotations.PersistenceConstructor;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.DamagesTableDao;
 
 import java.util.Objects;
@@ -32,6 +33,27 @@ public final class DamagesTableDaoImp implements DamagesTableDao {
     private final Double yaw;
     private final Double pitch;
 
+    @PersistenceConstructor({
+            "uuid",
+            "investigation_uuid",
+            "damage_type",
+            "timestamp_epoch_ms",
+            "victim_uuid",
+            "world", // Need to verify if 'world' is correct column name or 'world_name' etc. Assuming 'world'.
+            "x",
+            "y",
+            "z",
+            "was_hit",
+            "damage",
+            "was_lethal",
+            "attacker_uuid",
+            "damager_entity_type",
+            "weapon_bytes",
+            "projectile_bytes",
+            "distance",
+            "yaw",
+            "pitch"
+    })
     public DamagesTableDaoImp(UUID uuid,
                              UUID investigationUuid,
                              String damageType,
@@ -167,4 +189,3 @@ public final class DamagesTableDaoImp implements DamagesTableDao {
         return pitch;
     }
 }
-

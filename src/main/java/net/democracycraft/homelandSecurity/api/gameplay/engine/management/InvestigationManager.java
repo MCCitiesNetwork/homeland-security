@@ -80,7 +80,7 @@ public interface InvestigationManager {
 
     boolean perpetratorHasInvestigations(@NotNull UUID perpetratorUniqueIdentifier);
 
-    @NotNull Collection<Investigation<?, ?>> getInvestigationsByClue(Clue<?> clue);
+    @NotNull Collection<Investigation<?, ?>> getInvestigationsByClue(@NotNull Clue<?> clue);
 
     /**
      * Persists the given investigation snapshot using the configured persistence service (if any).

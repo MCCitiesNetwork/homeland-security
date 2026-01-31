@@ -8,6 +8,7 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 public class BrushableAnimatorImp implements BrushableAnimator {
 
@@ -63,7 +64,7 @@ public class BrushableAnimatorImp implements BrushableAnimator {
         itemDisplay.teleport(displayOrigin.clone().add(0, yOffset, 0));
     }
 
-    public ItemDisplay getItemDisplay() {
+    public @NonNull ItemDisplay getItemDisplay() {
         return itemDisplay;
     }
 

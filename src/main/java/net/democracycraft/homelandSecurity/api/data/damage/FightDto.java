@@ -14,7 +14,7 @@ public interface FightDto extends Dto {
 
     @NotNull TimestampDto getFightEnd();
 
-    @NotNull Collection<DamageDto> getAttacks();
+    @NotNull Collection<AttackDto> getAttacks();
 
     /**
      * @return manager for efficient typed damage queries (class/superclass/interface).

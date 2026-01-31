@@ -25,7 +25,7 @@ public interface ClueManager {
      *
      * @return all registered clues.
      */
-    Collection<Clue<?>> getClues();
+    @NotNull Collection<Clue<?>> getClues();
 
     /**
      * Returns all clues registered under the provided clue type.
@@ -37,7 +37,7 @@ public interface ClueManager {
      * @param <ClueType> the clue subtype.
      * @return the clues that match (or were registered under) the provided type.
      */
-    <ClueType extends Clue<?>> Collection<ClueType> getCluesByType(Class<ClueType> typeClass);
+    <ClueType extends Clue<?>> @NotNull Collection<ClueType> getCluesByType(@NotNull Class<ClueType> typeClass);
 
     /**
      * Registers a clue in the manager.
@@ -45,14 +45,14 @@ public interface ClueManager {
      * @param clue the clue instance to register.
      * @param <ClueType> the specific clue subtype.
      */
-    <ClueType extends Clue<?>> void addClue(ClueType clue);
+    <ClueType extends Clue<?>> void addClue(@NotNull ClueType clue);
 
     /**
      * Unregisters a clue from the manager.
      *
      * @param clue the clue instance to unregister.
      */
-    void removeClue(Clue<?> clue);
+    void removeClue(@NotNull Clue<?> clue);
 
     /**
      * Retrieves a clue by its unique identifier.

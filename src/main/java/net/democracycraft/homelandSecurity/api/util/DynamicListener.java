@@ -5,6 +5,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Manages a Bukkit {@link Listener} dynamically,
@@ -82,7 +83,7 @@ public class DynamicListener {
      * Sets a new Listener. If a previous listener was set, it will be unregistered.
      * @param listener The new Listener to manage.
      */
-    public void setListener(Listener listener) {
+    public void setListener(@NotNull Listener listener) {
         if (this.listener != null) {
             unRegisterListener();
         }

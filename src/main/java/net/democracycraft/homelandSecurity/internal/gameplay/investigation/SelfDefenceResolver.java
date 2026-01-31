@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
 
-import net.democracycraft.homelandSecurity.api.data.damage.AttackerDamageDto;
-import net.democracycraft.homelandSecurity.api.data.damage.DamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import org.jetbrains.annotations.NotNull;
 
@@ -30,7 +30,7 @@ final class SelfDefenceResolver {
         Objects.requireNonNull(fight, "fight");
         Objects.requireNonNull(deceasedUniqueIdentifier, "deceasedUniqueIdentifier");
 
-        AttackerDamageDto firstAttack = firstAttackerDamage(fight);
+        AttackerAttackDto firstAttack = firstAttackerDamage(fight);
         if (firstAttack == null) return false;
 
         UUID firstAttacker = firstAttack.getAttackerUniqueIdentifier();
@@ -41,14 +41,14 @@ final class SelfDefenceResolver {
         return fight.getDamageManager()
                 .getDamagesByAttacker(firstVictim)
                 .stream()
-                .filter(DamageDto::wasHit)
-                .anyMatch(DamageDto::wasLethal);
+                .filter(AttackDto::wasHit)
+                .anyMatch(AttackDto::wasLethal);
     }
 
-    private static AttackerDamageDto firstAttackerDamage(@NotNull FightDto fight) {
+    private static AttackerAttackDto firstAttackerDamage(@NotNull FightDto fight) {
         // Prefer the original list ordering (it is built incrementally during the fight).
-        for (DamageDto damage : fight.getAttacks()) {
-            if (!(damage instanceof AttackerDamageDto attackerDamage)) continue;
+        for (AttackDto damage : fight.getAttacks()) {
+            if (!(damage instanceof AttackerAttackDto attackerDamage)) continue;
             if (!attackerDamage.wasHit()) continue;
             return attackerDamage;
         }

@@ -7,13 +7,10 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigat
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.scanner.InvestigationScanner;
+import net.democracycraft.homelandSecurity.internal.data.config.KeyedDescribableConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.scanner.InvestigationScannerImp;
-import net.democracycraft.homelandSecurity.internal.util.DescribableImp;
-import net.democracycraft.homelandSecurity.internal.util.KeyedDescribableImp;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -49,15 +46,11 @@ public class BrushableDebugChatListener implements Listener {
 
 
                 InvestigationScanner scanner = new InvestigationScannerImp(
-                        new KeyedDescribableImp(
-                                new NamespacedKey(plugin, "scanner"),
-                                new DescribableImp(Component.text("Debug Scanner"),
-                                        Component.text("A scanner for debugging purposes.")
-                                )
-                        ),
+                        new KeyedDescribableConfig("Scanner for clues","Debug Scanner", "homelandSecurity", "debug_scanner"){},
                         player.getLocation().getBlock(),
-                        investigationManager
-                        );
+                        investigationManager,
+                        plugin
+                );
 
                 String msg = PlainTextComponentSerializer.plainText().serialize(event.message());
 
@@ -87,7 +80,8 @@ public class BrushableDebugChatListener implements Listener {
         Location location = player.getLocation();
         PacketBrushableAdapter adapter = PacketBrushableAdapter.of(
                 player.getWorld().getHighestBlockAt(location).getLocation(),
-                player.getInventory().getItemInMainHand()
+                player.getInventory().getItemInMainHand(),
+                plugin.getBrushableAdapterConfig()
         );
 
         adapter.apply();

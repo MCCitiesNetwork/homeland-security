@@ -4,8 +4,8 @@ import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseKeyedDescribables;
-import net.democracycraft.homelandSecurity.internal.data.investigation.clues.ClueDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.investigation.clues.OwnedClueDtoImp;
+import org.jspecify.annotations.NonNull;
 
 import java.util.UUID;
 
@@ -19,12 +19,12 @@ public abstract class CorpseDtoImp extends OwnedClueDtoImp implements CorpseDto 
     }
 
     @Override
-    public TimestampDto getTimeOfDeath() {
+    public @NonNull TimestampDto getTimeOfDeath() {
         return timeOfDeath;
     }
 
     @Override
-    public LocationDto getLocation() {
+    public @NonNull LocationDto getLocation() {
         return super.location();
     }
 }

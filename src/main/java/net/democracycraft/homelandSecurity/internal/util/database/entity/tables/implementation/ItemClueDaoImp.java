@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.util.database.entity.tables.implementation;
 
+import net.democracycraft.homelandSecurity.internal.util.database.annotations.PersistenceConstructor;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.ItemClueDao;
 import org.jetbrains.annotations.NotNull;
 
@@ -31,6 +32,23 @@ public final class ItemClueDaoImp implements ItemClueDao {
 
     private final byte @NotNull [] itemBytes;
 
+    @PersistenceConstructor({
+            "uuid",
+            "investigation_uuid",
+            "owner_uuid",
+            "clue_type",
+            "key",
+            "namespace",
+            "name",
+            "description",
+            "world_uuid",
+            "x",
+            "y",
+            "z",
+            "yaw",
+            "pitch",
+            "item_bytes"
+    })
     public ItemClueDaoImp(
             UUID uuid,
             UUID investigationUuid,

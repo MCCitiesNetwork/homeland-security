@@ -1,12 +1,12 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.load;
 
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
-import net.democracycraft.homelandSecurity.api.data.damage.AttackerDamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ItemClueDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseDto;
-import net.democracycraft.homelandSecurity.api.data.damage.DamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.internal.data.*;
 import net.democracycraft.homelandSecurity.internal.data.damage.*;
@@ -83,14 +83,14 @@ public final class MurderInvestigationDtoAssembler {
     }
 
     private static FightDto toFightDto(FightsTableDao fightRow, List<DamagesTableDao> damageRows) {
-        List<DamageDto> attackDtos = damageRows.stream()
+        List<AttackDto> attackDtos = damageRows.stream()
                 .sorted(Comparator.comparingLong(DamagesTableDao::getTimestampEpochMs))
                 .map(MurderInvestigationDtoAssembler::toDamageDto)
                 .toList();
 
         Set<UUID> involved = new HashSet<>();
-        for (DamageDto damage : attackDtos) {
-            if (damage instanceof AttackerDamageDto attackerDamage) {
+        for (AttackDto damage : attackDtos) {
+            if (damage instanceof AttackerAttackDto attackerDamage) {
                 involved.add(attackerDamage.getAttackerUniqueIdentifier());
             }
             involved.add(damage.getVictimUniqueIdentifier());
@@ -105,7 +105,7 @@ public final class MurderInvestigationDtoAssembler {
         );
     }
 
-    private static DamageDto toDamageDto(DamagesTableDao row) {
+    private static AttackDto toDamageDto(DamagesTableDao row) {
         var location = new LocationDtoImp(row.getX(), row.getY(), row.getZ(), UUID.fromString(row.getWorld()));
         var timeStamp = TimestampDto.of(row.getTimestampEpochMs());
 
@@ -120,7 +120,7 @@ public final class MurderInvestigationDtoAssembler {
             double pitch = row.getPitch() == null ? 0d : row.getPitch();
 
             if (row.getAttackerUniqueIdentifier() != null) {
-                return new ProjectileDamageDtoImp(
+                return new ProjectileAttackDtoImp(
                         timeStamp,
                         row.getAttackerUniqueIdentifier(),
                         row.getVictimUniqueIdentifier(),
@@ -136,7 +136,7 @@ public final class MurderInvestigationDtoAssembler {
                 );
             }
 
-            return new AnonymousProjectileDamageDtoImp(
+            return new AnonymousProjectileAttackDtoImp(
                     timeStamp,
                     row.getVictimUniqueIdentifier(),
                     location,
@@ -153,7 +153,7 @@ public final class MurderInvestigationDtoAssembler {
 
         if (row.getWeaponBytes() != null) {
             if (row.getAttackerUniqueIdentifier() != null) {
-                return new WeaponDamageDtoImp(
+                return new WeaponAttackDtoImp(
                         timeStamp,
                         row.getAttackerUniqueIdentifier(),
                         row.getVictimUniqueIdentifier(),
@@ -164,14 +164,14 @@ public final class MurderInvestigationDtoAssembler {
                         row.getWeaponBytes()
                 );
             }
-            return new AnonymousDamageDtoImp(timeStamp, row.getVictimUniqueIdentifier(), location, row.wasHit(), row.getDamage(), row.wasLethal());
+            return new AnonymousAttackDtoImp(timeStamp, row.getVictimUniqueIdentifier(), location, row.wasHit(), row.getDamage(), row.wasLethal());
         }
 
         if (type == DamageType.ENTITY && row.getDamagerEntityType() != null) {
-            return new EntityDamageDtoImp(timeStamp, row.getVictimUniqueIdentifier(), location, row.wasHit(), row.getDamage(), row.wasLethal(), row.getDamagerEntityType());
+            return new EntityAttackDtoImp(timeStamp, row.getVictimUniqueIdentifier(), location, row.wasHit(), row.getDamage(), row.wasLethal(), row.getDamagerEntityType());
         }
 
-        return new AnonymousDamageDtoImp(timeStamp, row.getVictimUniqueIdentifier(), location, row.wasHit(), row.getDamage(), row.wasLethal());
+        return new AnonymousAttackDtoImp(timeStamp, row.getVictimUniqueIdentifier(), location, row.wasHit(), row.getDamage(), row.wasLethal());
     }
 
     private static ItemClueDto toItemClueDto(ItemClueDao row) {

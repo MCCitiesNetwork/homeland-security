@@ -3,26 +3,32 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 import io.papermc.paper.entity.CollarColorable;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
-import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.api.data.damage.*;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.EntityCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.TameableCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
-import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
-import net.democracycraft.homelandSecurity.internal.gameplay.investigation.MurderInvestigationFactory;
+import net.democracycraft.homelandSecurity.driven.DrivenItemClue;
+import net.democracycraft.homelandSecurity.internal.data.config.management.ClueCollectorConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.PlayerCorpseImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.TameableCorpseImp;
-import net.kyori.adventure.text.Component;
+import net.kyori.adventure.nbt.BinaryTagIO;
+import net.kyori.adventure.nbt.BinaryTagIO.Compression;
+import net.kyori.adventure.nbt.CompoundBinaryTag;
 import org.bukkit.DyeColor;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
-import org.bukkit.entity.Wolf;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
-import java.nio.ByteBuffer;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Helper responsible for collecting investigation clues from runtime data.
@@ -35,42 +41,42 @@ import java.util.*;
  */
 public final class ClueCollector {
 
-    private ClueCollector() {}
+    private final HomelandSecurity plugin;
+    private final ClueCollectorConfig clueCollectorConfig;
 
-    /** Max number of evidence item clues to include (temporary constant; make configurable later). */
-    public static final int MAX_ITEM_EVIDENCE_CLUES = 6;
+    public ClueCollector(HomelandSecurity plugin, ClueCollectorConfig clueCollectorConfig) {
+        this.plugin = plugin;
+        this.clueCollectorConfig = clueCollectorConfig;
+    }
 
-    // Centralized text constants (easy to move to config later)
-    public static final String INVESTIGATION_TITLE_DEFAULT = "Murder Investigation";
+    private record EvidenceItem(UUID owner, byte[] itemBytes, AttackType attackType) {}
 
     /**
      * Builds the initial clues for a player-victim investigation.
      */
-    public static @NotNull MurderInvestigation createInvestigation(@NotNull Player victim,
-                                                                   @NotNull Location atCrimeLocation,
-                                                                   @NotNull TimestampDto timeOfDeath,
-                                                                   @NotNull FightDto fight,
-                                                                   @NotNull List<byte[]> victimWeaponBytesList,
-                                                                   @NotNull Map<UUID, List<byte[]>> weaponsByAttacker,
-                                                                   @NotNull Map<UUID, List<byte[]>> projectileBytesByShooter,
-                                                                   @NotNull HomelandSecurity plugin) {
+    public @NotNull CompletableFuture<MurderInvestigation> createInvestigation(@NotNull Player victim,
+                                                          @NotNull Location atCrimeLocation,
+                                                          @NotNull TimestampDto timeOfDeath,
+                                                          @NotNull FightDto fight) { // Removed 'plugin' arg as we have it in field
         UUID investigationUniqueIdentifier = UUID.randomUUID();
         List<Clue<?>> clues = new ArrayList<>();
 
-        EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath,plugin);
+        EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath);
         clues.add(corpse);
 
         addItemEvidenceClues(
                 clues,
                 investigationUniqueIdentifier,
-                victim.getUniqueId(),
                 atCrimeLocation,
-                victimWeaponBytesList,
-                weaponsByAttacker,
-                projectileBytesByShooter
+                collectEvidenceFromFight(fight),
+                plugin
         );
 
-        return MurderInvestigationFactory.create(investigationUniqueIdentifier, victim, atCrimeLocation, fight, clues, corpse);
+        return plugin.getMurderInvestigationFactory().create(investigationUniqueIdentifier, victim, atCrimeLocation, fight, clues, corpse);
+    }
+
+    public ClueCollectorConfig getClueCollectorConfig() {
+        return clueCollectorConfig;
     }
 
     /**
@@ -78,105 +84,112 @@ public final class ClueCollector {
      * <p>
      * Note: only supported when the tameable has an owner UUID.
      */
-    public static @NotNull MurderInvestigation createInvestigation(@NotNull Tameable victim,
-                                                                   @NotNull Location atCrimeLocation,
-                                                                   @NotNull TimestampDto timeOfDeath,
-                                                                   @NotNull FightDto fight,
-                                                                   @NotNull List<byte[]> victimWeaponBytesList,
-                                                                   @NotNull Map<UUID, List<byte[]>> weaponsByAttacker,
-                                                                   @NotNull Map<UUID, List<byte[]>> projectileBytesByShooter,
-                                                                   @NotNull HomelandSecurity plugin) {
+    public @NotNull CompletableFuture<MurderInvestigation> createInvestigation(@NotNull Tameable victim,
+                                                          @NotNull Location atCrimeLocation,
+                                                          @NotNull TimestampDto timeOfDeath,
+                                                          @NotNull FightDto fight) { // Removed 'plugin' arg
 
         UUID investigationUniqueIdentifier = UUID.randomUUID();
         List<Clue<?>> clues = new ArrayList<>();
 
-        EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath, plugin);
+        EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath);
         clues.add(corpse);
 
         addItemEvidenceClues(
                 clues,
                 investigationUniqueIdentifier,
-                victim.getUniqueId(),
                 atCrimeLocation,
-                victimWeaponBytesList,
-                weaponsByAttacker,
-                projectileBytesByShooter
+                collectEvidenceFromFight(fight),
+                plugin
         );
 
-        return MurderInvestigationFactory.create(investigationUniqueIdentifier, victim, atCrimeLocation, fight, clues, corpse);
+        return plugin.getMurderInvestigationFactory().create(investigationUniqueIdentifier, victim, atCrimeLocation, fight, clues, corpse);
     }
 
-    public static @NotNull Component defaultInvestigationTitle() {
-        return Component.text(INVESTIGATION_TITLE_DEFAULT);
-    }
 
-    private static boolean hasBytes(byte[] bytes) {
+    private boolean hasBytes(byte[] bytes) {
         return bytes != null && bytes.length > 0;
     }
 
-    private static void addItemEvidenceClues(@NotNull List<Clue<?>> clues,
+    private @NonNull List<EvidenceItem> collectEvidenceFromFight(@NonNull FightDto fight) {
+        List<EvidenceItem> evidence = new ArrayList<>();
+        for (AttackDto attack : fight.getAttacks()) {
+            if (attack instanceof ProjectileAttackDto pad) {
+                if (hasBytes(pad.getWeaponBytes())) {
+                    evidence.add(new EvidenceItem(pad.getAttackerUniqueIdentifier(), pad.getWeaponBytes(), AttackType.PROJECTILE));
+                }
+                if (hasBytes(pad.getProjectileBytes())) {
+                    evidence.add(new EvidenceItem(pad.getAttackerUniqueIdentifier(), pad.getProjectileBytes(), AttackType.PROJECTILE));
+                }
+            } else if (attack instanceof WeaponAttackDto wad) {
+                if (hasBytes(wad.getWeaponBytes())) {
+                    evidence.add(new EvidenceItem(wad.getAttackerUniqueIdentifier(), wad.getWeaponBytes(), AttackType.MELEE));
+                }
+            }
+        }
+        return evidence;
+    }
+
+    private void addItemEvidenceClues(@NotNull List<Clue<?>> clues,
                                              @NotNull UUID investigationUniqueIdentifier,
-                                             @NotNull UUID victimUniqueIdentifier,
                                              @NotNull Location clueLocation,
-                                             @NotNull List<byte[]> victimWeaponBytesList,
-                                             @NotNull Map<UUID, List<byte[]>> weaponsByAttacker,
-                                             @NotNull Map<UUID, List<byte[]>> projectileBytesByShooter) {
-        int remaining = MAX_ITEM_EVIDENCE_CLUES;
-        Set<ByteBuffer> seen = new HashSet<>();
+                                             @NotNull List<EvidenceItem> evidenceItems,
+                                             @NotNull HomelandSecurity plugin) {
+        int amount = clueCollectorConfig.getMaxItemClues();
 
-        // Victim weapons, may include AIR as empty -> skipped
-        for (byte[] vb : victimWeaponBytesList) {
-            if (!hasBytes(vb)) continue;
-            if (!seen.add(ByteBuffer.wrap(vb))) continue;
+        Collection<DrivenItemClue> availableClues = plugin.getDrivenItemClueManager().getActiveClues();
 
-            clues.add(ItemClue.weaponOfVictim(victimUniqueIdentifier, clueLocation, vb, investigationUniqueIdentifier));
-            if (--remaining <= 0) return;
-        }
+        for (EvidenceItem evidence : evidenceItems) {
+            if (clues.size() >= amount + 1) break; // +1 for corpse
 
-        // Attacker weapons, grouped by attacker
-        for (Map.Entry<UUID, List<byte[]>> e : weaponsByAttacker.entrySet()) {
-            UUID attackerId = e.getKey();
-            List<byte[]> list = e.getValue();
-            if (list == null) continue;
-            for (byte[] ab : list) {
-                if (!hasBytes(ab)) continue;
-                if (!seen.add(ByteBuffer.wrap(ab))) continue;
-
-                clues.add(ItemClue.weaponOfAttacker(attackerId, clueLocation, ab, investigationUniqueIdentifier));
-                if (--remaining <= 0) return;
+            String materialName = null;
+            try {
+                CompoundBinaryTag tag = BinaryTagIO.reader().read(new ByteArrayInputStream(evidence.itemBytes), Compression.GZIP);
+                materialName = tag.getString("id");
+            } catch (Exception ignored) {
+                try {
+                    CompoundBinaryTag tag = BinaryTagIO.reader().read(new ByteArrayInputStream(evidence.itemBytes));
+                    materialName = tag.getString("id");
+                } catch (Exception ignored2) {}
             }
-        }
 
-        // Projectiles (should never be empty)
-        // Owner UUID is the shooter UUID.
-        for (Map.Entry<UUID, List<byte[]>> e : projectileBytesByShooter.entrySet()) {
-            UUID shooterId = e.getKey();
-            List<byte[]> list = e.getValue();
-            if (list == null) continue;
-            for (byte[] proj : list) {
-                if (!hasBytes(proj)) continue;
-                if (!seen.add(ByteBuffer.wrap(proj))) continue;
+            if (materialName == null || materialName.isEmpty()) continue;
 
-                clues.add(ItemClue.projectile(shooterId, clueLocation, proj, investigationUniqueIdentifier));
-                if (--remaining <= 0) return;
-            }
+
+            Material material = Material.matchMaterial(materialName);
+            if (material == null) continue;
+
+            // if no trigger materials, it's a generic clue that can apply to any material, still filter by attack type
+            List<DrivenItemClue> matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> (
+                    clue.getTriggerMaterials().contains(material) || clue.getTriggerMaterials().isEmpty()
+            ) && clue.getTriggerAttackType() == evidence.attackType ).toList());
+
+            if(matchingClues.isEmpty()) continue;
+
+            DrivenItemClue selectedClue = matchingClues.get(ThreadLocalRandom.current().nextInt(matchingClues.size()));
+
+            clues.add(
+                    selectedClue.buildItemClue(
+                            evidence.owner,
+                            clueLocation,
+                            investigationUniqueIdentifier
+                    )
+            );
         }
     }
 
-    private static @NotNull PlayerCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,
-                                                      @NotNull Player victim,
-                                                      @NotNull Location location,
-                                                      @NotNull TimestampDto timeOfDeath,
-                                                      @NotNull HomelandSecurity plugin) {
+    private @NotNull PlayerCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,
+                                              @NotNull Player victim,
+                                              @NotNull Location location,
+                                              @NotNull TimestampDto timeOfDeath) {
         UUID corpseId = UUID.randomUUID();
         return new PlayerCorpseImp(victim, investigationUniqueIdentifier, corpseId, location, timeOfDeath, plugin);
     }
 
-    private static @NotNull TameableCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,
-                                                        @NotNull Tameable victim,
-                                                        @NotNull Location location,
-                                                        @NotNull TimestampDto timeOfDeath,
-                                                        @NotNull HomelandSecurity plugin) {
+    private @NotNull TameableCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,
+                                                @NotNull Tameable victim,
+                                                @NotNull Location location,
+                                                @NotNull TimestampDto timeOfDeath) {
         if (victim.getOwnerUniqueId() == null) {
             throw new IllegalArgumentException("Unsupported tameable corpse: missing owner UUID (" + victim.getType() + ")");
         }

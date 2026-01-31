@@ -15,11 +15,11 @@ final class EvidenceExtraction {
     static @NotNull List<byte[]> resolveVictimWeaponBytesList(@NotNull FightDto fight, @NotNull UUID victimId) {
         List<byte[]> out = new ArrayList<>();
 
-        for (DamageDto damageDto : fight.getAttacks()) {
-            if (damageDto instanceof WeaponDamageDto weaponDamageDto && weaponDamageDto.getAttackerUniqueIdentifier().equals(victimId)) {
+        for (AttackDto attackDto : fight.getAttacks()) {
+            if (attackDto instanceof WeaponAttackDto weaponDamageDto && weaponDamageDto.getAttackerUniqueIdentifier().equals(victimId)) {
                 byte[] weaponBytes = weaponDamageDto.getWeaponBytes();
                 if (weaponBytes != null && weaponBytes.length > 0) out.add(weaponBytes);
-            } else if (damageDto instanceof ProjectileDamageDto pd && pd.getAttackerUniqueIdentifier().equals(victimId)) {
+            } else if (attackDto instanceof ProjectileAttackDto pd && pd.getAttackerUniqueIdentifier().equals(victimId)) {
                 byte[] weaponBytes = pd.getWeaponBytes();
                 if (weaponBytes != null && weaponBytes.length > 0) out.add(weaponBytes);
             }
@@ -31,12 +31,12 @@ final class EvidenceExtraction {
     static @NotNull Map<UUID, List<byte[]>> resolveWeaponsByAttacker(@NotNull FightDto fight, @NotNull UUID victimId) {
         Map<UUID, List<byte[]>> out = new HashMap<>();
 
-        for (DamageDto damageDto : fight.getAttacks()) {
-            if (!(damageDto instanceof AttackerDamageDto attackerDamageDto)) continue;
+        for (AttackDto attackDto : fight.getAttacks()) {
+            if (!(attackDto instanceof AttackerAttackDto attackerDamageDto)) continue;
             UUID attackerId = attackerDamageDto.getAttackerUniqueIdentifier();
             if (attackerId.equals(victimId)) continue;
 
-            if (!(damageDto instanceof WeaponDamageDto wd)) continue;
+            if (!(attackDto instanceof WeaponAttackDto wd)) continue;
 
             byte[] weaponBytes = wd.getWeaponBytes();
             if (weaponBytes == null || weaponBytes.length == 0) continue;
@@ -50,8 +50,8 @@ final class EvidenceExtraction {
     static @NotNull Map<UUID, List<byte[]>> resolveProjectileBytesByShooter(@NotNull FightDto fight) {
         Map<UUID, List<byte[]>> out = new HashMap<>();
 
-        for (DamageDto a : fight.getAttacks()) {
-            if (a instanceof ProjectileDamageDto pd) {
+        for (AttackDto a : fight.getAttacks()) {
+            if (a instanceof ProjectileAttackDto pd) {
                 UUID shooterId = pd.getAttackerUniqueIdentifier();
                 byte[] bytes = pd.getProjectileBytes();
                 if (bytes != null && bytes.length > 0) {

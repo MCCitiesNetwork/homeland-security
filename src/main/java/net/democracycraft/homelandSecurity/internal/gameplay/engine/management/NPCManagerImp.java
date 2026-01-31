@@ -3,7 +3,6 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.NPCManager;
 import net.democracycraft.homelandSecurity.api.util.npc.NPC;
 import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
-import org.bukkit.entity.Interaction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
@@ -51,7 +50,7 @@ public class NPCManagerImp implements NPCManager {
      * @return a snapshot containing all unique NPCs currently registered.
      */
     @Override
-    public Collection<NPC> getAllNPCs() {
+    public @NonNull Collection<NPC> getAllNPCs() {
         return npcsByType.values().stream()
                 .flatMap(List::stream)
                 .collect(Collectors.toSet());

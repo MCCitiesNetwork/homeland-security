@@ -1,16 +1,29 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue;
 
-import net.kyori.adventure.text.Component;
+import net.democracycraft.democracyLib.api.config.ConfigValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
+import java.util.Map;
+
 public abstract class ItemClueMenuConfig extends OwnedClueMenuConfig{
 
-    private final @Range(from = 1, to = 256) int itemClueDisplayWidth;
-    private  final @Range(from = 1, to = 256) int itemClueDisplayHeight;
+    @ConfigValue(fieldName = "item-clue-display-width")
+    private final int itemClueDisplayWidth;
+    @ConfigValue(fieldName = "item-clue-display-height")
+    private final int itemClueDisplayHeight;
 
-    public ItemClueMenuConfig(@NotNull Component clueTitle, @NotNull Component clueDescription, @Range(from = 1, to = 1024) int clueTitleWidth, @Range(from = 1, to = 1024) int clueDescriptionWidth, @NotNull Component ownerName, @NotNull Component title, @Range(from = 1, to = 256) int itemClueDisplayWidth, @Range(from = 1, to = 256) int itemClueDisplayHeight) {
-        super(clueTitle, clueDescription, clueTitleWidth, clueDescriptionWidth, ownerName, title);
+    public ItemClueMenuConfig(
+            @NotNull String clueName,
+            @NotNull String clueDescription,
+            @Range(from = 1, to = 1024) int clueTitleWidth,
+            @Range(from = 1, to = 1024) int clueDescriptionWidth,
+            @NotNull String ownerName,
+            @NotNull String title,
+            @Range(from = 1, to = 256) int itemClueDisplayWidth,
+            @Range(from = 1, to = 256) int itemClueDisplayHeight,
+            @NotNull Map<String, String> placeholders) {
+        super(clueName, clueDescription, clueTitleWidth, clueDescriptionWidth, ownerName, title, placeholders);
         this.itemClueDisplayWidth = itemClueDisplayWidth;
         this.itemClueDisplayHeight = itemClueDisplayHeight;
     }

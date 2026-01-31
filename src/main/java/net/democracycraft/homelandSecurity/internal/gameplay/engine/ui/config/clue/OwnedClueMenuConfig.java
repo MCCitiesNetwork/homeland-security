@@ -1,19 +1,31 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue;
 
+import net.democracycraft.democracyLib.api.config.ConfigValue;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
+import java.util.Map;
+
 public abstract class OwnedClueMenuConfig extends ClueMenuConfig {
 
-    private final Component ownerInfo;
+    @ConfigValue(fieldName = "owner-info-mini-message")
+    private final String ownerInfoMiniMessage;
 
-    protected OwnedClueMenuConfig(@NotNull Component clueTitle, @NotNull Component clueDescription, @Range(from = 1, to = 1024) int clueTitleWidth, @Range(from = 1, to = 1024) int clueDescriptionWidth, @NotNull Component ownerInfo, @NotNull Component title) {
-        super(clueTitleWidth, clueDescriptionWidth, title, clueTitle, clueDescription);
-        this.ownerInfo = ownerInfo;
+    protected OwnedClueMenuConfig(
+            @NotNull String clueNameMiniMessage,
+            @NotNull String clueDescriptionMiniMessage,
+            @Range(from = 1, to = 1024) int clueTitleWidth,
+            @Range(from = 1, to = 1024) int clueDescriptionWidth,
+            @NotNull String ownerInfoMiniMessage,
+            @NotNull String clueMenuTitleMiniMessage,
+            @NotNull Map<String,String> placeholders) {
+        super(clueTitleWidth, clueDescriptionWidth, clueMenuTitleMiniMessage, clueNameMiniMessage, clueDescriptionMiniMessage, placeholders);
+        this.ownerInfoMiniMessage = ownerInfoMiniMessage;
     }
 
-    public @NotNull Component getOwnerInfo() {
-        return ownerInfo;
+    public @NotNull Component getOwnerInfo(Map<String,String> placeholders) {
+        return MiniMessageUtil.parseOrPlain(ownerInfoMiniMessage, placeholders);
     }
 }

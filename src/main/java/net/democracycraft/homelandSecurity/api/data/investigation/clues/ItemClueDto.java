@@ -9,5 +9,7 @@ public interface ItemClueDto extends OwnedClueDto {
 
     /** Serialized ItemStack bytes. */
     byte @NotNull [] itemBytes();
+
+
 }
 

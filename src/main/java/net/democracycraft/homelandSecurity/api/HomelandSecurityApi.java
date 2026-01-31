@@ -6,11 +6,20 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.NPCManager;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ToolRegistry;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableManager;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigationFactory;
+import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.ClueCollector;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.DrivenItemClueManager;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationMenuConfigProvider;
 import net.democracycraft.homelandSecurity.internal.util.database.MySQLManager;
 import org.jetbrains.annotations.NotNull;
 
 public interface HomelandSecurityApi {
+
+    @NotNull DrivenItemClueManager getDrivenItemClueManager();
 
     @NotNull PacketBrushableManager getPacketBrushableManager();
 
@@ -24,13 +33,24 @@ public interface HomelandSecurityApi {
 
     @NotNull FightManager getFightManager();
 
-    @NotNull
-    public PacketEventsAPI<?> getPacketEventsAPI();
+    @NotNull ClueCollector getClueCollector();
+
+    @NotNull MurderInvestigationFactory getMurderInvestigationFactory();
+
+    @NotNull PacketEventsAPI<?> getPacketEventsAPI();
 
     static @NotNull HomelandSecurityApi getInstance() {
         return HomelandSecurity.getInstance();
     }
 
     @NotNull NPCManager getNPCManager();
+
+    @NotNull BrushableAdapterConfig getBrushableAdapterConfig();
+
+    @NotNull MurderCrimeSceneConfig getMurderCrimeSceneConfig();
+
+    @NotNull ToolRegistry getToolRegistry();
+
+    @NotNull InvestigationMenuConfigProvider getInvestigationMenuConfigProvider();
 
 }

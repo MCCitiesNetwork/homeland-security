@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.roles.victim;
 
-import net.democracycraft.homelandSecurity.api.data.damage.DamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.EntityCorpseDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
@@ -18,13 +18,13 @@ public final class MurderVictimImp extends VictimImp implements net.democracycra
 
     private final Corpse<EntityCorpseDto> corpse;
     private final DeathCause deathCause;
-    private final List<DamageDto> attacks;
+    private final List<AttackDto> attacks;
 
     public MurderVictimImp(@NotNull UUID uniqueIdentifier,
                            @NotNull Location locationAtCrime,
                            @NotNull Corpse<EntityCorpseDto> corpse,
                            @NotNull DeathCause deathCause,
-                           @NotNull List<DamageDto> attacks) {
+                           @NotNull List<AttackDto> attacks) {
         super(uniqueIdentifier, locationAtCrime);
         this.corpse = Objects.requireNonNull(corpse, "corpse");
         this.deathCause = Objects.requireNonNull(deathCause, "deathCause");
@@ -42,7 +42,7 @@ public final class MurderVictimImp extends VictimImp implements net.democracycra
     }
 
     @Override
-    public @NotNull List<DamageDto> attacks() {
+    public @NotNull List<AttackDto> attacks() {
         return attacks;
     }
 }

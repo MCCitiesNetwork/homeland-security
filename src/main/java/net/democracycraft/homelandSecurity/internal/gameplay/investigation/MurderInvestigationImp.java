@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
 
-import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
@@ -8,7 +8,6 @@ import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import net.democracycraft.homelandSecurity.internal.data.investigation.MurderInvestigationDtoImp;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ClueManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
@@ -20,6 +19,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 
@@ -45,7 +45,7 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
                                   boolean selfDefence,
                                   @NotNull Collection<Clue<?>> clues,
                                   @NotNull Corpse<?> corpse,
-                                  @NotNull FightDto fight) {
+                                  @NotNull FightDto fight, HomelandSecurity plugin) {
         super(uniqueIdentifier, title, status, clues);
         this.victim = Objects.requireNonNull(victim, "victim");
         this.perpetrators = List.copyOf(Objects.requireNonNull(perpetrators, "perpetrators"));
@@ -53,28 +53,28 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
         this.selfDefence = selfDefence;
         this.corpse = Objects.requireNonNull(corpse, "corpse");
         this.fight = Objects.requireNonNull(fight, "fight");
-        this.murderCrimeScene = new MurderCrimeSceneImp(this, HomelandSecurityApi.getInstance());
+        this.murderCrimeScene = new MurderCrimeSceneImp(this, plugin, plugin.getMurderCrimeSceneConfig());
         // ensure corpse is always a clue inside this investigation's manager
         this.clueManager.addClue(this.corpse);
     }
 
     @Override
-    public MurderVictim getVictim() {
+    public @NonNull MurderVictim getVictim() {
         return victim;
     }
 
     @Override
-    public Collection<MurderPerpetrator> getPerpetrators() {
+    public @NonNull Collection<MurderPerpetrator> getPerpetrators() {
         return perpetrators;
     }
 
     @Override
-    public Location getCrimeLocation() {
+    public @NonNull Location getCrimeLocation() {
         return crimeLocation;
     }
 
     @Override
-    public Collection<Clue<?>> getClues() {
+    public @NonNull Collection<Clue<?>> getClues() {
         return clueManager.getClues();
     }
 

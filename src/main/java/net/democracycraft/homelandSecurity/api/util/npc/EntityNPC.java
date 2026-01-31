@@ -1,10 +1,11 @@
 package net.democracycraft.homelandSecurity.api.util.npc;
 
 import org.bukkit.entity.Entity;
+import org.jetbrains.annotations.NotNull;
 
 public interface EntityNPC extends NPC {
 
-    Entity getEntity();
+    @NotNull Entity getEntity();
 
 }
 

@@ -4,13 +4,20 @@ import net.democracycraft.homelandSecurity.internal.util.database.annotations.*;
 import net.democracycraft.homelandSecurity.internal.util.database.annotations.Column;
 import org.jetbrains.annotations.NotNull;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reflection utilities for extracting column and constraint metadata from DAO interfaces.
  */
 public final class DaoIntrospector {
+
+    private static final Map<Class<?>, List<DaoColumnSpec>> COLUMNS_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, ConstructorResolution> CONSTRUCTOR_CACHE = new ConcurrentHashMap<>();
 
     private DaoIntrospector() {
     }
@@ -22,37 +29,41 @@ public final class DaoIntrospector {
     }
 
     public static List<DaoColumnSpec> columnsFromDao(Class<?> daoType) {
+        return COLUMNS_CACHE.computeIfAbsent(daoType, DaoIntrospector::computeColumnsFromDao);
+    }
+
+    private static List<DaoColumnSpec> computeColumnsFromDao(Class<?> daoType) {
         List<DaoColumnSpec> out = new ArrayList<>();
-        for (Method m : daoType.getMethods()) {
-            if (m.getParameterCount() != 0) continue;
-            if (m.getDeclaringClass() == Object.class) continue;
+        for (Method method : daoType.getMethods()) {
+            if (method.getParameterCount() != 0) continue;
+            if (method.getDeclaringClass() == Object.class) continue;
 
-            Column col = m.getAnnotation(Column.class);
-            PrimaryKey pk = m.getAnnotation(PrimaryKey.class);
-            ForeignKey fk = m.getAnnotation(ForeignKey.class);
-            Index[] indexes = m.getAnnotationsByType(Index.class);
+            Column column = method.getAnnotation(Column.class);
+            PrimaryKey primaryKey = method.getAnnotation(PrimaryKey.class);
+            ForeignKey foreignKey = method.getAnnotation(ForeignKey.class);
+            Index[] indexes = method.getAnnotationsByType(Index.class);
 
-            if (col == null && pk == null && fk == null && indexes.length == 0) {
+            if (column == null && primaryKey == null && foreignKey == null && indexes.length == 0) {
                 // Not a mapped column.
                 continue;
             }
 
-            String name = (col != null && !col.name().isBlank()) ? col.name() : deriveColumnName(m.getName());
-            Class<?> returnType = m.getReturnType();
+            String name = (column != null && !column.name().isBlank()) ? column.name() : deriveColumnName(method.getName());
+            Class<?> returnType = method.getReturnType();
 
-            boolean nullable = col == null || col.nullable();
-            boolean unique = col != null && col.unique();
+            boolean nullable = column == null || column.nullable();
+            boolean unique = column != null && column.unique();
 
-            SqlType declared = (col != null) ? col.type() : SqlType.CUSTOM;
-            int length = (col != null) ? col.length() : -1;
-            String sqlType = resolveSqlType(name, returnType, declared, length, (col != null ? col.sqlType() : ""));
+            SqlType declared = (column != null) ? column.type() : SqlType.CUSTOM;
+            int length = (column != null) ? column.length() : -1;
+            String sqlType = resolveSqlType(name, returnType, declared, length, (column != null ? column.sqlType() : ""));
 
-            String defaultExpr = (col != null) ? col.defaultExpr() : "";
+            String defaultExpr = (column != null) ? column.defaultExpr() : "";
 
-            boolean isPk = pk != null;
-            boolean autoInc = pk != null && pk.autoIncrement();
+            boolean isPk = primaryKey != null;
+            boolean autoInc = primaryKey != null && primaryKey.autoIncrement();
 
-            out.add(new DaoColumnSpec(m, name, returnType, nullable, unique, defaultExpr, isPk, autoInc, fk, indexes, sqlType));
+            out.add(new DaoColumnSpec(method, name, returnType, nullable, unique, defaultExpr, isPk, autoInc, foreignKey, indexes, sqlType));
         }
 
         if (out.isEmpty()) {
@@ -129,5 +140,56 @@ public final class DaoIntrospector {
             Index[] indexes,
             String resolvedSqlType
     ) {
+    }
+
+    public record ConstructorResolution(MethodHandle handle, String[] paramNames) {}
+
+    public static ConstructorResolution resolveConstructor(Class<?> impl, List<DaoColumnSpec> cols) {
+        return CONSTRUCTOR_CACHE.computeIfAbsent(impl, k -> {
+            try {
+                return computeConstructorResolution(k, cols);
+            } catch (Exception e) {
+                throw new RuntimeException("Failed to resolve constructor for " + impl.getName(), e);
+            }
+        });
+    }
+
+    private static ConstructorResolution computeConstructorResolution(Class<?> impl, List<DaoColumnSpec> cols) throws Exception {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+
+       // Check for @PersistenceConstructor
+        for (Constructor<?> c : impl.getConstructors()) {
+            if (c.isAnnotationPresent(PersistenceConstructor.class)) {
+                PersistenceConstructor pc = c.getAnnotation(PersistenceConstructor.class);
+                String[] names = pc.value();
+                if (names.length == 0) {
+                    if (c.getParameterCount() != cols.size()) {
+                        throw new IllegalStateException("@PersistenceConstructor param count mismatch");
+                    }
+                    // Assuming alphabetical order of properties
+                    names = cols.stream().map(DaoColumnSpec::name).toArray(String[]::new);
+                }
+                return new ConstructorResolution(lookup.unreflectConstructor(c), names);
+            }
+        }
+
+        // Check for Map constructor
+        try {
+            Constructor<?> mapCtor = impl.getDeclaredConstructor(Map.class);
+            return new ConstructorResolution(lookup.unreflectConstructor(mapCtor), null);
+        } catch (NoSuchMethodException ignored) {
+        }
+
+        // Fallback: Alphabetical Column matching
+        Class<?>[] paramTypes = cols.stream().map(DaoColumnSpec::javaType).toArray(Class[]::new);
+        try {
+            Constructor<?> c = impl.getDeclaredConstructor(paramTypes);
+            String[] names = cols.stream().map(DaoColumnSpec::name).toArray(String[]::new);
+            return new ConstructorResolution(lookup.unreflectConstructor(c), names);
+        } catch (NoSuchMethodException ignored) {
+        }
+
+        throw new IllegalStateException("No compatible constructor found for " + impl.getName() +
+                ". Expected @PersistenceConstructor, Map<String, Object>, or alphabetically/type matching columns.");
     }
 }

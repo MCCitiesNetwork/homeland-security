@@ -14,13 +14,12 @@ public class EntityNPCImp extends NPCImp implements EntityNPC {
     private final Entity entity;
 
     public EntityNPCImp(EntityType entityType, @NonNull Location location, HomelandSecurity plugin) {
-        super(plugin);
-
+        super(plugin, location);
         this.entity = location.getWorld().spawnEntity(location, entityType);
 
         entity.setVisibleByDefault(false);
 
-        if(entity instanceof LivingEntity livingEntity) {
+        if (entity instanceof LivingEntity livingEntity) {
             livingEntity.setAI(false);
             livingEntity.setCollidable(false);
             livingEntity.setGravity(false);
@@ -39,28 +38,32 @@ public class EntityNPCImp extends NPCImp implements EntityNPC {
     }
 
     @Override
-    public Entity getEntity() {
+    public @NonNull Entity getEntity() {
         return entity;
     }
 
     @Override
-    public UUID getUniqueIdentifier() {
+    public @NonNull UUID getUniqueIdentifier() {
         return entity.getUniqueId();
     }
 
     @Override
     public void spawn(@NotNull Player player) {
+        viewers.add(player.getUniqueId());
         player.showEntity(plugin, entity);
     }
 
     @Override
     public void despawn(@NotNull Player player) {
+        viewers.remove(player.getUniqueId());
         player.hideEntity(plugin, entity);
     }
 
     @Override
     public void destroy() {
+        viewers.clear();
         entity.remove();
     }
+
 }
 

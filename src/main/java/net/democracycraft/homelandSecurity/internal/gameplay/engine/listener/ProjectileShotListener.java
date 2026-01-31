@@ -23,7 +23,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Responsible for tracking projectile launches and turning projectile misses into {@link DamageDto} records.
+ * Responsible for tracking projectile launches and turning projectile misses into {@link AttackDto} records.
  */
 public class ProjectileShotListener implements Listener {
 
@@ -100,9 +100,9 @@ public class ProjectileShotListener implements Listener {
         LocationDto location = LocationDto.of(projectile.getLocation());
         double distance = distanceSafe(meta.origin(), projectile.getLocation());
 
-        DamageDto dto;
+        AttackDto dto;
         if (meta.attackerId() != null) {
-            dto = ProjectileDamageDto.of(
+            dto = ProjectileAttackDto.of(
                     timestamp,
                     meta.attackerId(),
                     victimId,
@@ -117,7 +117,7 @@ public class ProjectileShotListener implements Listener {
                     meta.pitch()
             );
         } else {
-            dto = AnonymousProjectileDamageDto.of(
+            dto = AnonymousProjectileAttackDto.of(
                     timestamp,
                     victimId,
                     location,
@@ -158,8 +158,8 @@ public class ProjectileShotListener implements Listener {
         UUID attackerId = meta.attackerId();
         if (attackerId != null) {
             for (FightDto fight : fightManager.getFightsByAttacker(attackerId)) {
-                for (DamageDto damageDto : fight.getAttacks()) {
-                    UUID victimId = damageDto.getVictimUniqueIdentifier();
+                for (AttackDto attackDto : fight.getAttacks()) {
+                    UUID victimId = attackDto.getVictimUniqueIdentifier();
                     if (FightParticipants.isValidId(victimId, impact.getWorld())) {
                         return victimId;
                     }

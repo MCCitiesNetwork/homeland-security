@@ -1,10 +1,12 @@
 package net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.UUID;
 
 public interface EntityCorpseDto extends CorpseDto {
 
-    UUID getEntityUniqueIdentifier();
+    @NotNull UUID getEntityUniqueIdentifier();
 
-    String getEntityType();
+    @NotNull String getEntityType();
 }

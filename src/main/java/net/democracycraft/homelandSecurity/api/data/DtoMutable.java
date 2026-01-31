@@ -1,7 +1,9 @@
 package net.democracycraft.homelandSecurity.api.data;
 
+import org.jetbrains.annotations.NotNull;
+
 public interface DtoMutable<DataType extends Dto> {
 
-    DataType toDto();
+    @NotNull DataType toDto();
 
 }

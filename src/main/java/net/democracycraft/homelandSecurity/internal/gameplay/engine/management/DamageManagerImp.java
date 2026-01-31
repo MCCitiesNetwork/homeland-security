@@ -1,9 +1,10 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
-import net.democracycraft.homelandSecurity.api.data.damage.AttackerDamageDto;
-import net.democracycraft.homelandSecurity.api.data.damage.DamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.DamageManager;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -15,20 +16,20 @@ import java.util.stream.Collectors;
  * This manager stores damage records by type in a map keyed by {@code Class<? extends DamageDto>}.
  * When a damage record is added, it is registered not only under its concrete class but also under:
  * <ul>
- *     <li>all superclasses up the hierarchy (until {@link DamageDto}), and</li>
- *     <li>all implemented interfaces that extend {@link DamageDto} (recursively).</li>
+ *     <li>all superclasses up the hierarchy (until {@link AttackDto}), and</li>
+ *     <li>all implemented interfaces that extend {@link AttackDto} (recursively).</li>
  * </ul>
  */
 public class DamageManagerImp implements DamageManager {
 
-    private final Map<Class<? extends DamageDto>, List<DamageDto>> damagesByType = new ConcurrentHashMap<>();
-    private final Map<UUID, List<DamageDto>> damagesByVictim = new ConcurrentHashMap<>();
-    private final Map<UUID, List<AttackerDamageDto>> damagesByAttacker = new ConcurrentHashMap<>();
+    private final Map<Class<? extends AttackDto>, List<AttackDto>> damagesByType = new ConcurrentHashMap<>();
+    private final Map<UUID, List<AttackDto>> damagesByVictim = new ConcurrentHashMap<>();
+    private final Map<UUID, List<AttackerAttackDto>> damagesByAttacker = new ConcurrentHashMap<>();
 
     public DamageManagerImp() {}
 
     @Override
-    public Collection<DamageDto> getDamages() {
+    public @NonNull Collection<AttackDto> getDamages() {
         return damagesByType.values().stream()
                 .flatMap(List::stream)
                 .collect(Collectors.toSet());
@@ -36,7 +37,7 @@ public class DamageManagerImp implements DamageManager {
 
     @Override
     @SuppressWarnings("unchecked")
-    public <DamageType extends DamageDto> Collection<DamageType> getDamagesByType(Class<DamageType> typeClass) {
+    public <DamageType extends AttackDto> @NonNull Collection<DamageType> getDamagesByType(@NonNull Class<DamageType> typeClass) {
         return (Collection<DamageType>) damagesByType.computeIfAbsent(
                 typeClass,
                 ignored -> Collections.synchronizedList(new ArrayList<>())
@@ -44,28 +45,28 @@ public class DamageManagerImp implements DamageManager {
     }
 
     @Override
-    public @NotNull Collection<DamageDto> getDamagesByVictim(@NotNull UUID victimUniqueIdentifier) {
+    public @NotNull Collection<AttackDto> getDamagesByVictim(@NotNull UUID victimUniqueIdentifier) {
         Objects.requireNonNull(victimUniqueIdentifier, "victimUniqueIdentifier");
-        List<DamageDto> list = damagesByVictim.get(victimUniqueIdentifier);
+        List<AttackDto> list = damagesByVictim.get(victimUniqueIdentifier);
         if (list == null || list.isEmpty()) return Collections.emptyList();
         return List.copyOf(list); // defensive copy
     }
 
     @Override
-    public @NotNull Collection<AttackerDamageDto> getDamagesByAttacker(@NotNull UUID attackerUniqueIdentifier) {
+    public @NotNull Collection<AttackerAttackDto> getDamagesByAttacker(@NotNull UUID attackerUniqueIdentifier) {
         Objects.requireNonNull(attackerUniqueIdentifier, "attackerUniqueIdentifier");
-        List<AttackerDamageDto> list = damagesByAttacker.get(attackerUniqueIdentifier);
+        List<AttackerAttackDto> list = damagesByAttacker.get(attackerUniqueIdentifier);
         if (list == null || list.isEmpty()) return Collections.emptyList();
         return List.copyOf(list); // defensive copy
     }
 
     @Override
-    public @NotNull <DamageType extends DamageDto> Collection<DamageType> getDamagesByAttackerAndType(@NotNull UUID attackerUniqueIdentifier,
-                                                                                                     @NotNull Class<DamageType> typeClass) {
+    public @NotNull <DamageType extends AttackDto> Collection<DamageType> getDamagesByAttackerAndType(@NotNull UUID attackerUniqueIdentifier,
+                                                                                                      @NotNull Class<DamageType> typeClass) {
         Objects.requireNonNull(attackerUniqueIdentifier, "attackerUniqueIdentifier");
         Objects.requireNonNull(typeClass, "typeClass");
 
-        List<AttackerDamageDto> attackerList = damagesByAttacker.get(attackerUniqueIdentifier);
+        List<AttackerAttackDto> attackerList = damagesByAttacker.get(attackerUniqueIdentifier);
         if (attackerList == null || attackerList.isEmpty()) return Collections.emptyList();
 
         return attackerList.stream()
@@ -75,7 +76,7 @@ public class DamageManagerImp implements DamageManager {
     }
 
     @Override
-    public <DamageType extends DamageDto> void addDamage(DamageType damage) {
+    public <DamageType extends AttackDto> void addDamage(DamageType damage) {
         if (damage == null) return;
 
         // Victim index
@@ -85,7 +86,7 @@ public class DamageManagerImp implements DamageManager {
                 .add(damage);
 
         // Attacker index
-        if (damage instanceof AttackerDamageDto ad) {
+        if (damage instanceof AttackerAttackDto ad) {
             UUID attackerId = ad.getAttackerUniqueIdentifier();
             damagesByAttacker
                     .computeIfAbsent(attackerId, k -> Collections.synchronizedList(new ArrayList<>()))
@@ -93,20 +94,20 @@ public class DamageManagerImp implements DamageManager {
         }
 
         // Type index
-        Set<Class<? extends DamageDto>> types = findAllTypes(damage.getClass());
-        for (Class<? extends DamageDto> type : types) {
+        Set<Class<? extends AttackDto>> types = findAllTypes(damage.getClass());
+        for (Class<? extends AttackDto> type : types) {
             addDamageToInternalMap(type, damage);
         }
     }
 
     @Override
-    public void removeDamage(DamageDto damage) {
+    public void removeDamage(@NonNull AttackDto damage) {
         if (damage == null) return;
 
         // Victim index
         UUID victimId = damage.getVictimUniqueIdentifier();
         {
-            List<DamageDto> list = damagesByVictim.get(victimId);
+            List<AttackDto> list = damagesByVictim.get(victimId);
             if (list != null) {
                 list.remove(damage);
                 if (list.isEmpty()) damagesByVictim.remove(victimId);
@@ -114,9 +115,9 @@ public class DamageManagerImp implements DamageManager {
         }
 
         // Attacker index
-        if (damage instanceof AttackerDamageDto ad) {
+        if (damage instanceof AttackerAttackDto ad) {
             UUID attackerId = ad.getAttackerUniqueIdentifier();
-            List<AttackerDamageDto> list = damagesByAttacker.get(attackerId);
+            List<AttackerAttackDto> list = damagesByAttacker.get(attackerId);
             if (list != null) {
                 list.remove(ad);
                 if (list.isEmpty()) damagesByAttacker.remove(attackerId);
@@ -124,9 +125,9 @@ public class DamageManagerImp implements DamageManager {
         }
 
         // Type index
-        Set<Class<? extends DamageDto>> types = findAllTypes(damage.getClass());
-        for (Class<? extends DamageDto> type : types) {
-            List<DamageDto> list = damagesByType.get(type);
+        Set<Class<? extends AttackDto>> types = findAllTypes(damage.getClass());
+        for (Class<? extends AttackDto> type : types) {
+            List<AttackDto> list = damagesByType.get(type);
             if (list != null) {
                 list.remove(damage);
                 if (list.isEmpty()) {
@@ -137,22 +138,22 @@ public class DamageManagerImp implements DamageManager {
     }
 
     @SuppressWarnings("unchecked")
-    private <DamageType extends DamageDto> void addDamageToInternalMap(Class<? extends DamageDto> type, DamageDto damage) {
+    private <DamageType extends AttackDto> void addDamageToInternalMap(Class<? extends AttackDto> type, AttackDto damage) {
         Class<DamageType> targetClass = (Class<DamageType>) type;
         DamageType target = (DamageType) damage;
         getDamagesByType(targetClass).add(target);
     }
 
     @SuppressWarnings("unchecked")
-    private @NotNull Set<Class<? extends DamageDto>> findAllTypes(Class<?> clazz) {
-        Set<Class<? extends DamageDto>> types = new HashSet<>();
+    private @NotNull Set<Class<? extends AttackDto>> findAllTypes(Class<?> clazz) {
+        Set<Class<? extends AttackDto>> types = new HashSet<>();
 
-        while (clazz != null && DamageDto.class.isAssignableFrom(clazz)) {
-            types.add((Class<? extends DamageDto>) clazz);
+        while (clazz != null && AttackDto.class.isAssignableFrom(clazz)) {
+            types.add((Class<? extends AttackDto>) clazz);
 
             for (Class<?> anInterface : clazz.getInterfaces()) {
-                if (DamageDto.class.isAssignableFrom(anInterface)) {
-                    types.add((Class<? extends DamageDto>) anInterface);
+                if (AttackDto.class.isAssignableFrom(anInterface)) {
+                    types.add((Class<? extends AttackDto>) anInterface);
                     types.addAll(findAllTypes(anInterface));
                 }
             }

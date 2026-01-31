@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clue
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.BrushableAdapter;
+import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -23,22 +24,24 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
     protected final BlockData snapshot;
     protected ItemStack brushItem;
     protected ItemDisplay itemDisplay;
+    protected BrushableAdapterConfig config;
 
-    public BrushableAdapterImp(@NotNull Location location, @NotNull ItemStack item) {
+    public BrushableAdapterImp(@NotNull Location location, @NotNull ItemStack item, @NotNull BrushableAdapterConfig config) {
         this.location = location.clone();
         this.brushItem = item;
         this.original = location.getBlock();
         this.snapshot = original.getBlockData().clone();
+        this.config = config;
         itemDisplay = getBrushableDisplay(location);
     }
 
     @Override
-    public Location location() {
+    public @NonNull Location location() {
         return location.clone();
     }
 
     @Override
-    public ItemStack getItem() {
+    public @NonNull ItemStack getItem() {
         return brushItem;
     }
 
@@ -74,7 +77,10 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
 
         World world = location.getWorld();
 
-        ItemDisplay itemDisplay = world.spawn(finalLocation, ItemDisplay.class);
+        ItemDisplay itemDisplay = world.spawn(
+                finalLocation,
+                ItemDisplay.class
+        );
 
         itemDisplay.setItemStack(getItem());
 
@@ -82,11 +88,19 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
 
         itemDisplay.setGlowing(true);
 
-        itemDisplay.setGlowColorOverride(Color.fromRGB(246, 255, 102)); // TODO make configurable and by clue type
+        itemDisplay.setGlowColorOverride(Color.fromRGB(
+                config.getRedGlowColor(),
+                config.getGreenGlowColor(),
+                config.getBlueGlowColor())
+        );
 
         Transformation transformation = itemDisplay.getTransformation();
 
-        transformation.getScale().add(-0.5f,-0.5f,-0.5f);
+        transformation.getScale().add(
+                config.getTransformScaleX(),
+                config.getTransformScaleY(),
+                config.getTransformScaleZ()
+        );
 
         itemDisplay.setTransformation(transformation);
 

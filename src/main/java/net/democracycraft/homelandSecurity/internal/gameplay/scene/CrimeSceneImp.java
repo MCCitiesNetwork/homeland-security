@@ -3,6 +3,7 @@ package net.democracycraft.homelandSecurity.internal.gameplay.scene;
 import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
+import net.democracycraft.homelandSecurity.internal.data.config.game.scene.CrimeSceneConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.scene.border.SceneBorder;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -12,7 +13,7 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.Collection;
 
-public abstract class CrimeSceneImp<InvestigationType extends Investigation<?,?>> implements CrimeScene<InvestigationType> {
+public abstract class CrimeSceneImp<InvestigationType extends Investigation<?,?>, CrimeSceneConfigType extends CrimeSceneConfig> implements CrimeScene<InvestigationType> {
 
     protected final InvestigationType investigation;
 
@@ -22,12 +23,14 @@ public abstract class CrimeSceneImp<InvestigationType extends Investigation<?,?>
 
     protected final HomelandSecurityApi api;
 
-    protected CrimeSceneImp(@NotNull InvestigationType investigation, @NotNull HomelandSecurityApi api) {
+    protected final CrimeSceneConfigType config;
+
+    protected CrimeSceneImp(@NotNull InvestigationType investigation, @NotNull HomelandSecurityApi api, @NotNull CrimeSceneConfigType config) {
         this.investigation = investigation;
         centerLocation = investigation.getCrimeLocation();
-
+        this.config = config;
         this.api = api;
-        this.sceneBorder = new SceneBorder(BoundingBox.of(centerLocation, 25,25,25), api);
+        this.sceneBorder = new SceneBorder(BoundingBox.of(centerLocation, config.getSizeX(),config.getSizeY(),config.getSizeZ()), api);
     }
 
     @Override

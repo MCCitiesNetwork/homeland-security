@@ -1,8 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener;
 
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
-import net.democracycraft.homelandSecurity.api.data.damage.AttackerDamageDto;
-import net.democracycraft.homelandSecurity.api.data.damage.DamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.internal.data.damage.FightDtoImp;
@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 /**
- * Responsible for mapping incoming {@link DamageDto} into fights.
+ * Responsible for mapping incoming {@link AttackDto} into fights.
  * <p>
  * Routing rules:
  * <ul>
@@ -24,27 +24,27 @@ final class FightRouting {
 
     private FightRouting() {}
 
-    static void recordDamage(@NotNull FightManager fightManager, @NotNull DamageDto damageDto) {
+    static void recordDamage(@NotNull FightManager fightManager, @NotNull AttackDto attackDto) {
         Objects.requireNonNull(fightManager, "fightManager");
-        Objects.requireNonNull(damageDto, "damageDto");
+        Objects.requireNonNull(attackDto, "damageDto");
 
-        UUID victimId = damageDto.getVictimUniqueIdentifier();
+        UUID victimId = attackDto.getVictimUniqueIdentifier();
 
         FightDtoImp fight = findOpenFightForParticipant(fightManager, victimId);
 
-        if (fight == null && damageDto instanceof AttackerDamageDto attackerDamageDto) {
+        if (fight == null && attackDto instanceof AttackerAttackDto attackerDamageDto) {
             fight = findOpenFightForParticipant(fightManager, attackerDamageDto.getAttackerUniqueIdentifier());
         }
 
         if (fight == null) {
-            fight = FightDtoImp.start(damageDto.getTimestamp(), UUID.randomUUID());
+            fight = FightDtoImp.start(attackDto.getTimestamp(), UUID.randomUUID());
             fightManager.addFight(fight);
         }
 
-        fight.addAttack(damageDto);
+        fight.addAttack(attackDto);
         fight.addInvolvedPlayer(victimId);
 
-        if (damageDto instanceof AttackerDamageDto attackerDamageDto) {
+        if (attackDto instanceof AttackerAttackDto attackerDamageDto) {
             fight.addInvolvedPlayer(attackerDamageDto.getAttackerUniqueIdentifier());
         }
         fightManager.addFight(fight);

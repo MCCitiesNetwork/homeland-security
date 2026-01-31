@@ -3,7 +3,7 @@ package net.democracycraft.homelandSecurity.internal.util.database.repo;
 import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.data.damage.DamageDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ItemClueDto;
@@ -11,7 +11,7 @@ import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.P
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.TameableCorpseDto;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
-import net.democracycraft.homelandSecurity.internal.gameplay.investigation.MurderInvestigationFactory;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigationFactory;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.PlayerCorpseImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.TameableCorpseImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.victim.MurderVictimImp;
@@ -39,11 +39,15 @@ import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.entity.EntityType;
+import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -78,16 +82,16 @@ public final class MySqlInvestigationPersistenceService implements Investigation
 
     @Override
     public @NonNull CompletableFuture<Void> loadAllAsync() {
-        CompletableFuture<Void> future = new CompletableFuture<>();
+        CompletableFuture<Void> mainFuture = new CompletableFuture<>();
 
         mysql.runAsync(() -> {
-            int prev = Thread.currentThread().getPriority();
+            int prevPriority = Thread.currentThread().getPriority();
             try {
                 try {
                     Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
                 } catch (SecurityException ignored) {
                 }
-
+                // database load
                 List<MurderInvestigationDto> dtos = mysql.withTransaction(conn -> {
                     InvestigationLoadContext investigationLoadContext = new InvestigationLoadContext();
                     DatabaseRegistry database = databaseService.cruds();
@@ -110,164 +114,210 @@ public final class MySqlInvestigationPersistenceService implements Investigation
 
                 if (dtos == null || dtos.isEmpty()) {
                     logger.info("Loaded 0 murder investigations from MySQL");
-                    future.complete(null);
+                    mainFuture.complete(null);
                     return;
                 }
 
-                // Register into manager (no persistence loop)
-                int loaded = 0;
+                // Asynchronous Domain Mapping & Registration phase
+                List<CompletableFuture<Void>> processingFutures = new ArrayList<>();
+                AtomicInteger loadedCount = new AtomicInteger(0);
+
                 for (MurderInvestigationDto dto : dtos) {
-                    try {
-                        MurderInvestigationImp investigation = toDomain(dto);
-                        if (investigationManager instanceof InvestigationManagerImp imp) {
-                            imp.addInvestigation(investigation, false);
-                        } else {
-                            investigationManager.addInvestigation(investigation);
-                        }
-                        loaded++;
-                    } catch (Throwable t) {
-                        logger.log(Level.SEVERE, "Failed to map DTO to domain investigation " + dto.uniqueIdentifier(), t);
-                    }
+                    CompletableFuture<Void> task = toDomain(dto)
+                            .thenAccept(investigation -> {
+                                try {
+                                    if (investigationManager instanceof InvestigationManagerImp imp) {
+                                        imp.addInvestigation(investigation, false);
+                                    } else {
+                                        investigationManager.addInvestigation(investigation);
+                                    }
+                                    loadedCount.incrementAndGet();
+                                } catch (Exception e) {
+                                    throw new CompletionException(e);
+                                }
+                            })
+                            .exceptionally(ex -> {
+                                logger.log(Level.SEVERE, "Failed to map/register investigation " + dto.uniqueIdentifier(), ex);
+                                return null;
+                            });
+
+                    processingFutures.add(task);
                 }
 
-                logger.info("Loaded and registered " + loaded + " murder investigations into InvestigationManager");
-                future.complete(null);
+                //Final Aggregation
+                CompletableFuture.allOf(processingFutures.toArray(new CompletableFuture[0]))
+                        .thenRun(() -> {
+                            logger.info("Loaded and registered " + loadedCount.get() + " murder investigations into InvestigationManager");
+                            mainFuture.complete(null);
+                        })
+                        .exceptionally(ex -> {
+                            mainFuture.completeExceptionally(ex);
+                            return null;
+                        });
+
             } catch (Throwable t) {
-                logger.log(Level.SEVERE, "Failed to load investigations", t);
-                future.completeExceptionally(t);
+                logger.log(Level.SEVERE, "Failed to load investigations form DB", t);
+                mainFuture.completeExceptionally(t);
             } finally {
                 try {
-                    Thread.currentThread().setPriority(prev);
+                    Thread.currentThread().setPriority(prevPriority);
                 } catch (Throwable ignored) {
                 }
             }
         });
 
-        return future;
+        return mainFuture;
     }
 
     @Contract("_ -> new")
-    private @NonNull MurderInvestigationImp toDomain(MurderInvestigationDto dto) {
+    private @NotNull CompletableFuture<MurderInvestigationImp> toDomain(MurderInvestigationDto dto) {
         Objects.requireNonNull(dto, "dto");
 
         if (!(dto.corpse() instanceof EntityCorpseDto entityCorpseDto)) {
-            throw new IllegalStateException("Unsupported corpse dto type: " + dto.corpse().getClass().getName());
+            return CompletableFuture.failedFuture(new IllegalStateException("Unsupported corpse dto type: " + dto.corpse().getClass().getName()));
         }
-        UUID victimUuid = entityCorpseDto.getEntityUniqueIdentifier();
 
-        // Determine crime/lethal location
-        Location crimeLocation = resolveLethalLocation(dto.fight().getAttacks(), victimUuid);
+        return toCorpse(dto.corpse()).thenApply(corpse -> {
+            UUID victimUuid = entityCorpseDto.getEntityUniqueIdentifier();
 
-        // Corpse
-        Corpse<?> corpse = toCorpse(dto.corpse());
-        @SuppressWarnings("unchecked")
-        Corpse<EntityCorpseDto> typedCorpse = (Corpse<EntityCorpseDto>) corpse;
+            // Determine crime/lethal location
+            Location crimeLocation = resolveLethalLocation(dto.fight().getAttacks(), victimUuid);
 
-        // Victim + cause
-        DeathCause cause = Objects.requireNonNull(dto.deathCause(), "dto.deathCause()");
-        var victim = new MurderVictimImp(victimUuid, crimeLocation, typedCorpse, cause, List.copyOf(dto.fight().getAttacks()));
+            @SuppressWarnings("unchecked")
+            Corpse<EntityCorpseDto> typedCorpse = (Corpse<EntityCorpseDto>) corpse;
 
-        // Perpetrators from fight
-        Set<UUID> perpIds = MurderInvestigationFactory.resolvePerpetratorIds(dto.fight());
-        Collection<MurderPerpetrator> perpetrators = perpIds.stream()
-                .filter(Objects::nonNull)
-                .filter(id -> !id.equals(victimUuid))
-                .map(id -> (MurderPerpetrator) new MurderPerpetratorImp(id, crimeLocation, List.copyOf(dto.fight().getAttacks())))
-                .toList();
+            // Victim + cause
+            DeathCause cause = Objects.requireNonNull(dto.deathCause(), "dto.deathCause()");
+            var victim = new MurderVictimImp(victimUuid, crimeLocation, typedCorpse, cause, List.copyOf(dto.fight().getAttacks()));
 
-        // Clues for investigation
-        List<Clue<?>> clues = new ArrayList<>();
+            // Perpetrators from fight
+            Set<UUID> perpIds = MurderInvestigationFactory.resolvePerpetratorIds(dto.fight());
+            Collection<MurderPerpetrator> perpetrators = perpIds.stream()
+                    .filter(Objects::nonNull)
+                    .filter(id -> !id.equals(victimUuid))
+                    .map(id -> (MurderPerpetrator) new MurderPerpetratorImp(id, crimeLocation, List.copyOf(dto.fight().getAttacks())))
+                    .toList();
 
-        // Keep same instance as victim corpse
-        clues.add(corpse);
+            // Clues for investigation
+            List<Clue<?>> clues = new ArrayList<>();
 
-        for (var clueDto : dto.clues()) {
-            if (clueDto instanceof ItemClueDto itemDto) {
-                clues.add(toItemClue(itemDto, dto.uniqueIdentifier()));
+            // Keep same instance as victim corpse
+            clues.add(corpse);
+
+            for (var clueDto : dto.clues()) {
+                if (clueDto instanceof ItemClueDto itemDto) {
+                    clues.add(toItemClue(itemDto, dto.uniqueIdentifier()));
+                }
             }
-        }
 
-        Component title = Component.text(dto.titlePlainText());
-        InvestigationStatus status;
-        try {
-            status = InvestigationStatus.valueOf(dto.status());
-        } catch (Exception e) {
-            status = InvestigationStatus.NOT_REPORTED;
-        }
+            Component title = Component.text(dto.titlePlainText());
+            InvestigationStatus status;
+            try {
+                status = InvestigationStatus.valueOf(dto.status());
+            } catch (Exception e) {
+                status = InvestigationStatus.NOT_REPORTED;
+            }
 
-        return new MurderInvestigationImp(
-                dto.uniqueIdentifier(),
-                victim,
-                perpetrators,
-                crimeLocation,
-                title,
-                status,
-                dto.selfDefence(),
-                clues,
-                corpse,
-                dto.fight()
-        );
+            return new MurderInvestigationImp(
+                    dto.uniqueIdentifier(),
+                    victim,
+                    perpetrators,
+                    crimeLocation,
+                    title,
+                    status,
+                    dto.selfDefence(),
+                    clues,
+                    corpse,
+                    dto.fight(),
+                    plugin
+            );
+        });
     }
 
     @Contract("_, _ -> new")
-    private static @NonNull ItemClue toItemClue(@NonNull ItemClueDto dto, UUID investigationId) {
-        var kd = dto.keyedDescribable();
+    private static @NonNull ItemClue toItemClue(@NonNull ItemClueDto itemClueDto, UUID investigationId) {
+        var keyedDescribableDto = itemClueDto.keyedDescribable();
 
-        Location location = dto.location().asBukkitLocation();
+        Location location = itemClueDto.location().asBukkitLocation();
 
         if (location == null) { throw  new IllegalStateException("location cant be null"); }
 
 
         return new ItemClueImp(
-                dto.clueOwnerUniqueIdentifier(),
-                PlainTextComponentSerializer.plainText().deserialize(kd.describable().namePlainText()),
-                PlainTextComponentSerializer.plainText().deserialize(kd.describable().descriptionPlainText()),
-                dto.itemBytes(),
+                itemClueDto.clueOwnerUniqueIdentifier(),
+                PlainTextComponentSerializer.plainText().deserialize(keyedDescribableDto.describable().namePlainText()),
+                PlainTextComponentSerializer.plainText().deserialize(keyedDescribableDto.describable().descriptionPlainText()),
+                itemClueDto.itemBytes(),
                 location,
                 investigationId
         );
     }
 
-    private static Location resolveLethalLocation(@NonNull Collection<DamageDto> attacks, UUID victimUuid) {
-        for (DamageDto d : attacks) {
-            if (d != null && victimUuid.equals(d.getVictimUniqueIdentifier()) && d.wasLethal()) {
-                return d.getLocation().asBukkitLocation();
+    private static Location resolveLethalLocation(@NonNull Collection<AttackDto> attacks, UUID victimUuid) {
+        for (AttackDto attackDto : attacks) {
+            if (attackDto != null && victimUuid.equals(attackDto.getVictimUniqueIdentifier()) && attackDto.wasLethal()) {
+                return attackDto.getLocation().asBukkitLocation();
             }
         }
         // No lethal flag found, fallback to last known victim hit
-        DamageDto last = null;
-        for (DamageDto d : attacks) {
-            if (d != null && victimUuid.equals(d.getVictimUniqueIdentifier())) last = d;
+        AttackDto last = null;
+        for (AttackDto attackDto : attacks) {
+            if (attackDto != null && victimUuid.equals(attackDto.getVictimUniqueIdentifier())) last = attackDto;
         }
         if (last != null) return last.getLocation().asBukkitLocation();
         throw new IllegalStateException("Unable to resolve crime location: no damages for victim=" + victimUuid);
     }
 
     @Contract("null -> fail")
-    private @NonNull Corpse<?> toCorpse(CorpseDto corpseDto) {
+    private @NonNull CompletableFuture<Corpse<?>> toCorpse(CorpseDto corpseDto) {
         if (corpseDto instanceof PlayerCorpseDto playerCorpseDto) {
-            MojangService<HomelandSecurity> ms = HomelandSecurity.getInstance().getMojangService();
+            MojangService<HomelandSecurity> mojangService = HomelandSecurity.getInstance().getMojangService();
             UUID entityUuid = playerCorpseDto.getEntityUniqueIdentifier();
 
-            String name = ms.getName(entityUuid).join();
-            if (name == null || name.isBlank()) {
-                name = entityUuid.toString();
-            }
-            SkinDto skin = ms.getSkin(entityUuid).join();
-            if (skin == null) {
-                throw new IllegalStateException("MojangService returned null skin for uuid=" + entityUuid);
-            }
+            CompletableFuture<String> nameFuture = mojangService.getName(entityUuid);
+            CompletableFuture<SkinDto> skinFuture = mojangService.getSkin(entityUuid);
 
-            return new PlayerCorpseImp(
-                    playerCorpseDto.investigationUniqueIdentifier(),
-                    entityUuid,
-                    playerCorpseDto.getUniqueIdentifier(),
-                    playerCorpseDto.getTimeOfDeath(),
-                    playerCorpseDto.location().asBukkitLocation(),
-                    name,
-                    skin,
-                    plugin
-            );
+            return nameFuture.thenCombine(skinFuture, (nameString, skinDto) -> {
+                if (nameString == null || nameString.isBlank()) {
+                    throw new CompletionException(new IllegalStateException("MojangService returned null or blank name for uuid=" + entityUuid));
+                }
+                if (skinDto == null) {
+                    throw new CompletionException(new IllegalStateException("MojangService returned null skin for uuid=" + entityUuid));
+                }
+                return Map.entry(nameString, skinDto);
+            }).thenCompose(data -> {
+                CompletableFuture<Corpse<?>> mainThreadFuture = new CompletableFuture<>();
+                String validName = data.getKey();
+                SkinDto validSkin = data.getValue();
+
+                new BukkitRunnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Location location = playerCorpseDto.location().asBukkitLocation();
+                            if (location == null) {
+                                throw new IllegalStateException("Corpse location cannot be null for corpse uuid=" + playerCorpseDto.getUniqueIdentifier());
+                            }
+
+                            PlayerCorpseImp corpse = new PlayerCorpseImp(
+                                    playerCorpseDto.investigationUniqueIdentifier(),
+                                    entityUuid,
+                                    playerCorpseDto.getUniqueIdentifier(),
+                                    playerCorpseDto.getTimeOfDeath(),
+                                    location,
+                                    validName,
+                                    validSkin,
+                                    plugin
+                            );
+                            mainThreadFuture.complete(corpse);
+                        } catch (Exception e) {
+                            mainThreadFuture.completeExceptionally(e);
+                        }
+                    }
+                }.runTask(plugin);
+
+                return mainThreadFuture;
+            });
         }
 
         if (corpseDto instanceof TameableCorpseDto tameable) {
@@ -278,17 +328,19 @@ public final class MySqlInvestigationPersistenceService implements Investigation
 
             DyeColor collar = "NONE".equalsIgnoreCase(tameable.getCollarColor()) ? null : DyeColor.valueOf(tameable.getCollarColor());
 
-            return new TameableCorpseImp(
-                    entityType,
-                    tameable.investigationUniqueIdentifier(),
-                    tameable.getTameableOwnerUniqueIdentifier(),
-                    tameable.getEntityUniqueIdentifier(),
-                    tameable.getUniqueIdentifier(),
-                    tameable.getTimeOfDeath(),
-                    tameable.location().asBukkitLocation(),
-                    PlainTextComponentSerializer.plainText().deserialize(tameable.getPetSerializedComponentName()),
-                    collar,
-                    plugin
+            return CompletableFuture.completedFuture(
+                    new TameableCorpseImp(
+                        entityType,
+                        tameable.investigationUniqueIdentifier(),
+                        tameable.getTameableOwnerUniqueIdentifier(),
+                        tameable.getEntityUniqueIdentifier(),
+                        tameable.getUniqueIdentifier(),
+                        tameable.getTimeOfDeath(),
+                        tameable.location().asBukkitLocation(),
+                        PlainTextComponentSerializer.plainText().deserialize(tameable.getPetSerializedComponentName()),
+                        collar,
+                        plugin
+                    )
             );
         }
 

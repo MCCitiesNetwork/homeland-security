@@ -4,6 +4,7 @@ import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.*;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
@@ -15,16 +16,21 @@ import org.bukkit.projectiles.ProjectileSource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Responsible for converting Bukkit damage events into {@link DamageDto} and routing them into the fight system.
+ * Responsible for converting Bukkit damage events into {@link AttackDto} and routing them into the fight system.
  */
 public class DamageRecordListener implements Listener {
 
     private final FightManager fightManager;
     private final ProjectileShotListener projectileShotListener;
+    // cache of captured weapon bytes to reduce memory overhead
+    private final List<byte[]> capturedWeaponBytes = new CopyOnWriteArrayList<>();
 
     public DamageRecordListener(@NotNull FightManager fightManager, @NotNull ProjectileShotListener projectileShotListener) {
         this.fightManager = Objects.requireNonNull(fightManager, "fightManager");
@@ -47,7 +53,9 @@ public class DamageRecordListener implements Listener {
         UUID victimId = victimEntity.getUniqueId();
         boolean lethal = victimEntity.getHealth() - event.getFinalDamage() <= 0.0;
 
-        DamageDto dto = AnonymousDamageDto.of(timestamp, victimId, location, true, event.getFinalDamage(), lethal);
+
+
+        AttackDto dto = AnonymousAttackDto.of(timestamp, victimId, location, true, event.getFinalDamage(), lethal);
         FightRouting.recordDamage(fightManager, dto);
     }
 
@@ -64,7 +72,7 @@ public class DamageRecordListener implements Listener {
             return;
         }
 
-        DamageDto dto = buildNonProjectileDamageDto(event, victimEntity, damager);
+        AttackDto dto = buildNonProjectileDamageDto(event, victimEntity, damager);
         if (dto == null) {
             return;
         }
@@ -92,14 +100,14 @@ public class DamageRecordListener implements Listener {
         double pitch = projectile.getLocation().getPitch();
 
         if (shotMeta != null) {
-            weaponBytes = shotMeta.weaponBytes();
-            projectileBytes = shotMeta.projectileBytes();
+            weaponBytes = cacheBytes(shotMeta.weaponBytes());
+            projectileBytes = cacheBytes(shotMeta.projectileBytes());
             distance = safeDistance(shotMeta.origin(), victimEntity.getLocation());
             yaw = shotMeta.yaw();
             pitch = shotMeta.pitch();
         } else {
             ItemStack projItem = ProjectileShotListener.resolveProjectileItemStack(projectile);
-            projectileBytes = serializeOrEmpty(projItem);
+            projectileBytes = cacheBytes(serializeOrEmpty(projItem));
         }
 
         UUID attackerId = attackerUniqueIdFromProjectileSource(projectile.getShooter());
@@ -107,9 +115,9 @@ public class DamageRecordListener implements Listener {
             return;
         }
 
-        DamageDto dto;
+        AttackDto dto;
         if (attackerId != null) {
-            dto = ProjectileDamageDto.of(
+            dto = ProjectileAttackDto.of(
                     timestamp,
                     attackerId,
                     victimId,
@@ -124,7 +132,7 @@ public class DamageRecordListener implements Listener {
                     pitch
             );
         } else {
-            dto = AnonymousProjectileDamageDto.of(
+            dto = AnonymousProjectileAttackDto.of(
                     timestamp,
                     victimId,
                     location,
@@ -144,23 +152,23 @@ public class DamageRecordListener implements Listener {
         projectileShotListener.consumeShotMeta(projectile.getUniqueId());
     }
 
-    private static double safeDistance(@NotNull LocationDto origin, @NotNull org.bukkit.Location current) {
+    private static double safeDistance(@NotNull LocationDto origin, @NotNull Location current) {
         try {
-            org.bukkit.Location o = origin.asBukkitLocation();
-            if (o == null) return 0.0;
-            return o.distance(current);
+            Location originBukkitLocation = origin.asBukkitLocation();
+            if (originBukkitLocation == null) return 0.0;
+            return originBukkitLocation.distance(current);
         } catch (Throwable t) {
             return 0.0;
         }
     }
 
-    private @Nullable DamageDto buildNonProjectileDamageDto(@NotNull EntityDamageByEntityEvent event,
+    private @Nullable AttackDto buildNonProjectileDamageDto(@NotNull EntityDamageByEntityEvent event,
                                                             @NotNull LivingEntity victimEntity,
                                                             @NotNull Entity damager) {
         boolean hit = !event.isCancelled() && event.getFinalDamage() > 0.0;
         if (!hit) return null;
 
-        // If the damager is a living entity, it must be a valid participant.
+        // If the damager is a living entity, it must be a valid participant
         if (damager instanceof LivingEntity livingDamager && !FightParticipants.isValid(livingDamager)) {
             return null;
         }
@@ -174,7 +182,8 @@ public class DamageRecordListener implements Listener {
             UUID attackerId = attacker.getUniqueId();
 
             ItemStack inHand = attacker.getEquipment() == null ? null : attacker.getEquipment().getItemInMainHand();
-            byte[] weaponBytes = serializeOrEmpty(inHand);
+            byte[] rawBytes = serializeOrEmpty(inHand);
+            byte[] weaponBytes = cacheBytes(rawBytes);
 
             // Log captured bytes
             if (weaponBytes.length > 0) {
@@ -182,11 +191,32 @@ public class DamageRecordListener implements Listener {
                          "[DamageRecordListener] Captured weapon bytes for attacker " + attackerId + ": " + weaponBytes.length + " bytes");
             }
 
-            return WeaponDamageDto.of(timestamp, attackerId, victimId, location, true, event.getFinalDamage(), lethal, weaponBytes);
+            return WeaponAttackDto.of(timestamp, attackerId, victimId, location, true, event.getFinalDamage(), lethal, weaponBytes);
         }
 
         String type = damager.getType().name();
-        return EntityDamageDto.of(timestamp, victimId, location, true, event.getFinalDamage(), lethal, type);
+        return EntityAttackDto.of(timestamp, victimId, location, true, event.getFinalDamage(), lethal, type);
+    }
+
+    /**
+     * Caches byte arrays to ensure that AttackDto instances reusing the same item data point to the same memory object.
+     * This reduces memory overhead for frequent identical items
+     *
+     * @param freshBytes The byte array to cache
+     * @return The cached byte array instance if found, otherwise the fresh instance (which is then cached)
+     */
+    private byte[] cacheBytes(byte[] freshBytes) {
+        if (freshBytes == null) return emptyBytes();
+        if (freshBytes.length == 0) return freshBytes;
+
+        for (byte[] cached : capturedWeaponBytes) {
+            if (Arrays.equals(cached, freshBytes)) {
+                return cached;
+            }
+        }
+
+        capturedWeaponBytes.add(freshBytes);
+        return freshBytes;
     }
 
     private static UUID attackerUniqueIdFromProjectileSource(ProjectileSource shooter) {

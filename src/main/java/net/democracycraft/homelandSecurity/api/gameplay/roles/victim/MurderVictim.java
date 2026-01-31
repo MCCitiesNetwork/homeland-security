@@ -4,11 +4,12 @@ import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.E
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.MurderRole;
+import org.jetbrains.annotations.NotNull;
 
 public interface MurderVictim extends Victim, MurderRole {
 
-    Corpse<EntityCorpseDto> getCorpse();
+    @NotNull Corpse<EntityCorpseDto> getCorpse();
 
-    DeathCause getDeathCause();
+    @NotNull DeathCause getDeathCause();
 
 }

@@ -4,16 +4,17 @@ import net.democracycraft.homelandSecurity.api.data.DtoMutable;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
 import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
 import org.bukkit.Location;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
 
 public interface Clue<ClueDataType extends ClueDto> extends DtoMutable<ClueDataType> {
 
-    UUID getUniqueIdentifier();
+    @NotNull UUID getUniqueIdentifier();
 
-    KeyedDescribable getKeyedDescribable();
+    @NotNull KeyedDescribable getKeyedDescribable();
 
-    Location getLocation();
+    @NotNull Location getLocation();
 
-    UUID getInvestigationUniqueIdentifier();
+    @NotNull UUID getInvestigationUniqueIdentifier();
 }

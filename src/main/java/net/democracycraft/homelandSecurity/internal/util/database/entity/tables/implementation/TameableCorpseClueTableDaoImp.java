@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.util.database.entity.tables.implementation;
 
+import net.democracycraft.homelandSecurity.internal.util.database.annotations.PersistenceConstructor;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.TameableCorpseClueTableDao;
 
 import java.util.Objects;
@@ -41,6 +42,28 @@ public final class TameableCorpseClueTableDaoImp implements TameableCorpseClueTa
     private final String petSerializedComponentName;
     private final String collarColor;
 
+    @PersistenceConstructor({
+            "investigation_uuid",
+            "clue_type",
+            "key",
+            "namespace",
+            "name",
+            "description",
+            "world_uuid",
+            "x",
+            "y",
+            "z",
+            "yaw",
+            "pitch",
+            "owner_uuid",
+            "uuid",
+            "time_of_death_epoch_ms",
+            "entity_uuid",
+            "entity_type",
+            "tameable_owner_uuid",
+            "pet_serialized_component_name",
+            "collar_color"
+    })
     public TameableCorpseClueTableDaoImp(
             UUID investigationUuid,
             String clueType,

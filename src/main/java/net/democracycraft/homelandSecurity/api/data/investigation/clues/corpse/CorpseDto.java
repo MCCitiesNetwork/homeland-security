@@ -5,13 +5,14 @@ import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.OwnedClueDto;
+import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
 public interface CorpseDto extends OwnedClueDto {
 
-    TimestampDto getTimeOfDeath();
+    @NotNull TimestampDto getTimeOfDeath();
 
-    LocationDto getLocation();
+    @NotNull LocationDto getLocation();
 
     /** Bridge for {@link ClueDto#location()}. */
     @Override

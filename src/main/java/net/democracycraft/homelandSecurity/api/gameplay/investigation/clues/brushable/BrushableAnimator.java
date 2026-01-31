@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.bru
 
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.NotNull;
 
 public interface BrushableAnimator {
 
@@ -9,7 +10,7 @@ public interface BrushableAnimator {
 
     void setStage(int stage);
 
-    ItemDisplay getItemDisplay();
+    @NotNull ItemDisplay getItemDisplay();
 
     void setItem(ItemStack item);
 

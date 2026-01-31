@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 
 public interface Corpse<CorpseDataType extends CorpseDto> extends OwnedClue<CorpseDataType> {
 
-    TimestampDto getTimeOfDeath();
+    @NotNull TimestampDto getTimeOfDeath();
 
     void spawn(@NotNull Player player);
 
