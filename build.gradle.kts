@@ -15,14 +15,17 @@ repositories {
     maven(uri("https://repo.codemc.io/repository/maven-releases/"))
     maven(uri("https://repo.codemc.io/repository/maven-snapshots/"))
     maven(uri("https://jitpack.io"))
+    maven(uri("https://maven.enginehub.org/repo/"))
+
 }
 
 dependencies {
-    val democracyLibVersion = "ab5cd983a2"
+    val democracyLibVersion = "3f0213ee92"
     val democracyLib = "com.github.MCCitiesNetwork:DemocracyLib:$democracyLibVersion"
     implementation(democracyLib)
     implementation("com.github.retrooper:packetevents-spigot:2.10.1")
     compileOnly("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
+    compileOnly("com.sk89q.worldguard:worldguard-bukkit:7.0.14")
 
     annotationProcessor(democracyLib)
 }
@@ -50,6 +53,7 @@ tasks {
         }
     }
     withType<JavaCompile> {
+        version = targetJavaVersion.toString()
         options.compilerArgs.addAll(listOf(
             "-Xlint:all",
             "-Xmaxerrs", "500",
@@ -59,4 +63,5 @@ tasks {
 }
 
 val targetJavaVersion = 21
+
 

@@ -5,6 +5,6 @@ import org.jetbrains.annotations.NotNull;
 
 public interface CrimeRole extends EntityRole {
 
-    @NotNull Location locationAtCrime();
+    @NotNull Location getLocationAtCrime();
 
 }

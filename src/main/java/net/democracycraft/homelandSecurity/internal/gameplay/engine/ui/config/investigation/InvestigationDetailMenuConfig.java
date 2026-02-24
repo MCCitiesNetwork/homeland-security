@@ -13,56 +13,69 @@ import java.util.Map;
 /**
  * Configuration for the investigation detail menu.
  * Shows detailed information about a single investigation with navigation to sub-sections.
+ * <p>
+ * Available placeholders (inherited from InvestigationMenuConfig):
+ * <ul>
+ *   <li>{@code %investigation_title%} - The title of the investigation</li>
+ *   <li>{@code %investigation_status%} - The current status of the investigation</li>
+ * </ul>
+ * <p>
+ * Additional placeholders:
+ * <ul>
+ *   <li>{@code %victim_name%} - The name of the victim</li>
+ *   <li>{@code %clue_count%} - Number of clues in the investigation</li>
+ *   <li>{@code %suspect_count%} - Number of suspects in the investigation</li>
+ * </ul>
  */
 @Configurable(name = "GeneratedInvestigationDetailMenuConfig")
 public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
 
-    @ConfigValue(fieldName = "view-clues-button-minimessage")
+    @ConfigValue(fieldName = "view-clues-button-minimessage", comment = "Text for the view clues button. Placeholders: %clue_count%")
     private final String viewCluesButtonMiniMessage;
 
-    @ConfigValue(fieldName = "view-clues-button-width")
+    @ConfigValue(fieldName = "view-clues-button-width", comment = "Width of view clues button in pixels")
     private final int viewCluesButtonWidth;
 
-    @ConfigValue(fieldName = "view-suspects-button-minimessage")
+    @ConfigValue(fieldName = "view-suspects-button-minimessage", comment = "Text for the view suspects button. Placeholders: %suspect_count%")
     private final String viewSuspectsButtonMiniMessage;
 
-    @ConfigValue(fieldName = "view-suspects-button-width")
+    @ConfigValue(fieldName = "view-suspects-button-width", comment = "Width of view suspects button in pixels")
     private final int viewSuspectsButtonWidth;
 
-    @ConfigValue(fieldName = "view-victim-button-minimessage")
+    @ConfigValue(fieldName = "view-victim-button-minimessage", comment = "Text for the view victim button. Placeholders: %victim_name%")
     private final String viewVictimButtonMiniMessage;
 
-    @ConfigValue(fieldName = "view-victim-button-width")
+    @ConfigValue(fieldName = "view-victim-button-width", comment = "Width of view victim button in pixels")
     private final int viewVictimButtonWidth;
 
-    @ConfigValue(fieldName = "view-crime-scene-button-minimessage")
+    @ConfigValue(fieldName = "view-crime-scene-button-minimessage", comment = "Text for the view crime scene button")
     private final String viewCrimeSceneButtonMiniMessage;
 
-    @ConfigValue(fieldName = "view-crime-scene-button-width")
+    @ConfigValue(fieldName = "view-crime-scene-button-width", comment = "Width of view crime scene button in pixels")
     private final int viewCrimeSceneButtonWidth;
 
-    @ConfigValue(fieldName = "close-investigation-button-minimessage")
+    @ConfigValue(fieldName = "close-investigation-button-minimessage", comment = "Text for the close investigation button")
     private final String closeInvestigationButtonMiniMessage;
 
-    @ConfigValue(fieldName = "close-investigation-button-width")
+    @ConfigValue(fieldName = "close-investigation-button-width", comment = "Width of close investigation button in pixels")
     private final int closeInvestigationButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage")
+    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to investigation list)")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width")
+    @ConfigValue(fieldName = "back-button-width", comment = "Width of back button in pixels")
     private final int backButtonWidth;
 
-    @ConfigValue(fieldName = "victim-info-minimessage")
+    @ConfigValue(fieldName = "victim-info-minimessage", comment = "Label showing victim information. Placeholders: %victim_name%")
     private final String victimInfoMiniMessage;
 
-    @ConfigValue(fieldName = "victim-info-width")
+    @ConfigValue(fieldName = "victim-info-width", comment = "Width of victim info label in pixels")
     private final int victimInfoWidth;
 
-    @ConfigValue(fieldName = "clue-count-minimessage")
+    @ConfigValue(fieldName = "clue-count-minimessage", comment = "Label showing clue count. Placeholders: %clue_count%")
     private final String clueCountMiniMessage;
 
-    @ConfigValue(fieldName = "clue-count-width")
+    @ConfigValue(fieldName = "clue-count-width", comment = "Width of clue count label in pixels")
     private final int clueCountWidth;
 
     public InvestigationDetailMenuConfig(
@@ -139,12 +152,15 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
         this.clueCountWidth = config.getClueCountWidth();
     }
 
+    private static final int DEFAULT_BUTTON_WIDTH = 150;
+    private static final int DEFAULT_LABEL_WIDTH = 300;
+
     public @NotNull Component getViewCluesButton() {
         return MiniMessageUtil.parseOrPlain(viewCluesButtonMiniMessage, placeholders);
     }
 
     public @Range(from = 1, to = 1024) int getViewCluesButtonWidth() {
-        return viewCluesButtonWidth;
+        return viewCluesButtonWidth > 0 ? viewCluesButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getViewSuspectsButton() {
@@ -152,7 +168,7 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getViewSuspectsButtonWidth() {
-        return viewSuspectsButtonWidth;
+        return viewSuspectsButtonWidth > 0 ? viewSuspectsButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getViewVictimButton() {
@@ -160,7 +176,7 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getViewVictimButtonWidth() {
-        return viewVictimButtonWidth;
+        return viewVictimButtonWidth > 0 ? viewVictimButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getViewCrimeSceneButton() {
@@ -168,7 +184,7 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getViewCrimeSceneButtonWidth() {
-        return viewCrimeSceneButtonWidth;
+        return viewCrimeSceneButtonWidth > 0 ? viewCrimeSceneButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getCloseInvestigationButton() {
@@ -176,7 +192,7 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getCloseInvestigationButtonWidth() {
-        return closeInvestigationButtonWidth;
+        return closeInvestigationButtonWidth > 0 ? closeInvestigationButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getBackButton() {
@@ -184,7 +200,7 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getBackButtonWidth() {
-        return backButtonWidth;
+        return backButtonWidth > 0 ? backButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getVictimInfo() {
@@ -192,7 +208,7 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getVictimInfoWidth() {
-        return victimInfoWidth;
+        return victimInfoWidth > 0 ? victimInfoWidth : DEFAULT_LABEL_WIDTH;
     }
 
     public @NotNull Component getClueCount() {
@@ -200,7 +216,7 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getClueCountWidth() {
-        return clueCountWidth;
+        return clueCountWidth > 0 ? clueCountWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     @Contract(" -> new")

@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.api.data.driven;
 
-import net.democracycraft.homelandSecurity.driven.DrivenItemClue;
+import net.democracycraft.homelandSecurity.api.driven.DrivenItemClue;
 import net.democracycraft.homelandSecurity.internal.data.driven.DrivenItemClueDtoImp;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;

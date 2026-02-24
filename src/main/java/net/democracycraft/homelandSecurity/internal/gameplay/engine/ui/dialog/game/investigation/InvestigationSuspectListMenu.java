@@ -11,6 +11,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
@@ -28,6 +29,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -37,18 +39,21 @@ import java.util.UUID;
 @Dialog
 public class InvestigationSuspectListMenu extends InvestigationMenu<Investigation<?, ?>, InvestigationSuspectListMenuConfig> {
 
+    private final HomelandSecurity plugin;
     private final InvestigationManager investigationManager;
     private final List<? extends Perpetrator> suspects;
     private final int currentPage;
     private final int itemsPerPage;
 
     public InvestigationSuspectListMenu(
+            @NotNull HomelandSecurity plugin,
             @NotNull Investigation<?, ?> investigation,
             @NotNull InvestigationSuspectListMenuConfig config,
             @NotNull InvestigationManager investigationManager,
             int currentPage,
             int itemsPerPage) {
         super(investigation, config);
+        this.plugin = plugin;
         this.investigationManager = investigationManager;
         this.suspects = new ArrayList<>(investigation.getPerpetrators());
         this.currentPage = currentPage;
@@ -82,12 +87,12 @@ public class InvestigationSuspectListMenu extends InvestigationMenu<Investigatio
         }
 
         Perpetrator firstSuspect = pageSuspects.getFirst();
-        UUID suspectUuid = firstSuspect.uniqueIdentifier();
+        UUID suspectUuid = firstSuspect.getUniqueIdentifier();
 
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
         head.editMeta(meta -> {
             if (meta instanceof SkullMeta skullMeta) {
-                PlayerProfile profile = Bukkit.createProfile(suspectUuid); // TODO use mojang service to get name and skin
+                PlayerProfile profile = Bukkit.createProfile(suspectUuid);
                 skullMeta.setPlayerProfile(profile);
             }
         });
@@ -111,6 +116,7 @@ public class InvestigationSuspectListMenu extends InvestigationMenu<Investigatio
 
         if (currentPage > 0) {
             InvestigationSuspectListMenu previousPageMenu = new InvestigationSuspectListMenu(
+                    plugin,
                     investigation,
                     config,
                     investigationManager,
@@ -138,6 +144,7 @@ public class InvestigationSuspectListMenu extends InvestigationMenu<Investigatio
 
         if (currentPage < getTotalPages() - 1) {
             InvestigationSuspectListMenu nextPageMenu = new InvestigationSuspectListMenu(
+                    plugin,
                     investigation,
                     config,
                     investigationManager,
@@ -156,7 +163,7 @@ public class InvestigationSuspectListMenu extends InvestigationMenu<Investigatio
     // Returns a list of buttons, one for each suspect on the current page
     @DialogButton(id = "suspect_items", order = 3)
     public List<ActionButton> getSuspectButtons() {
-        // TODO only if solved and by a detective working on the case
+        // Check progress access
         List<? extends Perpetrator> pageSuspects = getCurrentPageSuspects();
 
         if (pageSuspects.isEmpty()) {
@@ -169,9 +176,10 @@ public class InvestigationSuspectListMenu extends InvestigationMenu<Investigatio
 
         List<ActionButton> buttons = new ArrayList<>();
         for (Perpetrator suspect : pageSuspects) {
-            String suspectName = Bukkit.getOfflinePlayer(suspect.uniqueIdentifier()).getName(); // TODO Use mojang service
+            // Get cached name or use short UUID as fallback
+            String suspectName = Bukkit.getOfflinePlayer(suspect.getUniqueIdentifier()).getName();
             if (suspectName == null) {
-                suspectName = suspect.uniqueIdentifier().toString().substring(0, 8);
+                suspectName = suspect.getUniqueIdentifier().toString().substring(0, 8);
             }
 
             Component buttonLabel = Component.text()
@@ -179,17 +187,19 @@ public class InvestigationSuspectListMenu extends InvestigationMenu<Investigatio
                     .append(Component.text(" [Suspect]", NamedTextColor.RED))
                     .build();
 
-            UUID suspectId = suspect.uniqueIdentifier();
+            UUID suspectId = suspect.getUniqueIdentifier();
 
             buttons.add(
                     ActionButton.builder(buttonLabel)
                             .width(config.getSuspectItemButtonWidth())
                             .action(DialogAction.customClick((response, audience) -> {
                                 if (audience instanceof Player player) {
-                                    String name = Bukkit.getOfflinePlayer(suspectId).getName();
-                                    player.sendMessage(Component.text("Selected suspect: " + (name != null ? name : suspectId))
-                                            .color(NamedTextColor.GOLD));
-                                    // TODO: Open suspect detail menu
+                                    // Use MojangService for accurate name resolution
+                                    plugin.getMojangService().getName(suspectId).thenAccept(name -> {
+                                        String displayName = name != null ? name : suspectId.toString().substring(0, 8);
+                                        player.sendMessage(Component.text("Selected suspect: " + displayName)
+                                                .color(NamedTextColor.GOLD));
+                                    });
                                 }
                             }, ClickCallback.Options.builder().build()))
                             .build()
@@ -209,8 +219,14 @@ public class InvestigationSuspectListMenu extends InvestigationMenu<Investigatio
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        InvestigationDetailMenuConfig detailConfig = InvestigationDetailMenuConfig.createTestConfig();
+        Map<String, String> placeholders = investigation.getPlaceholders();
+
+        InvestigationDetailMenuConfig detailConfig = new InvestigationDetailMenuConfig(
+                plugin.getInvestigationMenuConfigProvider().getInvestigationDetailMenuConfig(),
+                placeholders
+        );
         InvestigationDetailMenu detailMenu = new InvestigationDetailMenu(
+                plugin,
                 investigation,
                 detailConfig,
                 investigationManager

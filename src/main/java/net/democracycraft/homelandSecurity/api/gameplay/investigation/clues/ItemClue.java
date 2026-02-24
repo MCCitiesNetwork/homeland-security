@@ -6,8 +6,6 @@ import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
-import org.bukkit.World;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.Contract;
@@ -41,10 +39,10 @@ public interface ItemClue extends OwnedClue<ItemClueDto> {
 
         ItemMeta meta = itemClue.getItem().getItemMeta();
         if (meta != null) {
-            meta.customName(itemClue.getKeyedDescribable().describable().name());
+            meta.customName(itemClue.getKeyedDescribable().getName());
             List<Component> lore = meta.lore();
             if (lore != null) {
-                lore.add(itemClue.getKeyedDescribable().describable().description());
+                lore.add(itemClue.getKeyedDescribable().getDescription());
             }
 
         }

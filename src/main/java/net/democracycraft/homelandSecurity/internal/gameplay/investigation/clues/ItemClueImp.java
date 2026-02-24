@@ -97,12 +97,12 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
     public @NotNull ItemClueDto toDto() {
         final KeyedDescribable describable = getKeyedDescribable();
         final DescribableDto describableDto = new DescribableDtoImp(
-                PlainTextComponentSerializer.plainText().serialize(describable.describable().name()),
-                PlainTextComponentSerializer.plainText().serialize(describable.describable().description())
+                PlainTextComponentSerializer.plainText().serialize(describable.getName()),
+                PlainTextComponentSerializer.plainText().serialize(describable.getDescription())
         );
         final KeyedDescribableDto keyedDescribableDto = new KeyedDescribableDtoImp(
-                describable.key().getNamespace(),
-                describable.key().getKey(),
+                describable.getNamespaceKey().getNamespace(),
+                describable.getNamespaceKey().getKey(),
                 describableDto
         );
 

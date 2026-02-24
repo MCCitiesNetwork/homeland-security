@@ -38,37 +38,60 @@ public class DeathInvestigationListener implements Listener {
 
         Entity killer = event.getDamageSource().getCausingEntity();
 
-        if (!isSupportedVictim(victimEntity)) return;
+        plugin.getLogger().info("[DeathInvestigationListener] Entity death: " + victimEntity.getType()
+                + " UUID=" + victimEntity.getUniqueId()
+                + " killer=" + (killer != null ? killer.getType() : "null")
+                + " isPlayer=" + (victimEntity instanceof Player)
+                + " isTameable=" + (victimEntity instanceof Tameable));
+
+        if (!isSupportedVictim(victimEntity)) {
+            plugin.getLogger().info("[DeathInvestigationListener] Victim not supported, skipping.");
+            return;
+        }
 
         UUID victimId = victimEntity.getUniqueId();
 
         FightDto fight = FightRouting.closeOrCreateFallbackFight(fightManager, victimId);
+        plugin.getLogger().info("[DeathInvestigationListener] Fight resolved: " + fight.getFightUniqueIdentifier()
+                + " attacks=" + fight.getAttacks().size());
 
         CompletableFuture<MurderInvestigation> investigationFuture = null;
         TimestampDto timeOfDeath = TimestampDto.now();
         Location location = victimEntity.getLocation();
 
-        if (victimEntity instanceof Player player) {
-            investigationFuture = plugin.getClueCollector().createInvestigation(
-                    player,
-                    location,
-                    timeOfDeath,
-                    fight
-            );
-        } else if(victimEntity instanceof Tameable tameable){
-            investigationFuture = plugin.getClueCollector().createInvestigation(
-                    tameable,
-                    location,
-                    timeOfDeath,
-                    fight
-            );
-        }
-
-        if (investigationFuture == null){
+        try {
+            if (victimEntity instanceof Player player) {
+                plugin.getLogger().info("[DeathInvestigationListener] Creating player investigation...");
+                investigationFuture = plugin.getClueCollector().createInvestigation(
+                        player,
+                        location,
+                        timeOfDeath,
+                        fight
+                );
+            } else if (victimEntity instanceof Tameable tameable) {
+                plugin.getLogger().info("[DeathInvestigationListener] Creating tameable investigation...");
+                investigationFuture = plugin.getClueCollector().createInvestigation(
+                        tameable,
+                        location,
+                        timeOfDeath,
+                        fight
+                );
+            }
+        } catch (Exception e) {
+            plugin.getLogger().severe("[HomelandSecurity] Failed to create investigation: " + e.getMessage());
+            e.printStackTrace();
             return;
         }
 
-        investigationFuture.thenAccept(investigation -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+        if (investigationFuture == null) {
+            plugin.getLogger().warning("[DeathInvestigationListener] investigationFuture is null!");
+            return;
+        }
+
+        plugin.getLogger().info("[DeathInvestigationListener] Investigation future created, waiting for completion...");
+
+        investigationFuture
+                .thenAccept(investigation -> plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (killer instanceof Player killerPlayer) {
                 investigation.getCrimeScene().showBorders(killerPlayer);
                 investigation.getCrimeScene().showCluesDisplay(killerPlayer);
@@ -90,7 +113,12 @@ public class DeathInvestigationListener implements Listener {
                     + " clues=" + investigation.getClues().size());
 
             HomelandSecurity.getInstance().getInvestigationManager().addInvestigation(investigation);
-        }));
+        }))
+        .exceptionally(throwable -> {
+            plugin.getLogger().severe("[HomelandSecurity] Failed to process investigation async: " + throwable.getMessage());
+            throwable.printStackTrace();
+            return null;
+        });
     }
 
     private static boolean isSupportedVictim(@NotNull LivingEntity victimEntity) {

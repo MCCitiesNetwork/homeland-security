@@ -10,7 +10,7 @@ import java.util.Map;
 
 public abstract class OwnedClueMenuConfig extends ClueMenuConfig {
 
-    @ConfigValue(fieldName = "owner-info-mini-message")
+    @ConfigValue(fieldName = "owner-info-mini-message", comment = "The MiniMessage formatted owner info section, includes %owner_name% placeholder")
     private final String ownerInfoMiniMessage;
 
     protected OwnedClueMenuConfig(

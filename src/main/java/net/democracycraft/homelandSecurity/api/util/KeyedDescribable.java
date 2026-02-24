@@ -6,10 +6,8 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
-public interface KeyedDescribable {
-    @NotNull Describable describable();
-
-    @NotNull NamespacedKey key();
+public interface KeyedDescribable extends Describable {
+    @NotNull NamespacedKey getNamespaceKey();
 
     @Contract("_, _ -> new")
     static @NonNull KeyedDescribable of(@NotNull NamespacedKey key, @NotNull Describable describable) {

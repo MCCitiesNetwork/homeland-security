@@ -6,6 +6,10 @@ import io.papermc.paper.registry.data.dialog.body.ItemDialogBody;
 import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
+import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
+import net.democracycraft.homelandSecurity.api.util.npc.NPC;
+import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue.CorpseClueMenuConfig;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -14,16 +18,29 @@ import org.bukkit.inventory.meta.SkullMeta;
 
 public abstract class CorpseClueMenu<CorpseType extends Corpse<?>, CorpseClueMenuConfigType extends CorpseClueMenuConfig> extends OwnedClueMenu<CorpseType, CorpseClueMenuConfigType> {
 
-    protected CorpseClueMenu(CorpseType clue, CorpseClueMenuConfigType config) {
+    protected final MurderInvestigation investigation;
+
+    protected CorpseClueMenu(CorpseType clue, CorpseClueMenuConfigType config, MurderInvestigation investigation) {
         super(clue, config);
+        this.investigation = investigation;
     }
 
 
     @DialogBody(id = "corpse_head_display", order = 2)
     public ItemDialogBody getCorpseHeadDisplay() {
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        SkinDto corpseSkin;
+        if(clue instanceof PlayerCorpse playerCorpse){
+            NPC npc = playerCorpse.getNPC();
+            if(npc instanceof PacketNPC packetNPC){
+                corpseSkin = packetNPC.getSkin();
+            } else {
+                corpseSkin = null;
+            }
 
-        SkinDto corpseSkin = config.getCorpseSkin();
+        } else {
+            corpseSkin = null;
+        }
 
         if(corpseSkin == null) {
             return null;

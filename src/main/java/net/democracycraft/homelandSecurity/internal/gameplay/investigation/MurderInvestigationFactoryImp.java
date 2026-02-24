@@ -39,20 +39,27 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
                                                           @NotNull Corpse<?> corpse,
                                                             @NotNull UUID investigationId) {
 
-        UUID victimId = victim.uniqueIdentifier();
+        UUID victimId = victim.getUniqueIdentifier();
         final Collection<MurderPerpetrator> perpetrators = buildPerpetrators(fight, crimeLocation, victimId);
 
         final boolean selfDefence = SelfDefenceResolver.isSelfDefence(fight, victimId);
 
+        plugin.getLogger().info("[MurderInvestigationFactory] Building investigation for victim=" + victimId);
+        plugin.getLogger().info("[MurderInvestigationFactory] MojangService=" + plugin.getMojangService());
+
         return plugin.getMojangService().getName(victimId).thenCompose(name -> {
+            plugin.getLogger().info("[MurderInvestigationFactory] Got name from MojangService: " + name);
             String finalName = name == null ? "Unknown" : name;
             Map<String, String> placeholders = Map.of("%player%", finalName);
             Component title = plugin.getClueCollector().getClueCollectorConfig().getDefaultMurderTitle(placeholders);
+
+            plugin.getLogger().info("[MurderInvestigationFactory] Title=" + title);
 
             CompletableFuture<MurderInvestigation> future = new CompletableFuture<>();
 
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 try {
+                    plugin.getLogger().info("[MurderInvestigationFactory] Creating MurderInvestigationImp...");
                     MurderInvestigationImp investigation = new MurderInvestigationImp(
                             investigationId,
                             victim,
@@ -66,13 +73,20 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
                             fight,
                             plugin
                     );
+                    plugin.getLogger().info("[MurderInvestigationFactory] Investigation created successfully!");
                     future.complete(investigation);
                 } catch (Exception e) {
+                    plugin.getLogger().severe("[MurderInvestigationFactory] Exception creating investigation: " + e.getMessage());
+                    e.printStackTrace();
                     future.completeExceptionally(e);
                 }
             });
 
             return future;
+        }).exceptionally(throwable -> {
+            plugin.getLogger().severe("[MurderInvestigationFactory] Exception in thenCompose: " + throwable.getMessage());
+            throwable.printStackTrace();
+            return null;
         });
     }
 
@@ -95,7 +109,7 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
         MurderVictim murderVictim = (victim instanceof MurderVictim murderVictim1)
                 ? murderVictim1
                 : new MurderVictimImp(
-                victim.uniqueIdentifier(),
+                victim.getUniqueIdentifier(),
                 crimeLocation,
                 typedCorpse,
                 DeathCause.fromFight(fight),

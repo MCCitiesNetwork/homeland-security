@@ -1,11 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.data.investigation.DetectiveDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
+import net.democracycraft.homelandSecurity.internal.data.investigation.DetectiveDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.investigation.MurderInvestigationDtoImp;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
@@ -45,8 +47,25 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
                                   boolean selfDefence,
                                   @NotNull Collection<Clue<?>> clues,
                                   @NotNull Corpse<?> corpse,
-                                  @NotNull FightDto fight, HomelandSecurity plugin) {
-        super(uniqueIdentifier, title, status, clues);
+                                  @NotNull FightDto fight,
+                                  @NotNull HomelandSecurity plugin) {
+        this(uniqueIdentifier, victim, perpetrators, crimeLocation, title, status, selfDefence,
+             clues, corpse, fight, plugin, Collections.emptyList());
+    }
+
+    public MurderInvestigationImp(@NotNull UUID uniqueIdentifier,
+                                  @NotNull MurderVictim victim,
+                                  @NotNull Collection<MurderPerpetrator> perpetrators,
+                                  @NotNull Location crimeLocation,
+                                  @NotNull Component title,
+                                  @NotNull InvestigationStatus status,
+                                  boolean selfDefence,
+                                  @NotNull Collection<Clue<?>> clues,
+                                  @NotNull Corpse<?> corpse,
+                                  @NotNull FightDto fight,
+                                  @NotNull HomelandSecurity plugin,
+                                  @NotNull Collection<DetectiveDto> detectives) {
+        super(uniqueIdentifier, title, status, clues, detectives);
         this.victim = Objects.requireNonNull(victim, "victim");
         this.perpetrators = List.copyOf(Objects.requireNonNull(perpetrators, "perpetrators"));
         this.crimeLocation = Objects.requireNonNull(crimeLocation, "crimeLocation");
@@ -113,6 +132,10 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
                 .map(Clue::toDto)
                 .toList();
 
+        final List<DetectiveDto> detectiveDtos = getDetectives().stream()
+                .map(police -> (DetectiveDto) new DetectiveDtoImp(police.getUniqueIdentifier(), police.getProgress()))
+                .toList();
+
         final CorpseDto corpseDto = corpse.toDto();
         final DeathCause deathCause = victim.getDeathCause();
 
@@ -122,6 +145,7 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
                 statusString,
                 createdAt,
                 clueDtos,
+                detectiveDtos,
                 corpseDto,
                 selfDefence,
                 fight,
@@ -132,5 +156,22 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
     @Override
     public @NotNull MurderCrimeScene getCrimeScene() {
         return murderCrimeScene;
+    }
+
+    @Override
+    public @NotNull Map<String, String> getPlaceholders() {
+        Map<String, String> placeholders = super.getPlaceholders();
+
+        // Murder-specific placeholders
+        placeholders.put("%death_cause%", victim.getDeathCause().name());
+        placeholders.put("%corpse_id%", corpse.getUniqueIdentifier().toString());
+
+        // Fight data
+        if (fight != null) {
+            placeholders.put("%fight_id%", fight.getFightUniqueIdentifier().toString());
+            placeholders.put("%attack_count%", String.valueOf(fight.getAttacks().size()));
+        }
+
+        return placeholders;
     }
 }

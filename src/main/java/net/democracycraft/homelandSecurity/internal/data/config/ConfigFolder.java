@@ -7,11 +7,13 @@ import java.io.File;
 
 public enum ConfigFolder {
 
-    DRIVEN_CLUES("driven-clues"),
-    CLUE_COLLECTOR("clue-collector"),
     GAME_CONFIGS("game-config"),
-    MENU_CONFIGS("menu-config"),
-    INVESTIGATION_MENUS("menu-config/investigation"),;
+    DRIVEN_CLUES("game-config/driven-clues"),
+    CLUE_COLLECTOR("game-config/clue-collector"),
+    MENU_CONFIGS("game-config/menu-config"),
+    INVESTIGATION_MENUS("game-config/menu-config/investigation"),
+    RECORD_MENUS("game-config/menu-config/record"),
+    TOOL_CONFIGS("game-config/tool-configs");
 
     private final String folderName;
 

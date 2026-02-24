@@ -4,7 +4,7 @@ import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.api.data.driven.DrivenItemClueDto;
 import net.democracycraft.homelandSecurity.api.data.driven.DrivenItemDto;
-import net.democracycraft.homelandSecurity.driven.DrivenItemClue;
+import net.democracycraft.homelandSecurity.api.driven.DrivenItemClue;
 import net.democracycraft.homelandSecurity.internal.driven.DrivenItemClueImp;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
@@ -14,10 +14,10 @@ import java.util.List;
 @Configurable(name = "GeneratedDrivenItemClue")
 public class DrivenItemClueDtoImp extends DrivenItemDtoImp implements DrivenItemClueDto {
 
-    @ConfigValue(fieldName = "trigger-attack-type")
+    @ConfigValue(fieldName = "trigger-attack-type", comment = "The type of attack that triggers this clue.")
     private final String triggerAttackType;
 
-    @ConfigValue(fieldName = "trigger-materials")
+    @ConfigValue(fieldName = "trigger-materials", comment = "The materials that can trigger this clue when used in an attack, if null, any material can trigger it.")
     private final List<String> triggerMaterials;
 
     public DrivenItemClueDtoImp(

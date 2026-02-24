@@ -15,16 +15,10 @@ import java.util.Map;
 @Configurable(name = "GeneratedCorpseClueMenuConfig")
 public class CorpseClueMenuConfig extends OwnedClueMenuConfig{
 
-    @ConfigValue(fieldName = "skin-value")
-    private final String skinValue;
-
-    @ConfigValue(fieldName = "skin-signature")
-    private final String skinSignature;
-
-    @ConfigValue(fieldName = "corpse-head-display-height")
+    @ConfigValue(fieldName = "corpse-head-display-height", comment = "The height of the corpse head display in the clue menu")
     private final int corpseHeadDisplayHeight;
 
-    @ConfigValue(fieldName = "corpse-head-display-width")
+    @ConfigValue(fieldName = "corpse-head-display-width", comment = "The width of the corpse head display in the clue menu")
     private final int corpseHeadDisplayWidth;
 
     protected CorpseClueMenuConfig(
@@ -34,15 +28,11 @@ public class CorpseClueMenuConfig extends OwnedClueMenuConfig{
             @Range(from = 1, to = 1024) int clueDescriptionWidth,
             @NotNull String ownerInfo,
             @NotNull String title,
-            @NotNull String skinValue,
-            @NotNull String skinSignature,
             @Range(from = 1, to = 256) int corpseHeadDisplayHeight,
             @Range(from = 1, to = 256) int corpseHeadDisplayWidth,
             @NotNull Map<String, String> placeholders
     ) {
         super(clueName, clueDescription, clueTitleWidth, clueDescriptionWidth, ownerInfo, title, placeholders);
-        this.skinValue = skinValue;
-        this.skinSignature = skinSignature;
         this.corpseHeadDisplayHeight = corpseHeadDisplayHeight;
         this.corpseHeadDisplayWidth = corpseHeadDisplayWidth;
 
@@ -59,14 +49,8 @@ public class CorpseClueMenuConfig extends OwnedClueMenuConfig{
                 config.getClueMenuTitleMiniMessage(),
                 placeholders
                 );
-        this.skinValue = config.getSkinValue();
-        this.skinSignature = config.getSkinSignature();
         this.corpseHeadDisplayHeight = config.getCorpseHeadDisplayHeight();
         this.corpseHeadDisplayWidth = config.getCorpseHeadDisplayWidth();
-    }
-
-    public @Nullable SkinDto getCorpseSkin() {
-        return SkinDto.of(skinValue, skinSignature);
     }
 
     public @Range(from = 1, to = 256) int getCorpseHeadDisplayHeight() {

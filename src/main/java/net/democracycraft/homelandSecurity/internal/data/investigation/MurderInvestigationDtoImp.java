@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.investigation;
 
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
+import net.democracycraft.homelandSecurity.api.data.investigation.DetectiveDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
@@ -8,9 +9,7 @@ import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Immutable DTO implementation for murder investigations.
@@ -20,6 +19,7 @@ public record MurderInvestigationDtoImp(UUID uniqueIdentifier,
                                        String status,
                                        TimestampDto createdAt,
                                        List<? extends ClueDto> clues,
+                                       Collection<DetectiveDto> detectives,
                                        CorpseDto corpse,
                                        boolean selfDefence,
                                        FightDto fight,
@@ -30,6 +30,7 @@ public record MurderInvestigationDtoImp(UUID uniqueIdentifier,
                                      @NotNull String status,
                                      @NotNull TimestampDto createdAt,
                                      @NotNull List<? extends ClueDto> clues,
+                                     @NotNull Collection<DetectiveDto> detectives,
                                      @NotNull CorpseDto corpse,
                                      boolean selfDefence,
                                      @NotNull FightDto fight,
@@ -39,6 +40,7 @@ public record MurderInvestigationDtoImp(UUID uniqueIdentifier,
         this.status = Objects.requireNonNull(status, "status");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.clues = List.copyOf(Objects.requireNonNull(clues, "clues"));
+        this.detectives = List.copyOf(Objects.requireNonNull(detectives, "detectives"));
         this.corpse = Objects.requireNonNull(corpse, "corpse");
         this.selfDefence = selfDefence;
         this.fight = Objects.requireNonNull(fight, "fight");
@@ -87,5 +89,10 @@ public record MurderInvestigationDtoImp(UUID uniqueIdentifier,
     @Override
     public @NotNull DeathCause deathCause() {
         return deathCause;
+    }
+
+    @Override
+    public @NotNull Collection<DetectiveDto> detectives() {
+        return detectives;
     }
 }

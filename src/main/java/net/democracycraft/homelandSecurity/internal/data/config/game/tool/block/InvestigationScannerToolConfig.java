@@ -2,15 +2,16 @@ package net.democracycraft.homelandSecurity.internal.data.config.game.tool.block
 
 import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.data.config.KeyedDescribableConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerCooldownToolConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerEffectToolConfig;
 import org.jetbrains.annotations.NotNull;
 
 @Configurable(name = "GeneratedInvestigationScannerToolConfig")
-public class InvestigationScannerToolConfig extends KeyedDescribableConfig implements PlayerEffectToolConfig {
+public class InvestigationScannerToolConfig extends KeyedDescribableConfig implements PlayerCooldownToolConfig {
     // the scanner has no effect, but we use the effect duration of
     // PlayerEffectToolConfig to store scan cooldowns in the same tool registry map
 
-    private final long effectDurationMillis;
+    private final long cooldown;
 
     public InvestigationScannerToolConfig(
             @NotNull String descriptionMiniMessage,
@@ -19,7 +20,7 @@ public class InvestigationScannerToolConfig extends KeyedDescribableConfig imple
             @NotNull String key, long effectDurationMillis
     ) {
         super(descriptionMiniMessage, nameMiniMessage, namespace, key);
-        this.effectDurationMillis = effectDurationMillis;
+        this.cooldown = effectDurationMillis;
     }
 
     public InvestigationScannerToolConfig(
@@ -30,14 +31,14 @@ public class InvestigationScannerToolConfig extends KeyedDescribableConfig imple
                 config.getNameMiniMessage(),
                 config.getNamespace(),
                 config.getKey(),
-                config.getEffectDurationMillis()
+                config.getCooldownDurationMillis()
         );
     }
 
 
 
     @Override
-    public long getEffectDurationMillis() {
-        return effectDurationMillis;
+    public long getCooldownDurationMillis() {
+        return cooldown;
     }
 }

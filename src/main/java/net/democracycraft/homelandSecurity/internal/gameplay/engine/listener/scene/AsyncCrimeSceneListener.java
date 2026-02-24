@@ -58,6 +58,11 @@ public class AsyncCrimeSceneListener extends PacketListenerAbstract {
         // update cache
         lastPositions.put(uid, new Position(x, y, z));
 
+        // Skip if investigation manager is not initialized yet
+        if (!api.isInvestigationManagerReady()) {
+            return;
+        }
+
         for (Investigation<?,?> investigation : api.getInvestigationManager().getInvestigations()) {
 
             if (investigation.getStatus() == InvestigationStatus.CLOSED) {

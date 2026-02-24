@@ -35,7 +35,7 @@ public class WeaponAttackDtoImp extends AttackerAttackDtoImp implements WeaponAt
     }
 
     @Override
-    public byte[] getWeaponBytes() {
+    public byte @NotNull [] getWeaponBytes() {
         return weaponBytes.clone();
     }
 }

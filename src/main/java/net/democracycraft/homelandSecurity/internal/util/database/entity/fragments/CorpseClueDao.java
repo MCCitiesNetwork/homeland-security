@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.util.database.entity.fragments;
 
-import net.democracycraft.homelandSecurity.internal.util.database.annotations.*;
+import net.democracycraft.democracyLib.api.database.annotations.Column;
+import net.democracycraft.democracyLib.api.database.annotations.SqlType;
 
 /**
  * DAO fragment for corpse clues.

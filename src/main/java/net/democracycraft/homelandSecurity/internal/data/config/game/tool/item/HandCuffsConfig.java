@@ -10,7 +10,7 @@ import java.util.List;
 @Configurable(name = "GeneratedHandCuffsConfig")
 public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolConfig {
 
-    private final long effectDurationMillis;
+    private final double effectDurationMillis;
 
     @ConfigValue(fieldName = "handcuff-follow-distance", comment = "Distance (in blocks) that a handcuffed player will follow the cuffing player")
     private final int handCuffFollowDistance;
@@ -29,7 +29,7 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
             @NotNull List<String> customModelDataComponentStrings,
             @NotNull String namespace,
             @NotNull String key,
-            long effectDurationMillis, int handCuffFollowDistance,
+            double effectDurationMillis, int handCuffFollowDistance,
             int escapeProbabilityPercent,
             int attemptEscapeCooldownSeconds
     ) {
@@ -65,7 +65,7 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
     }
 
     @Override
-    public long getEffectDurationMillis() {
+    public double getEffectDurationMillis() {
         return effectDurationMillis;
     }
 

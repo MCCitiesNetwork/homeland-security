@@ -7,6 +7,6 @@ import java.util.List;
 
 public interface Attacker extends CrimeRole {
 
-    @NotNull List<AttackDto> attacks();
+    @NotNull List<AttackDto> getAttacks();
 
 }

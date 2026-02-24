@@ -3,7 +3,7 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 import net.democracycraft.democracyLib.api.config.ConfigFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackType;
-import net.democracycraft.homelandSecurity.driven.DrivenItemClue;
+import net.democracycraft.homelandSecurity.api.driven.DrivenItemClue;
 import net.democracycraft.homelandSecurity.internal.data.config.ConfigFolder;
 import net.democracycraft.homelandSecurity.internal.data.driven.DrivenItemClueDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.driven.GeneratedDrivenItemClue;

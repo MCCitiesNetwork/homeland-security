@@ -9,7 +9,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.TameableCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
-import net.democracycraft.homelandSecurity.driven.DrivenItemClue;
+import net.democracycraft.homelandSecurity.api.driven.DrivenItemClue;
 import net.democracycraft.homelandSecurity.internal.data.config.management.ClueCollectorConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.PlayerCorpseImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.TameableCorpseImp;
@@ -25,7 +25,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;

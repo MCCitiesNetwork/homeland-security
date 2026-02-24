@@ -42,7 +42,7 @@ public final class MurderVictimImp extends VictimImp implements net.democracycra
     }
 
     @Override
-    public @NotNull List<AttackDto> attacks() {
+    public @NotNull List<AttackDto> getAttacks() {
         return attacks;
     }
 }

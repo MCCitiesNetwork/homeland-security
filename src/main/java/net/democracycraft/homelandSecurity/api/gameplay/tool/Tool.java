@@ -6,6 +6,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 
-public interface Tool<EventType extends Event> extends EventActivable<Player,EventType> {
+public interface Tool<EventType extends Event> extends EventActivable<Player,EventType>, KeyedDescribable {
     @NotNull KeyedDescribable getKeyedDescribable();
 }

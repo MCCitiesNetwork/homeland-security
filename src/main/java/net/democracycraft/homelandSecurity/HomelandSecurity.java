@@ -5,18 +5,28 @@ import com.github.retrooper.packetevents.PacketEventsAPI;
 import com.github.retrooper.packetevents.event.PacketListenerAbstract;
 import io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder;
 import net.democracycraft.democracyLib.api.DemocracyLibApi;
-import net.democracycraft.democracyLib.api.config.ConfigFactory;
+import net.democracycraft.democracyLib.api.database.MySQLManager;
 import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.NPCManager;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ToolRegistry;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableManager;
+import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionManager;
+import net.democracycraft.homelandSecurity.api.service.RegionService;
+import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommand;
+import net.democracycraft.homelandSecurity.internal.command.ParentCommand;
 import net.democracycraft.homelandSecurity.internal.data.config.ConfigFolder;
+import net.democracycraft.homelandSecurity.internal.data.config.ConfigLoader;
 import net.democracycraft.homelandSecurity.internal.data.config.game.*;
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.GeneratedMurderCrimeSceneConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.GeneratedInvestigationScannerToolConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.InvestigationScannerToolConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.GeneratedHandCuffsConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.HandCuffsConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.management.ClueCollectorConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.management.GeneratedClueCollectorConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.corpse.CorpseInteractListener;
@@ -26,25 +36,38 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.sce
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.*;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.*;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.BrushablePacketListener;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationMenuConfigProvider;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.GeneratedInvestigationListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.GeneratedInvestigationDetailMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.GeneratedInvestigationClueListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.GeneratedInvestigationSuspectListMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.*;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.GeneratedClueSearchInitMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedCriminalRecordMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedPoliceRecordMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedInvestigationScannerMainMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedItemClueScannerMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.PacketBrushableManagerImp;
+import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationProgressConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.investigation.GeneratedInvestigationProgressConfig;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationAccessHelper;
+import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameManager;
+import net.democracycraft.homelandSecurity.internal.gameplay.minigame.MinigameManagerImp;
+import net.democracycraft.homelandSecurity.internal.data.config.minigame.GeneratedMurderClueCaptureMinigameConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.minigame.MinigameClueListener;
+import net.democracycraft.homelandSecurity.internal.service.RegionServiceImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.tool.ToolBootstrap;
 import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseService;
-import net.democracycraft.homelandSecurity.internal.util.database.MySQLManager;
+import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationPersistenceService;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MySqlInvestigationPersistenceService;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigationFactory;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.MurderInvestigationFactoryImp;
+import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.InvestigationScannerExtractor;
+import org.bukkit.Location;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
-import java.io.File;
+import java.util.Collection;
+import java.util.concurrent.CompletableFuture;
 
 public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi {
 
@@ -64,7 +87,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     private MySQLManager mySQLManager;
 
-    private DatabaseService databaseService;
+    private DatabaseBootstrap databaseBootstrap;
 
     private FightManager fightManager;
 
@@ -81,6 +104,38 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     private ToolRegistry toolRegistry;
 
     private InvestigationMenuConfigProvider investigationMenuConfigProvider;
+
+    private HandCuffsConfig handCuffsConfig;
+
+    private InvestigationScannerToolConfig investigationScannerToolConfig;
+
+    private Collection<Location> investigationScannerLocations;
+
+    private GeneratedClueSearchInitMenuConfig clueSearchInitMenuConfig;
+
+    private GeneratedItemClueScannerMenuConfig itemClueScannerMenuConfig;
+
+    private GeneratedInvestigationScannerMainMenuConfig investigationScannerMainMenuConfig;
+
+    private GeneratedPoliceRecordMenuConfig policeRecordMenuConfig;
+
+    private GeneratedCriminalRecordMenuConfig criminalRecordMenuConfig;
+
+    private ToolBootstrap toolBootstrap;
+
+    private PlayerRecordManager playerRecordManager;
+
+    private RegionService regionService;
+
+    private PoliceRegionManager policeRegionManager;
+
+    private InvestigationProgressConfig investigationProgressConfig;
+
+    private InvestigationAccessHelper investigationAccessHelper;
+
+    private MinigameManager minigameManager;
+
+    private GeneratedMurderClueCaptureMinigameConfig murderClueCaptureMinigameConfig;
 
     @Override
     public void onLoad() {
@@ -99,161 +154,346 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         );
 
         npcManager = new NPCManagerImp();
-        investigationManager = new InvestigationManagerImp();
         fightManager = new FightManagerImp();
         drivenItemClueManager = new DrivenItemClueManager(this);
-        this.toolRegistry = new ToolRegistryImp();
+        this.toolRegistry = new ToolRegistryImp(this);
+        this.minigameManager = new MinigameManagerImp();
+
+
     }
 
-    private void loadConfig() {
-        ConfigFactory.loadOrCreateAsync(
-                        new File(
-                                ConfigFolder.CLUE_COLLECTOR.getFolder(this),
-                                "clue-collector.yml"
-                        ),
-                        GeneratedClueCollectorConfig.class
-                )
-                .thenAccept(config ->
-                        this.clueCollector = new ClueCollector(
-                                this,
-                                new ClueCollectorConfig(config)
-                        )
-                );
-
-        ConfigFactory.loadOrCreateAsync(
-                        new File(
-                                ConfigFolder.GAME_CONFIGS.getFolder(this),
-                                "brushable-adapter-config.yml"
-                        ),
-                        GeneratedBrushableAdapterConfig.class
-                )
-                .thenAccept(config ->
-                        this.brushableAdapterConfig = new BrushableAdapterConfig(config)
-                );
-
-        ConfigFactory.loadOrCreateAsync(
-                        new File(
-                                ConfigFolder.GAME_CONFIGS.getFolder(this),
-                                "murder-crime-scene-config.yml"
-                        ),
-                        GeneratedMurderCrimeSceneConfig.class
-                )
-                .thenAccept(config ->
-                        this.murderCrimeSceneConfig = new MurderCrimeSceneConfig(config)
-                );
-
-        // Investigation Menu Configs
+    public CompletableFuture<Void> reloadHomelandSecurity() {
         this.investigationMenuConfigProvider = new InvestigationMenuConfigProvider(this);
 
-        ConfigFactory.loadOrCreateAsync(
-                        new File(
-                                ConfigFolder.INVESTIGATION_MENUS.getFolder(this),
-                                "investigation-list-menu.yml"
-                        ),
-                        GeneratedInvestigationListMenuConfig.class
-                )
-                .thenAccept(config ->
-                        this.investigationMenuConfigProvider.setInvestigationListMenuConfig(config)
-                );
-
-        ConfigFactory.loadOrCreateAsync(
-                        new File(
-                                ConfigFolder.INVESTIGATION_MENUS.getFolder(this),
-                                "investigation-detail-menu.yml"
-                        ),
-                        GeneratedInvestigationDetailMenuConfig.class
-                )
-                .thenAccept(config ->
-                        this.investigationMenuConfigProvider.setInvestigationDetailMenuConfig(config)
-                );
-
-        ConfigFactory.loadOrCreateAsync(
-                        new File(
-                                ConfigFolder.INVESTIGATION_MENUS.getFolder(this),
-                                "investigation-clue-list-menu.yml"
-                        ),
-                        GeneratedInvestigationClueListMenuConfig.class
-                )
-                .thenAccept(config ->
-                        this.investigationMenuConfigProvider.setInvestigationClueListMenuConfig(config)
-                );
-
-        ConfigFactory.loadOrCreateAsync(
-                        new File(
-                                ConfigFolder.INVESTIGATION_MENUS.getFolder(this),
-                                "investigation-suspect-list-menu.yml"
-                        ),
-                        GeneratedInvestigationSuspectListMenuConfig.class
-                )
-                .thenAccept(config ->
-                        this.investigationMenuConfigProvider.setInvestigationSuspectListMenuConfig(config)
-                );
+        return reloadHomelandSecurityConfigConfig();
     }
 
+    /**
+     * Initializes or reloads the tool bootstrap.
+     * Must be called AFTER the InvestigationManager is ready.
+     */
+    public void reloadTools() {
+        if (toolBootstrap == null) {
+            toolBootstrap = new ToolBootstrap(this);
+        }
+        toolBootstrap.reloadTools();
+    }
+
+    private CompletableFuture<Void> reloadHomelandSecurityConfigConfig() {
+        return new ConfigLoader(this)
+                // Game Configs
+                .loadAndTransform(
+                        ConfigFolder.CLUE_COLLECTOR, "clue-collector.yml",
+                        GeneratedClueCollectorConfig.class,
+                        config -> new ClueCollector(this, new ClueCollectorConfig(config)),
+                        clueCollector -> this.clueCollector = clueCollector,
+                        "ClueCollector"
+                )
+                .loadAndTransform(
+                        ConfigFolder.GAME_CONFIGS, "brushable-adapter-config.yml",
+                        GeneratedBrushableAdapterConfig.class,
+                        BrushableAdapterConfig::new,
+                        config -> this.brushableAdapterConfig = config,
+                        "BrushableAdapter"
+                )
+                .loadAndTransform(
+                        ConfigFolder.GAME_CONFIGS, "murder-crime-scene-config.yml",
+                        GeneratedMurderCrimeSceneConfig.class,
+                        MurderCrimeSceneConfig::new,
+                        config -> this.murderCrimeSceneConfig = config,
+                        "MurderCrimeScene"
+                )
+
+                // Investigation Menu Configs
+                .load(
+                        ConfigFolder.INVESTIGATION_MENUS, "investigation-list-menu.yml",
+                        GeneratedInvestigationListMenuConfig.class,
+                        investigationMenuConfigProvider::setInvestigationListMenuConfig,
+                        "InvestigationListMenu"
+                )
+                .load(
+                        ConfigFolder.INVESTIGATION_MENUS, "weapon-attack-menu.yml",
+                        GeneratedWeaponAttackMenuConfig.class,
+                        investigationMenuConfigProvider::setWeaponAttackMenuConfig,
+                        "WeaponAttackMenu"
+                )
+                .load(
+                        ConfigFolder.INVESTIGATION_MENUS, "investigation-detail-menu.yml",
+                        GeneratedInvestigationDetailMenuConfig.class,
+                        investigationMenuConfigProvider::setInvestigationDetailMenuConfig,
+                        "InvestigationDetailMenu"
+                )
+                .load(
+                        ConfigFolder.INVESTIGATION_MENUS, "investigation-clue-list-menu.yml",
+                        GeneratedInvestigationClueListMenuConfig.class,
+                        investigationMenuConfigProvider::setInvestigationClueListMenuConfig,
+                        "InvestigationClueListMenu"
+                )
+                .load(
+                        ConfigFolder.INVESTIGATION_MENUS, "investigation-suspect-list-menu.yml",
+                        GeneratedInvestigationSuspectListMenuConfig.class,
+                        investigationMenuConfigProvider::setInvestigationSuspectListMenuConfig,
+                        "InvestigationSuspectListMenu"
+                )
+                .load(
+                        ConfigFolder.INVESTIGATION_MENUS, "murder-investigation-detail-menu.yml",
+                        GeneratedMurderInvestigationMenuConfig.class,
+                        investigationMenuConfigProvider::setMurderInvestigationDetailMenuConfig,
+                        "MurderInvestigationDetailMenu"
+                )
+                .load(
+                        ConfigFolder.INVESTIGATION_MENUS, "fight-detail-menu.yml",
+                        GeneratedFightMenuConfig.class,
+                        investigationMenuConfigProvider::setFightDetailMenuConfig,
+                        "FightDetailMenu"
+                )
+                .load(
+                        ConfigFolder.INVESTIGATION_MENUS, "attack-list-menu.yml",
+                        GeneratedAttackListMenuConfig.class,
+                        investigationMenuConfigProvider::setAttackListMenuConfig,
+                        "AttackListMenu"
+                )
+
+                // Tool Configs
+                .loadAndTransform(
+                        ConfigFolder.TOOL_CONFIGS, "handcuffs-config.yml",
+                        GeneratedHandCuffsConfig.class,
+                        HandCuffsConfig::new,
+                        config -> this.handCuffsConfig = config,
+                        "HandCuffs"
+                )
+                .loadAndTransform(
+                        ConfigFolder.TOOL_CONFIGS, "investigation-scanner-config.yml",
+                        GeneratedInvestigationScannerToolConfig.class,
+                        InvestigationScannerToolConfig::new,
+                        config -> this.investigationScannerToolConfig = config,
+                        "InvestigationScanner"
+                )
+
+                // Menu Configs
+                .load(
+                        ConfigFolder.MENU_CONFIGS, "clue-search-init-menu.yml",
+                        GeneratedClueSearchInitMenuConfig.class,
+                        config -> this.clueSearchInitMenuConfig = config,
+                        "ClueSearchInitMenu"
+                )
+                .load(
+                        ConfigFolder.MENU_CONFIGS, "item-clue-scanner-menu.yml",
+                        GeneratedItemClueScannerMenuConfig.class,
+                        config -> this.itemClueScannerMenuConfig = config,
+                        "ItemClueScannerMenu"
+                )
+                .load(
+                        ConfigFolder.MENU_CONFIGS, "investigation-scanner-main-menu.yml",
+                        GeneratedInvestigationScannerMainMenuConfig.class,
+                        config -> this.investigationScannerMainMenuConfig = config,
+                        "InvestigationScannerMainMenu"
+                )
+
+                // Record Menu Configs
+                .load(
+                        ConfigFolder.RECORD_MENUS, "police-record-menu.yml",
+                        GeneratedPoliceRecordMenuConfig.class,
+                        config -> this.policeRecordMenuConfig = config,
+                        "PoliceRecordMenu"
+                )
+                .load(
+                        ConfigFolder.RECORD_MENUS, "criminal-record-menu.yml",
+                        GeneratedCriminalRecordMenuConfig.class,
+                        config -> this.criminalRecordMenuConfig = config,
+                        "CriminalRecordMenu"
+                )
+
+                // Region Configs
+
+                // Investigation Progress Config
+                .loadAndTransform(
+                        ConfigFolder.GAME_CONFIGS, "investigation-progress-config.yml",
+                        GeneratedInvestigationProgressConfig.class,
+                        InvestigationProgressConfig::new,
+                        config -> {
+                            this.investigationProgressConfig = config;
+                            this.investigationAccessHelper = new InvestigationAccessHelper(config);
+                        },
+                        "InvestigationProgress"
+                )
+
+                // Minigame Configs
+                .load(
+                        ConfigFolder.GAME_CONFIGS, "murder-clue-capture-minigame.yml",
+                        GeneratedMurderClueCaptureMinigameConfig.class,
+                        config -> this.murderClueCaptureMinigameConfig = config,
+                        "MurderClueCaptureMinigame"
+                )
+
+                .loadAll();
+    }
+
+
+    private void registerCommands(ParentCommand @NonNull ... executors){
+        for(ParentCommand parentCommand : executors){
+            var command = getCommand(parentCommand.getName());
+            if(command != null){
+                command.setExecutor(parentCommand);
+            }
+        }
+    }
 
     @Override
     public void onEnable() {
 
         democracyApi = DemocracyLibApi.instance(this, true);
+
+        registerCommands(
+                new HomelandSecurityCommand(this)
+        );
+
+        FileConfiguration fileConfiguration = getConfig();
+        boolean dbEnabled = fileConfiguration.getBoolean("mysql.enabled", true);
+
         mojangService = democracyApi.getMojangService(this);
         getLogger().info("HomelandSecurity plugin enabled!");
 
-        loadConfig();
         drivenItemClueManager.loadClues();
 
-        // Listeners
-
-
+        // Register listeners that don't depend on configs immediately
         ProjectileShotListener projectileShotListener = new ProjectileShotListener(fightManager);
 
         registerListeners(
                 projectileShotListener,
                 new DamageRecordListener(fightManager, projectileShotListener),
-                new DeathInvestigationListener(this),
                 new BrushableDebugChatListener(this),
                 new NPCInteractionListener(this),
-                new CorpseInteractListener(this)
+                new CorpseInteractListener(this),
+                new MinigameClueListener(this)
         );
 
-        // --- Database bootstrap
+        lateInit(dbEnabled);
+
         saveDefaultConfig();
-        FileConfiguration fileConfiguration = getConfig();
-        boolean dbEnabled = fileConfiguration.getBoolean("mysql.enabled", true);
 
-        if (!dbEnabled) {
-            getLogger().warning("MySQL is disabled via config (mysql.enabled=false). Persistence is disabled.");
-        } else {
-            mySQLManager = MySQLManager.fromConfig(this);
-            mySQLManager.setupDatabase();
-            databaseService = new DatabaseService(mySQLManager);
-
-            final MySqlInvestigationPersistenceService persistence;
-
-            // Wire persistence immediately so early investigations are not lost.
-            if (investigationManager instanceof InvestigationManagerImp imp) {
-                persistence = new MySqlInvestigationPersistenceService(mySQLManager, databaseService, this);
-                imp.setPersistence(persistence);
-                getLogger().info("Persistence wired into InvestigationManager.");
-            } else {
-                persistence = new MySqlInvestigationPersistenceService(mySQLManager, databaseService, this);
-            }
-
-            mySQLManager.runAsync(() -> {
-                try {
-                    DatabaseBootstrap.createTables(mySQLManager);
-                    getLogger().info("Database tables are ready.");
-
-                    persistence.loadAllAsync().exceptionally(throwable -> {
-                        getLogger().log(java.util.logging.Level.SEVERE, "Failed to load investigations from database", throwable);
-                        return null;
-                    });
-                } catch (Exception e) {
-                    getLogger().log(java.util.logging.Level.SEVERE, "Failed to create database tables", e);
-                }
-            });
-        }
 
         packetEventsAPI.init();
+
+
+    }
+
+    private void lateInit(boolean dbEnabled) {
+        new BukkitRunnable() {
+
+            @Override
+            public void run() {
+                regionService = new RegionServiceImp();
+
+                // Chain: reload configs -> startDatabase (which loads investigations) -> extract scanner locations -> reload tools -> register DeathInvestigationListener
+                getLogger().info("[onEnable] Starting initialization chain...");
+
+                // First, load all configs so they're ready when investigations are loaded
+                reloadHomelandSecurity()
+                        .thenCompose(ignored -> {
+                            getLogger().info("[onEnable] Configs loaded, starting database...");
+                            return startDatabase(dbEnabled);
+                        })
+                        .thenCompose(ignored -> {
+                            getLogger().info("[onEnable] Database ready, extracting scanner locations...");
+                            return new InvestigationScannerExtractor(instance).extractLocations();
+                        })
+                        .thenAccept(locations -> {
+                            investigationScannerLocations = locations;
+                            getLogger().info("[onEnable] InvestigationScanner locations loaded: " + locations.size());
+                        })
+                        .thenRun(() -> {
+                            // Now that InvestigationManager and scanner locations are ready, initialize tools
+                            getLogger().info("[onEnable] Initializing tools...");
+                            reloadTools();
+                            getLogger().info("[onEnable] Tools initialized.");
+                        })
+                        .thenRun(() -> {
+                            // Load police regions after configs are ready
+                            if (policeRegionManager != null) {
+                                getLogger().info("[onEnable] Loading police regions...");
+                                policeRegionManager.loadAllWorlds();
+                                getLogger().info("[onEnable] Police regions loaded.");
+                            }
+                        })
+                        .thenRun(() -> getServer().getScheduler().runTask(instance, () -> {
+                            getLogger().info("Initialization complete, registering DeathInvestigationListener...");
+                            registerListeners(new DeathInvestigationListener(instance));
+                            getLogger().info("DeathInvestigationListener registered.");
+                        }))
+                        .exceptionally(throwable -> {
+                            getLogger().severe("Failed during initialization: " + throwable.getMessage());
+                            throwable.printStackTrace();
+                            // Still try to register the listener even if something failed
+                            getServer().getScheduler().runTask(instance, () -> {
+                                getLogger().warning("Attempting to initialize despite errors...");
+                                try {
+                                    // Initialize empty locations if not set
+                                    if (investigationScannerLocations == null) {
+                                        investigationScannerLocations = java.util.Collections.emptyList();
+                                    }
+                                    // Try to initialize tools if InvestigationManager is ready
+                                    if (isInvestigationManagerReady()) {
+                                        try {
+                                            reloadTools();
+                                            getLogger().info("Tools initialized (with errors during init).");
+                                        } catch (Exception e) {
+                                            getLogger().severe("Could not initialize tools: " + e.getMessage());
+                                        }
+                                    }
+                                    registerListeners(new DeathInvestigationListener(instance));
+                                    getLogger().info("DeathInvestigationListener registered (with errors during init).");
+                                } catch (Exception e) {
+                                    getLogger().severe("Could not register DeathInvestigationListener: " + e.getMessage());
+                                }
+                            });
+                            return null;
+                        });
+            }
+        }.runTaskLater(this, 5L);
+
+    }
+
+    private CompletableFuture<Void> startDatabase(boolean dbEnabled) {
+        if (!dbEnabled) {
+            getLogger().warning("MySQL is disabled via config (mysql.enabled=false). Persistence is disabled.");
+            investigationManager = new InvestigationManagerImp();
+            playerRecordManager = new PlayerRecordManagerImp(investigationManager, null, null, null);
+            return CompletableFuture.completedFuture(null);
+        }
+
+        mySQLManager = MySQLManager.fromConfig(this);
+        mySQLManager.setupDatabase();
+        databaseBootstrap = new DatabaseBootstrap(this);
+
+        InvestigationPersistenceService persistenceService = new MySqlInvestigationPersistenceService(
+                mySQLManager,
+                databaseBootstrap,
+                this
+        );
+
+        investigationManager = new InvestigationManagerImp(persistenceService);
+        playerRecordManager = new PlayerRecordManagerImp(
+                investigationManager,
+                databaseBootstrap.getPoliceRecordDaoRepository(),
+                databaseBootstrap.getCriminalRecordDaoRepository(),
+                databaseBootstrap.getWantedLevelHistoryDaoRepository()
+        );
+        getLogger().info("InvestigationManager created with persistence support.");
+
+        getLogger().info("[startDatabase] Starting loadTables...");
+        return databaseBootstrap.loadTables()
+                .thenCompose(ignored -> {
+                    getLogger().info("[startDatabase] Database tables are ready, loading investigations...");
+                    return persistenceService.loadAllAsync();
+                })
+                .thenAccept(investigations -> {
+                    getLogger().info("[startDatabase] Successfully loaded investigations, startDatabase completing.");
+                })
+                .exceptionally(throwable -> {
+                    getLogger().log(java.util.logging.Level.SEVERE, "[startDatabase] Failed to initialize database", throwable);
+                    throw new RuntimeException("Database initialization failed", throwable);
+                });
     }
 
     @Override
@@ -311,7 +551,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     @Override
     public @NotNull MurderCrimeSceneConfig getMurderCrimeSceneConfig() {
-        if (brushableAdapterConfig == null) {
+        if (murderCrimeSceneConfig == null) {
             throw new IllegalStateException("MurderCrimeSceneConfig is not initialized yet.");
         }
         return murderCrimeSceneConfig;
@@ -380,15 +620,18 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         return investigationManager;
     }
 
+    /**
+     * Checks if the InvestigationManager is ready to be used.
+     * @return true if the investigation manager is initialized and ready
+     */
+    public boolean isInvestigationManagerReady() {
+        return investigationManager != null;
+    }
+
     @Override
     public @NotNull MySQLManager getMySQLManager() {
         if (mySQLManager == null) throw new IllegalStateException("MySQLManager is not initialized.");
         return mySQLManager;
-    }
-
-    public DatabaseService getDatabaseService() {
-        if (databaseService == null) throw new IllegalStateException("DatabaseService is not initialized.");
-        return databaseService;
     }
 
     @NotNull
@@ -406,4 +649,137 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         return investigationMenuConfigProvider;
     }
 
+    @Override
+    public @NotNull HandCuffsConfig getHandCuffsConfig() {
+        return handCuffsConfig;
+    }
+
+    @Override
+    public @NotNull InvestigationScannerToolConfig getInvestigationScannerToolConfig() {
+        return investigationScannerToolConfig;
+    }
+
+    @Override
+    public @NotNull Collection<Location> getInvestigationScannerLocations() {
+        if(investigationScannerLocations == null){
+            throw new IllegalStateException("InvestigationScanner locations are not loaded yet.");
+        }
+        return investigationScannerLocations;
+    }
+
+    @Override
+    public @NotNull GeneratedClueSearchInitMenuConfig getClueSearchInitMenuConfig() {
+        if (clueSearchInitMenuConfig == null) {
+            throw new IllegalStateException("ClueSearchInitMenuConfig is not initialized yet.");
+        }
+        return clueSearchInitMenuConfig;
+    }
+
+    @Override
+    public @NotNull GeneratedItemClueScannerMenuConfig getItemClueScannerMenuConfig() {
+        if (itemClueScannerMenuConfig == null) {
+            throw new IllegalStateException("ItemClueScannerMenuConfig is not initialized yet.");
+        }
+        return itemClueScannerMenuConfig;
+    }
+
+    @Override
+    public @NotNull GeneratedInvestigationScannerMainMenuConfig getInvestigationScannerMainMenuConfig() {
+        if (investigationScannerMainMenuConfig == null) {
+            throw new IllegalStateException("InvestigationScannerMainMenuConfig is not initialized yet.");
+        }
+        return investigationScannerMainMenuConfig;
+    }
+
+    @Override
+    public @NotNull GeneratedPoliceRecordMenuConfig getPoliceRecordMenuConfig() {
+        if (policeRecordMenuConfig == null) {
+            throw new IllegalStateException("PoliceRecordMenuConfig is not initialized yet.");
+        }
+        return policeRecordMenuConfig;
+    }
+
+    @Override
+    public @NotNull GeneratedCriminalRecordMenuConfig getCriminalRecordMenuConfig() {
+        if (criminalRecordMenuConfig == null) {
+            throw new IllegalStateException("CriminalRecordMenuConfig is not initialized yet.");
+        }
+        return criminalRecordMenuConfig;
+    }
+
+    @Override
+    public @NotNull PlayerRecordManager getPlayerRecordManager() {
+        if (playerRecordManager == null) {
+            throw new IllegalStateException("PlayerRecordManager is not initialized yet.");
+        }
+        return playerRecordManager;
+    }
+
+    @Override
+    public @NotNull RegionService getRegionService() {
+        if (regionService == null) {
+            throw new IllegalStateException("RegionService is not initialized yet.");
+        }
+        return regionService;
+    }
+
+    @Override
+    public @NotNull PoliceRegionManager getPoliceRegionManager() {
+        if (policeRegionManager == null) {
+            throw new IllegalStateException("PoliceRegionManager is not initialized yet.");
+        }
+        return policeRegionManager;
+    }
+
+    /**
+     * Gets the investigation progress configuration.
+     *
+     * @return the investigation progress config
+     */
+    public @NotNull InvestigationProgressConfig getInvestigationProgressConfig() {
+        if (investigationProgressConfig == null) {
+            throw new IllegalStateException("InvestigationProgressConfig is not initialized yet.");
+        }
+        return investigationProgressConfig;
+    }
+
+    /**
+     * Gets the investigation access helper for checking detective access and progress.
+     *
+     * @return the investigation access helper
+     */
+    public @NotNull InvestigationAccessHelper getInvestigationAccessHelper() {
+        if (investigationAccessHelper == null) {
+            throw new IllegalStateException("InvestigationAccessHelper is not initialized yet.");
+        }
+        return investigationAccessHelper;
+    }
+
+    public DatabaseBootstrap getDatabaseBootstrap() {
+        return databaseBootstrap;
+    }
+
+    /**
+     * Gets the minigame manager.
+     *
+     * @return the minigame manager
+     */
+    public @NotNull MinigameManager getMinigameManager() {
+        if (minigameManager == null) {
+            throw new IllegalStateException("MinigameManager is not initialized yet.");
+        }
+        return minigameManager;
+    }
+
+    /**
+     * Gets the murder clue capture minigame configuration.
+     *
+     * @return the minigame config
+     */
+    public @NotNull GeneratedMurderClueCaptureMinigameConfig getMurderClueCaptureMinigameConfig() {
+        if (murderClueCaptureMinigameConfig == null) {
+            throw new IllegalStateException("MurderClueCaptureMinigameConfig is not initialized yet.");
+        }
+        return murderClueCaptureMinigameConfig;
+    }
 }

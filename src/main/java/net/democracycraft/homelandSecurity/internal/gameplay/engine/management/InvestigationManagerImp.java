@@ -1,11 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
+import net.democracycraft.homelandSecurity.api.gameplay.engine.events.investigation.InvestigationCreateEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationPersistenceService;
+import org.bukkit.Bukkit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
@@ -16,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class InvestigationManagerImp implements InvestigationManager {
 
-    private InvestigationPersistenceService persistence;
+    private final InvestigationPersistenceService persistence;
 
     private final Map<UUID, Investigation<?, ?>> byId = new ConcurrentHashMap<>();
     private final Map<UUID, Set<Investigation<?, ?>>> byVictim = new ConcurrentHashMap<>();
@@ -29,7 +31,19 @@ public class InvestigationManagerImp implements InvestigationManager {
      */
     private final Map<Class<? extends Investigation<?, ?>>, Set<Investigation<?, ?>>> byType = new ConcurrentHashMap<>();
 
-    public void setPersistence(InvestigationPersistenceService persistence) {
+    /**
+     * Creates an InvestigationManager without persistence support.
+     */
+    public InvestigationManagerImp() {
+        this(null);
+    }
+
+    /**
+     * Creates an InvestigationManager with optional persistence support.
+     *
+     * @param persistence the persistence service, or null to disable persistence
+     */
+    public InvestigationManagerImp(@Nullable InvestigationPersistenceService persistence) {
         this.persistence = persistence;
     }
 
@@ -54,7 +68,7 @@ public class InvestigationManagerImp implements InvestigationManager {
     }
 
     @Override
-    public @NotNull CompletableFuture<Void> saveAsync(@NotNull Investigation<?, ?> investigation) {
+    public @NotNull CompletableFuture<Void> saveInDatabase(@NotNull Investigation<?, ?> investigation) {
         Objects.requireNonNull(investigation, "investigation");
 
         InvestigationPersistenceService investigationPersistenceService = this.persistence;
@@ -97,18 +111,15 @@ public class InvestigationManagerImp implements InvestigationManager {
         }
 
         // Victim index
-        UUID victimId = investigation.getVictim() == null ? null : investigation.getVictim().uniqueIdentifier();
-        if (victimId != null) {
-            byVictim.computeIfAbsent(victimId, k -> ConcurrentHashMap.newKeySet()).add(investigation);
-        }
+        investigation.getVictim();
+        UUID victimId = investigation.getVictim().getUniqueIdentifier();
+        byVictim.computeIfAbsent(victimId, k -> ConcurrentHashMap.newKeySet()).add(investigation);
 
         // Perpetrator index
         for (Object perpetratorObj : investigation.getPerpetrators()) {
             if (!(perpetratorObj instanceof Perpetrator perpetrator)) continue;
-            UUID perpId = perpetrator.uniqueIdentifier();
-            if (perpId != null) {
-                byPerpetrator.computeIfAbsent(perpId, k -> ConcurrentHashMap.newKeySet()).add(investigation);
-            }
+            UUID perpId = perpetrator.getUniqueIdentifier();
+            byPerpetrator.computeIfAbsent(perpId, k -> ConcurrentHashMap.newKeySet()).add(investigation);
         }
 
         // Type index: register under the whole hierarchy (class/superclasses/interfaces)
@@ -118,7 +129,9 @@ public class InvestigationManagerImp implements InvestigationManager {
 
         // Persist asynchronously (never block the server thread).
         if (persist) {
-            saveAsync(investigation);
+            saveInDatabase(investigation);
+            // Fire event only for new investigations (not when loading from database)
+            Bukkit.getPluginManager().callEvent(new InvestigationCreateEvent(investigation, null));
         }
     }
 
@@ -126,7 +139,6 @@ public class InvestigationManagerImp implements InvestigationManager {
     public void removeInvestigation(@NotNull Investigation<?, ?> investigation) {
         Objects.requireNonNull(investigation, "investigation");
         UUID id = investigation.getUniqueIdentifier();
-        if (id == null) return;
 
         Investigation<?, ?> current = byId.get(id);
         if (current == null) return;
@@ -137,8 +149,9 @@ public class InvestigationManagerImp implements InvestigationManager {
 
     private void removeFromIndexes(@NotNull Investigation<?, ?> investigation) {
         // Victim
-        UUID victimId = investigation.getVictim() == null ? null : investigation.getVictim().uniqueIdentifier();
-        if (victimId != null) {
+        investigation.getVictim();
+        UUID victimId = investigation.getVictim().getUniqueIdentifier();
+        {
             Set<Investigation<?, ?>> set = byVictim.get(victimId);
             if (set != null) {
                 set.remove(investigation);
@@ -149,13 +162,11 @@ public class InvestigationManagerImp implements InvestigationManager {
         // Perpetrators
         for (Object perpetratorObj : investigation.getPerpetrators()) {
             if (!(perpetratorObj instanceof Perpetrator perpetrator)) continue;
-            UUID perpId = perpetrator.uniqueIdentifier();
-            if (perpId != null) {
-                Set<Investigation<?, ?>> set = byPerpetrator.get(perpId);
-                if (set != null) {
-                    set.remove(investigation);
-                    if (set.isEmpty()) byPerpetrator.remove(perpId);
-                }
+            UUID perpId = perpetrator.getUniqueIdentifier();
+            Set<Investigation<?, ?>> set = byPerpetrator.get(perpId);
+            if (set != null) {
+                set.remove(investigation);
+                if (set.isEmpty()) byPerpetrator.remove(perpId);
             }
         }
 
@@ -209,6 +220,29 @@ public class InvestigationManagerImp implements InvestigationManager {
             }
         }
         return Collections.unmodifiableCollection(out);
+    }
+
+    @Override
+    public @NotNull Collection<Investigation<?, ?>> getInvestigationsByDetectiveUniqueIdentifier(@NotNull UUID detectiveUniqueIdentifier) {
+        Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
+        List<Investigation<?, ?>> out = new ArrayList<>();
+        for (Investigation<?, ?> investigation : byId.values()) {
+            if (investigation.isDetective(detectiveUniqueIdentifier)) {
+                out.add(investigation);
+            }
+        }
+        return Collections.unmodifiableCollection(out);
+    }
+
+    @Override
+    public boolean detectiveHasInvestigations(@NotNull UUID detectiveUniqueIdentifier) {
+        Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
+        for (Investigation<?, ?> investigation : byId.values()) {
+            if (investigation.isDetective(detectiveUniqueIdentifier)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Nullable

@@ -17,11 +17,11 @@ public abstract class ToolMenu<ToolType extends Tool, ToolMenuConfigType extends
 
     @DialogBody(id = "tool_title", order = 1) // should respect order for child classes
     public PlainMessageDialogBody getToolTitle(){
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(tool.getKeyedDescribable().describable().name());
+        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(tool.getName());
     }
 
     @DialogBody(id = "tool_description", order = 3) // should respect order for child classes
     public PlainMessageDialogBody getToolDescription(){
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(tool.getKeyedDescribable().describable().description());
+        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(tool.getDescription());
     }
 }

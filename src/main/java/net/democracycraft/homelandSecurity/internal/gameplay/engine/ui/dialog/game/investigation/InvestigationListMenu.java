@@ -7,6 +7,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationDetailMenuConfig;
@@ -32,6 +33,7 @@ public class InvestigationListMenu extends InvestigationMenu<Investigation<?, ?>
 
     private static final String SEARCH_INPUT_KEY = "investigation_search";
 
+    private final HomelandSecurity plugin;
     private final InvestigationManager investigationManager;
     private final List<Investigation<?, ?>> investigations;
     private final int currentPage;
@@ -39,12 +41,14 @@ public class InvestigationListMenu extends InvestigationMenu<Investigation<?, ?>
     private final @Nullable String searchQuery;
 
     public InvestigationListMenu(
+            @NotNull HomelandSecurity plugin,
             @NotNull InvestigationManager investigationManager,
             @NotNull InvestigationListMenuConfig config,
             int currentPage,
             int itemsPerPage,
             @Nullable String searchQuery) {
         super(null, config);
+        this.plugin = plugin;
         this.investigationManager = investigationManager;
         this.currentPage = currentPage;
         this.itemsPerPage = itemsPerPage;
@@ -66,9 +70,10 @@ public class InvestigationListMenu extends InvestigationMenu<Investigation<?, ?>
     }
 
     public InvestigationListMenu(
+            @NotNull HomelandSecurity plugin,
             @NotNull InvestigationManager investigationManager,
             @NotNull InvestigationListMenuConfig config) {
-        this(investigationManager, config, 0, 5, null);
+        this(plugin, investigationManager, config, 0, 5, null);
     }
 
     private int getTotalPages() {
@@ -96,6 +101,7 @@ public class InvestigationListMenu extends InvestigationMenu<Investigation<?, ?>
 
         if (currentPage > 0) {
             InvestigationListMenu previousPageMenu = new InvestigationListMenu(
+                    plugin,
                     investigationManager,
                     config,
                     currentPage - 1,
@@ -123,6 +129,7 @@ public class InvestigationListMenu extends InvestigationMenu<Investigation<?, ?>
 
         if (currentPage < getTotalPages() - 1) {
             InvestigationListMenu nextPageMenu = new InvestigationListMenu(
+                    plugin,
                     investigationManager,
                     config,
                     currentPage + 1,
@@ -179,15 +186,14 @@ public class InvestigationListMenu extends InvestigationMenu<Investigation<?, ?>
     }
 
     private void openInvestigationDetail(@NotNull Player player, @NotNull Investigation<?, ?> investigation) {
-        Map<String, String> placeholders = Map.of(
-                "%investigation_name%", PlainTextComponentSerializer.plainText().serialize(investigation.getTitle()),
-                "%investigation_status%", investigation.getStatus().name(),
-                "%clue_count%", String.valueOf(investigation.getClues().size()),
-                "%victim_name%", investigation.getVictim().uniqueIdentifier().toString()
-        );
+        Map<String, String> placeholders = investigation.getPlaceholders();
 
-        InvestigationDetailMenuConfig detailConfig = InvestigationDetailMenuConfig.createTestConfig();
+        InvestigationDetailMenuConfig detailConfig = new InvestigationDetailMenuConfig(
+                plugin.getInvestigationMenuConfigProvider().getInvestigationDetailMenuConfig(),
+                placeholders
+        );
         InvestigationDetailMenu detailMenu = new InvestigationDetailMenu(
+                plugin,
                 investigation,
                 detailConfig,
                 investigationManager

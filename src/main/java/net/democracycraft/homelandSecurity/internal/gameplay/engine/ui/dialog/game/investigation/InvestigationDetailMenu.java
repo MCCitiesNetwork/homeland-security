@@ -8,9 +8,12 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationAccessHelper;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationSection;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationClueListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationDetailMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationListMenuConfig;
@@ -20,6 +23,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -29,13 +33,16 @@ import java.util.Map;
 @Dialog
 public class InvestigationDetailMenu extends InvestigationMenu<Investigation<?, ?>, InvestigationDetailMenuConfig> {
 
+    private final HomelandSecurity plugin;
     private final InvestigationManager investigationManager;
 
     public InvestigationDetailMenu(
+            @NotNull HomelandSecurity plugin,
             @NotNull Investigation<?, ?> investigation,
             @NotNull InvestigationDetailMenuConfig config,
             @NotNull InvestigationManager investigationManager) {
         super(investigation, config);
+        this.plugin = plugin;
         this.investigationManager = investigationManager;
     }
 
@@ -60,9 +67,14 @@ public class InvestigationDetailMenu extends InvestigationMenu<Investigation<?, 
     @DialogButtonHandler(buttonId = "view_clues")
     public void handleViewClues(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
-        // TODO only for detectives actively working on the case
-        InvestigationClueListMenuConfig clueListConfig = InvestigationClueListMenuConfig.createTestConfig();
+
+        Map<String, String> placeholders = investigation.getPlaceholders();
+        InvestigationClueListMenuConfig clueListConfig = new InvestigationClueListMenuConfig(
+                plugin.getInvestigationMenuConfigProvider().getInvestigationClueListMenuConfig(),
+                placeholders
+        );
         InvestigationClueListMenu clueListMenu = new InvestigationClueListMenu(
+                plugin,
                 investigation,
                 clueListConfig,
                 investigationManager,
@@ -86,8 +98,13 @@ public class InvestigationDetailMenu extends InvestigationMenu<Investigation<?, 
     public void handleViewSuspects(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        InvestigationSuspectListMenuConfig suspectListConfig = InvestigationSuspectListMenuConfig.createTestConfig();
+        Map<String, String> placeholders = investigation.getPlaceholders();
+        InvestigationSuspectListMenuConfig suspectListConfig = new InvestigationSuspectListMenuConfig(
+                plugin.getInvestigationMenuConfigProvider().getInvestigationSuspectListMenuConfig(),
+                placeholders
+        );
         InvestigationSuspectListMenu suspectListMenu = new InvestigationSuspectListMenu(
+                plugin,
                 investigation,
                 suspectListConfig,
                 investigationManager,
@@ -111,13 +128,25 @@ public class InvestigationDetailMenu extends InvestigationMenu<Investigation<?, 
     public void handleViewVictim(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
+        // Check progress access
+        InvestigationAccessHelper accessHelper = plugin.getInvestigationAccessHelper();
+        if (!accessHelper.canViewVictimDetails(player, investigation)) {
+            int required = accessHelper.getRequiredProgress(InvestigationSection.VICTIM_DETAILS);
+            int current = accessHelper.getProgress(player, investigation);
+            player.sendMessage(Component.text("Insufficient progress to view victim details. Progress: " + current + "/" + required, NamedTextColor.RED));
+            return;
+        }
+
         if (investigation.getVictim() == null) {
             player.sendMessage(Component.text("No victim information available.").color(NamedTextColor.RED));
             return;
         }
 
-        // TODO: Implement victim detail menu
-        player.sendMessage(Component.text("Victim: " + investigation.getVictim().uniqueIdentifier()).color(NamedTextColor.GOLD));
+        // Resolve victim name via MojangService
+        plugin.getMojangService().getName(investigation.getVictim().getUniqueIdentifier()).thenAccept(victimName -> {
+            String name = victimName != null ? victimName : investigation.getVictim().getUniqueIdentifier().toString().substring(0, 8);
+            player.sendMessage(Component.text("Victim: " + name).color(NamedTextColor.GOLD));
+        });
     }
 
     @DialogButton(id = "view_crime_scene", order = 4)
@@ -129,6 +158,19 @@ public class InvestigationDetailMenu extends InvestigationMenu<Investigation<?, 
     @DialogButtonHandler(buttonId = "view_crime_scene")
     public void handleViewCrimeScene(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
+
+        // Check progress access
+        InvestigationAccessHelper accessHelper = plugin.getInvestigationAccessHelper();
+        if (!accessHelper.canAccessCrimeScene(player, investigation)) {
+            int required = accessHelper.getRequiredProgress(InvestigationSection.CRIME_SCENE);
+            int current = accessHelper.getProgress(player, investigation);
+            player.sendMessage(Component.text("Insufficient progress to access crime scene. Progress: " + current + "/" + required, NamedTextColor.RED));
+            return;
+        }
+
+        // Award progress for visiting crime scene
+        accessHelper.awardVisitCrimeScene(player, investigation);
+        investigationManager.saveInDatabase(investigation);
 
         // Teleport player to crime scene
         player.teleport(investigation.getCrimeLocation());
@@ -145,13 +187,22 @@ public class InvestigationDetailMenu extends InvestigationMenu<Investigation<?, 
     public void handleCloseInvestigation(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
+        // Check progress access
+        InvestigationAccessHelper accessHelper = plugin.getInvestigationAccessHelper();
+        if (!accessHelper.canSolveCase(player, investigation)) {
+            int required = accessHelper.getRequiredProgress(InvestigationSection.SOLVE_CASE);
+            int current = accessHelper.getProgress(player, investigation);
+            player.sendMessage(Component.text("Insufficient progress to close investigation. Progress: " + current + "/" + required, NamedTextColor.RED));
+            return;
+        }
+
         if (investigation.getStatus() == InvestigationStatus.CLOSED) {
             player.sendMessage(Component.text("Investigation is already closed.").color(NamedTextColor.RED));
             return;
         }
 
         investigation.setStatus(InvestigationStatus.CLOSED);
-        investigationManager.saveAsync(investigation);
+        investigationManager.saveInDatabase(investigation);
         player.sendMessage(Component.text("Investigation closed successfully.").color(NamedTextColor.GREEN));
     }
 
@@ -165,8 +216,12 @@ public class InvestigationDetailMenu extends InvestigationMenu<Investigation<?, 
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        InvestigationListMenuConfig listConfig = InvestigationListMenuConfig.createTestConfig();
-        InvestigationListMenu listMenu = new InvestigationListMenu(investigationManager, listConfig);
+        Map<String, String> placeholders = new HashMap<>();
+        InvestigationListMenuConfig listConfig = new InvestigationListMenuConfig(
+                plugin.getInvestigationMenuConfigProvider().getInvestigationListMenuConfig(),
+                placeholders
+        );
+        InvestigationListMenu listMenu = new InvestigationListMenu(plugin, investigationManager, listConfig);
 
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(listMenu);
         if (dialog != null) {

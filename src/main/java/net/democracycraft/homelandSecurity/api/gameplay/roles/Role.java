@@ -6,6 +6,6 @@ import java.util.UUID;
 
 public interface Role {
 
-    @NotNull UUID uniqueIdentifier();
+    @NotNull UUID getUniqueIdentifier();
 
 }

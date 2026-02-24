@@ -1,11 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.util.npc;
 
 import com.github.retrooper.packetevents.PacketEventsAPI;
+import com.github.retrooper.packetevents.protocol.player.TextureProperty;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
 import com.github.retrooper.packetevents.protocol.entity.pose.EntityPose;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityHeadLook;
+import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
 import org.bukkit.Location;
@@ -28,12 +30,15 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
     private final List<UUID> viewers = new ArrayList<>();
 
+    private final PlayerSnapshot playerSnapshot;
+
+
     public PacketNPCImp(@NotNull PlayerSnapshot playerSnapshot, @NonNull HomelandSecurity plugin) {
         super(plugin, playerSnapshot.location());
         this.location = playerSnapshot.location();
         this.packetEvents = plugin.getPacketEventsAPI();
         this.entityId = ThreadLocalRandom.current().nextInt(1000000, 2000000);
-
+        this.playerSnapshot = playerSnapshot;
         this.profile = new UserProfile(UUID.randomUUID(), playerSnapshot.profile().getName());
 
         this.profile.setTextureProperties(playerSnapshot.profile().getTextureProperties());
@@ -44,7 +49,7 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     public PacketNPCImp(@NotNull Player player, @NonNull HomelandSecurity plugin) {
         super(plugin, player.getLocation());
         PlayerSnapshot snapshot = PlayerSnapshot.extractFromPlayer(player, false);
-
+        this.playerSnapshot = snapshot;
         this.location = snapshot.location();
         this.packetEvents = plugin.getPacketEventsAPI();
         this.entityId = ThreadLocalRandom.current().nextInt(1000000, 2000000);
@@ -134,7 +139,7 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
     @Override
     public void setEquipment(@NonNull Player player, @NonNull Map<EquipmentSlot, ItemStack> equipment) {
-        if (equipment == null || equipment.isEmpty()) return;
+        if (equipment.isEmpty()) return;
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createEquipmentPacket(entityId, equipment));
     }
@@ -148,6 +153,17 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     @Override
     public int getEntityId() {
         return entityId;
+    }
+
+    @Override
+    public @NotNull SkinDto getSkin() {
+        TextureProperty textureProperty = profile.getTextureProperties().stream().findFirst().orElseThrow(()-> new IllegalStateException("Profile has no skin textures!"));
+        String signature = textureProperty.getSignature();
+
+        if (signature == null){
+            signature = "";
+        }
+        return SkinDto.of(textureProperty.getValue(), signature);
     }
 
 

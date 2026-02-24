@@ -11,19 +11,19 @@ import java.util.Map;
 
 public abstract class ClueMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "clue-title-width")
+    @ConfigValue(fieldName = "clue-title-width", comment = "The width of the clue title area in the menu")
     private final int clueTitleWidth;
 
-    @ConfigValue(fieldName = "clue-description-width")
+    @ConfigValue(fieldName = "clue-description-width", comment = "The width of the clue description area in the menu")
     private final int clueDescriptionWidth;
 
-    @ConfigValue(fieldName = "clue-menu-title-minimessage")
+    @ConfigValue(fieldName = "clue-menu-title-minimessage", comment = "The MiniMessage title of the clue menu, includes %clue_name% placeholder")
     private final String clueMenuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "clue-name-minimessage")
+    @ConfigValue(fieldName = "clue-name-minimessage", comment = "The MiniMessage name of the clue, includes %clue_name% placeholder")
     private final String clueNameMiniMessage;
 
-    @ConfigValue(fieldName = "clue-description-minimessage")
+    @ConfigValue(fieldName = "clue-description-minimessage", comment = "The MiniMessage description of the clue, includes %clue_description% placeholder")
     private final String clueDescriptionMiniMessage;
 
     protected final Map<String, String> placeholders;

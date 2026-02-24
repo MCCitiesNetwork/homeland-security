@@ -4,5 +4,119 @@ main: net.democracycraft.homelandSecurity.HomelandSecurity
 api-version: '1.21'
 load: STARTUP
 authors: [ Alepando ]
-depend:
-  - VaultStorage
+depends: [ WorldGuard ]
+
+commands:
+    homelandsecurity:
+        description: Main command for HomelandSecurity plugin
+        usage: /<command> <subcommand>
+        aliases: [hs]
+
+permissions:
+    # ==================== HomelandSecurity Core Permissions ====================
+    homelandsecurity:
+        description: Allows use of HomelandSecurity commands
+        default: op
+    homelandsecurity.reload:
+        description: Allows reloading of HomelandSecurity configuration
+        default: op
+    homelandsecurity.tool:
+        description: Allows use of the HomelandSecurity tool
+        default: op
+    homelandsecurity.tool.give:
+        description: Allows giving the HomelandSecurity tool to others or yourself
+        default: op
+    homelandsecurity.record.police.self:
+        description: Allows viewing your own police record
+        default: true
+    homelandsecurity.record.criminal.self:
+        description: Allows viewing your own criminal record
+        default: true
+    homelandsecurity.record.police.other:
+        description: Allows viewing other players' police records
+        default: op
+    homelandsecurity.record.criminal.other:
+        description: Allows viewing other players' criminal records
+        default: op
+    homelandsecurity.investigation.list:
+        description: Allows viewing the investigation list
+        default: op
+    homelandsecurity.investigation.view:
+        description: Allows viewing investigation details
+        default: op
+
+    # ==================== DemocracyCrime Player Permissions ====================
+    democracycrime.player.consent:
+        description: Permission to give consent for crime-related actions
+        default: true
+
+    # ==================== DemocracyCrime Jail Permissions ====================
+    democracycrime.jail.bail.pay:
+        description: Permission to pay bail to get out of jail
+        default: true
+    democracycrime.jail.bail.set:
+        description: Permission to set bail amounts for jailed players
+        default: op
+
+    # ==================== DemocracyCrime Cases Permissions ====================
+    democracycrime.cases.view:
+        description: Permission to view cases
+        default: op
+    democracycrime.cases.claim:
+        description: Permission to claim a case for investigation
+        default: op
+    democracycrime.cases.drop:
+        description: Permission to drop a claimed case
+        default: op
+
+    # ==================== DemocracyCrime Wanted Permissions ====================
+    democracycrime.wanted.view:
+        description: Permission to view wanted players
+        default: true
+    democracycrime.wanted.assign:
+        description: Permission to assign wanted levels to players
+        default: op
+    democracycrime.wanted.create:
+        description: Permission to create new wanted entries
+        default: op
+
+    # ==================== DemocracyCrime Profile Permissions ====================
+    democracycrime.profile.view:
+        description: Permission to view own criminal profile
+        default: true
+    democracycrime.profile.view.others:
+        description: Permission to view other players criminal profiles
+        default: op
+
+    # ==================== DemocracyCrime Records Permissions ====================
+    democracycrime.records.view:
+        description: Permission to view criminal records
+        default: op
+    democracycrime.records.archive:
+        description: Permission to archive criminal records
+        default: op
+    democracycrime.records.archiveaccess:
+        description: Permission to access archived records
+        default: op
+
+    # ==================== DemocracyCrime Admin Permissions ====================
+    democracycrime.admin.tools:
+        description: Permission to use admin tools
+        default: op
+    democracycrime.admin.minigame:
+        description: Permission to manage minigames (pause, resume, cancel, etc.)
+        default: op
+
+    # ==================== DemocracyCrime Role Permissions ====================
+    democracycrime.detective:
+        description: Defines a player as a detective
+        default: false
+    democracycrime.officer:
+        description: Defines a player as a police officer
+        default: false
+
+    # ==================== DemocracyCrime Investigation Permissions ====================
+    democracycrime.investigation.override:
+        description: Allows viewing any investigation without being assigned (bypasses progress requirements)
+        default: op
+

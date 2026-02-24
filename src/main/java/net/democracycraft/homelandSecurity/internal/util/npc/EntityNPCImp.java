@@ -13,7 +13,11 @@ public class EntityNPCImp extends NPCImp implements EntityNPC {
 
     private final Entity entity;
 
-    public EntityNPCImp(EntityType entityType, @NonNull Location location, HomelandSecurity plugin) {
+    public EntityNPCImp(
+            @NotNull EntityType entityType,
+            @NotNull Location location,
+            @NotNull HomelandSecurity plugin
+    ) {
         super(plugin, location);
         this.entity = location.getWorld().spawnEntity(location, entityType);
 

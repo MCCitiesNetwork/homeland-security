@@ -8,9 +8,9 @@ import java.util.Map;
 
 public abstract class ItemClueMenuConfig extends OwnedClueMenuConfig{
 
-    @ConfigValue(fieldName = "item-clue-display-width")
+    @ConfigValue(fieldName = "item-clue-display-width", comment = "The width of the item clue display in the clue menu")
     private final int itemClueDisplayWidth;
-    @ConfigValue(fieldName = "item-clue-display-height")
+    @ConfigValue(fieldName = "item-clue-display-height", comment = "The height of the item clue display in the clue menu")
     private final int itemClueDisplayHeight;
 
     public ItemClueMenuConfig(

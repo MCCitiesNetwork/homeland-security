@@ -13,35 +13,48 @@ import java.util.Map;
 /**
  * Configuration for the investigation list menu.
  * Shows a list of all investigations with pagination support.
+ * <p>
+ * Available placeholders (inherited from InvestigationMenuConfig):
+ * <ul>
+ *   <li>{@code %investigation_title%} - The title of the investigation</li>
+ *   <li>{@code %investigation_status%} - The current status of the investigation</li>
+ * </ul>
+ * <p>
+ * Additional placeholders:
+ * <ul>
+ *   <li>{@code %current_page%} - The current page number (1-based)</li>
+ *   <li>{@code %total_pages%} - The total number of pages</li>
+ *   <li>{@code %investigation_count%} - Total number of investigations</li>
+ * </ul>
  */
 @Configurable(name = "GeneratedInvestigationListMenuConfig")
 public class InvestigationListMenuConfig extends InvestigationMenuConfig {
 
-    @ConfigValue(fieldName = "investigation-item-button-width")
+    @ConfigValue(fieldName = "investigation-item-button-width", comment = "Width of investigation item buttons in pixels")
     private final int investigationItemButtonWidth;
 
-    @ConfigValue(fieldName = "investigation-item-button-minimessage")
+    @ConfigValue(fieldName = "investigation-item-button-minimessage", comment = "Text for investigation item buttons. Placeholders: %investigation_title%, %investigation_status%")
     private final String investigationItemButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage")
+    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for the next page button")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width")
+    @ConfigValue(fieldName = "next-page-button-width", comment = "Width of next page button in pixels")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage")
+    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for the previous page button")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width")
+    @ConfigValue(fieldName = "previous-page-button-width", comment = "Width of previous page button in pixels")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "page-info-minimessage")
+    @ConfigValue(fieldName = "page-info-minimessage", comment = "Page information text. Placeholders: %current_page%, %total_pages%")
     private final String pageInfoMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-width")
+    @ConfigValue(fieldName = "page-info-width", comment = "Width of page info text in pixels")
     private final int pageInfoWidth;
 
-    @ConfigValue(fieldName = "no-investigations-minimessage")
+    @ConfigValue(fieldName = "no-investigations-minimessage", comment = "Message shown when there are no investigations")
     private final String noInvestigationsMiniMessage;
 
     public InvestigationListMenuConfig(
@@ -97,8 +110,11 @@ public class InvestigationListMenuConfig extends InvestigationMenuConfig {
         this.noInvestigationsMiniMessage = config.getNoInvestigationsMiniMessage();
     }
 
+    private static final int DEFAULT_BUTTON_WIDTH = 150;
+    private static final int DEFAULT_ITEM_WIDTH = 300;
+
     public @Range(from = 1, to = 1024) int getInvestigationItemButtonWidth() {
-        return investigationItemButtonWidth;
+        return investigationItemButtonWidth > 0 ? investigationItemButtonWidth : DEFAULT_ITEM_WIDTH;
     }
 
     public @NotNull Component getInvestigationItemButton() {
@@ -110,7 +126,7 @@ public class InvestigationListMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getNextPageButtonWidth() {
-        return nextPageButtonWidth;
+        return nextPageButtonWidth > 0 ? nextPageButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getPreviousPageButton() {
@@ -118,7 +134,7 @@ public class InvestigationListMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getPreviousPageButtonWidth() {
-        return previousPageButtonWidth;
+        return previousPageButtonWidth > 0 ? previousPageButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getPageInfo() {
@@ -126,7 +142,7 @@ public class InvestigationListMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getPageInfoWidth() {
-        return pageInfoWidth;
+        return pageInfoWidth > 0 ? pageInfoWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getNoInvestigationsMessage() {

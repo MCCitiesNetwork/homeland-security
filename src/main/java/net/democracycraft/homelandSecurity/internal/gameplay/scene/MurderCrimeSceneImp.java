@@ -48,7 +48,6 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
                         )
                 )
                 .collect(Collectors.toList());
-
     }
 
     @Override
@@ -112,7 +111,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         if (!viewer){
             corpse.spawn(player);
         }
-        if (investigation.getPerpetrators().stream().anyMatch(perpetrator -> perpetrator.uniqueIdentifier().equals(player.getUniqueId()))) {
+        if (investigation.getPerpetrators().stream().anyMatch(perpetrator -> perpetrator.getUniqueIdentifier().equals(player.getUniqueId()))) {
             // only show clue displays to perpetrators on entry
             this.showBorders(player);
             this.showCluesDisplay(player);

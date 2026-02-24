@@ -13,9 +13,14 @@ import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Configurable(name = "GeneratedDrivenItemDto")
 public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenItemDto {
+
+    public static final Map<DrivenItemDtoImp, ItemStack> ITEM_STACK_CACHE = new ConcurrentHashMap<>();
 
     @ConfigValue(fieldName = "item-material", comment = "Material of the item, e.g., DIAMOND_SWORD")
     protected final String itemMaterial;
@@ -73,13 +78,18 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
 
     @Override
     public @NotNull ItemStack getItemStack() {
+        if(ITEM_STACK_CACHE.containsKey(this)){
+            return ITEM_STACK_CACHE.get(this);
+        }
         Material material = findMaterial();
 
         ItemStack itemStack = new ItemStack(material);
 
-        List<Component> newLore = itemLoreMiniMessage.stream()
-                .map(MiniMessageUtil::parseOrPlain)
-                .toList();
+        List<Component> newLore = itemLoreMiniMessage != null
+                ? itemLoreMiniMessage.stream()
+                    .map(MiniMessageUtil::parseOrPlain)
+                    .toList()
+                : List.of();
 
         Component itemName = MiniMessageUtil.parseOrPlain(itemNameMiniMessage);
 
@@ -88,12 +98,13 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
             meta.displayName(itemName);
             meta.lore(newLore);
             meta.getPersistentDataContainer().set(new NamespacedKey(getNamespace(),getKey()), PersistentDataType.BYTE, (byte)1);
-            meta.getCustomModelDataComponent().setStrings(customModelDataComponentStrings);
+            if (customModelDataComponentStrings != null && !customModelDataComponentStrings.isEmpty()) {
+                meta.getCustomModelDataComponent().setStrings(customModelDataComponentStrings);
+            }
             itemStack.setItemMeta(meta);
         }
 
-
-
+        ITEM_STACK_CACHE.put(this, itemStack);
         return itemStack;
     }
 
@@ -103,5 +114,20 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
          if (material == null) throw new IllegalArgumentException("Invalid material: " + itemMaterial);
 
         return material ;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        if (!super.equals(o)) return false;
+
+        DrivenItemDtoImp that = (DrivenItemDtoImp) o;
+
+        if (enchanted != that.enchanted) return false;
+        if (!itemMaterial.equals(that.itemMaterial)) return false;
+        if (!itemNameMiniMessage.equals(that.itemNameMiniMessage)) return false;
+        if (!itemLoreMiniMessage.equals(that.itemLoreMiniMessage)) return false;
+        return customModelDataComponentStrings.equals(that.customModelDataComponentStrings);
     }
 }

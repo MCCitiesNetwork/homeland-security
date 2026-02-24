@@ -8,26 +8,28 @@ import org.jetbrains.annotations.NotNull;
 @Configurable(name = "GeneratedBrushableAdapterConfig")
 public class BrushableAdapterConfig implements Dto {
 
-    @ConfigValue(fieldName = "red-glow-color")
+    @ConfigValue(fieldName = "red-glow-color", comment = "The red rgb glow color value on brushable objects.")
     private final int redGlowColor;
-    @ConfigValue(fieldName = "green-glow-color")
+    @ConfigValue(fieldName = "green-glow-color", comment = "The green rgb glow color value on brushable objects.")
     private final int greenGlowColor;
-    @ConfigValue(fieldName = "blue-glow-color")
+    @ConfigValue(fieldName = "blue-glow-color", comment = "The blue rgb glow color value on brushable objects.")
     private final int blueGlowColor;
 
-    @ConfigValue(fieldName = "transform-scale-x")
-    private final float transformScaleX;
-    @ConfigValue(fieldName = "transform-scale-y")
-    private final float transformScaleY;
-    @ConfigValue(fieldName = "transform-scale-z")
-    private final float transformScaleZ;
+    @ConfigValue(fieldName = "transform-scale-x", comment = "The scale factor for the x axis transformation on brushable displays.")
+    private final double transformScaleX;
+    @ConfigValue(fieldName = "transform-scale-y", comment = "The scale factor for the y axis transformation on brushable displays.")
+    private final double transformScaleY;
+    @ConfigValue(fieldName = "transform-scale-z", comment = "The scale factor for the z axis transformation on brushable displays.")
+    private final double transformScaleZ;
 
-    public BrushableAdapterConfig(int redGlowColor,
-                                  int greenGlowColor,
-                                  int blueGlowColor,
-                                  float transformScaleX,
-                                  float transformScaleY,
-                                  float transformScaleZ) {
+    public BrushableAdapterConfig(
+            int redGlowColor,
+            int greenGlowColor,
+            int blueGlowColor,
+            double transformScaleX,
+            double transformScaleY,
+            double transformScaleZ
+    ) {
         this.redGlowColor = redGlowColor;
         this.greenGlowColor = greenGlowColor;
         this.blueGlowColor = blueGlowColor;
@@ -55,12 +57,12 @@ public class BrushableAdapterConfig implements Dto {
         return blueGlowColor;
     }
     public float getTransformScaleX() {
-        return transformScaleX;
+        return (float) transformScaleX;
     }
     public float getTransformScaleY() {
-        return transformScaleY;
+        return (float) transformScaleY;
     }
     public float getTransformScaleZ() {
-        return transformScaleZ;
+        return (float) transformScaleZ;
     }
 }

@@ -13,47 +13,62 @@ import java.util.Map;
 /**
  * Configuration for the investigation suspects list menu.
  * Shows all perpetrators/suspects associated with an investigation.
+ * <p>
+ * Available placeholders (inherited from InvestigationMenuConfig):
+ * <ul>
+ *   <li>{@code %investigation_title%} - The title of the investigation</li>
+ *   <li>{@code %investigation_status%} - The current status of the investigation</li>
+ * </ul>
+ * <p>
+ * Additional placeholders:
+ * <ul>
+ *   <li>{@code %suspect_name%} - The name of the suspect (for suspect buttons)</li>
+ *   <li>{@code %suspect_role%} - The role of the suspect in the investigation</li>
+ *   <li>{@code %current_page%} - The current page number (1-based)</li>
+ *   <li>{@code %total_pages%} - The total number of pages</li>
+ *   <li>{@code %suspect_count%} - Total number of suspects</li>
+ * </ul>
  */
 @Configurable(name = "GeneratedInvestigationSuspectListMenuConfig")
 public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig {
 
-    @ConfigValue(fieldName = "suspect-item-button-minimessage")
+    @ConfigValue(fieldName = "suspect-item-button-minimessage", comment = "Text for suspect item buttons. Placeholders: %suspect_name%")
     private final String suspectItemButtonMiniMessage;
 
-    @ConfigValue(fieldName = "suspect-item-button-width")
+    @ConfigValue(fieldName = "suspect-item-button-width", comment = "Width of suspect item buttons in pixels")
     private final int suspectItemButtonWidth;
 
-    @ConfigValue(fieldName = "suspect-role-label-minimessage")
+    @ConfigValue(fieldName = "suspect-role-label-minimessage", comment = "Label showing suspect role. Placeholders: %suspect_role%")
     private final String suspectRoleLabelMiniMessage;
 
-    @ConfigValue(fieldName = "suspect-role-label-width")
+    @ConfigValue(fieldName = "suspect-role-label-width", comment = "Width of suspect role label in pixels")
     private final int suspectRoleLabelWidth;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage")
+    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for the next page button")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width")
+    @ConfigValue(fieldName = "next-page-button-width", comment = "Width of next page button in pixels")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage")
+    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for the previous page button")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width")
+    @ConfigValue(fieldName = "previous-page-button-width", comment = "Width of previous page button in pixels")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage")
+    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to investigation detail)")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width")
+    @ConfigValue(fieldName = "back-button-width", comment = "Width of back button in pixels")
     private final int backButtonWidth;
 
-    @ConfigValue(fieldName = "no-suspects-minimessage")
+    @ConfigValue(fieldName = "no-suspects-minimessage", comment = "Message shown when there are no suspects")
     private final String noSuspectsMiniMessage;
 
-    @ConfigValue(fieldName = "suspect-head-display-width")
+    @ConfigValue(fieldName = "suspect-head-display-width", comment = "Width of suspect head display in pixels")
     private final int suspectHeadDisplayWidth;
 
-    @ConfigValue(fieldName = "suspect-head-display-height")
+    @ConfigValue(fieldName = "suspect-head-display-height", comment = "Height of suspect head display in pixels")
     private final int suspectHeadDisplayHeight;
 
     public InvestigationSuspectListMenuConfig(
@@ -121,12 +136,16 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
         this.suspectHeadDisplayHeight = config.getSuspectHeadDisplayHeight();
     }
 
+    private static final int DEFAULT_BUTTON_WIDTH = 150;
+    private static final int DEFAULT_ITEM_WIDTH = 250;
+    private static final int DEFAULT_HEAD_SIZE = 64;
+
     public @NotNull Component getSuspectItemButton() {
         return MiniMessageUtil.parseOrPlain(suspectItemButtonMiniMessage, placeholders);
     }
 
     public @Range(from = 1, to = 1024) int getSuspectItemButtonWidth() {
-        return suspectItemButtonWidth;
+        return suspectItemButtonWidth > 0 ? suspectItemButtonWidth : DEFAULT_ITEM_WIDTH;
     }
 
     public @NotNull Component getSuspectRoleLabel() {
@@ -134,7 +153,7 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
     }
 
     public @Range(from = 1, to = 1024) int getSuspectRoleLabelWidth() {
-        return suspectRoleLabelWidth;
+        return suspectRoleLabelWidth > 0 ? suspectRoleLabelWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getNextPageButton() {
@@ -142,7 +161,7 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
     }
 
     public @Range(from = 1, to = 1024) int getNextPageButtonWidth() {
-        return nextPageButtonWidth;
+        return nextPageButtonWidth > 0 ? nextPageButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getPreviousPageButton() {
@@ -150,7 +169,7 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
     }
 
     public @Range(from = 1, to = 1024) int getPreviousPageButtonWidth() {
-        return previousPageButtonWidth;
+        return previousPageButtonWidth > 0 ? previousPageButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getBackButton() {
@@ -158,7 +177,7 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
     }
 
     public @Range(from = 1, to = 1024) int getBackButtonWidth() {
-        return backButtonWidth;
+        return backButtonWidth > 0 ? backButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getNoSuspectsMessage() {
@@ -166,11 +185,11 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
     }
 
     public @Range(from = 1, to = 256) int getSuspectHeadDisplayWidth() {
-        return suspectHeadDisplayWidth;
+        return suspectHeadDisplayWidth > 0 ? suspectHeadDisplayWidth : DEFAULT_HEAD_SIZE;
     }
 
     public @Range(from = 1, to = 256) int getSuspectHeadDisplayHeight() {
-        return suspectHeadDisplayHeight;
+        return suspectHeadDisplayHeight > 0 ? suspectHeadDisplayHeight : DEFAULT_HEAD_SIZE;
     }
 
     @Contract(" -> new")

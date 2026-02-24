@@ -9,6 +9,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
@@ -22,6 +23,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -31,18 +33,21 @@ import java.util.UUID;
 @Dialog
 public class InvestigationClueListMenu extends InvestigationMenu<Investigation<?, ?>, InvestigationClueListMenuConfig> {
 
+    private final HomelandSecurity plugin;
     private final InvestigationManager investigationManager;
     private final List<Clue<?>> clues;
     private final int currentPage;
     private final int itemsPerPage;
 
     public InvestigationClueListMenu(
+            @NotNull HomelandSecurity plugin,
             @NotNull Investigation<?, ?> investigation,
             @NotNull InvestigationClueListMenuConfig config,
             @NotNull InvestigationManager investigationManager,
             int currentPage,
             int itemsPerPage) {
         super(investigation, config);
+        this.plugin = plugin;
         this.investigationManager = investigationManager;
         this.clues = new ArrayList<>(investigation.getClues());
         this.currentPage = currentPage;
@@ -80,6 +85,7 @@ public class InvestigationClueListMenu extends InvestigationMenu<Investigation<?
 
         if (currentPage > 0) {
             InvestigationClueListMenu previousPageMenu = new InvestigationClueListMenu(
+                    plugin,
                     investigation,
                     config,
                     investigationManager,
@@ -107,6 +113,7 @@ public class InvestigationClueListMenu extends InvestigationMenu<Investigation<?
 
         if (currentPage < getTotalPages() - 1) {
             InvestigationClueListMenu nextPageMenu = new InvestigationClueListMenu(
+                    plugin,
                     investigation,
                     config,
                     investigationManager,
@@ -137,7 +144,7 @@ public class InvestigationClueListMenu extends InvestigationMenu<Investigation<?
 
         List<ActionButton> buttons = new ArrayList<>();
         for (Clue<?> clue : pageClues) {
-            Component clueName = clue.getKeyedDescribable().describable().name();
+            Component clueName = clue.getKeyedDescribable().getName();
             String clueType = clue.getClass().getSimpleName();
 
             Component buttonLabel = Component.text()
@@ -154,12 +161,15 @@ public class InvestigationClueListMenu extends InvestigationMenu<Investigation<?
                                 if (audience instanceof Player player) {
                                     Clue<?> selectedClue = investigation.getClueManager().getClue(clueId);
                                     if (selectedClue != null) {
+                                        // Award progress for examining clue
+                                        plugin.getInvestigationAccessHelper().awardExamineClue(player, investigation);
+                                        plugin.getInvestigationManager().saveInDatabase(investigation);
+
                                         player.sendMessage(Component.text("Selected clue: ")
-                                                .append(selectedClue.getKeyedDescribable().describable().name())
+                                                .append(selectedClue.getKeyedDescribable().getName())
                                                 .color(NamedTextColor.GOLD));
                                         player.sendMessage(Component.text("Location: " + selectedClue.getLocation().toVector())
                                                 .color(NamedTextColor.GRAY));
-                                        // TODO: Open clue detail menu based on clue type same as InvesitagionScanner
                                     }
                                 }
                             }, ClickCallback.Options.builder().build()))
@@ -180,8 +190,14 @@ public class InvestigationClueListMenu extends InvestigationMenu<Investigation<?
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        InvestigationDetailMenuConfig detailConfig = InvestigationDetailMenuConfig.createTestConfig();
+        Map<String, String> placeholders = investigation.getPlaceholders();
+
+        InvestigationDetailMenuConfig detailConfig = new InvestigationDetailMenuConfig(
+                plugin.getInvestigationMenuConfigProvider().getInvestigationDetailMenuConfig(),
+                placeholders
+        );
         InvestigationDetailMenu detailMenu = new InvestigationDetailMenu(
+                plugin,
                 investigation,
                 detailConfig,
                 investigationManager

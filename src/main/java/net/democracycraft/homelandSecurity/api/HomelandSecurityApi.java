@@ -1,21 +1,34 @@
 package net.democracycraft.homelandSecurity.api;
 
 import com.github.retrooper.packetevents.PacketEventsAPI;
+import net.democracycraft.democracyLib.api.database.MySQLManager;
 import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.NPCManager;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ToolRegistry;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableManager;
+import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigationFactory;
+import net.democracycraft.homelandSecurity.api.service.RegionService;
 import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.InvestigationScannerToolConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.HandCuffsConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.ClueCollector;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.DrivenItemClueManager;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.GeneratedClueSearchInitMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationMenuConfigProvider;
-import net.democracycraft.homelandSecurity.internal.util.database.MySQLManager;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedCriminalRecordMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedPoliceRecordMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedInvestigationScannerMainMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedItemClueScannerMenuConfig;
+import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Collection;
 
 public interface HomelandSecurityApi {
 
@@ -29,7 +42,6 @@ public interface HomelandSecurityApi {
 
     /** Database manager for persistence operations. */
     @NotNull MySQLManager getMySQLManager();
-
 
     @NotNull FightManager getFightManager();
 
@@ -52,5 +64,27 @@ public interface HomelandSecurityApi {
     @NotNull ToolRegistry getToolRegistry();
 
     @NotNull InvestigationMenuConfigProvider getInvestigationMenuConfigProvider();
+
+    @NotNull HandCuffsConfig getHandCuffsConfig();
+
+    @NotNull InvestigationScannerToolConfig getInvestigationScannerToolConfig();
+
+    @NotNull Collection<Location> getInvestigationScannerLocations();
+
+    @NotNull GeneratedClueSearchInitMenuConfig getClueSearchInitMenuConfig();
+
+    @NotNull GeneratedItemClueScannerMenuConfig getItemClueScannerMenuConfig();
+
+    @NotNull GeneratedInvestigationScannerMainMenuConfig getInvestigationScannerMainMenuConfig();
+
+    @NotNull GeneratedPoliceRecordMenuConfig getPoliceRecordMenuConfig();
+
+    @NotNull GeneratedCriminalRecordMenuConfig getCriminalRecordMenuConfig();
+
+    @NotNull PlayerRecordManager getPlayerRecordManager();
+
+    @NotNull RegionService getRegionService();
+
+    @NotNull PoliceRegionManager getPoliceRegionManager();
 
 }

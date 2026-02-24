@@ -37,7 +37,7 @@ public class CorpseInteractListener implements Listener {
 
     private void openClueSearchMenu(@NonNull MurderInvestigation investigation, @NotNull Player player) {
         Corpse<?> corpse = investigation.getCorpse();
-        Component corpseName = corpse.getKeyedDescribable().describable().name();
+        Component corpseName = corpse.getKeyedDescribable().getName();
 
 
         api.getMojangService().getSkin(corpse.getClueOwnerUniqueIdentifier()).thenAccept(skinDto -> {
@@ -52,7 +52,6 @@ public class CorpseInteractListener implements Listener {
                     200,
                    "<gold>Start the search to get all the clues!</gold>",
                    "<gray>Clue Search Menu<>/gray>",
-                    skinDto,
                     20,
                     20,
                     "Start Search",

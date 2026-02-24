@@ -13,10 +13,10 @@ import java.util.Map;
 @Configurable(name = "GeneratedClueCollectorConfig")
 public class ClueCollectorConfig implements Dto {
 
-    @ConfigValue(fieldName =  "max-item-clues")
+    @ConfigValue(fieldName =  "max-item-clues", comment = "The maximum number of clues that are generated per investigation")
     private final int maxItemClues;
 
-    @ConfigValue(fieldName = "default-murder-investigation-title-mini-message")
+    @ConfigValue(fieldName = "default-murder-investigation-title-mini-message", comment = "Default title for murder investigation includes %player% placeholder")
     private final String defaultMurderInvestigationTitleMiniMessage;
 
     public ClueCollectorConfig(int maxItemClues, @NotNull String defaultMurderInvestigationTitleMiniMessage) {

@@ -16,6 +16,10 @@ public class InvestigationMenuConfigProvider {
     private @Nullable GeneratedInvestigationDetailMenuConfig investigationDetailMenuConfig;
     private @Nullable GeneratedInvestigationClueListMenuConfig investigationClueListMenuConfig;
     private @Nullable GeneratedInvestigationSuspectListMenuConfig investigationSuspectListMenuConfig;
+    private @Nullable GeneratedMurderInvestigationMenuConfig murderInvestigationDetailMenuConfig;
+    private @Nullable GeneratedFightMenuConfig fightDetailMenuConfig;
+    private @Nullable GeneratedAttackListMenuConfig attackListMenuConfig;
+    private @Nullable GeneratedWeaponAttackMenuConfig weaponAttackMenuConfig;
 
     public InvestigationMenuConfigProvider(@NotNull HomelandSecurity plugin) {
         this.plugin = plugin;
@@ -29,12 +33,28 @@ public class InvestigationMenuConfigProvider {
         this.investigationDetailMenuConfig = config;
     }
 
+    public void setWeaponAttackMenuConfig(@NotNull GeneratedWeaponAttackMenuConfig config) {
+        this.weaponAttackMenuConfig = config;
+    }
+
     public void setInvestigationClueListMenuConfig(@NotNull GeneratedInvestigationClueListMenuConfig config) {
         this.investigationClueListMenuConfig = config;
     }
 
     public void setInvestigationSuspectListMenuConfig(@NotNull GeneratedInvestigationSuspectListMenuConfig config) {
         this.investigationSuspectListMenuConfig = config;
+    }
+
+    public void setMurderInvestigationDetailMenuConfig(@NotNull GeneratedMurderInvestigationMenuConfig config) {
+        this.murderInvestigationDetailMenuConfig = config;
+    }
+
+    public void setFightDetailMenuConfig(@NotNull GeneratedFightMenuConfig config) {
+        this.fightDetailMenuConfig = config;
+    }
+
+    public void setAttackListMenuConfig(@NotNull GeneratedAttackListMenuConfig config) {
+        this.attackListMenuConfig = config;
     }
 
     public @NotNull GeneratedInvestigationListMenuConfig getInvestigationListMenuConfig() {
@@ -65,11 +85,43 @@ public class InvestigationMenuConfigProvider {
         return investigationSuspectListMenuConfig;
     }
 
+    public @NotNull GeneratedMurderInvestigationMenuConfig getMurderInvestigationDetailMenuConfig() {
+        if (murderInvestigationDetailMenuConfig == null) {
+            throw new IllegalStateException("MurderInvestigationDetailMenuConfig is not loaded yet.");
+        }
+        return murderInvestigationDetailMenuConfig;
+    }
+
+    public @NotNull GeneratedFightMenuConfig getFightDetailMenuConfig() {
+        if (fightDetailMenuConfig == null) {
+            throw new IllegalStateException("FightDetailMenuConfig is not loaded yet.");
+        }
+        return fightDetailMenuConfig;
+    }
+
+    public @NotNull GeneratedAttackListMenuConfig getAttackListMenuConfig() {
+        if (attackListMenuConfig == null) {
+            throw new IllegalStateException("AttackListMenuConfig is not loaded yet.");
+        }
+        return attackListMenuConfig;
+    }
+
+    public @NotNull GeneratedWeaponAttackMenuConfig getWeaponAttackMenuConfig() {
+        if (weaponAttackMenuConfig == null) {
+            throw new IllegalStateException("AttackListMenuConfig is not loaded yet.");
+        }
+        return weaponAttackMenuConfig;
+    }
+
     public boolean isFullyLoaded() {
         return investigationListMenuConfig != null
                 && investigationDetailMenuConfig != null
                 && investigationClueListMenuConfig != null
-                && investigationSuspectListMenuConfig != null;
+                && investigationSuspectListMenuConfig != null
+                && murderInvestigationDetailMenuConfig != null
+                && fightDetailMenuConfig != null
+                && attackListMenuConfig != null
+                && weaponAttackMenuConfig != null;
     }
 }
 

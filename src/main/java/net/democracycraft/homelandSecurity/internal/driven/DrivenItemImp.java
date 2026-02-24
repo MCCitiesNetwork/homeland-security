@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.driven;
 
-import net.democracycraft.homelandSecurity.driven.DrivenItem;
+import net.democracycraft.homelandSecurity.api.driven.DrivenItem;
 import net.democracycraft.homelandSecurity.api.data.driven.DrivenItemDto;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;

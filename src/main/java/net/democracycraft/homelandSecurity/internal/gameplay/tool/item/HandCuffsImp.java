@@ -2,9 +2,12 @@ package net.democracycraft.homelandSecurity.internal.gameplay.tool.item;
 
 import com.google.common.base.Optional;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.PlayerToolAffectedEvent;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.PlayerToolEffectRemovedEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.item.HandCuffs;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.HandCuffsConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ItemToolImp;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
@@ -24,19 +27,23 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
 
     private @Nullable HandcuffTask task = null;
 
-    public HandCuffsImp(@NotNull HandCuffsConfig config, @NotNull ItemStack itemStack, @NotNull HomelandSecurity plugin) {
-        super(config, itemStack, PlayerInteractAtEntityEvent.class, plugin);
+    public HandCuffsImp(@NotNull HomelandSecurity plugin) {
+        super(plugin.getHandCuffsConfig(), plugin.getHandCuffsConfig().getItemStack(), PlayerInteractAtEntityEvent.class, plugin);
         this.handCuffedKey = new NamespacedKey(config.getNamespace(), config.getKey());
     }
 
-    public void cuffPlayer(@NotNull Player targetPlayer) {
+    public void cuffPlayer(@NotNull Player actorPlayer, @NotNull Player targetPlayer) {
         AttributeInstance attributeInstance = targetPlayer.getAttribute(Attribute.MOVEMENT_SPEED);
         if (attributeInstance != null) {
             attributeInstance.addModifier(new AttributeModifier(handCuffedKey, -1.0, AttributeModifier.Operation.ADD_SCALAR));
         }
+        long duration = getEffectDurationMillis();
+        plugin.getToolRegistry().putEffect(targetPlayer.getUniqueId(), this, duration).thenAccept(ignored -> {
+            Bukkit.getPluginManager().callEvent(new PlayerToolAffectedEvent(actorPlayer, targetPlayer, this, duration));
+        });
     }
 
-    public void uncuffPlayer(@NotNull Player targetPlayer) {
+    public void uncuffPlayer(@NotNull Player actorPlayer, @NotNull Player targetPlayer) {
         AttributeInstance attributeInstance = targetPlayer.getAttribute(Attribute.MOVEMENT_SPEED);
         if (attributeInstance != null) {
             attributeInstance.removeModifier(handCuffedKey);
@@ -46,11 +53,20 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
             task.cancel();
             task = null;
         }
+
+        plugin.getToolRegistry().removeEffect(targetPlayer.getUniqueId(), this).thenAccept(ignored -> {
+            Bukkit.getPluginManager().callEvent(new PlayerToolEffectRemovedEvent(
+                    targetPlayer,
+                    this,
+                    PlayerToolEffectRemovedEvent.RemovalReason.MANUAL_REMOVAL,
+                    actorPlayer
+            ));
+        });
     }
 
     @Override
     public @NotNull HandCuffsImp getCopy() {
-        return new HandCuffsImp(config, this.getItemStack().clone(), plugin);
+        return new HandCuffsImp(plugin);
     }
 
     @Override
@@ -60,23 +76,23 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
 
     @Override
     public void activate(@NotNull Player targetPlayer, @NotNull PlayerInteractAtEntityEvent event) {
-        if(task != null){
-            // Already handcuffed someone
-
-            // Uncuff them
-            // TODO Dialog to confirm uncuffing
-            uncuffPlayer(targetPlayer);
-            return;
-        }
         Player actorPlayer = event.getPlayer();
-        cuffPlayer(targetPlayer);
-        task = new HandcuffTask(actorPlayer, targetPlayer, this);
-        task.runTask(plugin);
+        plugin.getToolRegistry().isPlayerUnderEffect(targetPlayer.getUniqueId(), HandCuffs.class).thenAccept(underEffect -> {
+            if (underEffect) {
+                // Uncuff
+                uncuffPlayer(actorPlayer, targetPlayer);
+            } else {
+                // Cuff
+                cuffPlayer(actorPlayer, targetPlayer);
+                task = new HandcuffTask(actorPlayer, targetPlayer, this);
+                task.runTaskTimer(plugin, 0L, 20L);
+            }
+        });
     }
 
     @Override
     public long getEffectDurationMillis() {
-        return config.getEffectDurationMillis();
+        return (long) config.getEffectDurationMillis();
     }
 
     private @Nullable HandcuffTask getHandcuffTask() {
@@ -109,7 +125,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
         public void run() {
             if (!actorPlayer.isOnline() || !targetPlayer.isOnline() || actorPlayer.getWorld() != targetPlayer.getWorld()) {
                 this.cancel();
-                handCuffsImp.uncuffPlayer(targetPlayer);
+                handCuffsImp.uncuffPlayer(actorPlayer, targetPlayer);
                 //TODO fail roleplay
                 return;
             }

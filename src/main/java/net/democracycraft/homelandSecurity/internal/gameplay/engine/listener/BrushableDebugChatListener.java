@@ -18,7 +18,11 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Responsible for the temporary debug chat hook that applies brushable adapters.
@@ -44,13 +48,7 @@ public class BrushableDebugChatListener implements Listener {
 
                 InvestigationManager investigationManager = plugin.getInvestigationManager();
 
-
-                InvestigationScanner scanner = new InvestigationScannerImp(
-                        new KeyedDescribableConfig("Scanner for clues","Debug Scanner", "homelandSecurity", "debug_scanner"){},
-                        player.getLocation().getBlock(),
-                        investigationManager,
-                        plugin
-                );
+                InvestigationScanner scanner = new InvestigationScannerImp(plugin);
 
                 String msg = PlainTextComponentSerializer.plainText().serialize(event.message());
 

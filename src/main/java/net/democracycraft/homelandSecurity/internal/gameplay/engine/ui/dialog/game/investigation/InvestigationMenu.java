@@ -31,13 +31,7 @@ public abstract class InvestigationMenu<
                 .plainMessage(config.getInvestigationName(), config.getInvestigationTitleWidth());
     }
 
-    @DialogBody(id = "investigation_description", order = 2)
-    public PlainMessageDialogBody getInvestigationDescription() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getInvestigationDescription(), config.getInvestigationDescriptionWidth());
-    }
-
-    @DialogBody(id = "investigation_status", order = 3)
+    @DialogBody(id = "investigation_status", order = 2)
     public PlainMessageDialogBody getInvestigationStatus() {
         return io.papermc.paper.registry.data.dialog.body.DialogBody
                 .plainMessage(config.getInvestigationStatus());

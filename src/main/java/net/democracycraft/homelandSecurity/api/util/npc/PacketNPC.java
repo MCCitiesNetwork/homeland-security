@@ -3,6 +3,7 @@ package net.democracycraft.homelandSecurity.api.util.npc;
 import com.github.retrooper.packetevents.protocol.entity.pose.EntityPose;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
+import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.npc.PacketNPCImp;
 import net.democracycraft.homelandSecurity.internal.util.npc.PlayerSnapshot;
@@ -59,5 +60,7 @@ public interface PacketNPC extends NPC {
     }
 
     int getEntityId();
+
+    @NotNull SkinDto getSkin();
 
 }

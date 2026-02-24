@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo;
 
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -10,9 +11,9 @@ import java.util.concurrent.CompletableFuture;
 public interface InvestigationPersistenceService {
 
     /** Loads all persisted investigations into memory. */
-    CompletableFuture<Void> loadAllAsync();
+    @NotNull CompletableFuture<Void> loadAllAsync();
 
     /** Persists a single investigation snapshot (currently murder investigations only). */
-    CompletableFuture<Void> saveAsync(MurderInvestigationDto dto);
+    @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto);
 }
 

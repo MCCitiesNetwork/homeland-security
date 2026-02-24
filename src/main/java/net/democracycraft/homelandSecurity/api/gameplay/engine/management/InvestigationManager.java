@@ -83,6 +83,22 @@ public interface InvestigationManager {
     @NotNull Collection<Investigation<?, ?>> getInvestigationsByClue(@NotNull Clue<?> clue);
 
     /**
+     * Gets all investigations where the given player is assigned as a detective.
+     *
+     * @param detectiveUniqueIdentifier the UUID of the detective
+     * @return non-null snapshot of investigations where the player is a detective
+     */
+    @NotNull Collection<Investigation<?, ?>> getInvestigationsByDetectiveUniqueIdentifier(@NotNull UUID detectiveUniqueIdentifier);
+
+    /**
+     * Checks if a player is assigned as a detective to any investigation.
+     *
+     * @param detectiveUniqueIdentifier the UUID of the detective
+     * @return true if the player is a detective on at least one investigation
+     */
+    boolean detectiveHasInvestigations(@NotNull UUID detectiveUniqueIdentifier);
+
+    /**
      * Persists the given investigation snapshot using the configured persistence service (if any).
      * <p>
      * This must never block the server thread.
@@ -91,5 +107,5 @@ public interface InvestigationManager {
      * @return a future that completes when persistence finishes (or immediately if persistence is not configured
      * or the investigation type is not supported).
      */
-    @NotNull CompletableFuture<Void> saveAsync(@NotNull Investigation<?, ?> investigation);
+    @NotNull CompletableFuture<Void> saveInDatabase(@NotNull Investigation<?, ?> investigation);
 }

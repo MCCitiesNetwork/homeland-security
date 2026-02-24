@@ -1,9 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.util.database.entity.tables;
 
-import net.democracycraft.homelandSecurity.internal.util.database.annotations.*;
-import net.democracycraft.homelandSecurity.internal.util.database.dao.Dao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.InvestigationKeyDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.implementation.FightsTableDaoImp;
+import net.democracycraft.democracyLib.api.database.annotations.*;
+import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.InvestigationDao;
 
 import java.util.UUID;
 
@@ -12,28 +10,26 @@ import java.util.UUID;
  * <p>
  * Design: 1:1 with investigation (PK == investigation_uuid).
  */
-@Table(value = "fights", implementation = FightsTableDaoImp.class)
-public interface FightsTableDao extends Dao, InvestigationKeyDao {
+@Table("fights")
+public interface FightsTableDao {
 
-    @Override
-    @PrimaryKey
-    @Column(name = "investigation_uuid", type = SqlType.VARCHAR, length = 36, nullable = false)
+    @Column(name = "investigation_uuid", nullable = false, type = SqlType.VARCHAR, length = 36)
     @ForeignKey(
-            referencesDao = InvestigationsTableDao.class,
-            referencesColumn = "uuid",
+            referencesDao = InvestigationDao.class,
+            referencesColumn = "investigation_unique_identifier",
             onDelete = OnDelete.CASCADE,
             onUpdate = OnUpdate.CASCADE
     )
     @Index
     UUID getInvestigationUniqueIdentifier();
 
-    @Column(name = "fight_uuid", type = SqlType.VARCHAR, length = 36, nullable = false)
-    @Index
+    @Column(name = "fight_unique_identifier", nullable = false, type = SqlType.VARCHAR, length = 36)
+    @PrimaryKey
     UUID getFightUniqueIdentifier();
 
-    @Column(name = "fight_start_epoch_ms", type = SqlType.BIGINT, nullable = false)
+    @Column(name = "fight_start_epoch_ms", nullable = false, type = SqlType.BIGINT)
     long getFightStartEpochMs();
 
-    @Column(name = "fight_end_epoch_ms", type = SqlType.BIGINT, nullable = false)
+    @Column(name = "fight_end_epoch_ms", nullable = false, type = SqlType.BIGINT)
     long getFightEndEpochMs();
 }

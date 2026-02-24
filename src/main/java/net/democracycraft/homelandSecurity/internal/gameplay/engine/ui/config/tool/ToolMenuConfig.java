@@ -11,13 +11,13 @@ import java.util.Map;
 
 public abstract class ToolMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "title-width")
+    @ConfigValue(fieldName = "title-width", comment = "The width of the tool title area in the menu")
     private final int titleWidth;
 
-    @ConfigValue(fieldName = "description-width")
+    @ConfigValue(fieldName = "description-width", comment = "The width of the tool description area in the menu")
     private final int descriptionWidth;
 
-    @ConfigValue(fieldName = "title-mini-message")
+    @ConfigValue(fieldName = "title-mini-message", comment = "The MiniMessage title of the tool menu")
     private final String title;
 
     protected final Map<String,String> placeholders;

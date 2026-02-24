@@ -2,7 +2,7 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.t
 
 import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.config.Configurable;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.BlockToolMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.ToolMenuConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.Contract;
@@ -12,27 +12,35 @@ import org.jetbrains.annotations.Range;
 import java.util.Map;
 
 @Configurable(name = "GeneratedInvestigationScannerMainMenuConfig")
-public class InvestigationScannerMainMenuConfig extends BlockToolMenuConfig {
-    @ConfigValue(fieldName = "open-available-clues-menu-button-mini-message")
+public class InvestigationScannerMainMenuConfig extends ToolMenuConfig {
+    @ConfigValue(fieldName = "open-available-clues-menu-button-mini-message", comment = "The MiniMessage text for the button that opens the available clues menu")
     private final String openAvailableCluesMenuButtonMiniMessage;
 
-    @ConfigValue(fieldName = "open-available-clues-menu-button-width")
+@ConfigValue(fieldName = "open-available-clues-menu-button-width", comment = "The width of the button that opens the available clues menu")
     private final int openAvailableCluesMenuButtonWidth;
 
 
-
     public InvestigationScannerMainMenuConfig(
-            int blockDisplayWidth,
-            int blockDisplayHeight,
             @NotNull String openAvailableCluesMenuButtonMiniMessage,
             int openAvailableCluesMenuButtonWidth,
             @Range(from = 1, to = 1024) int titleWidth,
             @Range(from = 1, to = 1024) int descriptionWidth,
             @NotNull String title,
             @NotNull Map<String,String> placeholders) {
-        super(blockDisplayWidth, blockDisplayHeight, titleWidth, descriptionWidth, title, placeholders);
+        super(titleWidth, descriptionWidth, title, placeholders);
         this.openAvailableCluesMenuButtonMiniMessage = openAvailableCluesMenuButtonMiniMessage;
         this.openAvailableCluesMenuButtonWidth = openAvailableCluesMenuButtonWidth;
+    }
+
+    public InvestigationScannerMainMenuConfig(@NotNull GeneratedInvestigationScannerMainMenuConfig config, @NotNull Map<String, String>placeholders) {
+        super(
+                config.getTitleWidth(),
+                config.getDescriptionWidth(),
+                config.getTitle(),
+                placeholders
+        );
+        this.openAvailableCluesMenuButtonMiniMessage = config.getOpenAvailableCluesMenuButtonMiniMessage();
+        this.openAvailableCluesMenuButtonWidth = config.getOpenAvailableCluesMenuButtonWidth();
     }
 
     public Component openAvailableCluesMenuButtonText(){
@@ -43,19 +51,4 @@ public class InvestigationScannerMainMenuConfig extends BlockToolMenuConfig {
         return openAvailableCluesMenuButtonWidth;
     }
 
-    @Contract(" -> new")
-    public static @NotNull InvestigationScannerMainMenuConfig createTestConfig() {
-
-
-        return new InvestigationScannerMainMenuConfig(
-                20,          // blockDisplayWidth
-                20,          // blockDisplayHeight
-                "<aqua>Available Clues</aqua>",    // openAvailableCluesMenuButtonText
-                200,           // openAvailableCluesMenuButtonWidth
-                500,           // titleWidth
-                800,           // descriptionWidth
-                "<yellow>Scanner Menu</yellow>",      // title
-                Map.of()
-        );
-    }
 }

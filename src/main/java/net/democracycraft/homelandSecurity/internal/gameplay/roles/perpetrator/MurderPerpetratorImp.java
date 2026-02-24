@@ -24,7 +24,7 @@ public final class MurderPerpetratorImp extends PerpetratorImp implements Murder
     }
 
     @Override
-    public @NotNull List<AttackDto> attacks() {
+    public @NotNull List<AttackDto> getAttacks() {
         return attacks;
     }
 }

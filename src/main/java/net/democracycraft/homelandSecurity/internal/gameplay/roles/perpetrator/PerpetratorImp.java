@@ -21,12 +21,12 @@ public abstract class PerpetratorImp implements Perpetrator {
     }
 
     @Override
-    public @NotNull UUID uniqueIdentifier() {
+    public @NotNull UUID getUniqueIdentifier() {
         return uniqueIdentifier;
     }
 
     @Override
-    public @NotNull Location locationAtCrime() {
+    public @NotNull Location getLocationAtCrime() {
         return locationAtCrime;
     }
 

@@ -22,7 +22,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseDto>
-        extends CorpseImp<EntityCorpseDataType> implements EntityCorpse<EntityCorpseDataType>  {
+        extends CorpseImp<EntityCorpseDataType>
+        implements EntityCorpse<EntityCorpseDataType>  {
 
     private final EntityType entityType;
     private final UUID entityUniqueIdentifier;

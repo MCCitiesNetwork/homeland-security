@@ -7,9 +7,9 @@ import org.jetbrains.annotations.NotNull;
 @Configurable(name = "GeneratedMurderCrimeSceneConfig")
 public class MurderCrimeSceneConfig extends CrimeSceneConfig{
 
-    @ConfigValue(fieldName = "clue-generation-radius")
+    @ConfigValue(fieldName = "clue-generation-radius", comment = "The radius around the crime scene center in which clues can be generated.")
     private final int clueGenerationRadius;
-    @ConfigValue(fieldName = "clue-generation-y-tolerance")
+    @ConfigValue(fieldName = "clue-generation-y-tolerance", comment = "The vertical tolerance for clue generation around the crime scene center.")
     private final int clueGenerationYTolerance;
 
     public MurderCrimeSceneConfig(int sizeX, int sizeY, int sizeZ, int clueGenerationRadius, int clueGenerationYTolerance) {

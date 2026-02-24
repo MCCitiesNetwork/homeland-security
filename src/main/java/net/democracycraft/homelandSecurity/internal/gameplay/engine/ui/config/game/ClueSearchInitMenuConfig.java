@@ -14,13 +14,13 @@ import java.util.Map;
 @Configurable(name = "GeneratedClueSearchInitMenuConfig")
 public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
 
-    @ConfigValue(fieldName = "start-search-button-label")
+    @ConfigValue(fieldName = "start-search-button-label", comment = "The label for the start search button")
     private final String startSearchButtonLabel;
 
-    @ConfigValue(fieldName = "start-search-button-tooltip")
+    @ConfigValue(fieldName = "start-search-button-tooltip", comment = "The tooltip for the start search button")
     private final String startSearchButtonTooltip;
 
-    @ConfigValue(fieldName = "start-search-button-width")
+    @ConfigValue(fieldName = "start-search-button-width", comment = "The width of the start search button")
     private final int startSearchButtonWidth;
 
     public ClueSearchInitMenuConfig(
@@ -30,7 +30,6 @@ public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
             @Range(from = 1, to = 1024) int clueDescriptionWidth,
             @NotNull String ownerInfo,
             @NotNull String title,
-            @NotNull SkinDto corpseSkin,
             @Range(from = 1, to = 256) int corpseHeadDisplayHeight,
             @Range(from = 1, to = 256) int corpseHeadDisplayWidth,
             @NotNull String startSearchButtonLabel,
@@ -45,8 +44,6 @@ public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
                 clueDescriptionWidth,
                 ownerInfo,
                 title,
-                corpseSkin.value(),
-                corpseSkin.signature(),
                 corpseHeadDisplayHeight,
                 corpseHeadDisplayWidth,
                 placeholders
@@ -65,8 +62,6 @@ public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
                 config.getClueDescriptionWidth(),
                 config.getOwnerInfoMiniMessage(),
                 config.getClueMenuTitleMiniMessage(),
-                config.getSkinValue(),
-                config.getSkinSignature(),
                 config.getCorpseHeadDisplayHeight(),
                 config.getCorpseHeadDisplayWidth(),
                placeholders

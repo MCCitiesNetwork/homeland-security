@@ -13,41 +13,56 @@ import java.util.Map;
 /**
  * Configuration for the investigation clues list menu.
  * Shows all clues associated with an investigation.
+ * <p>
+ * Available placeholders (inherited from InvestigationMenuConfig):
+ * <ul>
+ *   <li>{@code %investigation_title%} - The title of the investigation</li>
+ *   <li>{@code %investigation_status%} - The current status of the investigation</li>
+ * </ul>
+ * <p>
+ * Additional placeholders:
+ * <ul>
+ *   <li>{@code %clue_name%} - The name of the clue (for clue buttons)</li>
+ *   <li>{@code %clue_type%} - The type of the clue</li>
+ *   <li>{@code %current_page%} - The current page number (1-based)</li>
+ *   <li>{@code %total_pages%} - The total number of pages</li>
+ *   <li>{@code %clue_count%} - Total number of clues</li>
+ * </ul>
  */
 @Configurable(name = "GeneratedInvestigationClueListMenuConfig")
 public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
 
-    @ConfigValue(fieldName = "clue-item-button-minimessage")
+    @ConfigValue(fieldName = "clue-item-button-minimessage", comment = "Text for clue item buttons. Placeholders: %clue_name%")
     private final String clueItemButtonMiniMessage;
 
-    @ConfigValue(fieldName = "clue-item-button-width")
+    @ConfigValue(fieldName = "clue-item-button-width", comment = "Width of clue item buttons in pixels")
     private final int clueItemButtonWidth;
 
-    @ConfigValue(fieldName = "clue-type-label-minimessage")
+    @ConfigValue(fieldName = "clue-type-label-minimessage", comment = "Label showing clue type. Placeholders: %clue_type%")
     private final String clueTypeLabelMiniMessage;
 
-    @ConfigValue(fieldName = "clue-type-label-width")
+    @ConfigValue(fieldName = "clue-type-label-width", comment = "Width of clue type label in pixels")
     private final int clueTypeLabelWidth;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage")
+    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for the next page button")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width")
+    @ConfigValue(fieldName = "next-page-button-width", comment = "Width of next page button in pixels")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage")
+    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for the previous page button")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width")
+    @ConfigValue(fieldName = "previous-page-button-width", comment = "Width of previous page button in pixels")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage")
+    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to investigation detail)")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width")
+    @ConfigValue(fieldName = "back-button-width", comment = "Width of back button in pixels")
     private final int backButtonWidth;
 
-    @ConfigValue(fieldName = "no-clues-minimessage")
+    @ConfigValue(fieldName = "no-clues-minimessage", comment = "Message shown when there are no clues")
     private final String noCluesMiniMessage;
 
     public InvestigationClueListMenuConfig(
@@ -109,12 +124,15 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
         this.noCluesMiniMessage = config.getNoCluesMiniMessage();
     }
 
+    private static final int DEFAULT_BUTTON_WIDTH = 150;
+    private static final int DEFAULT_ITEM_WIDTH = 250;
+
     public @NotNull Component getClueItemButton() {
         return MiniMessageUtil.parseOrPlain(clueItemButtonMiniMessage, placeholders);
     }
 
     public @Range(from = 1, to = 1024) int getClueItemButtonWidth() {
-        return clueItemButtonWidth;
+        return clueItemButtonWidth > 0 ? clueItemButtonWidth : DEFAULT_ITEM_WIDTH;
     }
 
     public @NotNull Component getClueTypeLabel() {
@@ -122,7 +140,7 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getClueTypeLabelWidth() {
-        return clueTypeLabelWidth;
+        return clueTypeLabelWidth > 0 ? clueTypeLabelWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getNextPageButton() {
@@ -130,7 +148,7 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getNextPageButtonWidth() {
-        return nextPageButtonWidth;
+        return nextPageButtonWidth > 0 ? nextPageButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getPreviousPageButton() {
@@ -138,7 +156,7 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getPreviousPageButtonWidth() {
-        return previousPageButtonWidth;
+        return previousPageButtonWidth > 0 ? previousPageButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getBackButton() {
@@ -146,7 +164,7 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
     }
 
     public @Range(from = 1, to = 1024) int getBackButtonWidth() {
-        return backButtonWidth;
+        return backButtonWidth > 0 ? backButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     public @NotNull Component getNoCluesMessage() {

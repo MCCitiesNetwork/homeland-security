@@ -6,6 +6,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
@@ -13,10 +14,11 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Item
 import net.democracycraft.homelandSecurity.api.gameplay.tool.scanner.InvestigationScanner;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.InvestigationScannerMainMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.ItemClueScannerMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.tool.BlockToolMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.tool.ToolMenu;
 import net.democracycraft.homelandSecurity.internal.util.namespace.HomelandSecurityNamespacedKey;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -26,11 +28,15 @@ import org.jetbrains.annotations.NotNull;
 import java.util.*;
 
 @Dialog
-public class InvestigationScannerToolMainMenu extends BlockToolMenu<InvestigationScanner, InvestigationScannerMainMenuConfig> {
+public class InvestigationScannerToolMainMenu extends ToolMenu<InvestigationScanner, InvestigationScannerMainMenuConfig> {
 
     private final InvestigationManager investigationManager;
 
-    public InvestigationScannerToolMainMenu(InvestigationScanner tool, InvestigationScannerMainMenuConfig config, InvestigationManager investigationManager) {
+    public InvestigationScannerToolMainMenu(
+            InvestigationScanner tool,
+            InvestigationScannerMainMenuConfig config,
+            InvestigationManager investigationManager
+    ) {
         super(tool, config);
         this.investigationManager = investigationManager;
     }
@@ -71,7 +77,19 @@ public class InvestigationScannerToolMainMenu extends BlockToolMenu<Investigatio
 
         ItemClue firstClue = itemClues.getFirst();
 
-        io.papermc.paper.dialog.Dialog clueDialog = DialogFactory.create(new ItemClueScannerMenu(firstClue, ItemClueScannerMenuConfig.test(), itemClues.iterator(), tool));
+        io.papermc.paper.dialog.Dialog clueDialog = DialogFactory.create(
+
+                new ItemClueScannerMenu(
+                        firstClue,
+                        new ItemClueScannerMenuConfig(
+                                HomelandSecurityApi.getInstance().getItemClueScannerMenuConfig(),
+                                Map.of("%clue_name%", PlainTextComponentSerializer.plainText().serialize(firstClue.getKeyedDescribable().getName()),
+                                "%clue_description%", PlainTextComponentSerializer.plainText().serialize(firstClue.getKeyedDescribable().getDescription())
+                                )
+                        ),
+                        itemClues.iterator(),
+                        tool)
+        );
 
         if (clueDialog != null) {
             player.showDialog(clueDialog);
