@@ -35,10 +35,19 @@ public final class ItemCluesModule implements InvestigationSaveModule {
 
         for (ClueDto clue : dto.clues()) {
             if (clue instanceof ItemClueDto itemClue) {
-                ItemClueDaoImpl entity = toEntity(dto.uniqueIdentifier(), itemClue);
+                // First check if clue already exists to avoid duplicate key error
                 CompletableFuture<Void> future = databaseBootstrap.getItemClueDaoRepository()
-                        .saveAsync(entity)
-                        .thenApply(ignored -> null);
+                        .findByColumnAsync("clue_unique_identifier", itemClue.getUniqueIdentifier())
+                        .thenCompose(existing -> {
+                            if (!existing.isEmpty()) {
+                                // Clue already saved, skip insert
+                                return CompletableFuture.completedFuture(null);
+                            }
+                            ItemClueDaoImpl entity = toEntity(dto.uniqueIdentifier(), itemClue);
+                            return databaseBootstrap.getItemClueDaoRepository()
+                                    .saveAsync(entity)
+                                    .thenApply(ignored -> null);
+                        });
                 futures.add(future);
             }
         }

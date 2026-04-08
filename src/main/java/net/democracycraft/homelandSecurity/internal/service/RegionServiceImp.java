@@ -2,8 +2,11 @@ package net.democracycraft.homelandSecurity.internal.service;
 
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.math.BlockVector3;
+import com.sk89q.worldedit.util.Location;
 import com.sk89q.worldguard.WorldGuard;
 import com.sk89q.worldguard.protection.flags.Flag;
+import com.sk89q.worldguard.protection.flags.Flags;
+import com.sk89q.worldguard.protection.flags.LocationFlag;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import com.sk89q.worldguard.protection.regions.RegionContainer;
@@ -130,6 +133,17 @@ public class RegionServiceImp implements RegionService {
         return flags;
     }
 
+    public <FlagType extends Flag<ValueType>, ValueType> @Nullable ValueType getFlagValue(@NotNull String id, @NotNull World world, @NotNull FlagType flag) {
+        ProtectedRegion region = getProtectedRegionById(id, world);
+        if (region == null) return null;
+
+        return region.getFlag(flag);
+    }
+
+    public <FlagType extends Flag<ValueType>, ValueType> @Nullable ValueType getFlagValue(@NotNull ProtectedRegion protectedRegion, @NotNull FlagType flag) {
+        return protectedRegion.getFlag(flag);
+    }
+
     @Contract("_, _, _ -> new")
     private @NonNull Region buildRegion(@NotNull String id, @NotNull ProtectedRegion protectedRegion, @NotNull World world) {
         var ownerSet = new LinkedHashSet<UUID>();
@@ -143,12 +157,21 @@ public class RegionServiceImp implements RegionService {
         }
         int priority = protectedRegion.getPriority();
         BoundingBox box = getBoundingBox(protectedRegion);
+
+        Location teleportLocation = getFlagValue(protectedRegion, Flags.TELE_LOC);
+        org.bukkit.Location bukkitTeleportLocation = null;
+        if(teleportLocation != null) {
+            bukkitTeleportLocation = BukkitAdapter.adapt(teleportLocation);
+        }
+
+
         return new RegionImp(
                 box,
                 id,
                 new ArrayList<>(memberSet),
                 new ArrayList<>(ownerSet),
                 world.getUID(),
+                bukkitTeleportLocation, // safe to pass null
                 priority
         );
     }

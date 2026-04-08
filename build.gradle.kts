@@ -12,6 +12,7 @@ repositories {
     maven("https://repo.papermc.io/repository/maven-public/") {
         name = "papermc-repo"
     }
+    maven("https://repo.nexomc.com/releases")
     maven(uri("https://repo.codemc.io/repository/maven-releases/"))
     maven(uri("https://repo.codemc.io/repository/maven-snapshots/"))
     maven(uri("https://jitpack.io"))
@@ -26,7 +27,9 @@ dependencies {
     implementation("com.github.retrooper:packetevents-spigot:2.10.1")
     compileOnly("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
     compileOnly("com.sk89q.worldguard:worldguard-bukkit:7.0.14")
-
+    compileOnly("com.nexomc:nexo:1.21.0"){
+        exclude(group = "com.google.code.gson", module = "gson") // incompatible with paper
+    }
     annotationProcessor(democracyLib)
 }
 

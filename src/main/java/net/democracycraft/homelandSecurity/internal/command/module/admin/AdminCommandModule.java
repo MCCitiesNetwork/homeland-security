@@ -33,6 +33,7 @@ public class AdminCommandModule implements CommandModule {
     private void loadSubModules() {
         registerSubModule(new InvestigationAdminSubModule(plugin));
         registerSubModule(new MinigameAdminSubModule(plugin));
+        registerSubModule(new WantedAdminSubModule(plugin));
     }
 
     private void registerSubModule(@NotNull SubModule subModule) {

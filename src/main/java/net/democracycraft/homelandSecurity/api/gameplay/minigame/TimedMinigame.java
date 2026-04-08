@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.api.gameplay.minigame;
 
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 /**

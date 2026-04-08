@@ -57,6 +57,7 @@ public class FightManagerImp implements FightManager {
         }
 
         UUID victimId = inferredVictimId(fight);
+
         if (victimId != null) {
             byVictim.computeIfAbsent(victimId, k -> ConcurrentHashMap.newKeySet()).add(fight);
         }

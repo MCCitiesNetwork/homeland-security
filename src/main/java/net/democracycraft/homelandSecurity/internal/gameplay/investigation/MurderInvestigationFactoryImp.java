@@ -51,7 +51,14 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
             plugin.getLogger().info("[MurderInvestigationFactory] Got name from MojangService: " + name);
             String finalName = name == null ? "Unknown" : name;
             Map<String, String> placeholders = Map.of("%player%", finalName);
-            Component title = plugin.getClueCollector().getClueCollectorConfig().getDefaultMurderTitle(placeholders);
+            Component baseTitle = plugin.getClueCollector().getClueCollectorConfig().getDefaultMurderTitle(placeholders);
+
+            // Add investigation number suffix if victim has multiple investigations
+            int existingCount = plugin.getInvestigationManager()
+                    .getInvestigationsByVictimUniqueIdentifier(victimId).size();
+            Component title = existingCount > 0
+                    ? baseTitle.append(Component.text(" #" + (existingCount + 1)))
+                    : baseTitle;
 
             plugin.getLogger().info("[MurderInvestigationFactory] Title=" + title);
 
@@ -70,8 +77,7 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
                             selfDefence,
                             clues,
                             corpse,
-                            fight,
-                            plugin
+                            fight
                     );
                     plugin.getLogger().info("[MurderInvestigationFactory] Investigation created successfully!");
                     future.complete(investigation);

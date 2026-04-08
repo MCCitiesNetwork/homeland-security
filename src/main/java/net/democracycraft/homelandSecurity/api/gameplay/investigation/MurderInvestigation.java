@@ -8,6 +8,8 @@ import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.MurderVicti
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Optional;
+
 public interface MurderInvestigation extends Investigation<MurderVictim, MurderPerpetrator> {
     boolean isCorpse(@NotNull Corpse<?> corpse);
 
@@ -22,5 +24,10 @@ public interface MurderInvestigation extends Investigation<MurderVictim, MurderP
     @NotNull MurderInvestigationDto toDto();
 
     @Override
-    @NotNull MurderCrimeScene getCrimeScene();
+    @NotNull Optional<MurderCrimeScene> getCrimeScene();
+
+    void setCrimeScene(@NotNull MurderCrimeScene crimeScene);
+
+    @Override
+    void clearCrimeScene();
 }

@@ -29,7 +29,6 @@ public interface ToolRegistry {
     void unregisterAllTools();
 
     void clearAllTools();
-    // ==================== Effect Cache ====================
 
     /**
      * Checks if a player is under an effect from a specific tool type.
@@ -56,7 +55,6 @@ public interface ToolRegistry {
      * Removes a player's effect from a tool.
      */
     @NotNull CompletableFuture<Void> removeEffect(@NotNull UUID playerUUID, @NotNull PlayerEffectTool<?> effectTool);
-    // ==================== Cooldown Cache ====================
 
     /**
      * Checks if a player is under a cooldown for a specific tool.

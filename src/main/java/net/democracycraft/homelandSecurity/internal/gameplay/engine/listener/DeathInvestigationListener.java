@@ -93,8 +93,10 @@ public class DeathInvestigationListener implements Listener {
         investigationFuture
                 .thenAccept(investigation -> plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (killer instanceof Player killerPlayer) {
-                investigation.getCrimeScene().showBorders(killerPlayer);
-                investigation.getCrimeScene().showCluesDisplay(killerPlayer);
+                // Activate the crime scene via manager
+                var crimeScene = plugin.getCrimeSceneManager().activateScene(investigation);
+                crimeScene.showBorders(killerPlayer);
+                crimeScene.showCluesDisplay(killerPlayer);
 
                 Corpse<?> corpse = investigation.getVictim().getCorpse();
 

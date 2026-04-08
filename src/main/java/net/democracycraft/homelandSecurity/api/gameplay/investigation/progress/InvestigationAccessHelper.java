@@ -139,18 +139,18 @@ public final class InvestigationAccessHelper {
     }
 
     /**
-     * Awards progress for examining a clue.
+     * Awards progress for brushing a clue from the crime scene.
      * <p>
      * The points are calculated based on the total number of clues in the investigation,
-     * so that examining all clues always gives the same total points regardless of count.
+     * so that brushing all clues always gives the same total points regardless of count.
      *
      * @param player the player
      * @param investigation the investigation
      * @return the new progress value
      */
-    public int awardExamineClue(@NotNull Player player, @NotNull Investigation<?, ?> investigation) {
+    public int awardBrushClue(@NotNull Player player, @NotNull Investigation<?, ?> investigation) {
         int totalClues = investigation.getClues().size();
-        int award = config.calculateClueExamineAward(totalClues);
+        int award = config.calculateClueBrushAward(totalClues);
         return incrementProgress(player, investigation, award);
     }
 

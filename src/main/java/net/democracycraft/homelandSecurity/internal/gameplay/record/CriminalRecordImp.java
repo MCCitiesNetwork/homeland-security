@@ -67,7 +67,7 @@ public class CriminalRecordImp extends PlayerRecordImp implements CriminalRecord
     public @NotNull Collection<Investigation<?, ?>> getInvolvedInvestigations() {
         return investigationManager.getInvestigationsByPerpetratorUniqueIdentifier(ownerUniqueIdentifier)
                 .stream()
-                .filter(inv -> inv.getStatus() == InvestigationStatus.CLOSED)
+                .filter(inv -> inv.getStatus() == InvestigationStatus.SOLVED)
                 .toList();
     }
 

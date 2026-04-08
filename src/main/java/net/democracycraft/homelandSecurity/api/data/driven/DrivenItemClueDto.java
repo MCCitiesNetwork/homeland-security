@@ -27,6 +27,7 @@ public interface DrivenItemClueDto extends DrivenItemDto {
     ) {
         return new DrivenItemClueDtoImp(
                 baseDto,
+                baseDto.getNexoIdentifier(),
                 triggerAttackType,
                 triggerMaterials,
                 customModelDataComponentStrings,

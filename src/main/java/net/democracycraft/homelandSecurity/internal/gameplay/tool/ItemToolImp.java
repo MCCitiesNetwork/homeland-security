@@ -9,10 +9,19 @@ import org.jetbrains.annotations.NotNull;
 
 public abstract class ItemToolImp<ToolConfigType extends KeyedDescribableConfig, EventType extends Event> extends ToolImp<ToolConfigType, EventType> implements ItemTool<EventType> {
 
-    private final ItemStack itemStack;
+    protected final ItemStack itemStack;
 
-    public ItemToolImp(@NotNull ToolConfigType config,@NotNull ItemStack itemStack, @NotNull Class<EventType> eventClass, @NotNull HomelandSecurity plugin) {
-        super(config, eventClass, plugin);
+    public ItemToolImp(
+            @NotNull ToolConfigType config,
+            @NotNull ItemStack itemStack,
+            @NotNull Class<EventType> eventClass,
+            @NotNull HomelandSecurity plugin
+    ) {
+        super(
+                config,
+                eventClass,
+                plugin
+        );
         this.itemStack = itemStack;
     }
 

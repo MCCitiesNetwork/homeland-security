@@ -161,10 +161,8 @@ public class InvestigationClueListMenu extends InvestigationMenu<Investigation<?
                                 if (audience instanceof Player player) {
                                     Clue<?> selectedClue = investigation.getClueManager().getClue(clueId);
                                     if (selectedClue != null) {
-                                        // Award progress for examining clue
-                                        plugin.getInvestigationAccessHelper().awardExamineClue(player, investigation);
-                                        plugin.getInvestigationManager().saveInDatabase(investigation);
-
+                                        // Display clue information - ClueBrushEvent is fired by BrushablePacketListener
+                                        // when the player actually brushes the clue at the crime scene
                                         player.sendMessage(Component.text("Selected clue: ")
                                                 .append(selectedClue.getKeyedDescribable().getName())
                                                 .color(NamedTextColor.GOLD));

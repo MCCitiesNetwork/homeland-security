@@ -229,26 +229,4 @@ public class AttackListMenuConfig implements DialogConfig {
         return placeholders;
     }
 
-    @Contract(" -> new")
-    public static @NotNull AttackListMenuConfig createTestConfig() {
-        return new AttackListMenuConfig(
-                "<red>Attacks (%attack_count%)</red>",                   // menuTitleMiniMessage
-                300,                                                     // menuTitleWidth
-                "<gray>Page %current_page%/%total_pages%</gray>",       // pageInfoMiniMessage
-                200,                                                     // pageInfoWidth
-                "<white>%attack_time% - Damage: %attack_damage% %attack_was_lethal%</white>", // attackEntryMiniMessage
-                400,                                                     // attackEntryWidth
-                64,                                                      // attackItemHeight
-                64,                                                      // attackItemWidth
-                "<gray>No attacks recorded.</gray>",                    // noAttacksMiniMessage
-                "<gray>← Previous</gray>",                              // previousPageButtonMiniMessage
-                100,                                                     // previousPageButtonWidth
-                "<gray>Next →</gray>",                                  // nextPageButtonMiniMessage
-                100,                                                     // nextPageButtonWidth
-                "<gray>← Back</gray>",                                  // backButtonMiniMessage
-                100,                                                     // backButtonWidth
-                5,                                                       // itemsPerPage
-                Map.of()
-        );
-    }
 }

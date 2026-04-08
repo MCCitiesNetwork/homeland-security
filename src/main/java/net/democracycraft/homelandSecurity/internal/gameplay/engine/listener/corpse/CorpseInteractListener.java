@@ -45,20 +45,14 @@ public class CorpseInteractListener implements Listener {
                 player.sendMessage(Component.text("Could not retrieve skin data for corpse clue.", NamedTextColor.RED));
                 return;
             }
-            ClueSearchInitMenuConfig menuConfig = new ClueSearchInitMenuConfig(
-                  "<aqua>Corpse clue</aqua>",
-                    "<gray>%player%" + " 's</gray> <red>corpse</red>",
-                    200,
-                    200,
-                   "<gold>Start the search to get all the clues!</gold>",
-                   "<gray>Clue Search Menu<>/gray>",
-                    20,
-                    20,
-                    "Start Search",
-                    "Begin searching for clues related to this ",
-                    200,
-                    Map.of("%player%", PlainTextComponentSerializer.plainText().serialize(corpseName))
-            );
+            Map<String, String> placeholders = investigation.getPlaceholders();
+            placeholders.put("%player%", PlainTextComponentSerializer.plainText().serialize(corpseName));
+            placeholders.put("%clue_name%", PlainTextComponentSerializer.plainText().serialize(corpse.getKeyedDescribable().getName()));
+            placeholders.put("%clue_description%", PlainTextComponentSerializer.plainText().serialize(corpse.getKeyedDescribable().getDescription()));
+            placeholders.put("%owner_name%", PlainTextComponentSerializer.plainText().serialize(corpse.getKeyedDescribable().getName()));
+
+            ClueSearchInitMenuConfig menuConfig = new ClueSearchInitMenuConfig(api.getClueSearchInitMenuConfig(), placeholders);
+
 
             new BukkitRunnable(){
                 @Override
@@ -67,6 +61,7 @@ public class CorpseInteractListener implements Listener {
                     player.showDialog(menu);
                 }
             }.runTask(api);
+
         });
     }
 

@@ -22,6 +22,8 @@ public interface CrimeScene<InvestigationType extends Investigation<?,?>> {
 
     void showCluesDisplay(Player player);
 
+    void showCluesHints(Player player);
+
     void hideCluesDisplay(Player player);
 
     void managePlayerEntry(Player player);

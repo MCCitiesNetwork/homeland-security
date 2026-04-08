@@ -80,12 +80,12 @@ public class InvestigationManagerImp implements InvestigationManager {
             if (investigation instanceof MurderInvestigation murder) {
                 return investigationPersistenceService.saveAsync(murder.toDto())
                         .exceptionally(ex -> {
-                            System.err.println("[HomelandSecurity] Failed to persist investigation " + investigation.getUniqueIdentifier() + ": " + ex);
+                            net.democracycraft.homelandSecurity.HomelandSecurity.getInstance().getLogger().severe("[HomelandSecurity] Failed to persist investigation " + investigation.getUniqueIdentifier() + ": " + ex);
                             return null;
                         });
             }
         } catch (Throwable t) {
-            System.err.println("[HomelandSecurity] Persistence threw for investigation " + investigation.getUniqueIdentifier() + ": " + t);
+            net.democracycraft.homelandSecurity.HomelandSecurity.getInstance().getLogger().severe("[HomelandSecurity] Persistence threw for investigation " + investigation.getUniqueIdentifier() + ": " + t);
         }
 
         return CompletableFuture.completedFuture(null);

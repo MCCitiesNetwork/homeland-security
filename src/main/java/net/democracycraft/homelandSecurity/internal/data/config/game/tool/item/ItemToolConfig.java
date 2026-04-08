@@ -2,21 +2,24 @@ package net.democracycraft.homelandSecurity.internal.data.config.game.tool.item;
 
 import net.democracycraft.homelandSecurity.internal.data.driven.DrivenItemDtoImp;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 public abstract class ItemToolConfig extends DrivenItemDtoImp {
 
     public ItemToolConfig(
-            @NotNull String itemMaterial,
-            @NotNull String itemNameMiniMessage,
-            @NotNull List<String> itemLoreMiniMessage,
+            @Nullable String nexoIdentifier,
+            @Nullable String itemMaterial,
+            @Nullable String itemNameMiniMessage,
+            @Nullable List<String> itemLoreMiniMessage,
             boolean enchanted,
-            @NotNull List<String> customModelDataComponentStrings,
+            @Nullable List<String> customModelDataComponentStrings,
             @NotNull String namespace,
             @NotNull String key
     ) {
         super(
+                nexoIdentifier,
                 itemMaterial,
                 itemNameMiniMessage,
                 itemLoreMiniMessage,

@@ -175,41 +175,4 @@ public class MurderInvestigationMenuConfig extends InvestigationDetailMenuConfig
     public @Range(from = 1, to = 1024) int getSelfDefenceWidth() {
         return selfDefenceWidth > 0 ? selfDefenceWidth : DEFAULT_LABEL_WIDTH;
     }
-
-    @Contract(" -> new")
-    public static @NotNull MurderInvestigationMenuConfig createTestConfig() {
-        return new MurderInvestigationMenuConfig(
-                400,                                                      // investigationTitleWidth
-                800,                                                      // investigationDescriptionWidth
-                "<red>Murder Investigation Details</red>",               // investigationMenuTitleMiniMessage
-                "<yellow>%investigation_title%</yellow>",                // investigationNameMiniMessage
-                "",                                                       // investigationDescriptionMiniMessage (empty to avoid null issue)
-                "<aqua>Status: %investigation_status%</aqua>",           // investigationStatusMiniMessage
-                "<green>View Clues (%clue_count%)</green>",              // viewCluesButtonMiniMessage
-                150,                                                      // viewCluesButtonWidth
-                "<yellow>View Suspects</yellow>",                        // viewSuspectsButtonMiniMessage
-                150,                                                      // viewSuspectsButtonWidth
-                "<red>View Victim</red>",                                // viewVictimButtonMiniMessage
-                150,                                                      // viewVictimButtonWidth
-                "<blue>Crime Scene</blue>",                              // viewCrimeSceneButtonMiniMessage
-                150,                                                      // viewCrimeSceneButtonWidth
-                "<dark_red>Close Investigation</dark_red>",              // closeInvestigationButtonMiniMessage
-                180,                                                      // closeInvestigationButtonWidth
-                "<gray>← Back</gray>",                                   // backButtonMiniMessage
-                100,                                                      // backButtonWidth
-                "<white>Victim: %victim_name%</white>",                  // victimInfoMiniMessage
-                300,                                                      // victimInfoWidth
-                "<aqua>Clues: %clue_count%</aqua>",                      // clueCountMiniMessage
-                150,                                                      // clueCountWidth
-                "<gold>View Fight (%attack_count% attacks)</gold>",      // viewFightButtonMiniMessage
-                180,                                                      // viewFightButtonWidth
-                "<white>Fight: %attack_count% attacks</white>",          // fightInfoMiniMessage
-                300,                                                      // fightInfoWidth
-                "<gray>Death Cause: %death_cause%</gray>",               // deathCauseMiniMessage
-                300,                                                      // deathCauseWidth
-                "<yellow>Self Defence: %self_defence%</yellow>",         // selfDefenceMiniMessage
-                200,                                                      // selfDefenceWidth
-                Map.of()
-        );
-    }
 }

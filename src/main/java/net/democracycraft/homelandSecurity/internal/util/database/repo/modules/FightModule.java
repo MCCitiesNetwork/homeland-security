@@ -26,16 +26,26 @@ public final class FightModule implements InvestigationSaveModule {
 
         FightDto fight = dto.fight();
 
-        FightsTableDaoImpl entity = FightsTableDaoImpl.builder()
-                .fightUniqueIdentifier(fight.getFightUniqueIdentifier())
-                .investigationUniqueIdentifier(dto.uniqueIdentifier())
-                .fightStartEpochMs(fight.getFightStart().toEpochMilliUtc())
-                .fightEndEpochMs(fight.getFightEnd().toEpochMilliUtc())
-                .build();
-
+        // First check if fight already exists to avoid duplicate key error
         return databaseBootstrap.getFightsTableDaoRepository()
-                .saveAsync(entity)
-                .thenApply(ignored -> null);
+                .findByColumnAsync("fight_unique_identifier", fight.getFightUniqueIdentifier())
+                .thenCompose(existing -> {
+                    if (!existing.isEmpty()) {
+                        // Fight already saved, skip insert
+                        return CompletableFuture.completedFuture(null);
+                    }
+
+                    FightsTableDaoImpl entity = FightsTableDaoImpl.builder()
+                            .fightUniqueIdentifier(fight.getFightUniqueIdentifier())
+                            .investigationUniqueIdentifier(dto.uniqueIdentifier())
+                            .fightStartEpochMs(fight.getFightStart().toEpochMilliUtc())
+                            .fightEndEpochMs(fight.getFightEnd().toEpochMilliUtc())
+                            .build();
+
+                    return databaseBootstrap.getFightsTableDaoRepository()
+                            .saveAsync(entity)
+                            .thenApply(ignored -> null);
+                });
     }
 
     @Override

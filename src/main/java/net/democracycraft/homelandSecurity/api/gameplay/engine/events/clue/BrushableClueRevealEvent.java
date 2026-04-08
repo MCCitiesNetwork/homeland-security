@@ -1,20 +1,24 @@
 package net.democracycraft.homelandSecurity.api.gameplay.engine.events.clue;
 
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.HomelandSecurityPlayerEvent;
-import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.BrushableAdapter;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Optional;
+
 /**
- * Event fired when a brushable clue is revealed by a player.
+ * Event fired when a brushable clue is fully revealed (extracted) by a player.
  */
 public class BrushableClueRevealEvent extends HomelandSecurityPlayerEvent {
 
     private static final HandlerList HANDLERS = new HandlerList();
 
-    private final BrushableAdapter brushableAdapter;
+    private final PacketBrushableAdapter brushableAdapter;
     private final Location location;
 
     /**
@@ -26,7 +30,7 @@ public class BrushableClueRevealEvent extends HomelandSecurityPlayerEvent {
      */
     public BrushableClueRevealEvent(
             @NotNull Player player,
-            @NotNull BrushableAdapter brushableAdapter,
+            @NotNull PacketBrushableAdapter brushableAdapter,
             @NotNull Location location
     ) {
         super(player);
@@ -39,8 +43,26 @@ public class BrushableClueRevealEvent extends HomelandSecurityPlayerEvent {
      *
      * @return the brushable adapter
      */
-    public @NotNull BrushableAdapter getBrushableAdapter() {
+    public @NotNull PacketBrushableAdapter getBrushableAdapter() {
         return brushableAdapter;
+    }
+
+    /**
+     * Gets the clue associated with this brushable, if any.
+     *
+     * @return an Optional containing the clue, or empty if not associated with a clue
+     */
+    public @NotNull Optional<Clue<?>> getClue() {
+        return brushableAdapter.getClue();
+    }
+
+    /**
+     * Gets the investigation associated with this brushable, if any.
+     *
+     * @return an Optional containing the investigation, or empty if not associated with an investigation
+     */
+    public @NotNull Optional<Investigation<?, ?>> getInvestigation() {
+        return brushableAdapter.getInvestigation();
     }
 
     /**

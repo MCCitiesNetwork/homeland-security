@@ -5,6 +5,8 @@ api-version: '1.21'
 load: STARTUP
 authors: [ Alepando ]
 depends: [ WorldGuard ]
+softdepend:
+    - Nexo
 
 commands:
     homelandsecurity:
@@ -92,6 +94,9 @@ permissions:
     democracycrime.records.view:
         description: Permission to view criminal records
         default: op
+    democracycrime.police.jail:
+        description: Permission to jail a player with wanted level greater than 0
+        default: op
     democracycrime.records.archive:
         description: Permission to archive criminal records
         default: op
@@ -106,6 +111,9 @@ permissions:
     democracycrime.admin.minigame:
         description: Permission to manage minigames (pause, resume, cancel, etc.)
         default: op
+    democracycrime.admin.scene.force:
+        description: Permission to force activate crime scenes on any investigation (including SOLVED/COLD cases)
+        default: op
 
     # ==================== DemocracyCrime Role Permissions ====================
     democracycrime.detective:
@@ -119,4 +127,3 @@ permissions:
     democracycrime.investigation.override:
         description: Allows viewing any investigation without being assigned (bypasses progress requirements)
         default: op
-

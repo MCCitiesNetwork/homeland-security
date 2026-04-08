@@ -36,22 +36,27 @@ final class FightRouting {
             fight = findOpenFightForParticipant(fightManager, attackerDamageDto.getAttackerUniqueIdentifier());
         }
 
+        boolean isNewFight = false;
         if (fight == null) {
             fight = FightDtoImp.start(attackDto.getTimestamp(), UUID.randomUUID());
-            fightManager.addFight(fight);
+            isNewFight = true;
         }
 
+        // Add attack BEFORE adding to manager so victimId is indexed correctly
         fight.addAttack(attackDto);
         fight.addInvolvedPlayer(victimId);
 
         if (attackDto instanceof AttackerAttackDto attackerDamageDto) {
             fight.addInvolvedPlayer(attackerDamageDto.getAttackerUniqueIdentifier());
         }
+
+        // Always add/update the fight in the manager (this will re-index)
         fightManager.addFight(fight);
     }
 
     static @NotNull FightDto closeOrCreateFallbackFight(@NotNull FightManager fightManager, @NotNull UUID victimId) {
         Collection<FightDto> fights = fightManager.getFightsByVictim(victimId);
+
         FightDto found = fights.isEmpty() ? null : fights.iterator().next();
 
         if (found instanceof FightDtoImp imp) {

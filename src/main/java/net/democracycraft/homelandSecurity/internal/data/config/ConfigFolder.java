@@ -13,7 +13,9 @@ public enum ConfigFolder {
     MENU_CONFIGS("game-config/menu-config"),
     INVESTIGATION_MENUS("game-config/menu-config/investigation"),
     RECORD_MENUS("game-config/menu-config/record"),
-    TOOL_CONFIGS("game-config/tool-configs");
+    JAIL_MENUS("game-config/menu-config/jail"),
+    TOOL_CONFIGS("game-config/tool-configs"),
+    MINIGAME_CONFIGS("game-config/minigame-config");
 
     private final String folderName;
 

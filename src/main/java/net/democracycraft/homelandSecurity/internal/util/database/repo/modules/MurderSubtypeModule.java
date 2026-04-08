@@ -22,16 +22,26 @@ public final class MurderSubtypeModule implements InvestigationSaveModule {
     public @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto,
                                                        @NotNull DatabaseBootstrap databaseBootstrap) {
 
-        MurderInvestigationDaoImpl entity = MurderInvestigationDaoImpl.builder()
-                .investigationUniqueIdentifier(dto.uniqueIdentifier())
-                .selfDefence(dto.selfDefence())
-                .corpseClueInvestigationUniqueIdentifier(dto.uniqueIdentifier()) // Corpse clue shares investigation UUID
-                .deathCause(dto.deathCause().name())
-                .build();
-
+        // First check if murder subtype already exists to avoid duplicate key error
         return databaseBootstrap.getMurderInvestigationDaoRepository()
-                .saveAsync(entity)
-                .thenApply(ignored -> null);
+                .loadAsync(dto.uniqueIdentifier())
+                .thenCompose(existing -> {
+                    if (existing.isPresent()) {
+                        // Murder subtype already saved, skip insert
+                        return CompletableFuture.completedFuture(null);
+                    }
+
+                    MurderInvestigationDaoImpl entity = MurderInvestigationDaoImpl.builder()
+                            .investigationUniqueIdentifier(dto.uniqueIdentifier())
+                            .selfDefence(dto.selfDefence())
+                            .corpseClueInvestigationUniqueIdentifier(dto.uniqueIdentifier()) // Corpse clue shares investigation UUID
+                            .deathCause(dto.deathCause().name())
+                            .build();
+
+                    return databaseBootstrap.getMurderInvestigationDaoRepository()
+                            .saveAsync(entity)
+                            .thenApply(ignored -> null);
+                });
     }
 
     @Override

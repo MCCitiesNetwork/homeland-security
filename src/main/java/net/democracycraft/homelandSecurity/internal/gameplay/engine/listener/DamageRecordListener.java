@@ -62,9 +62,7 @@ public class DamageRecordListener implements Listener {
     @EventHandler
     public void onEntityDamageByEntity(@NotNull EntityDamageByEntityEvent event) {
         if (!(event.getEntity() instanceof LivingEntity victimEntity)) return;
-        if (!FightParticipants.isValid(victimEntity)) {
-            return;
-        }
+        if (!FightParticipants.isValid(victimEntity)) return;
 
         Entity damager = event.getDamager();
         if (damager instanceof Projectile projectile) {

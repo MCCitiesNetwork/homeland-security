@@ -3,28 +3,48 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clue
 import com.github.retrooper.packetevents.protocol.world.states.WrappedBlockState;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBlockChange;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.BrushableAnimator;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
 import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BrushableBlock;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
+
+import java.util.Optional;
 
 public class PacketBrushableAdapterImp extends BrushableAdapterImp implements PacketBrushableAdapter {
 
     private final WrapperPlayServerBlockChange blockChangePacket;
     private final BrushableAnimator animator;
+    private final Clue<?> clue;
+    private final Investigation<?, ?> investigation;
+    private boolean revealed = false;
 
-    public PacketBrushableAdapterImp(@NotNull Location location, @NotNull ItemStack item, @NotNull BrushableAdapterConfig config) {
-        super(location, item, config);
+    public PacketBrushableAdapterImp(
+            @NotNull Location location,
+            @NotNull ItemStack item,
+            @NotNull ItemStack originalItem,
+            @NotNull BrushableAdapterConfig config,
+            @Nullable Clue<?> clue,
+            @Nullable Investigation<?, ?> investigation
+    ) {
+        super(location, item, originalItem, config);
 
         this.blockChangePacket = buildPacket(snapshot);
-        this.animator = new BrushableAnimatorImp(brushItem,location);
+        this.animator = new BrushableAnimatorImp(brushItem, location);
+        this.clue = clue;
+        this.investigation = investigation;
     }
 
     @Override
@@ -42,13 +62,23 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
         return animator;
     }
 
+    @Override
+    public @NotNull Optional<Clue<?>> getClue() {
+        return Optional.ofNullable(clue);
+    }
+
+    @Override
+    public @NotNull Optional<Investigation<?, ?>> getInvestigation() {
+        return Optional.ofNullable(investigation);
+    }
+
 
     /**
      * Applies the brushable block state to the world at the specified location.
      * Note: Register the adapter with {@link PacketBrushableManagerImp} after applying.
      */
     @Override
-    public void apply() {
+    public void apply(@NotNull HomelandSecurity api, @NotNull Player @NotNull ... players) {
         Block block = location.getBlock();
 
         block.setType(Material.SUSPICIOUS_SAND, false);
@@ -56,6 +86,13 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
         BrushableBlock brushable = (BrushableBlock) block.getState();
         brushable.setItem(brushItem);
         brushable.update(true, false);
+
+        Bukkit.getScheduler().runTaskLater(api, () -> {
+            for (Player player : players) {
+                refresh(player, api);
+            }
+        }, 2L);
+
     }
 
     private @NonNull WrapperPlayServerBlockChange buildPacket(BlockData data){
@@ -71,5 +108,21 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
     public void setBrushItem(@NonNull ItemStack item) {
         super.setBrushItem(item);
         this.animator.setItem(item);
+    }
+
+    @Override
+    public boolean isHidden() {
+        return !revealed;
+    }
+
+    @Override
+    public void refresh(@NotNull Player player, @NotNull HomelandSecurity plugin) {
+        plugin.getPacketEventsAPI().getPlayerManager().sendPacket(player, blockChangePacket);
+    }
+
+
+    @Override
+    public void setRevealed(boolean revealed) {
+        this.revealed = revealed;
     }
 }

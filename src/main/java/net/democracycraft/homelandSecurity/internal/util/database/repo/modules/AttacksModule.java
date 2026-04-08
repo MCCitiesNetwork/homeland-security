@@ -31,10 +31,19 @@ public final class AttacksModule implements InvestigationSaveModule {
         List<CompletableFuture<Void>> futures = new ArrayList<>();
 
         for (AttackDto attack : dto.fight().getAttacks()) {
-            AttacksTableDaoImpl entity = toEntity(dto.uniqueIdentifier(), attack);
+            // First check if attack already exists to avoid duplicate key error
             CompletableFuture<Void> future = databaseBootstrap.getAttacksTableDaoRepository()
-                    .saveAsync(entity)
-                    .thenApply(ignored -> null);
+                    .findByColumnAsync("unique_identifier", attack.getUniqueIdentifier())
+                    .thenCompose(existing -> {
+                        if (!existing.isEmpty()) {
+                            // Attack already saved, skip insert
+                            return CompletableFuture.completedFuture(null);
+                        }
+                        AttacksTableDaoImpl entity = toEntity(dto.uniqueIdentifier(), attack);
+                        return databaseBootstrap.getAttacksTableDaoRepository()
+                                .saveAsync(entity)
+                                .thenApply(ignored -> null);
+                    });
             futures.add(future);
         }
 

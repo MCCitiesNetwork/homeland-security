@@ -194,24 +194,5 @@ public class FightMenuConfig implements DialogConfig {
     public @NotNull String getViewAttacksButtonMiniMessage() { return viewAttacksButtonMiniMessage; }
     public @NotNull String getBackButtonMiniMessage() { return backButtonMiniMessage; }
 
-    @Contract(" -> new")
-    public static @NotNull FightMenuConfig createTestConfig() {
-        return new FightMenuConfig(
-                "<red>Fight Details</red>",                             // menuTitleMiniMessage
-                300,                                                     // menuTitleWidth
-                "<gray>Fight ID: %fight_id%</gray>",                    // fightIdMiniMessage
-                300,                                                     // fightIdWidth
-                "<white>Time: %fight_start% - %fight_end%</white>",     // fightTimeMiniMessage
-                400,                                                     // fightTimeWidth
-                "<yellow>Attacks: %attack_count%</yellow>",             // attackCountMiniMessage
-                200,                                                     // attackCountWidth
-                "<aqua>Players Involved: %involved_players%</aqua>",    // involvedPlayersMiniMessage
-                250,                                                     // involvedPlayersWidth
-                "<gold>View Attacks</gold>",                            // viewAttacksButtonMiniMessage
-                150,                                                     // viewAttacksButtonWidth
-                "<gray>← Back</gray>",                                  // backButtonMiniMessage
-                100,                                                     // backButtonWidth
-                Map.of()
-        );
-    }
+
 }

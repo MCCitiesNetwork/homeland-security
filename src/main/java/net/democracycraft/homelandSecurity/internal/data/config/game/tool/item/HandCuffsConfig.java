@@ -4,6 +4,7 @@ import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerEffectToolConfig;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -22,6 +23,7 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
     private final int attemptEscapeCooldownSeconds;
 
     public HandCuffsConfig(
+            @Nullable String nexoIdentifier,
             @NotNull String itemMaterial,
             @NotNull String itemNameMiniMessage,
             @NotNull List<String> itemLoreMiniMessage,
@@ -34,6 +36,7 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
             int attemptEscapeCooldownSeconds
     ) {
         super(
+                nexoIdentifier,
                 itemMaterial,
                 itemNameMiniMessage,
                 itemLoreMiniMessage,
@@ -50,6 +53,7 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
 
     public HandCuffsConfig(@NotNull GeneratedHandCuffsConfig config){
         super(
+                config.getNexoIdentifier(),
                 config.getItemMaterial(),
                 config.getItemNameMiniMessage(),
                 config.getItemLoreMiniMessage(),

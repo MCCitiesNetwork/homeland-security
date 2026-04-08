@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleType extends Perpetrator>
@@ -43,7 +44,25 @@ public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleTyp
 
     @NotNull Collection<Clue<?>> getClues();
 
-    @NotNull CrimeScene<?> getCrimeScene();
+    /**
+     * Gets the crime scene for this investigation if it is currently active.
+     * <p>
+     * Crime scenes are managed by {@link net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeSceneManager}.
+     * Not all investigations have an active scene (e.g., archived cases loaded from DB).
+     * Use {@link net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeSceneManager#getOrActivateScene(Investigation)}
+     * if you need to ensure the scene exists.
+     *
+     * @return Optional containing the crime scene if active, or empty if no scene is loaded
+     */
+    @NotNull Optional<? extends CrimeScene<?>> getCrimeScene();
+
+    /**
+     * Clears the crime scene for this investigation.
+     * <p>
+     * This is typically called by {@link net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeSceneManager}
+     * when deactivating scenes.
+     */
+    void clearCrimeScene();
 
     boolean isClue(Clue<?> clue);
 

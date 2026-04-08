@@ -18,7 +18,11 @@ public interface DrivenItemClue extends DrivenItem, DtoMutable<DrivenItemClueDto
 
     @NotNull AttackType getTriggerAttackType();
 
-    @NotNull ItemClue buildItemClue(@NotNull UUID clueOwnerUniqueIdentifier, @NotNull Location location, @NotNull UUID investigationUniqueIdentifier);
+    @NotNull ItemClue buildItemClue(
+            @NotNull UUID clueOwnerUniqueIdentifier,
+            @NotNull Location location,
+            @NotNull UUID investigationUniqueIdentifier
+    );
 
     @NotNull
     @Contract(value = "_ -> new")

@@ -149,26 +149,5 @@ public class InvestigationListMenuConfig extends InvestigationMenuConfig {
         return MiniMessageUtil.parseOrPlain(noInvestigationsMiniMessage, placeholders);
     }
 
-    @Contract(" -> new")
-    public static @NotNull InvestigationListMenuConfig createTestConfig() {
-        return new InvestigationListMenuConfig(
-                400,                                              // investigationTitleWidth
-                800,                                              // investigationDescriptionWidth
-                "<gold>Investigations</gold>",                   // investigationMenuTitleMiniMessage
-                "<yellow>%investigation_name%</yellow>",         // investigationNameMiniMessage
-                "<gray>%investigation_description%</gray>",      // investigationDescriptionMiniMessage
-                "<aqua>Status: %investigation_status%</aqua>",   // investigationStatusMiniMessage
-                300,                                              // investigationItemButtonWidth
-                "<white>%investigation_name%</white>",           // investigationItemButtonMiniMessage
-                "<green>Next →</green>",                         // nextPageButtonMiniMessage
-                100,                                              // nextPageButtonWidth
-                "<green>← Previous</green>",                     // previousPageButtonMiniMessage
-                100,                                              // previousPageButtonWidth
-                "<gray>Page %current_page% of %total_pages%</gray>", // pageInfoMiniMessage
-                200,                                              // pageInfoWidth
-                "<red>No investigations found</red>",            // noInvestigationsMiniMessage
-                Map.of()
-        );
-    }
 }
 

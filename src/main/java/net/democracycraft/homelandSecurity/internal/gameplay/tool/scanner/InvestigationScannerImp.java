@@ -27,7 +27,12 @@ public class InvestigationScannerImp extends LocationToolImp<InvestigationScanne
     public InvestigationScannerImp(
             @NotNull HomelandSecurity plugin
     ) {
-        super(plugin.getInvestigationScannerToolConfig(), PlayerInteractEvent.class, plugin.getInvestigationScannerLocations(), plugin);
+        super(
+                plugin.getInvestigationScannerToolConfig(),
+                PlayerInteractEvent.class,
+                plugin.getInvestigationScannerLocations(),
+                plugin
+        );
         this.investigationManager = plugin.getInvestigationManager();
         this.menu = DialogFactory.create(new InvestigationScannerToolMainMenu(this, new InvestigationScannerMainMenuConfig(plugin.getInvestigationScannerMainMenuConfig(), Map.of()), investigationManager));
     }

@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
 
-import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.investigation.DetectiveDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
@@ -16,7 +15,6 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.MurderPerpetrator;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.MurderVictim;
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
-import net.democracycraft.homelandSecurity.internal.gameplay.scene.MurderCrimeSceneImp;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
@@ -26,7 +24,10 @@ import org.jspecify.annotations.NonNull;
 import java.util.*;
 
 /**
- * Immutable implementation of a {@link MurderInvestigation}.
+ * Implementation of a {@link MurderInvestigation}.
+ * <p>
+ * The crime scene is not automatically created - use {@link net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeSceneManager}
+ * to activate scenes when needed.
  */
 public class MurderInvestigationImp extends InvestigationImp<MurderVictim, MurderPerpetrator> implements MurderInvestigation {
 
@@ -36,7 +37,11 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
     private final boolean selfDefence;
     private final Corpse<?> corpse;
     private final FightDto fight;
-    private final MurderCrimeScene murderCrimeScene;
+
+    /**
+     * The crime scene, managed by CrimeSceneManager. Empty when not active.
+     */
+    private volatile MurderCrimeScene murderCrimeScene;
 
     public MurderInvestigationImp(@NotNull UUID uniqueIdentifier,
                                   @NotNull MurderVictim victim,
@@ -47,10 +52,9 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
                                   boolean selfDefence,
                                   @NotNull Collection<Clue<?>> clues,
                                   @NotNull Corpse<?> corpse,
-                                  @NotNull FightDto fight,
-                                  @NotNull HomelandSecurity plugin) {
+                                  @NotNull FightDto fight) {
         this(uniqueIdentifier, victim, perpetrators, crimeLocation, title, status, selfDefence,
-             clues, corpse, fight, plugin, Collections.emptyList());
+             clues, corpse, fight, Collections.emptyList());
     }
 
     public MurderInvestigationImp(@NotNull UUID uniqueIdentifier,
@@ -63,7 +67,6 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
                                   @NotNull Collection<Clue<?>> clues,
                                   @NotNull Corpse<?> corpse,
                                   @NotNull FightDto fight,
-                                  @NotNull HomelandSecurity plugin,
                                   @NotNull Collection<DetectiveDto> detectives) {
         super(uniqueIdentifier, title, status, clues, detectives);
         this.victim = Objects.requireNonNull(victim, "victim");
@@ -72,7 +75,8 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
         this.selfDefence = selfDefence;
         this.corpse = Objects.requireNonNull(corpse, "corpse");
         this.fight = Objects.requireNonNull(fight, "fight");
-        this.murderCrimeScene = new MurderCrimeSceneImp(this, plugin, plugin.getMurderCrimeSceneConfig());
+        // Crime scene is NOT created here - use CrimeSceneManager to activate when needed
+        this.murderCrimeScene = null;
         // ensure corpse is always a clue inside this investigation's manager
         this.clueManager.addClue(this.corpse);
     }
@@ -154,8 +158,19 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
     }
 
     @Override
-    public @NotNull MurderCrimeScene getCrimeScene() {
-        return murderCrimeScene;
+    public @NotNull Optional<MurderCrimeScene> getCrimeScene() {
+        return Optional.ofNullable(murderCrimeScene);
+    }
+
+    @Override
+    public void setCrimeScene(@NotNull MurderCrimeScene crimeScene) {
+        Objects.requireNonNull(crimeScene, "crimeScene");
+        this.murderCrimeScene = crimeScene;
+    }
+
+    @Override
+    public void clearCrimeScene() {
+        this.murderCrimeScene = null;
     }
 
     @Override

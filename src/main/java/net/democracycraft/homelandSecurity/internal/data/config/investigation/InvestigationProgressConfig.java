@@ -42,8 +42,8 @@ public class InvestigationProgressConfig {
     @ConfigValue(fieldName = "award-visit-crime-scene", comment = "Progress points awarded for visiting the crime scene")
     private final int awardVisitCrimeScene;
 
-    @ConfigValue(fieldName = "award-all-clues-examined", comment = "Total progress points for examining ALL clues (divided by clue count)")
-    private final int awardAllCluesExamined;
+    @ConfigValue(fieldName = "award-all-clues-brushed", comment = "Total progress points for brushing ALL clues (divided by clue count)")
+    private final int awardAllCluesBrushed;
 
     @ConfigValue(fieldName = "award-analyze-evidence", comment = "Progress points awarded for analyzing evidence")
     private final int awardAnalyzeEvidence;
@@ -57,7 +57,7 @@ public class InvestigationProgressConfig {
             int progressViewFightDetails,
             int progressSolveCase,
             int awardVisitCrimeScene,
-            int awardAllCluesExamined,
+            int awardAllCluesBrushed,
             int awardAnalyzeEvidence
     ) {
         this.progressViewBasic = progressViewBasic;
@@ -68,7 +68,7 @@ public class InvestigationProgressConfig {
         this.progressViewFightDetails = progressViewFightDetails;
         this.progressSolveCase = progressSolveCase;
         this.awardVisitCrimeScene = awardVisitCrimeScene;
-        this.awardAllCluesExamined = awardAllCluesExamined;
+        this.awardAllCluesBrushed = awardAllCluesBrushed;
         this.awardAnalyzeEvidence = awardAnalyzeEvidence;
     }
 
@@ -82,7 +82,7 @@ public class InvestigationProgressConfig {
                 generated.getProgressViewFightDetails(),
                 generated.getProgressSolveCase(),
                 generated.getAwardVisitCrimeScene(),
-                generated.getAwardAllCluesExamined(),
+                generated.getAwardAllCluesBrushed(),
                 generated.getAwardAnalyzeEvidence()
         );
     }
@@ -141,22 +141,22 @@ public class InvestigationProgressConfig {
         return awardVisitCrimeScene;
     }
 
-    public int getAwardAllCluesExamined() {
-        return awardAllCluesExamined;
+    public int getAwardAllCluesBrushed() {
+        return awardAllCluesBrushed;
     }
 
     /**
-     * Calculates the progress points for examining a single clue.
+     * Calculates the progress points for brushing a single clue.
      * The total points for all clues is divided by the clue count.
      *
      * @param totalClueCount the total number of clues in the investigation
-     * @return the progress points for examining one clue
+     * @return the progress points for brushing one clue
      */
-    public int calculateClueExamineAward(int totalClueCount) {
+    public int calculateClueBrushAward(int totalClueCount) {
         if (totalClueCount <= 0) {
             return 0;
         }
-        return awardAllCluesExamined / totalClueCount;
+        return awardAllCluesBrushed / totalClueCount;
     }
 
     public int getAwardAnalyzeEvidence() {

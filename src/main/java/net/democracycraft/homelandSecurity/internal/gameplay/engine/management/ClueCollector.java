@@ -138,6 +138,10 @@ public final class ClueCollector {
 
         Collection<DrivenItemClue> availableClues = plugin.getDrivenItemClueManager().getActiveClues();
 
+        plugin.getLogger().info("[ClueCollector] Adding item evidence clues. Max clues: " + amount
+                + ", Evidence items: " + evidenceItems.size()
+                + ", Available driven clues: " + availableClues.size());
+
         for (EvidenceItem evidence : evidenceItems) {
             if (clues.size() >= amount + 1) break; // +1 for corpse
 
@@ -152,18 +156,31 @@ public final class ClueCollector {
                 } catch (Exception ignored2) {}
             }
 
-            if (materialName == null || materialName.isEmpty()) continue;
+            if (materialName == null || materialName.isEmpty()) {
+                plugin.getLogger().warning("[ClueCollector] Could not parse material name from evidence bytes");
+                continue;
+            }
 
 
             Material material = Material.matchMaterial(materialName);
-            if (material == null) continue;
+            if (material == null) {
+                plugin.getLogger().warning("[ClueCollector] Could not match material: " + materialName);
+                continue;
+            }
+
+            plugin.getLogger().info("[ClueCollector] Processing evidence with material: " + material + ", attack type: " + evidence.attackType);
 
             // if no trigger materials, it's a generic clue that can apply to any material, still filter by attack type
             List<DrivenItemClue> matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> (
                     clue.getTriggerMaterials().contains(material) || clue.getTriggerMaterials().isEmpty()
             ) && clue.getTriggerAttackType() == evidence.attackType ).toList());
 
-            if(matchingClues.isEmpty()) continue;
+            if(matchingClues.isEmpty()) {
+                plugin.getLogger().warning("[ClueCollector] No matching driven clues found for material: " + material + " and attack type: " + evidence.attackType);
+                continue;
+            }
+
+            plugin.getLogger().info("[ClueCollector] Found " + matchingClues.size() + " matching driven clues");
 
             DrivenItemClue selectedClue = matchingClues.get(ThreadLocalRandom.current().nextInt(matchingClues.size()));
 
@@ -174,7 +191,11 @@ public final class ClueCollector {
                             investigationUniqueIdentifier
                     )
             );
+
+            plugin.getLogger().info("[ClueCollector] Added ItemClue. Total clues now: " + clues.size());
         }
+
+        plugin.getLogger().info("[ClueCollector] Finished adding evidence clues. Final clue count: " + clues.size() + " (including corpse)");
     }
 
     private @NotNull PlayerCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,

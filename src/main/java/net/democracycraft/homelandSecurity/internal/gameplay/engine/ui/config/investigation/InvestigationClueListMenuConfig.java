@@ -171,28 +171,5 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
         return MiniMessageUtil.parseOrPlain(noCluesMiniMessage, placeholders);
     }
 
-    @Contract(" -> new")
-    public static @NotNull InvestigationClueListMenuConfig createTestConfig() {
-        return new InvestigationClueListMenuConfig(
-                400,                                              // investigationTitleWidth
-                800,                                              // investigationDescriptionWidth
-                "<gold>Investigation Clues</gold>",              // investigationMenuTitleMiniMessage
-                "<yellow>%investigation_name%</yellow>",         // investigationNameMiniMessage
-                "<gray>%investigation_description%</gray>",      // investigationDescriptionMiniMessage
-                "<aqua>Status: %investigation_status%</aqua>",   // investigationStatusMiniMessage
-                "<white>%clue_name%</white>",                    // clueItemButtonMiniMessage
-                300,                                              // clueItemButtonWidth
-                "<gray>Type: %clue_type%</gray>",                // clueTypeLabelMiniMessage
-                200,                                              // clueTypeLabelWidth
-                "<green>Next →</green>",                         // nextPageButtonMiniMessage
-                100,                                              // nextPageButtonWidth
-                "<green>← Previous</green>",                     // previousPageButtonMiniMessage
-                100,                                              // previousPageButtonWidth
-                "<gray>← Back</gray>",                           // backButtonMiniMessage
-                100,                                              // backButtonWidth
-                "<red>No clues found</red>",                     // noCluesMiniMessage
-                Map.of()
-        );
-    }
 }
 

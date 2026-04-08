@@ -6,8 +6,6 @@ import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPosition;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPositionAndRotation;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
-import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
 import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -63,14 +61,8 @@ public class AsyncCrimeSceneListener extends PacketListenerAbstract {
             return;
         }
 
-        for (Investigation<?,?> investigation : api.getInvestigationManager().getInvestigations()) {
-
-            if (investigation.getStatus() == InvestigationStatus.CLOSED) {
-                continue;
-            }
-
-            CrimeScene<?> crimeScene = investigation.getCrimeScene();
-            if (crimeScene == null) continue;
+        // Iterate through active crime scenes from the manager
+        for (CrimeScene<?> crimeScene : api.getCrimeSceneManager().getScenes()) {
 
             BoundingBox region = crimeScene.getBoundingBox();
 

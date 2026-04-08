@@ -9,6 +9,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.api.gameplay.record.PlayerRecord;
@@ -225,7 +226,7 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
             placeholders.put("%wanted_level%", String.valueOf(criminalRecord.getWantedLevel()));
             placeholders.put("%involved_count%", String.valueOf(criminalRecord.getInvolvedInvestigations().size()));
 
-            CriminalRecordMenuConfig recordConfig = CriminalRecordMenuConfig.createTestConfig();
+            CriminalRecordMenuConfig recordConfig = new CriminalRecordMenuConfig(HomelandSecurityApi.getInstance().getCriminalRecordMenuConfig(), placeholders);
             CriminalRecordMenu recordMenu = new CriminalRecordMenu(criminalRecord, recordConfig, playerName);
 
             io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(recordMenu);
@@ -238,7 +239,7 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
             placeholders.put("%created_at%", dateFormat.format(new Date(policeRecord.getCreatedAtEpochMs())));
             placeholders.put("%completed_count%", String.valueOf(policeRecord.getCompletedInvestigations().size()));
 
-            PoliceRecordMenuConfig recordConfig = PoliceRecordMenuConfig.createTestConfig();
+            PoliceRecordMenuConfig recordConfig = new PoliceRecordMenuConfig(HomelandSecurityApi.getInstance().getPoliceRecordMenuConfig(), placeholders);
             PoliceRecordMenu recordMenu = new PoliceRecordMenu(policeRecord, recordConfig, playerName);
 
             io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(recordMenu);

@@ -1,11 +1,14 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
+import org.bukkit.Location;
 import org.bukkit.util.BoundingBox;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Collection;
+import java.util.Optional;
 import java.util.UUID;
 
 public class RegionImp implements Region {
@@ -22,12 +25,15 @@ public class RegionImp implements Region {
 
     private final UUID worldUniqueIdentifier;
 
+    private final Location teleportFlagLocation;
+
     public RegionImp(
             @NotNull BoundingBox boundingBox,
             @NotNull String identifier,
             @NotNull Collection<UUID> members,
             @NotNull Collection<UUID> owners,
             @NotNull UUID worldUniqueIdentifier,
+            @Nullable Location teleportLocation,
             int priority
     ) {
         this.boundingBox = boundingBox;
@@ -36,6 +42,7 @@ public class RegionImp implements Region {
         this.owners = owners;
         this.priority = priority;
         this.worldUniqueIdentifier = worldUniqueIdentifier;
+        this.teleportFlagLocation = teleportLocation;
     }
 
 
@@ -62,6 +69,11 @@ public class RegionImp implements Region {
     @Override
     public @NotNull UUID getWorldUniqueIdentifier() {
         return worldUniqueIdentifier;
+    }
+
+    @Override
+    public @NotNull Optional<Location> getTeleportFlagLocation() {
+        return teleportFlagLocation == null ? Optional.empty() : Optional.of(teleportFlagLocation);
     }
 
     @Override

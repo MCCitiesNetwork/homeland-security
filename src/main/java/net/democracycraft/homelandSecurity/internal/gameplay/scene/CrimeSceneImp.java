@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.scene;
 
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
@@ -21,11 +22,11 @@ public abstract class CrimeSceneImp<InvestigationType extends Investigation<?,?>
 
     protected final Location centerLocation;
 
-    protected final HomelandSecurityApi api;
+    protected final HomelandSecurity api;
 
     protected final CrimeSceneConfigType config;
 
-    protected CrimeSceneImp(@NotNull InvestigationType investigation, @NotNull HomelandSecurityApi api, @NotNull CrimeSceneConfigType config) {
+    protected CrimeSceneImp(@NotNull InvestigationType investigation, @NotNull HomelandSecurity api, @NotNull CrimeSceneConfigType config) {
         this.investigation = investigation;
         centerLocation = investigation.getCrimeLocation();
         this.config = config;

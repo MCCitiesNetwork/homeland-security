@@ -5,6 +5,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brus
 import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
@@ -23,10 +24,17 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
     protected final Block original;
     protected final BlockData snapshot;
     protected ItemStack brushItem;
+    protected final ItemStack originalItem;
     protected ItemDisplay itemDisplay;
     protected BrushableAdapterConfig config;
 
-    public BrushableAdapterImp(@NotNull Location location, @NotNull ItemStack item, @NotNull BrushableAdapterConfig config) {
+    public BrushableAdapterImp(
+            @NotNull Location location,
+            @NotNull ItemStack item,
+            @NotNull ItemStack originalItem,
+            @NotNull BrushableAdapterConfig config
+    ) {
+        this.originalItem = originalItem;
         this.location = location.clone();
         this.brushItem = item;
         this.original = location.getBlock();
@@ -61,6 +69,20 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
     }
 
     @Override
+    public void showHint(@NonNull Player player) {
+        player.spawnParticle(
+                Particle.GLOW,
+                // use the display as anchor for the particle effect (its already on top of the block)
+                itemDisplay.getLocation().clone().toCenterLocation(),
+                15,
+                0.5,
+                -0.2,
+                0.5,
+                0
+        );
+    }
+
+    @Override
     public void hideDisplay(@NotNull Player player) {
         player.hideEntity(HomelandSecurity.getInstance(), itemDisplay);
     }
@@ -82,7 +104,7 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
                 ItemDisplay.class
         );
 
-        itemDisplay.setItemStack(getItem());
+        itemDisplay.setItemStack(originalItem.clone()); // displays the original item no the brushable clue, the brushable will still drop the brushable clue item when brushed
 
         itemDisplay.setVisibleByDefault(false);
 

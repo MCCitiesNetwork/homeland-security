@@ -74,17 +74,17 @@ public class BrushableDebugChatListener implements Listener {
         }.runTask(plugin);
     }
 
-    private static void setBrushable(@NonNull Player player, @NonNull HomelandSecurity plugin) {
+    private static void setBrushable(@NotNull Player player, @NotNull HomelandSecurity plugin) {
         Location location = player.getLocation();
         PacketBrushableAdapter adapter = PacketBrushableAdapter.of(
                 player.getWorld().getHighestBlockAt(location).getLocation(),
                 player.getInventory().getItemInMainHand(),
+                player.getInventory().getItemInMainHand(),
                 plugin.getBrushableAdapterConfig()
         );
 
-        adapter.apply();
         plugin.getPacketBrushableManager().register(adapter);
+        adapter.apply(plugin, player);
         player.sendMessage("Adapter applied!");
     }
 }
-

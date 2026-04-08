@@ -192,30 +192,5 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
         return suspectHeadDisplayHeight > 0 ? suspectHeadDisplayHeight : DEFAULT_HEAD_SIZE;
     }
 
-    @Contract(" -> new")
-    public static @NotNull InvestigationSuspectListMenuConfig createTestConfig() {
-        return new InvestigationSuspectListMenuConfig(
-                400,                                              // investigationTitleWidth
-                800,                                              // investigationDescriptionWidth
-                "<gold>Investigation Suspects</gold>",           // investigationMenuTitleMiniMessage
-                "<yellow>%investigation_name%</yellow>",         // investigationNameMiniMessage
-                "<gray>%investigation_description%</gray>",      // investigationDescriptionMiniMessage
-                "<aqua>Status: %investigation_status%</aqua>",   // investigationStatusMiniMessage
-                "<white>%suspect_name%</white>",                 // suspectItemButtonMiniMessage
-                300,                                              // suspectItemButtonWidth
-                "<gray>Role: %suspect_role%</gray>",             // suspectRoleLabelMiniMessage
-                200,                                              // suspectRoleLabelWidth
-                "<green>Next →</green>",                         // nextPageButtonMiniMessage
-                100,                                              // nextPageButtonWidth
-                "<green>← Previous</green>",                     // previousPageButtonMiniMessage
-                100,                                              // previousPageButtonWidth
-                "<gray>← Back</gray>",                           // backButtonMiniMessage
-                100,                                              // backButtonWidth
-                "<red>No suspects found</red>",                  // noSuspectsMiniMessage
-                20,                                               // suspectHeadDisplayWidth
-                20,                                               // suspectHeadDisplayHeight
-                Map.of()
-        );
-    }
 }
 

@@ -163,22 +163,8 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
         FightDto fight = investigation.getFight();
         Map<String, String> placeholders = createFightPlaceholders(fight);
 
-        FightMenuConfig fightConfig = FightMenuConfig.createTestConfig();
-        FightMenuConfig configWithPlaceholders = new FightMenuConfig(
-                fightConfig.getMenuTitleMiniMessage(),
-                fightConfig.getMenuTitleWidth(),
-                fightConfig.getFightIdMiniMessage(),
-                fightConfig.getFightIdWidth(),
-                fightConfig.getFightTimeMiniMessage(),
-                fightConfig.getFightTimeWidth(),
-                fightConfig.getAttackCountMiniMessage(),
-                fightConfig.getAttackCountWidth(),
-                fightConfig.getInvolvedPlayersMiniMessage(),
-                fightConfig.getInvolvedPlayersWidth(),
-                fightConfig.getViewAttacksButtonMiniMessage(),
-                fightConfig.getViewAttacksButtonWidth(),
-                fightConfig.getBackButtonMiniMessage(),
-                fightConfig.getBackButtonWidth(),
+        FightMenuConfig fightConfig = new FightMenuConfig(
+                plugin.getInvestigationMenuConfigProvider().getFightDetailMenuConfig(),
                 placeholders
         );
 
@@ -186,7 +172,7 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
                 plugin,
                 investigation,
                 fight,
-                configWithPlaceholders,
+                fightConfig,
                 investigationManager,
                 victimName
         );

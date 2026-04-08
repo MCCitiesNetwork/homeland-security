@@ -5,6 +5,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.events.clue.ClueE
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.clue.ClueSearchStartEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import net.democracycraft.homelandSecurity.internal.data.config.minigame.GeneratedMurderClueCaptureMinigameConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.AbstractObjectMinigame;
@@ -36,13 +37,20 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
     ) {
         super(plugin, player, config.getDurationSeconds());
         this.investigation = Objects.requireNonNull(investigation, "investigation");
-        this.crimeScene = investigation.getCrimeScene();
+        this.crimeScene = investigation.getCrimeScene()
+                .orElseGet(() -> (MurderCrimeScene) plugin.getCrimeSceneManager().activateScene(investigation));
         this.config = Objects.requireNonNull(config, "config");
 
-        // Track all clues from the investigation
+        // Track only ItemClues from the investigation (excludes corpse and other non-brushable clues)
+        plugin.getLogger().info("[MurderClueCaptureMinigame] Investigation has " + investigation.getClues().size() + " total clues");
+        int itemClueCount = 0;
         for (Clue<?> clue : investigation.getClues()) {
-            trackEntity(clue);
+            if (clue instanceof ItemClue) {
+                trackEntity(clue);
+                itemClueCount++;
+            }
         }
+        plugin.getLogger().info("[MurderClueCaptureMinigame] Tracked " + itemClueCount + " ItemClues for minigame");
     }
 
     @Override
@@ -66,6 +74,31 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
         return config.isShowActionbar();
     }
 
+    @Override
+    protected String getTitleMiniMessage() {
+        return config.getTitleMiniMessage();
+    }
+
+    @Override
+    protected String getSubtitleMiniMessage() {
+        return config.getSubtitleMiniMessage();
+    }
+
+    @Override
+    protected int getTitleFadeInTicks() {
+        return config.getTitleFadeInTicks();
+    }
+
+    @Override
+    protected int getTitleStayTicks() {
+        return config.getTitleStayTicks();
+    }
+
+    @Override
+    protected int getTitleFadeOutTicks() {
+        return config.getTitleFadeOutTicks();
+    }
+
     /**
      * Gets the murder investigation for this minigame.
      *
@@ -85,10 +118,14 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
             return;
         }
 
+        // Mark as complete first so counts are updated
+        onEntityComplete(clue);
+
         // Play sound
-        if (config.getSoundClueCollected() != null && !config.getSoundClueCollected().isEmpty()) {
+        String soundClueCollected = config.getSoundClueCollected();
+        if (soundClueCollected != null && !soundClueCollected.isEmpty()) {
             player.playSound(Sound.sound(
-                    Key.key(config.getSoundClueCollected()),
+                    Key.key(soundClueCollected),
                     Sound.Source.PLAYER,
                     1.0f,
                     1.0f
@@ -108,15 +145,22 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
             player.sendMessage(MiniMessage.miniMessage().deserialize(message));
         }
 
+        // Show announcement in ActionBar with collected count
+        String announcementFormat = config.getAnnouncementClueCollected();
+        if (announcementFormat != null && !announcementFormat.isEmpty()) {
+            String announcement = announcementFormat
+                    .replace("%clue_name%", clueName)
+                    .replace("%collected%", String.valueOf(getCompletedEntityCount()))
+                    .replace("%total%", String.valueOf(getTrackedEntityCount()))
+                    .replace("%remaining%", String.valueOf(getRemainingEntityCount()));
+
+            int duration = config.getAnnouncementDurationTicks();
+            showAnnouncement(announcement, duration > 0 ? duration : 40);
+        }
+
         // Fire clue extract event
         ClueExtractEvent extractEvent = new ClueExtractEvent(player, clue, investigation);
         Bukkit.getPluginManager().callEvent(extractEvent);
-
-        // Mark as complete
-        onEntityComplete(clue);
-
-        // Update display
-        updateDisplay();
     }
 
     @Override
@@ -130,9 +174,9 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
             return;
         }
 
-        // Send brushable packets to show clues
-        crimeScene.sendBrushablePackets(player);
+        // Activate brushables first (places suspicious sand), then send fake block packets
         crimeScene.activateBrushables();
+        crimeScene.sendBrushablePackets(player);
 
         // Show borders if configured
         if (config.isShowCrimeSceneBorders()) {
@@ -140,9 +184,11 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
         }
 
         // Play start sound
-        if (config.getSoundStart() != null && !config.getSoundStart().isEmpty()) {
+        String soundStart = config.getSoundStart();
+        if (soundStart != null && !soundStart.isEmpty()) {
+
             player.playSound(Sound.sound(
-                    Key.key(config.getSoundStart()),
+                    Key.key(soundStart),
                     Sound.Source.PLAYER,
                     1.0f,
                     1.0f
@@ -158,9 +204,10 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
         super.onComplete();
 
         // Play completion sound
-        if (config.getSoundComplete() != null && !config.getSoundComplete().isEmpty()) {
+        String soundComplete = config.getSoundComplete();
+        if (soundComplete != null && !soundComplete.isEmpty()) {
             player.playSound(Sound.sound(
-                    Key.key(config.getSoundComplete()),
+                    Key.key(soundComplete),
                     Sound.Source.PLAYER,
                     1.0f,
                     1.2f
@@ -179,9 +226,11 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
         super.onTimeout();
 
         // Play timeout sound
-        if (config.getSoundTimeout() != null && !config.getSoundTimeout().isEmpty()) {
+        String soundTimeout = config.getSoundTimeout();
+        if (soundTimeout != null && !soundTimeout.isEmpty()) {
+
             player.playSound(Sound.sound(
-                    Key.key(config.getSoundTimeout()),
+                    Key.key(soundTimeout),
                     Sound.Source.PLAYER,
                     1.0f,
                     0.5f

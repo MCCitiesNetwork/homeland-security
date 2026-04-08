@@ -31,7 +31,7 @@ public class PoliceRecordImp extends PlayerRecordImp implements PoliceRecord {
     public @NotNull Collection<Investigation<?, ?>> getCompletedInvestigations() {
         return investigationManager.getInvestigationsByDetectiveUniqueIdentifier(ownerUniqueIdentifier)
                 .stream()
-                .filter(inv -> inv.getStatus() == InvestigationStatus.CLOSED)
+                .filter(inv -> inv.getStatus() == InvestigationStatus.SOLVED)
                 .toList();
     }
 

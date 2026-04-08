@@ -14,10 +14,14 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.management.NPCMan
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ToolRegistry;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableManager;
+import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
+import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameManager;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionManager;
+import net.democracycraft.homelandSecurity.api.service.NexoService;
 import net.democracycraft.homelandSecurity.api.service.RegionService;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommand;
 import net.democracycraft.homelandSecurity.internal.command.ParentCommand;
+import net.democracycraft.homelandSecurity.internal.command.module.RecordCommandModule;
 import net.democracycraft.homelandSecurity.internal.data.config.ConfigFolder;
 import net.democracycraft.homelandSecurity.internal.data.config.ConfigLoader;
 import net.democracycraft.homelandSecurity.internal.data.config.game.*;
@@ -25,31 +29,42 @@ import net.democracycraft.homelandSecurity.internal.data.config.game.scene.Gener
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.GeneratedInvestigationScannerToolConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.InvestigationScannerToolConfig;
-import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.GeneratedHandCuffsConfig;
-import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.HandCuffsConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.*;
 import net.democracycraft.homelandSecurity.internal.data.config.management.ClueCollectorConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.management.GeneratedClueCollectorConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.region.GeneratedPoliceRegionsConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.region.PoliceRegionsConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.corpse.CorpseInteractListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.NPCInteractionListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.PacketNPCInteractListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.scene.AsyncCrimeSceneListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.tool.ToolActivationListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.*;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.*;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.BrushablePacketListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.*;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.GeneratedClueSearchInitMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.GeneratedJailConfirmMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.GeneratedJailListMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailMenuConfigProvider;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedCriminalRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedPoliceRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedInvestigationScannerMainMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedItemClueScannerMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.PacketBrushableManagerImp;
-import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationProgressConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.GeneratedInvestigationProgressConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationProgressConfig;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationAccessHelper;
-import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameManager;
-import net.democracycraft.homelandSecurity.internal.gameplay.minigame.MinigameManagerImp;
 import net.democracycraft.homelandSecurity.internal.data.config.minigame.GeneratedMurderClueCaptureMinigameConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.minigame.MinigameClueListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.ClueBrushListener;
+import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeSceneManager;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingManagerImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.minigame.MinigameManagerImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.region.PoliceRegionManagerImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.scene.CrimeSceneManagerImp;
+import net.democracycraft.homelandSecurity.internal.service.MockNexoServiceImp;
+import net.democracycraft.homelandSecurity.internal.service.NexoServiceImp;
 import net.democracycraft.homelandSecurity.internal.service.RegionServiceImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ToolBootstrap;
 import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
@@ -107,6 +122,8 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     private HandCuffsConfig handCuffsConfig;
 
+    private MagnifiedGlassConfig magnifiedGlassConfig;
+
     private InvestigationScannerToolConfig investigationScannerToolConfig;
 
     private Collection<Location> investigationScannerLocations;
@@ -137,6 +154,20 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     private GeneratedMurderClueCaptureMinigameConfig murderClueCaptureMinigameConfig;
 
+    private JailingManager jailingManager;
+
+    private CrimeSceneManager crimeSceneManager;
+
+    private JailMenuConfigProvider jailMenuConfigProvider;
+
+    private RecordCommandModule recordCommandModule;
+
+    private PoliceRegionsConfig policeRegionsConfig;
+
+    private PepperSprayToolConfig pepperSprayToolConfig;
+
+    private NexoService nexoService;
+
     @Override
     public void onLoad() {
         instance = this;
@@ -148,7 +179,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         packetEventsAPI.load();
 
         registerPacketListeners(
-                new BrushablePacketListener(packetBrushableManager),
+                new BrushablePacketListener(this, packetBrushableManager),
                 new AsyncCrimeSceneListener(this),
                 new PacketNPCInteractListener(this)
         );
@@ -156,16 +187,30 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         npcManager = new NPCManagerImp();
         fightManager = new FightManagerImp();
         drivenItemClueManager = new DrivenItemClueManager(this);
-        this.toolRegistry = new ToolRegistryImp(this);
+        this.crimeSceneManager = new CrimeSceneManagerImp(this);
         this.minigameManager = new MinigameManagerImp();
+        this.toolRegistry = new ToolRegistryImp(this);
+        this.investigationMenuConfigProvider = new InvestigationMenuConfigProvider(this);
+        this.jailMenuConfigProvider = new JailMenuConfigProvider();
 
-
+        saveDefaultConfig();
     }
 
     public CompletableFuture<Void> reloadHomelandSecurity() {
         this.investigationMenuConfigProvider = new InvestigationMenuConfigProvider(this);
 
         return reloadHomelandSecurityConfigConfig();
+    }
+
+    public void initNexoService(){
+
+        if(this.getServer().getPluginManager().getPlugin("Nexo") != null){
+            this.nexoService = new NexoServiceImp();
+            getLogger().info("Nexo plugin detected, using NexoServiceImp.");
+        } else {
+            this.nexoService = new MockNexoServiceImp();
+            getLogger().warning("Nexo plugin not detected, using MockNexoServiceImp. Nexo item support will be unavailable.");
+        }
     }
 
     /**
@@ -203,6 +248,26 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         config -> this.murderCrimeSceneConfig = config,
                         "MurderCrimeScene"
                 )
+                .loadAndTransform(
+                        ConfigFolder.GAME_CONFIGS, "police-regions-config.yml",
+                        GeneratedPoliceRegionsConfig.class,
+                        PoliceRegionsConfig::new,
+                        config -> this.policeRegionsConfig = config,
+                        "PoliceRegions"
+                )
+                .loadAndTransform(
+                        ConfigFolder.GAME_CONFIGS, "investigation-progress.yml",
+                        GeneratedInvestigationProgressConfig.class,
+                        InvestigationProgressConfig::new,
+                        config -> this.investigationProgressConfig = config,
+                        "InvestigationProgress"
+                )
+                .load(
+                        ConfigFolder.GAME_CONFIGS, "murder-clue-capture-minigame.yml",
+                        GeneratedMurderClueCaptureMinigameConfig.class,
+                        config -> this.murderClueCaptureMinigameConfig = config,
+                        "MurderClueCaptureMinigame"
+                )
 
                 // Investigation Menu Configs
                 .load(
@@ -230,6 +295,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         "InvestigationClueListMenu"
                 )
                 .load(
+
                         ConfigFolder.INVESTIGATION_MENUS, "investigation-suspect-list-menu.yml",
                         GeneratedInvestigationSuspectListMenuConfig.class,
                         investigationMenuConfigProvider::setInvestigationSuspectListMenuConfig,
@@ -263,11 +329,25 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         "HandCuffs"
                 )
                 .loadAndTransform(
+                        ConfigFolder.TOOL_CONFIGS, "magnified-glass-config.yml",
+                        GeneratedMagnifiedGlassConfig.class,
+                        MagnifiedGlassConfig::new,
+                        config -> this.magnifiedGlassConfig = config,
+                        "MagnifiedGlass"
+                )
+                .loadAndTransform(
                         ConfigFolder.TOOL_CONFIGS, "investigation-scanner-config.yml",
                         GeneratedInvestigationScannerToolConfig.class,
                         InvestigationScannerToolConfig::new,
                         config -> this.investigationScannerToolConfig = config,
                         "InvestigationScanner"
+                )
+                .loadAndTransform(
+                        ConfigFolder.TOOL_CONFIGS, "pepperspray-config.yml",
+                        GeneratedPepperSprayToolConfig.class,
+                        PepperSprayToolConfig::new,
+                        config -> this.pepperSprayToolConfig = config,
+                        "PepperSpray"
                 )
 
                 // Menu Configs
@@ -303,30 +383,25 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         config -> this.criminalRecordMenuConfig = config,
                         "CriminalRecordMenu"
                 )
-
-                // Region Configs
-
-                // Investigation Progress Config
-                .loadAndTransform(
-                        ConfigFolder.GAME_CONFIGS, "investigation-progress-config.yml",
-                        GeneratedInvestigationProgressConfig.class,
-                        InvestigationProgressConfig::new,
-                        config -> {
-                            this.investigationProgressConfig = config;
-                            this.investigationAccessHelper = new InvestigationAccessHelper(config);
-                        },
-                        "InvestigationProgress"
-                )
-
-                // Minigame Configs
+                // Jail Menus
                 .load(
-                        ConfigFolder.GAME_CONFIGS, "murder-clue-capture-minigame.yml",
-                        GeneratedMurderClueCaptureMinigameConfig.class,
-                        config -> this.murderClueCaptureMinigameConfig = config,
-                        "MurderClueCaptureMinigame"
+                        ConfigFolder.JAIL_MENUS, "jail-list-menu.yml",
+                        GeneratedJailListMenuConfig.class,
+                        jailMenuConfigProvider::setJailListMenuConfig,
+                        "JailListMenu"
+                )
+                .load(
+                        ConfigFolder.JAIL_MENUS, "jail-confirm-menu.yml",
+                        GeneratedJailConfirmMenuConfig.class,
+                        jailMenuConfigProvider::setJailConfirmMenuConfig,
+                        "JailConfirmMenu"
                 )
 
-                .loadAll();
+                .loadAll()
+                .thenRun(() -> {
+                    // After loading all configs, initialize the driven item clue manager
+                    drivenItemClueManager.loadClues();
+                });
     }
 
 
@@ -341,8 +416,9 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     @Override
     public void onEnable() {
-
         democracyApi = DemocracyLibApi.instance(this, true);
+
+        initNexoService();
 
         registerCommands(
                 new HomelandSecurityCommand(this)
@@ -354,8 +430,6 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         mojangService = democracyApi.getMojangService(this);
         getLogger().info("HomelandSecurity plugin enabled!");
 
-        drivenItemClueManager.loadClues();
-
         // Register listeners that don't depend on configs immediately
         ProjectileShotListener projectileShotListener = new ProjectileShotListener(fightManager);
 
@@ -365,7 +439,8 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 new BrushableDebugChatListener(this),
                 new NPCInteractionListener(this),
                 new CorpseInteractListener(this),
-                new MinigameClueListener(this)
+                new MinigameClueListener(this),
+                new ClueBrushListener(this)
         );
 
         lateInit(dbEnabled);
@@ -392,6 +467,10 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 reloadHomelandSecurity()
                         .thenCompose(ignored -> {
                             getLogger().info("[onEnable] Configs loaded, starting database...");
+                            policeRegionManager = new PoliceRegionManagerImp(regionService, policeRegionsConfig);
+                            jailingManager = new JailingManagerImp(policeRegionManager, regionService);
+                            investigationAccessHelper = new InvestigationAccessHelper(investigationProgressConfig);
+                            recordCommandModule = new RecordCommandModule(HomelandSecurity.this);
                             return startDatabase(dbEnabled);
                         })
                         .thenCompose(ignored -> {
@@ -417,9 +496,11 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                             }
                         })
                         .thenRun(() -> getServer().getScheduler().runTask(instance, () -> {
-                            getLogger().info("Initialization complete, registering DeathInvestigationListener...");
+                            getLogger().info("Initialization complete, registering listeners...");
                             registerListeners(new DeathInvestigationListener(instance));
-                            getLogger().info("DeathInvestigationListener registered.");
+                            registerListeners(new InvestigationStatusListener(instance));
+                            registerListeners(new ToolActivationListener(instance));
+                            getLogger().info("DeathInvestigationListener, InvestigationStatusListener, and ToolActivationListener registered.");
                         }))
                         .exceptionally(throwable -> {
                             getLogger().severe("Failed during initialization: " + throwable.getMessage());
@@ -499,6 +580,12 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     @Override
     public void onDisable() {
         getLogger().info("HomelandSecurity plugin disabled!");
+
+        // Clean up crime scenes
+        if (crimeSceneManager != null) {
+            crimeSceneManager.cleanupAll();
+        }
+
         if(democracyApi != null){
             democracyApi.shutdown();
         }
@@ -542,6 +629,14 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     }
 
     @Override
+    public @NotNull PepperSprayToolConfig getPepperSprayToolConfig() {
+        if(pepperSprayToolConfig == null){
+            throw new IllegalStateException("PepperSprayToolConfig is not initialized yet.");
+        }
+        return pepperSprayToolConfig;
+    }
+
+    @Override
     public @NotNull BrushableAdapterConfig getBrushableAdapterConfig() {
         if (brushableAdapterConfig == null) {
             throw new IllegalStateException("BrushableAdapterConfig is not initialized yet.");
@@ -576,7 +671,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     @Override
     public @NotNull ClueCollector getClueCollector() {
-        if(clueCollector == null){
+        if (clueCollector == null) {
             throw new IllegalStateException("ClueCollector is not initialized yet.");
         }
         return clueCollector;
@@ -584,27 +679,32 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     @Override
     public @NotNull MurderInvestigationFactory getMurderInvestigationFactory() {
-        if(murderInvestigationFactory == null){
+        if (murderInvestigationFactory == null) {
             throw new IllegalStateException("MurderInvestigationFactory is not initialized yet.");
         }
         return murderInvestigationFactory;
     }
 
     @Override
-    @NotNull
-    public PacketEventsAPI<?> getPacketEventsAPI() {
-        if(packetEventsAPI == null){
-            throw new IllegalStateException("PacketEventsAPI is not initialized yet.");
-        }
+    public @NotNull PacketEventsAPI<?> getPacketEventsAPI() {
+
         return packetEventsAPI;
     }
 
-    @Override
+    public @NotNull JailMenuConfigProvider getJailMenuConfigProvider() {
+        if (jailMenuConfigProvider == null) {
+            throw new IllegalStateException("JailMenuConfigProvider is not initialized yet.");
+        }
+        return jailMenuConfigProvider;
+    }
+
     public @NotNull DrivenItemClueManager getDrivenItemClueManager() {
+        if (drivenItemClueManager == null) {
+            throw new IllegalStateException("DrivenItemClueManager is not initialized yet.");
+        }
         return drivenItemClueManager;
     }
 
-    @Override
     public @NotNull PacketBrushableManager getPacketBrushableManager() {
         if(packetBrushableManager == null){
             throw new IllegalStateException("PacketBrushableManager is not initialized yet.");
@@ -651,7 +751,22 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     @Override
     public @NotNull HandCuffsConfig getHandCuffsConfig() {
+        if (handCuffsConfig == null) {
+            throw new IllegalStateException("HandCuffsConfig is not initialized yet.");
+        }
         return handCuffsConfig;
+    }
+
+    /**
+     * Gets the magnified glass configuration.
+     *
+     * @return the magnified glass config
+     */
+    public @NotNull MagnifiedGlassConfig getMagnifiedGlassConfig() {
+        if (magnifiedGlassConfig == null) {
+            throw new IllegalStateException("MagnifiedGlassConfig is not initialized yet.");
+        }
+        return magnifiedGlassConfig;
     }
 
     @Override
@@ -781,5 +896,29 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             throw new IllegalStateException("MurderClueCaptureMinigameConfig is not initialized yet.");
         }
         return murderClueCaptureMinigameConfig;
+    }
+
+    @Override
+    public @NotNull JailingManager getJailingManager() {
+        if (jailingManager == null) {
+            throw new IllegalStateException("JailingManager is not initialized yet.");
+        }
+        return jailingManager;
+    }
+
+    @Override
+    public @NotNull CrimeSceneManager getCrimeSceneManager() {
+        if (crimeSceneManager == null) {
+            throw new IllegalStateException("CrimeSceneManager is not initialized yet.");
+        }
+        return crimeSceneManager;
+    }
+
+    @Override
+    public @NotNull NexoService getNexoService() {
+        if(nexoService == null){
+            throw new IllegalStateException("NexoService is not initialized yet.");
+        }
+        return nexoService;
     }
 }

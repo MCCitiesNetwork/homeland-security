@@ -11,7 +11,7 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Event fired when a player starts a clue search minigame.
  * <p>
- * This event is cancellable - if cancelled, the minigame will not start.
+ * This event is cancellable - if canceled, the minigame will not start.
  */
 public class ClueSearchStartEvent extends HomelandSecurityPlayerEvent implements Cancellable {
 

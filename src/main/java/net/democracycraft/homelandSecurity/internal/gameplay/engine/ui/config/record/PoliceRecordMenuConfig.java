@@ -92,15 +92,4 @@ public class PoliceRecordMenuConfig extends RecordMenuConfig {
     public String getCompletedInvestigationsLabelMiniMessage() { return completedInvestigationsLabelMiniMessage; }
     public String getViewInvestigationsButtonMiniMessage() { return viewInvestigationsButtonMiniMessage; }
 
-    public static PoliceRecordMenuConfig createTestConfig() {
-        return new PoliceRecordMenuConfig(
-                "<gold>Police Record</gold>", 200,
-                "<white>Officer: %player_name%</white>", 200,
-                "<gray>Record Created: %created_at%</gray>", 200,
-                "<red>Close</red>", 100,
-                "<yellow>Completed Investigations: %completed_count%</yellow>", 200,
-                "<green>View Investigations</green>", 150,
-                new HashMap<>()
-        );
-    }
 }

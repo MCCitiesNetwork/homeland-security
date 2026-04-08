@@ -29,15 +29,29 @@ public final class DetectivesModule implements InvestigationSaveModule {
         List<CompletableFuture<Void>> futures = new ArrayList<>();
 
         for (DetectiveDto detective : detectives) {
-            InvestigationDetectiveDaoImpl entity = InvestigationDetectiveDaoImpl.builder()
-                    .investigationUniqueIdentifier(dto.uniqueIdentifier())
-                    .detectiveUniqueIdentifier(detective.detectiveUniqueIdentifier())
-                    .progress(detective.progress())
-                    .build();
-
+            // First check if detective already exists to avoid duplicate key error
             CompletableFuture<Void> future = databaseBootstrap.getInvestigationDetectiveDaoRepository()
-                    .saveAsync(entity)
-                    .thenApply(ignored -> null);
+                    .findByInvestigationUniqueIdentifierAsync(dto.uniqueIdentifier())
+                    .thenCompose(existingList -> {
+                        // Check if this specific detective is already in the list
+                        boolean exists = existingList.stream()
+                                .anyMatch(d -> d.getDetectiveUniqueIdentifier().equals(detective.detectiveUniqueIdentifier()));
+
+                        if (exists) {
+                            // Detective already saved, skip insert
+                            return CompletableFuture.completedFuture(null);
+                        }
+
+                        InvestigationDetectiveDaoImpl entity = InvestigationDetectiveDaoImpl.builder()
+                                .investigationUniqueIdentifier(dto.uniqueIdentifier())
+                                .detectiveUniqueIdentifier(detective.detectiveUniqueIdentifier())
+                                .progress(detective.progress())
+                                .build();
+
+                        return databaseBootstrap.getInvestigationDetectiveDaoRepository()
+                                .saveAsync(entity)
+                                .thenApply(ignored -> null);
+                    });
             futures.add(future);
         }
 

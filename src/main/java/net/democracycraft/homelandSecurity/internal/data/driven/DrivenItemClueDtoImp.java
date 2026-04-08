@@ -7,10 +7,12 @@ import net.democracycraft.homelandSecurity.api.data.driven.DrivenItemDto;
 import net.democracycraft.homelandSecurity.api.driven.DrivenItemClue;
 import net.democracycraft.homelandSecurity.internal.driven.DrivenItemClueImp;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Collections;
 import java.util.List;
+
 @Configurable(name = "GeneratedDrivenItemClue")
 public class DrivenItemClueDtoImp extends DrivenItemDtoImp implements DrivenItemClueDto {
 
@@ -21,17 +23,19 @@ public class DrivenItemClueDtoImp extends DrivenItemDtoImp implements DrivenItem
     private final List<String> triggerMaterials;
 
     public DrivenItemClueDtoImp(
-            @NotNull String itemMaterial,
-            @NotNull String itemNameMiniMessage,
-            @NotNull List<String> itemLoreMiniMessage,
+            @Nullable String nexoIdentifier,
+            @Nullable String itemMaterial,
+            @Nullable String itemNameMiniMessage,
+            @Nullable List<String> itemLoreMiniMessage,
             boolean enchanted,
+            @Nullable List<String> customModelDataComponentStrings,
             @NotNull String triggerAttackType,
-            @NotNull List<String> triggerMaterials,
-            @NotNull List<String> customModelDataComponentStrings,
+            @Nullable List<String> triggerMaterials,
             @NotNull String namespace,
             @NotNull String key
     ) {
         super(
+                nexoIdentifier,
                 itemMaterial,
                 itemNameMiniMessage,
                 itemLoreMiniMessage,
@@ -41,18 +45,20 @@ public class DrivenItemClueDtoImp extends DrivenItemDtoImp implements DrivenItem
                 key
         );
         this.triggerAttackType = triggerAttackType;
-        this.triggerMaterials = triggerMaterials;
+        this.triggerMaterials = triggerMaterials != null ? triggerMaterials : Collections.emptyList();
     }
 
     public DrivenItemClueDtoImp(
-            @NonNull DrivenItemDto drivenItemDto,
+            @NotNull DrivenItemDto drivenItemDto,
+            @Nullable String nexoIdentifier,
             @NotNull String triggerAttackType,
-            List<String> triggerMaterials,
-            @NotNull List<String> customModelDataComponentStrings,
+            @Nullable List<String> triggerMaterials,
+            @Nullable List<String> customModelDataComponentStrings,
             @NotNull String namespace,
             @NotNull String key
     ) {
         super(
+                nexoIdentifier,
                 drivenItemDto.getItemMaterial(),
                 drivenItemDto.getItemNameMiniMessage(),
                 drivenItemDto.getItemLoreMiniMessage(),
@@ -68,6 +74,7 @@ public class DrivenItemClueDtoImp extends DrivenItemDtoImp implements DrivenItem
 
     public DrivenItemClueDtoImp(@NonNull GeneratedDrivenItemClue generated) {
         super(
+                generated.getNexoIdentifier(),
                 generated.getItemMaterial(),
                 generated.getItemNameMiniMessage(),
                 generated.getItemLoreMiniMessage(),
@@ -92,7 +99,7 @@ public class DrivenItemClueDtoImp extends DrivenItemDtoImp implements DrivenItem
     }
 
     @Override
-    public @NonNull DrivenItemClue toDrivenItemClue() {
+    public @NotNull DrivenItemClue toDrivenItemClue() {
         return new DrivenItemClueImp(this);
     }
 }

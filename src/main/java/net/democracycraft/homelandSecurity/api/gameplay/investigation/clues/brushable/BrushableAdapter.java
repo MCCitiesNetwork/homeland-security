@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable;
 
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.PacketBrushableAdapterImp;
 import org.bukkit.Location;
@@ -14,7 +15,7 @@ public interface BrushableAdapter {
 
     @NotNull Location location();
 
-    void apply();
+    void apply(@NotNull HomelandSecurity api, @NotNull Player ... players);
 
     void restore();
 
@@ -24,12 +25,14 @@ public interface BrushableAdapter {
 
     void showDisplay(@NotNull Player player);
 
+    void showHint(@NotNull Player player);
+
     void hideDisplay(@NotNull Player player);
 
     @NotNull ItemDisplay getBrushableDisplay(@NotNull Location location);
 
-    @Contract("_, _, _ -> new")
-    static @NonNull BrushableAdapter of(@NotNull Location location, @NotNull ItemStack item, @NotNull BrushableAdapterConfig config) {
-        return new PacketBrushableAdapterImp(location, item, config);
+    @Contract("_, _, _, _ -> new")
+    static @NonNull BrushableAdapter of(@NotNull Location location, @NotNull ItemStack item, @NotNull ItemStack originalItem, @NotNull BrushableAdapterConfig config) {
+        return new PacketBrushableAdapterImp(location, item, originalItem, config, null, null);
     }
 }

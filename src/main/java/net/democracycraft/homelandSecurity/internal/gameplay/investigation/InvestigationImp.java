@@ -206,24 +206,17 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         }
 
         // Victim info
-        if (getVictim() != null) {
-            placeholders.put("%victim_id%", getVictim().getUniqueIdentifier().toString());
-            String victimName = Bukkit.getOfflinePlayer(getVictim().getUniqueIdentifier()).getName();
-            if (victimName != null) {
-                placeholders.put("%victim_name%", victimName);
-            } else {
-                placeholders.put("%victim_name%", getVictim().getUniqueIdentifier().toString().substring(0, 8));
-            }
-        }
+        getVictim();
+        placeholders.put("%victim_id%", getVictim().getUniqueIdentifier().toString());
+        String victimName = Bukkit.getOfflinePlayer(getVictim().getUniqueIdentifier()).getName();
+        placeholders.put("%victim_name%", Objects.requireNonNullElseGet(victimName, () -> getVictim().getUniqueIdentifier().toString().substring(0, 8)));
 
         // Crime location
         Location loc = getCrimeLocation();
-        if (loc != null) {
-            placeholders.put("%crime_world%", loc.getWorld() != null ? loc.getWorld().getName() : "unknown");
-            placeholders.put("%crime_x%", String.valueOf(loc.getBlockX()));
-            placeholders.put("%crime_y%", String.valueOf(loc.getBlockY()));
-            placeholders.put("%crime_z%", String.valueOf(loc.getBlockZ()));
-        }
+        placeholders.put("%crime_world%", loc.getWorld() != null ? loc.getWorld().getName() : "unknown");
+        placeholders.put("%crime_x%", String.valueOf(loc.getBlockX()));
+        placeholders.put("%crime_y%", String.valueOf(loc.getBlockY()));
+        placeholders.put("%crime_z%", String.valueOf(loc.getBlockZ()));
 
         return placeholders;
     }

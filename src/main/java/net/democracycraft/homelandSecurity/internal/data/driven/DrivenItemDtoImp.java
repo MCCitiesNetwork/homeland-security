@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.data.driven;
 
 import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.config.Configurable;
+import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.data.driven.DrivenItemDto;
 import net.democracycraft.homelandSecurity.internal.data.config.KeyedDescribableConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
@@ -11,6 +12,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -32,37 +34,53 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
     protected final boolean enchanted;
     @ConfigValue(fieldName =  "custom-model-data-component-tags", comment = "List of component strings to be used for custom model data")
     protected final List<String> customModelDataComponentStrings;
+    @ConfigValue(fieldName = "nexo-identifier", comment = "If this item is a Nexo item, if present, the other fields will be ignored")
+    protected final String nexoIdentifier;
 
 
     public DrivenItemDtoImp(
-            @NotNull String itemMaterial,
-            @NotNull String itemNameMiniMessage,
-            @NotNull List<String> itemLoreMiniMessage,
+            @Nullable String nexoIdentifier,
+            @Nullable String itemMaterial,
+            @Nullable String itemNameMiniMessage,
+            @Nullable List<String> itemLoreMiniMessage,
             boolean enchanted,
-            @NotNull List<String> customModelDataComponentStrings,
+            @Nullable List<String> customModelDataComponentStrings,
             @NotNull String namespace,
             @NotNull String key
     ) {
         super(
-                String.join("\n", itemLoreMiniMessage),
-                itemNameMiniMessage,
+                (nexoIdentifier != null) ? namespace : (itemLoreMiniMessage != null ? String.join("\n", itemLoreMiniMessage) : ""),
+                (nexoIdentifier != null) ? key : (itemNameMiniMessage != null ? itemNameMiniMessage : ""),
                 namespace,
                 key
         );
-        this.itemMaterial = itemMaterial;
-        this.itemNameMiniMessage = itemNameMiniMessage;
-        this.itemLoreMiniMessage = itemLoreMiniMessage;
-        this.enchanted = enchanted;
-        this.customModelDataComponentStrings = customModelDataComponentStrings;
+        if (nexoIdentifier == null) {
+            if (itemMaterial == null) throw new IllegalArgumentException("field item-material is missing or null in " + namespace + ":" + key);
+            if (itemNameMiniMessage == null) throw new IllegalArgumentException("field item-name-mini-message is missing or null in " + namespace + ":" + key);
+
+            this.itemMaterial = itemMaterial;
+            this.itemNameMiniMessage = itemNameMiniMessage;
+            this.itemLoreMiniMessage = itemLoreMiniMessage != null ? itemLoreMiniMessage : List.of();
+            this.enchanted = enchanted;
+            this.customModelDataComponentStrings = customModelDataComponentStrings != null ? customModelDataComponentStrings : List.of();
+            this.nexoIdentifier = null;
+        } else {
+            this.itemMaterial = null;
+            this.itemNameMiniMessage = null;
+            this.itemLoreMiniMessage = List.of();
+            this.enchanted = false;
+            this.customModelDataComponentStrings = List.of();
+            this.nexoIdentifier = nexoIdentifier;
+        }
     }
 
     @Override
-    public @NotNull String getItemMaterial() {
+    public @Nullable String getItemMaterial() {
         return itemMaterial;
     }
 
     @Override
-    public @NotNull String getItemNameMiniMessage() {
+    public @Nullable String getItemNameMiniMessage() {
         return itemNameMiniMessage;
     }
 
@@ -78,9 +96,25 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
 
     @Override
     public @NotNull ItemStack getItemStack() {
+
+
         if(ITEM_STACK_CACHE.containsKey(this)){
             return ITEM_STACK_CACHE.get(this);
         }
+
+        if(nexoIdentifier != null) {
+            var itemOpt = HomelandSecurityApi
+                    .getInstance()
+                    .getNexoService()
+                    .getNexoItem(nexoIdentifier);
+
+            if(itemOpt.isPresent()) {
+                var itemStack = itemOpt.get();
+                ITEM_STACK_CACHE.put(this, itemStack);
+                return itemStack;
+            }
+        }
+
         Material material = findMaterial();
 
         ItemStack itemStack = new ItemStack(material);
@@ -106,6 +140,11 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
 
         ITEM_STACK_CACHE.put(this, itemStack);
         return itemStack;
+    }
+
+    @Override
+    public @Nullable String getNexoIdentifier() {
+        return nexoIdentifier;
     }
 
     private @NotNull Material findMaterial() {

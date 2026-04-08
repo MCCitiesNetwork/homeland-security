@@ -7,6 +7,12 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.Playe
 import net.democracycraft.homelandSecurity.api.gameplay.tool.item.HandCuffs;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.HandCuffsConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ItemToolImp;
+import net.democracycraft.homelandSecurity.api.util.permission.CrimePermission;
+import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionType;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailListMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.JailListMenu;
+import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -21,6 +27,10 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtEntityEvent> implements HandCuffs {
 
     private final NamespacedKey handCuffedKey;
@@ -28,7 +38,12 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
     private @Nullable HandcuffTask task = null;
 
     public HandCuffsImp(@NotNull HomelandSecurity plugin) {
-        super(plugin.getHandCuffsConfig(), plugin.getHandCuffsConfig().getItemStack(), PlayerInteractAtEntityEvent.class, plugin);
+        super(
+                plugin.getHandCuffsConfig(),
+                plugin.getHandCuffsConfig().getItemStack(),
+                PlayerInteractAtEntityEvent.class,
+                plugin
+        );
         this.handCuffedKey = new NamespacedKey(config.getNamespace(), config.getKey());
     }
 
@@ -86,6 +101,25 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
                 cuffPlayer(actorPlayer, targetPlayer);
                 task = new HandcuffTask(actorPlayer, targetPlayer, this);
                 task.runTaskTimer(plugin, 0L, 20L);
+
+                plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    if (CrimePermission.JAIL_PLAYER.has(actorPlayer)) {
+                        plugin.getPlayerRecordManager().getOrCreateCriminalRecord(targetPlayer.getUniqueId()).thenAccept(record -> {
+                            if (record.getWantedLevel() > 0) {
+                                plugin.getServer().getScheduler().runTask(plugin, () -> {
+                                    List<Region> jailRegions = new ArrayList<>(plugin.getPoliceRegionManager().getPoliceRegions(PoliceRegionType.JAIL));
+                                    JailListMenuConfig config = new JailListMenuConfig(plugin.getJailMenuConfigProvider().getJailListMenuConfig(), Map.of());
+
+                                    JailListMenu menu = new JailListMenu(plugin, targetPlayer, jailRegions, config);
+                                    io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
+                                    if (dialog != null) {
+                                        actorPlayer.showDialog(dialog);
+                                    }
+                                });
+                            }
+                        });
+                    }
+                });
             }
         });
     }
@@ -114,7 +148,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
         private final double followDistance;
         private final HandCuffsImp handCuffsImp;
 
-        public HandcuffTask(Player officer, Player targetPlayer, HandCuffsImp handCuffsImp) {
+        public HandcuffTask(@NotNull Player officer, @NotNull Player targetPlayer, @NotNull HandCuffsImp handCuffsImp) {
             this.actorPlayer = officer;
             this.targetPlayer = targetPlayer;
             this.followDistance = handCuffsImp.getHandCuffsConfig().getHandCuffFollowDistance();

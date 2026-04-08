@@ -22,17 +22,27 @@ public final class BaseInvestigationModule implements InvestigationSaveModule {
     public @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto,
                                                        @NotNull DatabaseBootstrap databaseBootstrap) {
 
-        InvestigationDaoImpl entity = InvestigationDaoImpl.builder()
-                .uniqueIdentifier(dto.uniqueIdentifier())
-                .titlePlainText(dto.titlePlainText())
-                .status(dto.status())
-                .createdAtEpochMs(dto.createdAt().toEpochMilliUtc())
-                .investigationType(InvestigationType.MURDER.name())
-                .build();
-
+        // First check if investigation already exists to avoid duplicate key error
         return databaseBootstrap.getInvestigationDaoRepository()
-                .saveAsync(entity)
-                .thenApply(ignored -> null);
+                .findByColumnAsync("investigation_unique_identifier", dto.uniqueIdentifier())
+                .thenCompose(existing -> {
+                    if (!existing.isEmpty()) {
+                        // Investigation already saved, skip insert
+                        return CompletableFuture.completedFuture(null);
+                    }
+
+                    InvestigationDaoImpl entity = InvestigationDaoImpl.builder()
+                            .uniqueIdentifier(dto.uniqueIdentifier())
+                            .titlePlainText(dto.titlePlainText())
+                            .status(dto.status())
+                            .createdAtEpochMs(dto.createdAt().toEpochMilliUtc())
+                            .investigationType(InvestigationType.MURDER.name())
+                            .build();
+
+                    return databaseBootstrap.getInvestigationDaoRepository()
+                            .saveAsync(entity)
+                            .thenApply(ignored -> null);
+                });
     }
 
     @Override

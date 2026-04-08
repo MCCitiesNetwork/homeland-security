@@ -5,20 +5,24 @@ import net.democracycraft.homelandSecurity.internal.data.driven.DrivenItemDtoImp
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface DrivenItemDto extends Dto {
 
-    @NotNull String getItemMaterial();
+    @Nullable String getItemMaterial();
 
-    @NotNull String getItemNameMiniMessage();
+    @Nullable String getItemNameMiniMessage();
 
     @NotNull List<String> getItemLoreMiniMessage();
 
     boolean isEnchanted();
 
     @NotNull ItemStack getItemStack();
+
+    @Nullable String getNexoIdentifier();
 
     @Contract(value = "_,_,_,_,_,_,_ -> new")
     @NotNull static DrivenItemDto of(
@@ -31,6 +35,7 @@ public interface DrivenItemDto extends Dto {
             @NotNull String key
     ) {
         return new DrivenItemDtoImp(
+                null,
                 itemMaterial,
                 itemNameMiniMessage,
                 itemLoreMiniMessage,

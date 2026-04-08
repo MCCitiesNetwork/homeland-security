@@ -28,6 +28,11 @@ public enum CrimePermission {
      */
     JAIL_BAIL_SET("democracycrime.jail.bail.set"),
 
+    /**
+     * Permission to jail a player with wanted level greater than 0.
+     */
+    JAIL_PLAYER("democracycrime.police.jail"),
+
     // ==================== Cases Permissions ====================
     /**
      * Permission to view cases.
@@ -92,6 +97,17 @@ public enum CrimePermission {
      * Permission to use admin tools.
      */
     ADMIN_TOOLS("democracycrime.admin.tools"),
+
+    /**
+     * Permission to manage minigames (pause, resume, cancel, etc.).
+     */
+    ADMIN_MINIGAME("democracycrime.admin.minigame"),
+
+    /**
+     * Permission to force activate crime scenes on any investigation.
+     * Allows reactivating scenes on SOLVED or COLD cases for review purposes.
+     */
+    ADMIN_SCENE_FORCE("democracycrime.admin.scene.force"),
 
     // ==================== Role Permissions ====================
     /**

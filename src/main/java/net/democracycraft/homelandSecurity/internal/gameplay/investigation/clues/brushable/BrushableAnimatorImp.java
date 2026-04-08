@@ -10,20 +10,44 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
+import java.util.Optional;
+
 public class BrushableAnimatorImp implements BrushableAnimator {
 
     private ItemStack itemStack;
 
-    private final ItemDisplay itemDisplay;
+    private ItemDisplay itemDisplay;
 
     private final Location displayOrigin;
 
     private float stage = 0.0f;
 
-    public BrushableAnimatorImp(@NotNull ItemStack item , @NotNull Location displayOrigin) {
+    private boolean spawned = false;
+
+    public BrushableAnimatorImp(@NotNull ItemStack item, @NotNull Location displayOrigin) {
         this.itemStack = item;
         this.displayOrigin = displayOrigin.toCenterLocation();
-        this.itemDisplay = createItemDisplay();
+        // Don't create ItemDisplay here - wait for spawn() to be called
+    }
+
+    @Override
+    public void spawn() {
+        if (spawned || itemDisplay != null) {
+            return;
+        }
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                itemDisplay = createItemDisplay();
+                spawned = true;
+            }
+        }.runTask(HomelandSecurity.getInstance());
+    }
+
+    @Override
+    public boolean isSpawned() {
+        return spawned && itemDisplay != null;
     }
 
     private @NotNull ItemDisplay createItemDisplay() {
@@ -42,10 +66,18 @@ public class BrushableAnimatorImp implements BrushableAnimator {
     }
 
     public void remove() {
+        if (!spawned || itemDisplay == null) {
+            return;
+        }
+
         new BukkitRunnable() {
             @Override
             public void run() {
-                itemDisplay.remove();
+                if (itemDisplay != null) {
+                    itemDisplay.remove();
+                    itemDisplay = null;
+                }
+                spawned = false;
             }
         }.runTask(HomelandSecurity.getInstance());
 
@@ -54,18 +86,29 @@ public class BrushableAnimatorImp implements BrushableAnimator {
     public void setStage(int stage) {
         this.stage = stage;
 
-        if(stage == 0) {
-            itemDisplay.teleport(displayOrigin);
+        if (!spawned || itemDisplay == null) {
             return;
         }
 
-        double yOffset = (stage * 0.25) - 0.2;
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (itemDisplay == null) return;
 
-        itemDisplay.teleport(displayOrigin.clone().add(0, yOffset, 0));
+                if (BrushableAnimatorImp.this.stage == 0) {
+                    itemDisplay.teleport(displayOrigin);
+                    return;
+                }
+
+                double yOffset = (BrushableAnimatorImp.this.stage * 0.25) - 0.2;
+
+                itemDisplay.teleport(displayOrigin.clone().add(0, yOffset, 0));
+            }
+        }.runTask(HomelandSecurity.getInstance());
     }
 
-    public @NonNull ItemDisplay getItemDisplay() {
-        return itemDisplay;
+    public @NonNull Optional<ItemDisplay> getItemDisplay() {
+        return Optional.ofNullable(itemDisplay);
     }
 
     @Override
@@ -80,7 +123,9 @@ public class BrushableAnimatorImp implements BrushableAnimator {
     }
 
     private void refreshItem() {
-        itemDisplay.setItemStack(itemStack);
+        if (itemDisplay != null) {
+            itemDisplay.setItemStack(itemStack);
+        }
     }
 
     @Override

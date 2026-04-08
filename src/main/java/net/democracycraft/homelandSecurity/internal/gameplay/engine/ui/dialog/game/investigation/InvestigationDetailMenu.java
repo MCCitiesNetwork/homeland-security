@@ -196,12 +196,12 @@ public class InvestigationDetailMenu extends InvestigationMenu<Investigation<?, 
             return;
         }
 
-        if (investigation.getStatus() == InvestigationStatus.CLOSED) {
+        if (investigation.getStatus() == InvestigationStatus.SOLVED) {
             player.sendMessage(Component.text("Investigation is already closed.").color(NamedTextColor.RED));
             return;
         }
 
-        investigation.setStatus(InvestigationStatus.CLOSED);
+        investigation.setStatus(InvestigationStatus.SOLVED);
         investigationManager.saveInDatabase(investigation);
         player.sendMessage(Component.text("Investigation closed successfully.").color(NamedTextColor.GREEN));
     }

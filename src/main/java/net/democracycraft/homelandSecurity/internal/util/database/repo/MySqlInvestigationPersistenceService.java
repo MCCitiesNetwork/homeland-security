@@ -332,14 +332,21 @@ public final class MySqlInvestigationPersistenceService implements Investigation
 
             // Build clues (corpse is automatically added by MurderInvestigationImp)
             List<Clue<?>> clues = new ArrayList<>();
+            logger.info("[HomelandSecurity] Building clues for investigation " + dto.uniqueIdentifier()
+                    + " - DTO has " + dto.clues().size() + " clues");
             for (ClueDto clueDto : dto.clues()) {
                 if (clueDto instanceof ItemClueDto itemDto) {
                     ItemClue itemClue = buildItemClue(itemDto, dto.uniqueIdentifier());
                     if (itemClue != null) {
                         clues.add(itemClue);
+                        logger.info("[HomelandSecurity] Built ItemClue: " + itemClue.getUniqueIdentifier()
+                                + " with item type: " + itemClue.getItem().getType());
+                    } else {
+                        logger.warning("[HomelandSecurity] Failed to build ItemClue from DTO: " + itemDto.getUniqueIdentifier());
                     }
                 }
             }
+            logger.info("[HomelandSecurity] Total clues built: " + clues.size() + " for investigation " + dto.uniqueIdentifier());
 
             // Parse status
             InvestigationStatus status;
@@ -362,7 +369,6 @@ public final class MySqlInvestigationPersistenceService implements Investigation
                     clues,
                     corpse,
                     dto.fight(),
-                    plugin,
                     dto.detectives()
             );
 

@@ -113,16 +113,4 @@ public class CriminalRecordMenuConfig extends RecordMenuConfig {
     public String getInvolvedInvestigationsLabelMiniMessage() { return involvedInvestigationsLabelMiniMessage; }
     public String getViewInvestigationsButtonMiniMessage() { return viewInvestigationsButtonMiniMessage; }
 
-    public static CriminalRecordMenuConfig createTestConfig() {
-        return new CriminalRecordMenuConfig(
-                "<red>Criminal Record</red>", 200,
-                "<white>Criminal: %player_name%</white>", 200,
-                "<gray>Record Created: %created_at%</gray>", 200,
-                "<red>Close</red>", 100,
-                "<yellow>Wanted Level: %wanted_level%</yellow>", 200,
-                "<yellow>Involved Investigations: %involved_count%</yellow>", 200,
-                "<green>View Investigations</green>", 150,
-                new HashMap<>()
-        );
-    }
 }

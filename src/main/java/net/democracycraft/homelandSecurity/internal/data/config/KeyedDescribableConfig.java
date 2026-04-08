@@ -23,7 +23,12 @@ public abstract class KeyedDescribableConfig {
 
     private final KeyedDescribable keyedDescribable;
 
-    public KeyedDescribableConfig(@NotNull String descriptionMiniMessage, @NotNull String nameMiniMessage, @NotNull String namespace, @NotNull String key) {
+    public KeyedDescribableConfig(
+            @NotNull String descriptionMiniMessage,
+            @NotNull String nameMiniMessage,
+            @NotNull String namespace,
+            @NotNull String key
+    ) {
         this.descriptionMiniMessage = descriptionMiniMessage;
         this.nameMiniMessage = nameMiniMessage;
         this.namespace = namespace;

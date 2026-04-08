@@ -218,34 +218,5 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
     public @Range(from = 1, to = 1024) int getClueCountWidth() {
         return clueCountWidth > 0 ? clueCountWidth : DEFAULT_BUTTON_WIDTH;
     }
-
-    @Contract(" -> new")
-    public static @NotNull InvestigationDetailMenuConfig createTestConfig() {
-        return new InvestigationDetailMenuConfig(
-                400,                                                      // investigationTitleWidth
-                800,                                                      // investigationDescriptionWidth
-                "<gold>Investigation Details</gold>",                    // investigationMenuTitleMiniMessage
-                "<yellow>%investigation_name%</yellow>",                 // investigationNameMiniMessage
-                "<gray>%investigation_description%</gray>",              // investigationDescriptionMiniMessage
-                "<aqua>Status: %investigation_status%</aqua>",           // investigationStatusMiniMessage
-                "<green>View Clues</green>",                             // viewCluesButtonMiniMessage
-                150,                                                      // viewCluesButtonWidth
-                "<yellow>View Suspects</yellow>",                        // viewSuspectsButtonMiniMessage
-                150,                                                      // viewSuspectsButtonWidth
-                "<red>View Victim</red>",                                // viewVictimButtonMiniMessage
-                150,                                                      // viewVictimButtonWidth
-                "<blue>Crime Scene</blue>",                              // viewCrimeSceneButtonMiniMessage
-                150,                                                      // viewCrimeSceneButtonWidth
-                "<dark_red>Close Investigation</dark_red>",              // closeInvestigationButtonMiniMessage
-                180,                                                      // closeInvestigationButtonWidth
-                "<gray>← Back</gray>",                                   // backButtonMiniMessage
-                100,                                                      // backButtonWidth
-                "<white>Victim: %victim_name%</white>",                  // victimInfoMiniMessage
-                300,                                                      // victimInfoWidth
-                "<aqua>Clues: %clue_count%</aqua>",                      // clueCountMiniMessage
-                150,                                                      // clueCountWidth
-                Map.of()
-        );
-    }
 }
 
