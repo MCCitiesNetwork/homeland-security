@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.command;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.command.module.InvestigationCommandModule;
+import net.democracycraft.homelandSecurity.internal.command.module.EmergencyCommandModule;
 import net.democracycraft.homelandSecurity.internal.command.module.RecordCommandModule;
 import net.democracycraft.homelandSecurity.internal.command.module.ReloadConfigCommandModule;
 import net.democracycraft.homelandSecurity.internal.command.module.ToolCommandModule;
@@ -24,6 +25,7 @@ public class HomelandSecurityCommand extends ParentCommand{
         putModule(new ToolCommandModule(plugin));
         putModule(new ReloadConfigCommandModule(plugin));
         putModule(new RecordCommandModule(plugin));
+        putModule(new EmergencyCommandModule(plugin));
         putModule(new InvestigationCommandModule(plugin));
         putModule(new AdminCommandModule(plugin));
     }

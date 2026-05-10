@@ -7,6 +7,7 @@ public enum HomelandSecurityNamespacedKey {
 
     CLUE("clue"),
     CORPSE("corpse"),
+    ATTACK_TYPE("attackType"),
     INVESTIGATION("investigation"),;
 
     private final String key;

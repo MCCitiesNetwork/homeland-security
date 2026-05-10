@@ -14,13 +14,17 @@ import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionManager;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeSceneManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigationFactory;
+import net.democracycraft.homelandSecurity.api.service.EmergencyManager;
 import net.democracycraft.homelandSecurity.api.service.NexoService;
 import net.democracycraft.homelandSecurity.api.service.RegionService;
 import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.InvestigationScannerToolConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.BatonToolConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.HandCuffsConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.PepperSprayToolConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.TaserToolConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.emergency.EmergencyTargetingConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.ClueCollector;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.DrivenItemClueManager;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.GeneratedClueSearchInitMenuConfig;
@@ -73,6 +77,10 @@ public interface HomelandSecurityApi {
 
     @NotNull HandCuffsConfig getHandCuffsConfig();
 
+    @NotNull BatonToolConfig getBatonToolConfig();
+
+    @NotNull TaserToolConfig getTaserToolConfig();
+
     @NotNull InvestigationScannerToolConfig getInvestigationScannerToolConfig();
 
     @NotNull Collection<Location> getInvestigationScannerLocations();
@@ -96,6 +104,10 @@ public interface HomelandSecurityApi {
     @NotNull JailingManager getJailingManager();
 
     @NotNull CrimeSceneManager getCrimeSceneManager();
+
+    @NotNull EmergencyManager getEmergencyManager();
+
+    @NotNull EmergencyTargetingConfig getEmergencyTargetingConfig();
 
     @NotNull NexoService getNexoService();
 

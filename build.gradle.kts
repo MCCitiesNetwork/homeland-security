@@ -4,8 +4,9 @@ plugins {
     id("xyz.jpenilla.run-paper") version "2.3.1"
 }
 
+val projectVersion: String = "1.0.0-ALPHA"
 group = "net.democracycraft"
-version = "1.0.0"
+version = projectVersion
 
 repositories {
     mavenCentral()
@@ -42,7 +43,9 @@ tasks {
         relocate("com.github.retrooper.packetevents", "net.democracycraft.homelandSecurity.libs.packetevents")
         configurations = listOf(project.configurations.runtimeClasspath.get())
 
+        archiveVersion.set(projectVersion)
         archiveClassifier.set("")
+        archiveBaseName.set(project.name)
     }
     build {
         dependsOn("shadowJar")

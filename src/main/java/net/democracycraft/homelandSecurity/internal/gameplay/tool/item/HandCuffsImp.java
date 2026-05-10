@@ -1,27 +1,22 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.tool.item;
 
 import com.google.common.base.Optional;
+import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.PlayerToolAffectedEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.PlayerToolEffectRemovedEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.item.HandCuffs;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.HandCuffsConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.JailListMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ItemToolImp;
 import net.democracycraft.homelandSecurity.api.util.permission.CrimePermission;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionType;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.JailListMenu;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -33,9 +28,7 @@ import java.util.Map;
 
 public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtEntityEvent> implements HandCuffs {
 
-    private final NamespacedKey handCuffedKey;
-
-    private @Nullable HandcuffTask task = null;
+    private HandcuffTask task = null;
 
     public HandCuffsImp(@NotNull HomelandSecurity plugin) {
         super(
@@ -44,25 +37,14 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
                 PlayerInteractAtEntityEvent.class,
                 plugin
         );
-        this.handCuffedKey = new NamespacedKey(config.getNamespace(), config.getKey());
     }
 
     public void cuffPlayer(@NotNull Player actorPlayer, @NotNull Player targetPlayer) {
-        AttributeInstance attributeInstance = targetPlayer.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (attributeInstance != null) {
-            attributeInstance.addModifier(new AttributeModifier(handCuffedKey, -1.0, AttributeModifier.Operation.ADD_SCALAR));
-        }
         long duration = getEffectDurationMillis();
-        plugin.getToolRegistry().putEffect(targetPlayer.getUniqueId(), this, duration).thenAccept(ignored -> {
-            Bukkit.getPluginManager().callEvent(new PlayerToolAffectedEvent(actorPlayer, targetPlayer, this, duration));
-        });
+        plugin.getToolRegistry().putEffect(targetPlayer.getUniqueId(), this, duration).thenAccept(ignored -> Bukkit.getPluginManager().callEvent(new PlayerToolAffectedEvent(actorPlayer, targetPlayer, this, duration)));
     }
 
     public void uncuffPlayer(@NotNull Player actorPlayer, @NotNull Player targetPlayer) {
-        AttributeInstance attributeInstance = targetPlayer.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (attributeInstance != null) {
-            attributeInstance.removeModifier(handCuffedKey);
-        }
 
         if (task != null) {
             task.cancel();
@@ -84,14 +66,13 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
         return new HandCuffsImp(plugin);
     }
 
-    @Override
-    public @NotNull Class<PlayerInteractAtEntityEvent> getEventClass() {
-        return PlayerInteractAtEntityEvent.class;
-    }
 
     @Override
-    public void activate(@NotNull Player targetPlayer, @NotNull PlayerInteractAtEntityEvent event) {
-        Player actorPlayer = event.getPlayer();
+    public void activate(@NotNull Player actorPlayer, @NotNull PlayerInteractAtEntityEvent event) {
+        if (!(event.getRightClicked() instanceof Player targetPlayer)) {
+            return;
+        }
+
         plugin.getToolRegistry().isPlayerUnderEffect(targetPlayer.getUniqueId(), HandCuffs.class).thenAccept(underEffect -> {
             if (underEffect) {
                 // Uncuff
@@ -100,7 +81,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
                 // Cuff
                 cuffPlayer(actorPlayer, targetPlayer);
                 task = new HandcuffTask(actorPlayer, targetPlayer, this);
-                task.runTaskTimer(plugin, 0L, 20L);
+                task.runTaskTimer(plugin, 0L, 5L); // make period and delay configurable TODO
 
                 plugin.getServer().getScheduler().runTask(plugin, () -> {
                     if (CrimePermission.JAIL_PLAYER.has(actorPlayer)) {
@@ -148,7 +129,11 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
         private final double followDistance;
         private final HandCuffsImp handCuffsImp;
 
-        public HandcuffTask(@NotNull Player officer, @NotNull Player targetPlayer, @NotNull HandCuffsImp handCuffsImp) {
+        public HandcuffTask(
+                @NotNull Player officer,
+                @NotNull Player targetPlayer,
+                @NotNull HandCuffsImp handCuffsImp
+        ) {
             this.actorPlayer = officer;
             this.targetPlayer = targetPlayer;
             this.followDistance = handCuffsImp.getHandCuffsConfig().getHandCuffFollowDistance();
@@ -167,8 +152,10 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
             Location offLoc = actorPlayer.getLocation();
             Location crimLoc = targetPlayer.getLocation();
 
-            Vector behindOffset = offLoc.getDirection().multiply(-followDistance);
-            Location targetLoc = offLoc.clone().add(behindOffset);
+            offLoc.setPitch(0); // Ignore vertical angle for follow direction
+
+            Vector frontOffset = offLoc.getDirection().multiply(followDistance);
+            Location targetLoc = offLoc.clone().add(frontOffset);
 
             double distance = targetLoc.distance(crimLoc);
 

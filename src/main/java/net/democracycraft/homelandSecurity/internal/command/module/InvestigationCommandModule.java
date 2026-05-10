@@ -17,10 +17,10 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Command module for viewing investigations.
@@ -81,15 +81,23 @@ public class InvestigationCommandModule implements CommandModule {
         // Get all investigation titles as plain text
         Collection<Investigation<?, ?>> investigations = getInvestigationManager().getInvestigations();
         List<String> titles = investigations.stream()
-                .map(inv -> PlainTextComponentSerializer.plainText().serialize(inv.getTitle()))
-                .collect(Collectors.toList());
+                .map(inv -> PlainTextComponentSerializer
+                        .plainText()
+                        .serialize(
+                                inv.getTitle()
+                        )
+                )
+                .toList();
 
         // Join all args to support multi-word titles
         String currentInput = String.join(" ", args).toLowerCase();
 
         // Filter titles that start with the current input
         return titles.stream()
-                .filter(title -> title.toLowerCase().startsWith(currentInput))
+                .filter(title -> title
+                        .toLowerCase()
+                        .startsWith(currentInput)
+                )
                 .map(this::escapeForCompletion)
                 .toList();
     }
@@ -98,7 +106,8 @@ public class InvestigationCommandModule implements CommandModule {
      * Escapes a title for tab completion.
      * If the title contains spaces, wraps it in quotes.
      */
-    private String escapeForCompletion(String title) {
+    @Contract(pure = true)
+    private @NotNull String escapeForCompletion(@NotNull String title) {
         if (title.contains(" ")) {
             return "\"" + title + "\"";
         }
@@ -106,7 +115,10 @@ public class InvestigationCommandModule implements CommandModule {
     }
 
     @Override
-    public boolean execute(@NotNull CommandSender sender, @NotNull String[] args) {
+    public boolean execute(
+            @NotNull CommandSender sender,
+            @NotNull String @NotNull [] args
+    ) {
         // No arguments - show investigation list
         if (args.length == 0) {
             return handleListCommand(sender);
@@ -118,12 +130,20 @@ public class InvestigationCommandModule implements CommandModule {
 
     private boolean handleListCommand(@NotNull CommandSender sender) {
         if (!sender.hasPermission(PERMISSION_LIST)) {
-            sender.sendMessage(Component.text("You don't have permission to view the investigation list.", NamedTextColor.RED));
+            sender.sendMessage(
+                    Component.text(
+                            "You don't have permission to view the investigation list.",
+                            NamedTextColor.RED)
+            );
             return false;
         }
 
         if (!plugin.isInvestigationManagerReady()) {
-            sender.sendMessage(Component.text("Investigations are still loading. Please wait...", NamedTextColor.YELLOW));
+            sender.sendMessage(
+                    Component.text(
+                            "Investigations are still loading. Please wait...",
+                            NamedTextColor.YELLOW)
+            );
             return false;
         }
 
@@ -193,7 +213,10 @@ public class InvestigationCommandModule implements CommandModule {
         final String finalSearchTitle = searchTitle.toLowerCase();
         Optional<Investigation<?, ?>> foundInvestigation = getInvestigationManager().getInvestigations().stream()
                 .filter(inv -> {
-                    String title = PlainTextComponentSerializer.plainText().serialize(inv.getTitle());
+                    String title = PlainTextComponentSerializer
+                            .plainText()
+                            .serialize(inv.getTitle()
+                            );
                     return title.equalsIgnoreCase(finalSearchTitle);
                 })
                 .findFirst();
@@ -202,7 +225,10 @@ public class InvestigationCommandModule implements CommandModule {
             // Try partial match
             foundInvestigation = getInvestigationManager().getInvestigations().stream()
                     .filter(inv -> {
-                        String title = PlainTextComponentSerializer.plainText().serialize(inv.getTitle());
+                        String title = PlainTextComponentSerializer
+                                .plainText()
+                                .serialize(inv.getTitle()
+                                );
                         return title.toLowerCase().contains(finalSearchTitle);
                     })
                     .findFirst();
@@ -270,18 +296,7 @@ public class InvestigationCommandModule implements CommandModule {
                 placeholders.put("%attack_count%", String.valueOf(fight.getAttacks().size()));
                 placeholders.put("%self_defence%", String.valueOf(investigation.isSelfDefence()));
 
-                MurderInvestigationMenuConfig config = new MurderInvestigationMenuConfig(
-                        plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
-                        placeholders
-                );
-
-                MurderInvestigationMenu menu = new MurderInvestigationMenu(
-                        plugin,
-                        investigation,
-                        config,
-                        getInvestigationManager(),
-                        resolvedVictimName
-                );
+                MurderInvestigationMenu menu = getMurderInvestigationMenuWithName(investigation, placeholders, resolvedVictimName);
 
                 io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
                 if (dialog != null) {
@@ -293,32 +308,9 @@ public class InvestigationCommandModule implements CommandModule {
             // Fallback: use UUID
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 String title = PlainTextComponentSerializer.plainText().serialize(investigation.getTitle());
-                FightDto fight = investigation.getFight();
+                Map<String, String> placeholders = extractPlaceHolders(investigation, title, victimUuid);
 
-                Map<String, String> placeholders = new HashMap<>();
-                placeholders.put("%investigation_title%", title);
-                placeholders.put("%investigation_status%", investigation.getStatus().name());
-                placeholders.put("%clue_count%", String.valueOf(investigation.getClues().size()));
-                placeholders.put("%suspect_count%", String.valueOf(investigation.getPerpetrators().size()));
-                placeholders.put("%victim_name%", victimUuid.toString().substring(0, 8));
-                placeholders.put("%death_cause%", investigation.getVictim().getDeathCause().name());
-                placeholders.put("%fight_id%", fight.getFightUniqueIdentifier().toString().substring(0, 8));
-                placeholders.put("%attack_count%", String.valueOf(fight.getAttacks().size()));
-                placeholders.put("%self_defence%", String.valueOf(investigation.isSelfDefence()));
-
-                String fallbackVictimName = victimUuid.toString().substring(0, 8);
-                MurderInvestigationMenuConfig config = new MurderInvestigationMenuConfig(
-                        plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
-                        placeholders
-                );
-
-                MurderInvestigationMenu menu = new MurderInvestigationMenu(
-                        plugin,
-                        investigation,
-                        config,
-                        getInvestigationManager(),
-                        fallbackVictimName
-                );
+                MurderInvestigationMenu menu = getMurderInvestigationMenuWithUniqueIdentifier(investigation, victimUuid, placeholders);
 
                 io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
                 if (dialog != null) {
@@ -327,5 +319,64 @@ public class InvestigationCommandModule implements CommandModule {
             });
             return null;
         });
+    }
+
+    private @NotNull MurderInvestigationMenu getMurderInvestigationMenuWithName(
+            @NotNull MurderInvestigation investigation,
+            @NotNull Map<String, String> placeholders,
+            @NotNull String resolvedVictimName
+    )
+    {
+        MurderInvestigationMenuConfig config = new MurderInvestigationMenuConfig(
+                plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
+                placeholders
+        );
+
+        return new MurderInvestigationMenu(
+                plugin,
+                investigation,
+                config,
+                getInvestigationManager(),
+                resolvedVictimName
+        );
+    }
+
+    private @NotNull MurderInvestigationMenu getMurderInvestigationMenuWithUniqueIdentifier(
+            @NotNull MurderInvestigation investigation,
+            @NotNull UUID victimUuid,
+            @NotNull Map<String, String> placeholders) {
+        String fallbackVictimName = victimUuid.toString().substring(0, 8);
+        MurderInvestigationMenuConfig config = new MurderInvestigationMenuConfig(
+                plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
+                placeholders
+        );
+
+        return new MurderInvestigationMenu(
+                plugin,
+                investigation,
+                config,
+                getInvestigationManager(),
+                fallbackVictimName
+        );
+    }
+
+    private static @NotNull Map<String, String> extractPlaceHolders(
+            @NotNull MurderInvestigation investigation,
+            @NotNull String title,
+            @NotNull UUID victimUuid
+    ) {
+        FightDto fight = investigation.getFight();
+
+        Map<String, String> placeholders = new HashMap<>();
+        placeholders.put("%investigation_title%", title);
+        placeholders.put("%investigation_status%", investigation.getStatus().name());
+        placeholders.put("%clue_count%", String.valueOf(investigation.getClues().size()));
+        placeholders.put("%suspect_count%", String.valueOf(investigation.getPerpetrators().size()));
+        placeholders.put("%victim_name%", victimUuid.toString().substring(0, 8));
+        placeholders.put("%death_cause%", investigation.getVictim().getDeathCause().name());
+        placeholders.put("%fight_id%", fight.getFightUniqueIdentifier().toString().substring(0, 8));
+        placeholders.put("%attack_count%", String.valueOf(fight.getAttacks().size()));
+        placeholders.put("%self_defence%", String.valueOf(investigation.isSelfDefence()));
+        return placeholders;
     }
 }

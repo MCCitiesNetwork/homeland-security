@@ -13,6 +13,10 @@ commands:
         description: Main command for HomelandSecurity plugin
         usage: /<command> <subcommand>
         aliases: [hs]
+    "911":
+        description: Submit a quick emergency report by aiming at a corpse
+        usage: /911
+        permission: homelandsecurity.emergency.send
 
 permissions:
     # ==================== HomelandSecurity Core Permissions ====================
@@ -127,3 +131,12 @@ permissions:
     democracycrime.investigation.override:
         description: Allows viewing any investigation without being assigned (bypasses progress requirements)
         default: op
+
+    # ==================== HomelandSecurity Emergency Permissions ====================
+    homelandsecurity.emergency.send:
+        description: Allows sending emergency reports (/911)
+        default: true
+    homelandsecurity.emergency.view:
+        description: Allows viewing/managing emergency reports
+        default: op
+

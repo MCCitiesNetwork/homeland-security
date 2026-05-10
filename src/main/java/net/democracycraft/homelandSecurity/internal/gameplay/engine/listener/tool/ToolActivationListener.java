@@ -57,7 +57,7 @@ public class ToolActivationListener implements Listener {
      */
     @EventHandler(priority = EventPriority.NORMAL)
     public void onPlayerInteractAtEntity(@NotNull PlayerInteractAtEntityEvent event) {
-        Player player = event.getPlayer();
+        Player actorPlayer = event.getPlayer();
         Entity clickedEntity = event.getRightClicked();
 
         // Only handle player-to-player interactions for now
@@ -65,12 +65,12 @@ public class ToolActivationListener implements Listener {
             return;
         }
 
-        ItemStack itemInHand = player.getInventory().getItemInMainHand();
+        ItemStack itemInHand = actorPlayer.getInventory().getItemInMainHand();
         if (itemInHand.isEmpty()) {
             return;
         }
 
-        activateMatchingToolsForEntity(player, targetPlayer, event, itemInHand, PlayerInteractAtEntityEvent.class);
+        activateMatchingToolsForEntity(actorPlayer, targetPlayer, event, itemInHand, PlayerInteractAtEntityEvent.class);
     }
 
     /**
@@ -109,7 +109,7 @@ public class ToolActivationListener implements Listener {
 
     /**
      * Activates all tools that match the event type for entity interactions.
-     * The target player is passed to the activate method.
+     * The actor player (who triggered the tool) receives the event and activation.
      *
      * @param actorPlayer  the player who triggered the event
      * @param targetPlayer the player who was interacted with
@@ -140,7 +140,7 @@ public class ToolActivationListener implements Listener {
                 // Check if this item has the tool's namespace key
                 if (pdc.has(tool.getNamespaceKey())) {
                     // For entity interactions, pass the target player
-                    ((Tool<E>) tool).activate(targetPlayer, event);
+                    ((Tool<E>) tool).activate(actorPlayer, event);
                 }
             }
         }

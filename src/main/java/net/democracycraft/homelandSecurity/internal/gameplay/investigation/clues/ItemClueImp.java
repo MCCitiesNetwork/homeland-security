@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clue
 
 import net.democracycraft.homelandSecurity.api.data.DescribableDto;
 import net.democracycraft.homelandSecurity.api.data.KeyedDescribableDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackType;
 import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
 import net.democracycraft.homelandSecurity.internal.data.DescribableDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.KeyedDescribableDtoImp;
@@ -40,7 +41,8 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
                        @NotNull Component description,
                        @NotNull ItemStack item,
                        @NotNull Location location,
-                       @NotNull UUID investigationUniqueIdentifier
+                       @NotNull UUID investigationUniqueIdentifier,
+                       @NotNull AttackType attackType
     ) {
         super(
                 UUID.randomUUID(),
@@ -57,6 +59,7 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
         );
         this.item = Objects.requireNonNull(item, "item").clone();
         addInvestigationInfoToItem();
+        addAttackTypeToItem(attackType);
     }
 
     public void addInvestigationInfoToItem() {
@@ -75,6 +78,24 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
         item.setItemMeta(itemMeta);
     }
 
+    @NotNull
+    private static AttackType extractAttackTypeFromItem(@NotNull ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            String attackTypeStr = meta.getPersistentDataContainer().get(
+                    HomelandSecurityNamespacedKey.ATTACK_TYPE.getKey(),
+                    PersistentDataType.STRING
+            );
+            if (attackTypeStr != null) {
+                AttackType retrieved = AttackType.valueOfIgnoreCase(attackTypeStr);
+                if (retrieved != null) {
+                    return retrieved;
+                }
+            }
+        }
+        return AttackType.MELEE; // default fallback
+    }
+
     public ItemClueImp(@NotNull UUID clueOwnerUniqueIdentifier,
                        @NotNull Component name,
                        @NotNull Component description,
@@ -82,10 +103,27 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
                        @NotNull Location location,
                        @NotNull UUID investigationUniqueIdentifier
     ) {
+
         this(clueOwnerUniqueIdentifier, name, description,
                 ItemStack.deserializeBytes(Objects.requireNonNull(itemBytes, "itemBytes")),
-                location,investigationUniqueIdentifier);
+                location,
+                investigationUniqueIdentifier,
+                extractAttackTypeFromItem( ItemStack.deserializeBytes(Objects.requireNonNull(itemBytes, "itemBytes")))
+        );
     }
+
+    private void addAttackTypeToItem(@NotNull AttackType attackType) {
+        ItemMeta itemMeta = item.getItemMeta();
+        if (itemMeta == null) {
+            itemMeta = Bukkit.getItemFactory().getItemMeta(item.getType());
+            item.setItemMeta(itemMeta);
+        }
+
+        PersistentDataContainer dataContainer = itemMeta.getPersistentDataContainer();
+        dataContainer.set(HomelandSecurityNamespacedKey.ATTACK_TYPE.getKey(), PersistentDataType.STRING, attackType.name());
+        item.setItemMeta(itemMeta);
+    }
+
 
     @Override
     public @NotNull ItemStack getItem() {

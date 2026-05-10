@@ -70,11 +70,12 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
 
     @Override
     public void showHint(@NonNull Player player) {
+        var finalHintLocation = location.clone().add(0,1.2,0).toCenterLocation(); // make configurable todo
+
         player.spawnParticle(
                 Particle.GLOW,
-                // use the display as anchor for the particle effect (its already on top of the block)
-                itemDisplay.getLocation().clone().toCenterLocation(),
-                15,
+                finalHintLocation,
+                20,
                 0.5,
                 -0.2,
                 0.5,

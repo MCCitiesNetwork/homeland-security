@@ -14,6 +14,7 @@ import net.democracycraft.homelandSecurity.internal.util.database.entity.fragmen
 import net.democracycraft.homelandSecurity.internal.util.database.repo.ClueType;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationSaveModule;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MurderInvestigationDtoBuilder;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -28,8 +29,10 @@ import java.util.concurrent.CompletableFuture;
 public final class CorpseCluesModule implements InvestigationSaveModule {
 
     @Override
-    public @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto,
-                                                       @NotNull DatabaseBootstrap databaseBootstrap) {
+    public @NotNull CompletableFuture<Void> saveAsync(
+            @NotNull MurderInvestigationDto dto,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    ) {
 
         if (dto.corpse() instanceof TameableCorpseDto tameable) {
             return saveTameableCorpse(dto, tameable, databaseBootstrap);
@@ -42,8 +45,10 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
     }
 
     @Override
-    public @NotNull CompletableFuture<Void> loadAsync(@NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-                                                       @NotNull DatabaseBootstrap databaseBootstrap) {
+    public @NotNull CompletableFuture<Void> loadAsync(
+            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    ) {
 
         List<CompletableFuture<Void>> futures = new ArrayList<>();
 
@@ -83,9 +88,11 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
         return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
     }
 
-    private CompletableFuture<Void> savePlayerCorpse(@NotNull MurderInvestigationDto dto,
-                                                      @NotNull PlayerCorpseDto corpse,
-                                                      @NotNull DatabaseBootstrap databaseBootstrap) {
+    private @NotNull CompletableFuture<Void> savePlayerCorpse(
+            @NotNull MurderInvestigationDto dto,
+            @NotNull PlayerCorpseDto corpse,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    ) {
 
         return databaseBootstrap.getPlayerCorpseClueDaoRepository()
                 .findByColumnAsync("clue_unique_identifier", corpse.getUniqueIdentifier())
@@ -118,9 +125,11 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
                 });
     }
 
-    private CompletableFuture<Void> saveTameableCorpse(@NotNull MurderInvestigationDto dto,
-                                                        @NotNull TameableCorpseDto corpse,
-                                                        @NotNull DatabaseBootstrap databaseBootstrap) {
+    private @NotNull CompletableFuture<Void> saveTameableCorpse(
+            @NotNull MurderInvestigationDto dto,
+            @NotNull TameableCorpseDto corpse,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    ) {
 
         return databaseBootstrap.getTameableCorpseClueDaoRepository()
                 .findByColumnAsync("clue_unique_identifier", corpse.getUniqueIdentifier())
@@ -158,7 +167,8 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
                 });
     }
 
-    private PlayerCorpseDto fromPlayerCorpseEntity(PlayerCorpseClueDao dao) {
+    @Contract("_ -> new")
+    private @NotNull PlayerCorpseDto fromPlayerCorpseEntity(@NotNull PlayerCorpseClueDao dao) {
         return PlayerCorpseDto.of(
                 dao.getInvestigationUniqueIdentifier(),
                 dao.getOwnerUniqueIdentifier(), // entityUniqueIdentifier
@@ -168,7 +178,8 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
         );
     }
 
-    private TameableCorpseDto fromTameableCorpseEntity(TameableCorpseClueDao dao) {
+    @Contract("_ -> new")
+    private @NotNull TameableCorpseDto fromTameableCorpseEntity(@NotNull TameableCorpseClueDao dao) {
         return TameableCorpseDto.of(
                 dao.getInvestigationUniqueIdentifier(),
                 UUID.fromString(dao.getTameableOwnerUniqueIdentifier()),

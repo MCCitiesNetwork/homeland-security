@@ -31,9 +31,11 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +57,8 @@ import java.util.logging.Logger;
  * Currently supports murder investigations only.
  */
 public final class MySqlInvestigationPersistenceService implements InvestigationPersistenceService {
+    private static final int MAX_SAVE_RETRIES = 2;
+    private static final long SAVE_RETRY_DELAY_MS = 300L;
 
     private final MySQLManager mysql;
     private final DatabaseBootstrap databaseBootstrap;
@@ -239,7 +243,8 @@ public final class MySqlInvestigationPersistenceService implements Investigation
      * @param playerSkins pre-loaded player skins by UUID
      * @return the loading statistics
      */
-    private LoadStats convertAndRegisterInvestigations(@NotNull List<MurderInvestigationDto> dtos,
+    @Contract("_,_,_,_ -> new")
+    private @NotNull LoadStats convertAndRegisterInvestigations(@NotNull List<MurderInvestigationDto> dtos,
                                                         int initialFailedCount,
                                                         @NotNull Map<UUID, String> playerNames,
                                                         @NotNull Map<UUID, SkinDto> playerSkins) {
@@ -410,10 +415,12 @@ public final class MySqlInvestigationPersistenceService implements Investigation
      * Must be called on the main thread.
      */
     @Nullable
-    private Corpse<? extends EntityCorpseDto> buildCorpseSync(@NotNull MurderInvestigationDto dto,
-                                                               @NotNull Location location,
-                                                               @NotNull Map<UUID, String> playerNames,
-                                                               @NotNull Map<UUID, SkinDto> playerSkins) {
+    private Corpse<? extends EntityCorpseDto> buildCorpseSync(
+            @NotNull MurderInvestigationDto dto,
+            @NotNull Location location,
+            @NotNull Map<UUID, String> playerNames,
+            @NotNull Map<UUID, SkinDto> playerSkins
+    ) {
         if (dto.corpse() instanceof PlayerCorpseDto playerDto) {
             return buildPlayerCorpseSync(dto, playerDto, location, playerNames, playerSkins);
         } else if (dto.corpse() instanceof TameableCorpseDto tameableDto) {
@@ -429,11 +436,13 @@ public final class MySqlInvestigationPersistenceService implements Investigation
      * Must be called on the main thread.
      */
     @Nullable
-    private Corpse<PlayerCorpseDto> buildPlayerCorpseSync(@NotNull MurderInvestigationDto dto,
-                                                           @NotNull PlayerCorpseDto playerDto,
-                                                           @NotNull Location location,
-                                                           @NotNull Map<UUID, String> playerNames,
-                                                           @NotNull Map<UUID, SkinDto> playerSkins) {
+    private Corpse<PlayerCorpseDto> buildPlayerCorpseSync(
+            @NotNull MurderInvestigationDto dto,
+            @NotNull PlayerCorpseDto playerDto,
+            @NotNull Location location,
+            @NotNull Map<UUID, String> playerNames,
+            @NotNull Map<UUID, SkinDto> playerSkins
+    ) {
         try {
             UUID playerUuid = playerDto.getEntityUniqueIdentifier();
 
@@ -463,12 +472,15 @@ public final class MySqlInvestigationPersistenceService implements Investigation
      * Builds a TameableCorpse from the DTO.
      */
     @Nullable
-    private Corpse<TameableCorpseDto> buildTameableCorpse(@NotNull MurderInvestigationDto dto,
-                                                           @NotNull TameableCorpseDto tameableDto,
-                                                           @NotNull Location location) {
+    private Corpse<TameableCorpseDto> buildTameableCorpse(
+            @NotNull MurderInvestigationDto dto,
+            @NotNull TameableCorpseDto tameableDto,
+            @NotNull Location location
+    ) {
         try {
             org.bukkit.DyeColor collarColor = null;
-            if (tameableDto.getCollarColor() != null && !tameableDto.getCollarColor().equals("NONE")) {
+            tameableDto.getCollarColor();
+            if (!tameableDto.getCollarColor().equals("NONE")) {
                 try {
                     collarColor = org.bukkit.DyeColor.valueOf(tameableDto.getCollarColor());
                 } catch (IllegalArgumentException ignored) {
@@ -522,7 +534,72 @@ public final class MySqlInvestigationPersistenceService implements Investigation
 
     @Override
     public @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto) {
-        return executeSaveModulesSequentially(dto, 0);
+        return executeSaveWithRetry(dto, 0);
+    }
+
+    private @NotNull CompletableFuture<Void> executeSaveWithRetry(
+            @NotNull MurderInvestigationDto dto,
+            int retryCount
+    ) {
+        return executeSaveModulesSequentially(dto, 0)
+                .handle((ignored, ex) -> {
+                    if (ex == null) {
+                        return CompletableFuture.<Void>completedFuture(null);
+                    }
+
+                    Throwable root = unwrapThrowable(ex);
+                    if (retryCount < MAX_SAVE_RETRIES && isRetryableDatabaseFailure(root)) {
+                        int nextRetry = retryCount + 1;
+                        logger.warning(String.format(
+                                "[HomelandSecurity] Retrying save for investigation %s (%d/%d) after transient DB error: %s",
+                                dto.uniqueIdentifier(),
+                                nextRetry,
+                                MAX_SAVE_RETRIES,
+                                root.getMessage()
+                        ));
+
+                        return CompletableFuture
+                                .runAsync(() -> {}, CompletableFuture.delayedExecutor(SAVE_RETRY_DELAY_MS, java.util.concurrent.TimeUnit.MILLISECONDS))
+                                .thenCompose(v -> executeSaveWithRetry(dto, nextRetry));
+                    }
+
+                    return CompletableFuture.<Void>failedFuture(ex);
+                })
+                .thenCompose(f -> f);
+    }
+
+    private boolean isRetryableDatabaseFailure(@NotNull Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            // Check by explicit exception type first (most reliable)
+            if (current instanceof SQLException sqlEx) {
+                String sqlState = sqlEx.getSQLState();
+                // SQLState class 08 = Connection exception (transient, retryable)
+                if (sqlState != null && sqlState.startsWith("08")) {
+                    return true;
+                }
+            }
+            
+            // Check class name as secondary fallback (less reliable but comprehensive)
+            String className = current.getClass().getName();
+            if (className.contains("CommunicationsException")
+                    || className.contains("CJCommunicationsException")
+                    || className.contains("SocketException")
+                    || className.contains("TimeoutException")) {
+                return true;
+            }
+
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private @NotNull Throwable unwrapThrowable(@NotNull Throwable throwable) {
+        Throwable current = throwable;
+        while (current.getCause() != null && current != current.getCause()) {
+            current = current.getCause();
+        }
+        return current;
     }
 
     /**
@@ -530,8 +607,10 @@ public final class MySqlInvestigationPersistenceService implements Investigation
      * The first module (BaseInvestigation) populates the builders map with investigation UUIDs,
      * then subsequent modules add their data to the existing builders.
      */
-    private CompletableFuture<Void> executeLoadModulesSequentially(Map<UUID, MurderInvestigationDtoBuilder> builders,
-                                                                    int moduleIndex) {
+    private CompletableFuture<Void> executeLoadModulesSequentially(
+            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
+            int moduleIndex
+    ) {
         if (moduleIndex >= modules.size()) {
             return CompletableFuture.completedFuture(null);
         }
@@ -553,7 +632,10 @@ public final class MySqlInvestigationPersistenceService implements Investigation
      * Executes save modules sequentially to maintain FK integrity.
      * Uses recursive approach to chain CompletableFutures.
      */
-    private CompletableFuture<Void> executeSaveModulesSequentially(MurderInvestigationDto dto, int moduleIndex) {
+    private CompletableFuture<Void> executeSaveModulesSequentially(
+            @NotNull MurderInvestigationDto dto,
+            int moduleIndex
+    ) {
         if (moduleIndex >= modules.size()) {
             return CompletableFuture.completedFuture(null);
         }

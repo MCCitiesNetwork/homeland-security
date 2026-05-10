@@ -8,9 +8,15 @@ import java.util.Objects;
 /**
  * Immutable DTO implementation for describables.
  */
-public record DescribableDtoImp(String namePlainText, String descriptionPlainText) implements DescribableDto {
+public record DescribableDtoImp(
+        String namePlainText,
+        String descriptionPlainText
+) implements DescribableDto {
 
-    public DescribableDtoImp(@NotNull String namePlainText, @NotNull String descriptionPlainText) {
+    public DescribableDtoImp(
+            @NotNull String namePlainText,
+            @NotNull String descriptionPlainText
+    ) {
         this.namePlainText = Objects.requireNonNull(namePlainText, "namePlainText");
         this.descriptionPlainText = Objects.requireNonNull(descriptionPlainText, "descriptionPlainText");
     }

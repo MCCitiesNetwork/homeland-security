@@ -8,7 +8,12 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
-public record LocationDtoImp(double x, double y, double z, UUID world) implements LocationDto {
+public record LocationDtoImp(
+        double x,
+        double y,
+        double z,
+        UUID world
+) implements LocationDto {
     @Nullable
     @Override
     public Location asBukkitLocation() {

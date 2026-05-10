@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class DrivenItemClueManager {
@@ -19,6 +20,9 @@ public class DrivenItemClueManager {
     private final List<DrivenItemClue> activeClues = Collections.synchronizedList(new ArrayList<>());
 
     private final HomelandSecurity plugin;
+
+    // Completes when async loadClues() has finished (successfully or exceptionally)
+    private final CompletableFuture<Void> loadedFuture = new CompletableFuture<>();
 
     public DrivenItemClueManager(HomelandSecurity plugin) {
         this.plugin = plugin;
@@ -38,8 +42,10 @@ public class DrivenItemClueManager {
 
 
             plugin.getLogger().info("Loaded " + loaded.size() + " driven item clues from " + folder.getAbsolutePath());
+            loadedFuture.complete(null);
         }).exceptionally(ex ->{
             plugin.getLogger().severe("Failed to load driven item clues from " + folder.getAbsolutePath() + ": " + ex.getMessage());
+            loadedFuture.completeExceptionally(ex);
             return null;
         });
     }
@@ -62,6 +68,13 @@ public class DrivenItemClueManager {
 
     public GeneratedDrivenItemClue getClue(String fileName) {
         return this.loadedClues.get(fileName);
+    }
+
+    /**
+     * Returns a CompletableFuture that completes when the driven clues have finished loading.
+     */
+    public CompletableFuture<Void> getLoadedFuture() {
+        return loadedFuture;
     }
 }
 

@@ -12,9 +12,11 @@ import java.util.Objects;
 public record KeyedDescribableDtoImp(String keyNamespace, String keyValue, DescribableDto describable)
         implements KeyedDescribableDto {
 
-    public KeyedDescribableDtoImp(@NotNull String keyNamespace,
-                                  @NotNull String keyValue,
-                                  @NotNull DescribableDto describable) {
+    public KeyedDescribableDtoImp(
+            @NotNull String keyNamespace,
+            @NotNull String keyValue,
+            @NotNull DescribableDto describable
+    ) {
         this.keyNamespace = Objects.requireNonNull(keyNamespace, "keyNamespace");
         this.keyValue = Objects.requireNonNull(keyValue, "keyValue");
         this.describable = Objects.requireNonNull(describable, "describable");

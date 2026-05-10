@@ -28,6 +28,7 @@ import java.io.ByteArrayInputStream;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Helper responsible for collecting investigation clues from runtime data.
@@ -138,9 +139,32 @@ public final class ClueCollector {
 
         Collection<DrivenItemClue> availableClues = plugin.getDrivenItemClueManager().getActiveClues();
 
+        // If driven clues are not loaded yet, wait a short time for the async loader to finish
+        if (availableClues.isEmpty()) {
+            try {
+                CompletableFuture<Void> loadedFuture = plugin.getDrivenItemClueManager().getLoadedFuture();
+                if (loadedFuture != null && !loadedFuture.isDone()) {
+                    plugin.getLogger().info("[ClueCollector] Driven clues not yet loaded; waiting up to 1000ms for load to complete");
+                    try {
+                        loadedFuture.get(1000, TimeUnit.MILLISECONDS);
+                    } catch (Exception e) {
+                        plugin.getLogger().warning("[ClueCollector] Timed out or failed while waiting for driven clues to load: " + e.getMessage());
+                    }
+                    // re-read available clues after wait
+                    availableClues = plugin.getDrivenItemClueManager().getActiveClues();
+                }
+            } catch (Exception ignored) {}
+        }
+
         plugin.getLogger().info("[ClueCollector] Adding item evidence clues. Max clues: " + amount
                 + ", Evidence items: " + evidenceItems.size()
                 + ", Available driven clues: " + availableClues.size());
+
+        // Debug: list available clues' trigger types and materials to help reproduce race/mismatch
+        try {
+            plugin.getLogger().info("[ClueCollector] Available driven clues debug: " + availableClues.stream()
+                    .map(c -> c.getTriggerAttackType() + "/" + c.getTriggerMaterials()).toList());
+        } catch (Exception ignored) {}
 
         for (EvidenceItem evidence : evidenceItems) {
             if (clues.size() >= amount + 1) break; // +1 for corpse
@@ -162,7 +186,7 @@ public final class ClueCollector {
             }
 
 
-            Material material = Material.matchMaterial(materialName);
+            Material material = resolveMaterial(materialName);
             if (material == null) {
                 plugin.getLogger().warning("[ClueCollector] Could not match material: " + materialName);
                 continue;
@@ -170,17 +194,49 @@ public final class ClueCollector {
 
             plugin.getLogger().info("[ClueCollector] Processing evidence with material: " + material + ", attack type: " + evidence.attackType);
 
-            // if no trigger materials, it's a generic clue that can apply to any material, still filter by attack type
-            List<DrivenItemClue> matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> (
-                    clue.getTriggerMaterials().contains(material) || clue.getTriggerMaterials().isEmpty()
+            // Attempt matching with fallbacks to be more robust against config mismatches
+            List<DrivenItemClue> matchingClues;
+            String matchingStage = "strict";
+
+            // Strict: material matches (or generic) AND attack type matches
+            matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> (
+                    (clue.getTriggerMaterials().contains(material) || clue.getTriggerMaterials().isEmpty())
             ) && clue.getTriggerAttackType() == evidence.attackType ).toList());
 
+            // Fallback 1: material match regardless of attack type
+            if (matchingClues.isEmpty()) {
+                matchingStage = "material-only";
+                matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> (
+                        clue.getTriggerMaterials().contains(material) || clue.getTriggerMaterials().isEmpty()
+                )).toList());
+            }
+
+            // Fallback 2: attack type match regardless of material
+            if (matchingClues.isEmpty()) {
+                matchingStage = "attack-only";
+                matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> (
+                        clue.getTriggerAttackType() == evidence.attackType
+                )).toList());
+            }
+
+            // Fallback 3: generic clues only (triggerMaterials empty) any attack type
+            if (matchingClues.isEmpty()) {
+                matchingStage = "generic";
+                matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> clue.getTriggerMaterials().isEmpty()).toList());
+            }
+
             if(matchingClues.isEmpty()) {
-                plugin.getLogger().warning("[ClueCollector] No matching driven clues found for material: " + material + " and attack type: " + evidence.attackType);
+                // log additional context to debug why matching failed
+                plugin.getLogger().warning("[ClueCollector] No matching driven clues found for material: " + material + " and attack type: " + evidence.attackType
+                        + ", availableClues=" + availableClues.size() + ", attemptedStage=" + matchingStage);
+                try {
+                    plugin.getLogger().warning("[ClueCollector] availableClues detail: " + availableClues.stream()
+                            .map(c -> c.getTriggerAttackType() + "/" + c.getTriggerMaterials()).toList());
+                } catch (Exception ignored2) {}
                 continue;
             }
 
-            plugin.getLogger().info("[ClueCollector] Found " + matchingClues.size() + " matching driven clues");
+            plugin.getLogger().info("[ClueCollector] Found " + matchingClues.size() + " matching driven clues (stage=" + matchingStage + ")");
 
             DrivenItemClue selectedClue = matchingClues.get(ThreadLocalRandom.current().nextInt(matchingClues.size()));
 
@@ -196,6 +252,33 @@ public final class ClueCollector {
         }
 
         plugin.getLogger().info("[ClueCollector] Finished adding evidence clues. Final clue count: " + clues.size() + " (including corpse)");
+    }
+
+    /**
+     * Resolve a material name from evidence bytes robustly by trying several common formats.
+     */
+    private Material resolveMaterial(String materialName) {
+        if (materialName == null) return null;
+        Material m = Material.matchMaterial(materialName);
+        if (m != null) return m;
+
+        // strip namespace if present: minecraft:iron_sword -> iron_sword
+        if (materialName.contains(":")) {
+            String stripped = materialName.substring(materialName.indexOf(":") + 1);
+            m = Material.matchMaterial(stripped);
+            if (m != null) return m;
+            // try uppercase with underscores
+            m = Material.matchMaterial(stripped.toUpperCase(Locale.ROOT));
+            if (m != null) return m;
+        }
+
+        // try replacing ':' with '_' and uppercase
+        String replaced = materialName.replace(':', '_').toUpperCase(Locale.ROOT);
+        m = Material.matchMaterial(replaced);
+        if (m != null) return m;
+
+        // final attempt: uppercase original
+        return Material.matchMaterial(materialName.toUpperCase(Locale.ROOT));
     }
 
     private @NotNull PlayerCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,

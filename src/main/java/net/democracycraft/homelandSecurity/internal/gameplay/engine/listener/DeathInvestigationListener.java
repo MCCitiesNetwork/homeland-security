@@ -91,31 +91,38 @@ public class DeathInvestigationListener implements Listener {
         plugin.getLogger().info("[DeathInvestigationListener] Investigation future created, waiting for completion...");
 
         investigationFuture
-                .thenAccept(investigation -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (killer instanceof Player killerPlayer) {
-                // Activate the crime scene via manager
-                var crimeScene = plugin.getCrimeSceneManager().activateScene(investigation);
-                crimeScene.showBorders(killerPlayer);
-                crimeScene.showCluesDisplay(killerPlayer);
-
-                Corpse<?> corpse = investigation.getVictim().getCorpse();
-
-                if(corpse instanceof PlayerCorpse){
-                    for (Player player : location.getWorld().getPlayers()) {
-                        corpse.spawn(player);
+                .thenAccept(investigation -> {
+                    if (investigation == null) {
+                        plugin.getLogger().severe("[DeathInvestigationListener] Investigation is null after completion! Something went wrong in MurderInvestigationFactory. Check previous error logs.");
+                        return;
                     }
-                }
-            }
+
+                    plugin.getServer().getScheduler().runTask(plugin, () -> {
+                        if (killer instanceof Player killerPlayer) {
+                            // Activate the crime scene via manager
+                            var crimeScene = plugin.getCrimeSceneManager().activateScene(investigation);
+                            crimeScene.showBorders(killerPlayer);
+                            crimeScene.showCluesDisplay(killerPlayer);
+
+                            Corpse<?> corpse = investigation.getVictim().getCorpse();
+
+                            if(corpse instanceof PlayerCorpse){
+                                for (Player player : location.getWorld().getPlayers()) {
+                                    corpse.spawn(player);
+                                }
+                            }
+                        }
 
 
-            HomelandSecurity.getInstance().getLogger().info("Created murder investigation=" + investigation.getUniqueIdentifier()
-                    + " victim=" + victimEntity.getUniqueId()
-                    + " fight=" + fight.getFightUniqueIdentifier()
-                    + " attacks=" + fight.getAttacks().size()
-                    + " clues=" + investigation.getClues().size());
+                        HomelandSecurity.getInstance().getLogger().info("Created murder investigation=" + investigation.getUniqueIdentifier()
+                                + " victim=" + victimEntity.getUniqueId()
+                                + " fight=" + fight.getFightUniqueIdentifier()
+                                + " attacks=" + fight.getAttacks().size()
+                                + " clues=" + investigation.getClues().size());
 
-            HomelandSecurity.getInstance().getInvestigationManager().addInvestigation(investigation);
-        }))
+                        HomelandSecurity.getInstance().getInvestigationManager().addInvestigation(investigation);
+                    });
+                })
         .exceptionally(throwable -> {
             plugin.getLogger().severe("[HomelandSecurity] Failed to process investigation async: " + throwable.getMessage());
             throwable.printStackTrace();

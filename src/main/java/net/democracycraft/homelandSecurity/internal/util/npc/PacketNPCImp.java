@@ -83,7 +83,8 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
         WrapperPlayServerEntityHeadLook headPacket = new WrapperPlayServerEntityHeadLook(entityId, headYaw);
         packetEvents.getPlayerManager().sendPacket(player, headPacket);
 
-        if(isBlockBehind(location,2)){
+        // Check if corpse is against a wall/block in any direction
+        if(isCorpseAgainstWall(location)){
             setPose(player, EntityPose.SWIMMING);
         }else{
             setPose(player, EntityPose.SLEEPING);
@@ -91,13 +92,30 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
         viewers.add(player.getUniqueId());
     }
 
-    private boolean isBlockBehind(@NonNull Location loc, int distance) {
-        Location checkLocation = loc.clone().toCenterLocation();
-        checkLocation.setPitch(0);
-        Vector reverseDir = checkLocation.getDirection().normalize().multiply(-distance);
-        checkLocation.add(reverseDir);
+    /**
+     * Checks if there's a solid block adjacent to the corpse location in any horizontal direction
+     * (up to 1.5 blocks away). Returns true if corpse should be in crawl pose.
+     */
+    private boolean isCorpseAgainstWall(@NonNull Location loc) {
+        Location checkLoc = loc.clone().toCenterLocation();
+        double checkDistance = 2.0;
 
-        return !checkLocation.getBlock().isPassable();
+        // Check all 4 cardinal directions
+        Vector[] directions = {
+            new Vector(1, 0, 0),    // +X
+            new Vector(-1, 0, 0),   // -X
+            new Vector(0, 0, 1),    // +Z
+            new Vector(0, 0, -1)    // -Z
+        };
+
+        for (Vector dir : directions) {
+            Location testLoc = checkLoc.clone().add(dir.multiply(checkDistance));
+            if (!testLoc.getBlock().isPassable()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     @Override

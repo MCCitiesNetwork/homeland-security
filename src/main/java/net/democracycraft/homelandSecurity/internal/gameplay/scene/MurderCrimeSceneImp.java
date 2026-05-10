@@ -13,12 +13,15 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brus
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import net.democracycraft.homelandSecurity.api.util.npc.NPC;
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
+import net.democracycraft.homelandSecurity.internal.util.namespace.HomelandSecurityNamespacedKey;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
@@ -83,28 +86,23 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
 
         this.brushableAdapters = clueLocations.entrySet().stream()
                 .map(entry -> {
-                    // resolve whether the clue is melee or projectile
+                    // resolve whether the clue is melee or projectile by reading ATTACK_TYPE from the ItemClue's ItemStack
                     AttackType attackType = null;
                     ItemStack itemKey = entry.getKey().getItem();
-
-                    for (var drivenClue : activeProjectileClues) {
-                        if (itemKey.getType() == drivenClue.getMaterial() &&
-                            itemKey.getItemMeta() != null && itemKey.getItemMeta().hasDisplayName() &&
-                            java.util.Objects.equals(itemKey.getItemMeta().displayName(), drivenClue.getName())) {
-                            attackType = AttackType.PROJECTILE;
-                            break;
+                    try {
+                        ItemMeta meta = itemKey.getItemMeta();
+                        if (meta != null) {
+                            String attackStr = meta.getPersistentDataContainer().get(
+                                    HomelandSecurityNamespacedKey.ATTACK_TYPE.getKey(),
+                                    PersistentDataType.STRING
+                            );
+                            attackType = attackStr != null ? AttackType.valueOfIgnoreCase(attackStr) : null;
                         }
-                    }
+                    } catch (Exception ignored) {}
 
                     if (attackType == null) {
-                        for (var drivenClue : activeMeleeClues) {
-                            if (itemKey.getType() == drivenClue.getMaterial() &&
-                                itemKey.getItemMeta() != null && itemKey.getItemMeta().hasDisplayName() &&
-                                java.util.Objects.equals(itemKey.getItemMeta().displayName(), drivenClue.getName())) {
-                                attackType = AttackType.MELEE;
-                                break;
-                            }
-                        }
+                        api.getLogger().warning("[MurderCrimeScene] Could not determine attack type for clue: " + entry.getKey().getUniqueIdentifier() + " - falling back to MELEE. Check your driven clue configuration or ensure ItemClue contains PDC ATTACK_TYPE");
+                        attackType = AttackType.MELEE;
                     }
 
                     ItemStack fakeOriginalItem = switch (attackType) {
@@ -112,8 +110,6 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
                                 meleeWeapons.hasNext() ? meleeWeapons.next() : fallbackMeleeItem; // apply item clue's if we run out (we shouldn't)
                         case PROJECTILE ->
                                 rangedWeapons.hasNext() ? rangedWeapons.next() : fallbackRangedItem; // apply item clue's if we run out (we shouldn't)
-                        case null ->
-                                throw new IllegalStateException("Could not determine attack type for clue: " + entry.getKey().getUniqueIdentifier() + " Check your driven clue configuration");
                         default -> entry.getKey().getItem(); // fallback to the clue item itself
                     };
 

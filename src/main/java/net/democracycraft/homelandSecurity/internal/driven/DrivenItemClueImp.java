@@ -52,7 +52,11 @@ public class DrivenItemClueImp extends DrivenItemImp implements DrivenItemClue {
     }
 
     @Override
-    public @NotNull ItemClue buildItemClue(@NotNull UUID clueOwnerUniqueIdentifier, @NotNull Location location, @NotNull UUID investigationUniqueIdentifier) {
+    public @NotNull ItemClue buildItemClue(
+            @NotNull UUID clueOwnerUniqueIdentifier,
+            @NotNull Location location,
+            @NotNull UUID investigationUniqueIdentifier
+    ) {
         Component description = this.getLore().isEmpty() ? Component.empty() : this.getLore().getFirst();
 
         return new ItemClueImp(
@@ -61,7 +65,8 @@ public class DrivenItemClueImp extends DrivenItemImp implements DrivenItemClue {
                 description,
                 this.createItemStack(),
                 location,
-                investigationUniqueIdentifier
+                investigationUniqueIdentifier,
+                this.getTriggerAttackType()
         );
     }
 
