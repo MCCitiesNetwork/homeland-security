@@ -4,9 +4,10 @@ import io.papermc.paper.registry.data.dialog.body.ItemDialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.ItemTool;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.ItemToolMenuConfig;
+import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemStack;
 
-public abstract class ItemToolMenu<ItemToolType extends ItemTool, ItemToolMenuConfigType extends ItemToolMenuConfig> extends ToolMenu<ItemToolType, ItemToolMenuConfigType> {
+public abstract class ItemToolMenu<ItemToolType extends ItemTool<? extends Event>, ItemToolMenuConfigType extends ItemToolMenuConfig> extends ToolMenu<ItemToolType, ItemToolMenuConfigType> {
 
     private final ItemStack itemStack;
 

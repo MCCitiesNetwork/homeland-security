@@ -45,7 +45,8 @@ public interface InvestigationManager {
      *
      * @param investigation investigation to add.
      */
-    void addInvestigation(@NotNull Investigation<?, ?> investigation);
+    void addInvestigation(@NotNull Investigation<?, ?> investigation, boolean persist);
+
 
     /**
      * Unregisters an investigation.

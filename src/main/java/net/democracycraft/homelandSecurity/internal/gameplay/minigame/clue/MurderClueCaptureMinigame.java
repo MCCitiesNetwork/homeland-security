@@ -1,20 +1,23 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.clue.ClueExtractEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.clue.ClueSearchStartEvent;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import net.democracycraft.homelandSecurity.internal.data.config.minigame.GeneratedMurderClueCaptureMinigameConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.AbstractObjectMinigame;
+import net.democracycraft.homelandSecurity.internal.util.namespace.HomelandSecurityNamespacedKey;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
@@ -42,30 +45,26 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
         this.config = Objects.requireNonNull(config, "config");
 
         // Track only ItemClues from the investigation (excludes corpse and other non-brushable clues)
-        plugin.getLogger().info("[MurderClueCaptureMinigame] Investigation has " + investigation.getClues().size() + " total clues");
-        int itemClueCount = 0;
         for (Clue<?> clue : investigation.getClues()) {
             if (clue instanceof ItemClue) {
                 trackEntity(clue);
-                itemClueCount++;
             }
         }
-        plugin.getLogger().info("[MurderClueCaptureMinigame] Tracked " + itemClueCount + " ItemClues for minigame");
     }
 
     @Override
-    protected UUID getEntityId(@NotNull Clue<?> clue) {
+    protected @NotNull UUID getEntityId(@NotNull Clue<?> clue) {
         return clue.getUniqueIdentifier();
     }
 
     @Override
-    protected String getActionbarFormat() {
+    protected @NotNull String getActionbarFormat() {
         String format = config.getClueActionbarFormat();
         return (format != null && !format.isEmpty()) ? format : config.getActionbarFormat();
     }
 
     @Override
-    protected String getActionbarPausedFormat() {
+    protected @NotNull String getActionbarPausedFormat() {
         return config.getActionbarPausedFormat();
     }
 
@@ -75,12 +74,12 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
     }
 
     @Override
-    protected String getTitleMiniMessage() {
+    protected @NotNull String getTitleMiniMessage() {
         return config.getTitleMiniMessage();
     }
 
     @Override
-    protected String getSubtitleMiniMessage() {
+    protected @NotNull String getSubtitleMiniMessage() {
         return config.getSubtitleMiniMessage();
     }
 
@@ -160,19 +159,24 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
 
         // Fire clue extract event
         ClueExtractEvent extractEvent = new ClueExtractEvent(player, clue, investigation);
-        Bukkit.getPluginManager().callEvent(extractEvent);
+        extractEvent.callEvent();
     }
 
     @Override
     protected void onStart() {
         // Fire the clue search start event
         ClueSearchStartEvent startEvent = new ClueSearchStartEvent(player, investigation, this);
-        Bukkit.getPluginManager().callEvent(startEvent);
+        startEvent.callEvent();
 
         if (startEvent.isCancelled()) {
             cancel();
             return;
         }
+
+        // The corpse is a registered clue and divides the brushing award, but it is examined at the
+        // body instead of being brushed out of the ground - counting it as brushed when the search
+        // begins is what lets brushing the remaining clues add up to the configured total.
+        plugin.getInvestigationAccessHelper().awardBrushClue(player, investigation, investigation.getCorpse());
 
         // Activate brushables first (places suspicious sand), then send fake block packets
         crimeScene.activateBrushables();
@@ -217,8 +221,8 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
         // Show completion message
         sendConfigMessage(config.getMessageComplete());
 
-        // Award progress to the detective
-        plugin.getInvestigationAccessHelper().awardAnalyzeEvidence(player, investigation);
+
+        investigation.setStatus(InvestigationStatus.SEARCHED);
     }
 
     @Override
@@ -239,10 +243,46 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
 
         // Show timeout message
         sendConfigMessage(config.getMessageTimeout());
+
+        cleanRetrievedClues();
+
+        crimeScene.deactivateBrushables();
+
+        investigation.setStatus(InvestigationStatus.SEARCHED);
+    }
+
+    /**
+     * Cleans up any clues that were retrieved by the player during the minigame, removing them from the player's inventory.
+     * This is called when the minigame times out to ensure that the player does not retain any clues when the game is canceled
+     */
+    private void cleanRetrievedClues() {
+        Arrays.stream(player.getInventory().getContents())
+                .filter(Objects::nonNull)
+                .forEach(item -> {
+                    var pdc = item.getPersistentDataContainer();
+
+                    if(pdc.has(HomelandSecurityNamespacedKey.CLUE.getKey())){
+                        var investigationUUIDString = pdc.get(HomelandSecurityNamespacedKey.INVESTIGATION.getKey(), PersistentDataType.STRING);
+
+                        if(investigationUUIDString != null){
+
+                            var investigationUUID = UUID.fromString(investigationUUIDString);
+
+                            if(investigationUUID.equals(investigation.getUniqueIdentifier())){
+                                player.getInventory().remove(item);
+                            }
+
+                        }
+                    }
+                });
     }
 
     @Override
-    protected void onCancel() {
+    public void onCancel() {
+        // A canceled run must leave the world and the inventory as if it never started - but the
+        // investigation status stays untouched, so the detective can play the search again.
+        cleanRetrievedClues();
+        crimeScene.deactivateBrushables();
         crimeScene.hideBorders(player);
     }
 
@@ -253,7 +293,7 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
     }
 
     @Override
-    protected Map<String, String> getActionBarPlaceholders() {
+    protected @NotNull Map<String, String> getActionBarPlaceholders() {
         Map<String, String> placeholders = super.getActionBarPlaceholders();
         placeholders.put("%collected%", String.valueOf(getCompletedEntityCount()));
         placeholders.put("%total%", String.valueOf(getTrackedEntityCount()));

@@ -2,11 +2,8 @@ package net.democracycraft.homelandSecurity.internal.data.config.region;
 
 import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.config.Configurable;
-import net.democracycraft.homelandSecurity.api.gameplay.region.FlagExpectedValue;
-import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionType;
+import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.Locale;
 
 /**
  * Configuration for police region matching via WorldGuard flags.
@@ -21,81 +18,62 @@ public class PoliceRegionsConfig {
     @ConfigValue(fieldName = "processing-room-flag", comment = "WorldGuard flag name for processing room regions")
     private final String processingRoomFlag;
 
-    @ConfigValue(fieldName = "processing-room-expected-value", comment = "Expected flag value: ALLOW, DENY, TRUE, FALSE, or ANY")
-    private final String processingRoomExpectedValue;
-
     // Solitary Confinement
     @ConfigValue(fieldName = "solitary-confinement-flag", comment = "WorldGuard flag name for solitary confinement regions")
     private final String solitaryConfinementFlag;
 
-    @ConfigValue(fieldName = "solitary-confinement-expected-value", comment = "Expected flag value: ALLOW, DENY, TRUE, FALSE, or ANY")
-    private final String solitaryConfinementExpectedValue;
+    @ConfigValue(fieldName = "solitary-confinement-jail-flag", comment = "WorldGuard flag name for solitary confinement regions and getting their main region")
+    private final String solitaryConfinementJailFlag;
+
+    @ConfigValue(fieldName = "processing-room-jail-flag", comment = "WorldGuard flag name for solitary confinement regions and getting their main region")
+    private final String processingRoomJailFlag;
 
     // Jail
     @ConfigValue(fieldName = "jail-flag", comment = "WorldGuard flag name for jail regions")
     private final String jailFlag;
 
-    @ConfigValue(fieldName = "jail-expected-value", comment = "Expected flag value: ALLOW, DENY, TRUE, FALSE, or ANY")
-    private final String jailExpectedValue;
+    @ConfigValue(fieldName = "jail-mine", comment = "WorldGuard flag name for jail mine regions")
+    private final String jailMineFlag;
+
 
     public PoliceRegionsConfig(
             @NotNull String processingRoomFlag,
-            @NotNull String processingRoomExpectedValue,
             @NotNull String solitaryConfinementFlag,
-            @NotNull String solitaryConfinementExpectedValue,
+            @NotNull String solitaryConfinementJailFlag,
+            @NotNull String processingRoomJailFlag,
             @NotNull String jailFlag,
-            @NotNull String jailExpectedValue
+            @NotNull String jailMineFlag
     ) {
         this.processingRoomFlag = processingRoomFlag;
-        this.processingRoomExpectedValue = processingRoomExpectedValue;
         this.solitaryConfinementFlag = solitaryConfinementFlag;
-        this.solitaryConfinementExpectedValue = solitaryConfinementExpectedValue;
+        this.solitaryConfinementJailFlag = solitaryConfinementJailFlag;
+        this.processingRoomJailFlag = processingRoomJailFlag;
         this.jailFlag = jailFlag;
-        this.jailExpectedValue = jailExpectedValue;
+        this.jailMineFlag = jailMineFlag;
     }
-
     public PoliceRegionsConfig(@NotNull GeneratedPoliceRegionsConfig generated) {
         this(
                 generated.getProcessingRoomFlag(),
-                generated.getProcessingRoomExpectedValue(),
                 generated.getSolitaryConfinementFlag(),
-                generated.getSolitaryConfinementExpectedValue(),
+                generated.getSolitaryConfinementJailFlag(),
+                generated.getProcessingRoomJailFlag(),
                 generated.getJailFlag(),
-                generated.getJailExpectedValue()
+                generated.getJailMineFlag()
         );
     }
-
     /**
      * Gets the flag name for the specified police region type.
      */
-    public @NotNull String getFlagName(@NotNull PoliceRegionType type) {
+    public @NotNull String getFlagName(@NotNull PoliceFlagType type) {
         return switch (type) {
             case PROCESSING_ROOM -> processingRoomFlag;
+            case PROCESSING_ROOM_JAIL -> processingRoomJailFlag;
             case SOLITARY_CONFINEMENT -> solitaryConfinementFlag;
+            case SOLITARY_CONFINEMENT_JAIL -> solitaryConfinementJailFlag;
             case JAIL -> jailFlag;
+            case JAIL_MINE -> jailMineFlag;
         };
     }
 
-    /**
-     * Gets the expected flag value for the specified police region type.
-     */
-    public @NotNull FlagExpectedValue getExpectedValue(@NotNull PoliceRegionType type) {
-        String value = switch (type) {
-            case PROCESSING_ROOM -> processingRoomExpectedValue;
-            case SOLITARY_CONFINEMENT -> solitaryConfinementExpectedValue;
-            case JAIL -> jailExpectedValue;
-        };
-        return parseExpectedValue(value);
-    }
 
-    private @NotNull FlagExpectedValue parseExpectedValue(String value) {
-        if (value == null || value.isBlank()) {
-            return FlagExpectedValue.ALLOW;
-        }
-        try {
-            return FlagExpectedValue.valueOf(value.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            return FlagExpectedValue.ALLOW;
-        }
-    }
 }

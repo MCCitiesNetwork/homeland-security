@@ -25,23 +25,52 @@ public class TameableCorpseImp extends EntityCorpseImp<TameableCorpseDto> implem
     private final DyeColor collarColor;
     private final TameableCorpseDto data;
 
-    public TameableCorpseImp(EntityType entityType, UUID investigationUniqueIdentifier, UUID ownerUniqueIdentifier, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, TimestampDto timeOfDeath, Location location, Component tameableName, @Nullable DyeColor collarColor, HomelandSecurity plugin) {
-        super(investigationUniqueIdentifier, entityType, entityUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, location, new EntityNPCImp(entityType, location, plugin));
+    public TameableCorpseImp(
+            @NotNull EntityType entityType,
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull UUID ownerUniqueIdentifier,
+            @NotNull UUID entityUniqueIdentifier,
+            @NotNull UUID corpseUniqueIdentifier,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull Location location,
+            @NotNull Component tameableName,
+            @Nullable DyeColor collarColor,
+            @NotNull HomelandSecurity plugin) {
+        super(
+                investigationUniqueIdentifier,
+                entityType,
+                entityUniqueIdentifier,
+                corpseUniqueIdentifier,
+                timeOfDeath,
+                location,
+                new EntityNPCImp(entityType, location, plugin)
+        );
         this.ownerUniqueIdentifier = ownerUniqueIdentifier;
         this.tameableName = tameableName;
         this.collarColor = collarColor;
 
-        data = createData(entityType, ownerUniqueIdentifier, entityUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, location, tameableName, collarColor);
+        data = createData(
+                entityType,
+                ownerUniqueIdentifier,
+                entityUniqueIdentifier,
+                corpseUniqueIdentifier,
+                timeOfDeath,
+                location,
+                tameableName,
+                collarColor
+        );
     }
 
-    private @NotNull TameableCorpseDto createData(@NotNull EntityType entityType,
-                                                  UUID ownerUniqueIdentifier,
-                                                  UUID entityUniqueIdentifier,
-                                                  UUID corpseUniqueIdentifier,
-                                                  TimestampDto timeOfDeath,
-                                                  Location location,
-                                                  Component tameableName,
-                                                  @Nullable DyeColor collarColor) {
+    private @NotNull TameableCorpseDto createData(
+            @NotNull EntityType entityType,
+            @NotNull  UUID ownerUniqueIdentifier,
+            @NotNull UUID entityUniqueIdentifier,
+            @NotNull  UUID corpseUniqueIdentifier,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull Location location,
+            @NotNull Component tameableName,
+            @Nullable DyeColor collarColor
+    ) {
         String petStringName = PlainTextComponentSerializer
                 .plainText().serialize(tameableName);
         String collarColorName = collarColor != null ? collarColor.name() : "NONE";

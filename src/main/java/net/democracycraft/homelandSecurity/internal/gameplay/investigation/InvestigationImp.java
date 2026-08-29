@@ -15,7 +15,6 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.ClueManagerImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.police.DetectiveRoleImp;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,7 +25,6 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.Victim;
 import org.bukkit.Location;
-import org.jspecify.annotations.NonNull;
 
 /**
  * Base Investigation implementation.
@@ -42,19 +40,24 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
     protected final ClueManager clueManager;
     protected final TimestampDto createdAt;
     protected final Map<UUID, PoliceRole> detectives;
+    protected Runnable onMutate = () -> {};
 
-    protected InvestigationImp(@NotNull UUID uniqueIdentifier,
-                               @NotNull Component title,
-                               @NotNull InvestigationStatus status,
-                               @NotNull Collection<Clue<?>> initialClues) {
+    protected InvestigationImp(
+            @NotNull UUID uniqueIdentifier,
+            @NotNull Component title,
+            @NotNull InvestigationStatus status,
+            @NotNull Collection<Clue<?>> initialClues
+    ) {
         this(uniqueIdentifier, title, status, initialClues, Collections.emptyList());
     }
 
-    protected InvestigationImp(@NotNull UUID uniqueIdentifier,
-                               @NotNull Component title,
-                               @NotNull InvestigationStatus status,
-                               @NotNull Collection<Clue<?>> initialClues,
-                               @NotNull Collection<DetectiveDto> detectives) {
+    protected InvestigationImp(
+            @NotNull UUID uniqueIdentifier,
+            @NotNull Component title,
+            @NotNull InvestigationStatus status,
+            @NotNull Collection<Clue<?>> initialClues,
+            @NotNull Collection<DetectiveDto> detectives
+    ) {
         this.uniqueIdentifier = Objects.requireNonNull(uniqueIdentifier, "uniqueIdentifier");
         this.title = Objects.requireNonNull(title, "title");
         this.status = Objects.requireNonNull(status, "status");
@@ -74,53 +77,61 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
     }
 
     @Override
-    public void setStatus(InvestigationStatus status) {
+    public void setStatus(@NotNull InvestigationStatus status) {
         InvestigationStatus oldStatus = this.status;
         this.status = Objects.requireNonNull(status, "status");
+        if(status.equals(InvestigationStatus.SEARCHED)){
+            clearCrimeScene();
+        }
 
         // Fire event if status actually changed
         if (oldStatus != status) {
-            Bukkit.getPluginManager().callEvent(new InvestigationStatusChangeEvent(this, oldStatus, status));
+         new InvestigationStatusChangeEvent(this, oldStatus, status).callEvent();
         }
+
+        onMutate.run();
     }
 
     @Override
-    public void setTitle(Component title) {
+    public void setTitle(@NotNull Component title) {
         this.title = Objects.requireNonNull(title, "title");
+        onMutate.run(); // Trigger persistence callback
     }
 
     @Override
-    public @NonNull Component getTitle() {
+    public @NotNull Component getTitle() {
         return title;
     }
 
     @Override
-    public @NonNull UUID getUniqueIdentifier() {
+    public @NotNull UUID getUniqueIdentifier() {
         return uniqueIdentifier;
     }
 
     @Override
-    public @NonNull InvestigationStatus getStatus() {
+    public @NotNull InvestigationStatus getStatus() {
         return status;
     }
 
     @Override
-    public @NonNull ClueManager getClueManager() {
+    public @NotNull ClueManager getClueManager() {
         return clueManager;
     }
 
-    // ==================== Detective Management ====================
+    //  Detective Management
 
     @Override
     public void assignDetective(@NotNull PoliceRole detective) {
         Objects.requireNonNull(detective, "detective");
         detectives.put(detective.getUniqueIdentifier(), detective);
+        onMutate.run(); // Trigger persistence callback
     }
 
     @Override
     public void removeDetective(@NotNull UUID detectiveUniqueIdentifier) {
         Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
         detectives.remove(detectiveUniqueIdentifier);
+        onMutate.run(); // Trigger persistence callback
     }
 
     @Override
@@ -159,6 +170,7 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         PoliceRole detective = detectives.get(detectiveUniqueIdentifier);
         if (detective instanceof DetectiveRoleImp mutableDetective) {
             mutableDetective.setProgress(progress);
+            onMutate.run(); // Trigger persistence callback
         }
     }
 
@@ -185,7 +197,6 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         );
     }
 
-    // ==================== Placeholder Support ====================
 
     @Override
     public @NotNull Map<String, String> getPlaceholders() {
@@ -208,9 +219,6 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         // Victim info
         getVictim();
         placeholders.put("%victim_id%", getVictim().getUniqueIdentifier().toString());
-        String victimName = Bukkit.getOfflinePlayer(getVictim().getUniqueIdentifier()).getName();
-        placeholders.put("%victim_name%", Objects.requireNonNullElseGet(victimName, () -> getVictim().getUniqueIdentifier().toString().substring(0, 8)));
-
         // Crime location
         Location loc = getCrimeLocation();
         placeholders.put("%crime_world%", loc.getWorld() != null ? loc.getWorld().getName() : "unknown");
@@ -219,5 +227,15 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         placeholders.put("%crime_z%", String.valueOf(loc.getBlockZ()));
 
         return placeholders;
+    }
+
+    /**
+     * Sets the callback to be triggered whenever this investigation's mutable state changes.
+     * This is used to trigger automatic persistence saves.
+     *
+     * @param callback the callback to run on mutations
+     */
+    public void setOnMutateCallback(@NotNull Runnable callback) {
+        this.onMutate = Objects.requireNonNull(callback, "callback");
     }
 }

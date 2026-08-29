@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.api.service;
 
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
-import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionType;
+import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.jetbrains.annotations.NotNull;
@@ -26,7 +26,7 @@ public interface PoliceRegionService {
      * @param type the police region type to check for
      * @return true if the region matches the specified type
      */
-    boolean isPoliceRegion(@NotNull Region region, @NotNull World world, @NotNull PoliceRegionType type);
+    boolean isPoliceRegion(@NotNull Region region, @NotNull World world, @NotNull PoliceFlagType type);
 
     /**
      * Gets the police region type for a region, if any.
@@ -37,7 +37,7 @@ public interface PoliceRegionService {
      * @param world the world the region is in
      * @return the police region type, or null if not a police region
      */
-    @Nullable PoliceRegionType getPoliceRegionType(@NotNull Region region, @NotNull World world);
+    @Nullable PoliceFlagType getPoliceRegionType(@NotNull Region region, @NotNull World world);
 
     /**
      * Gets all regions of a specific police type in a world.
@@ -46,7 +46,7 @@ public interface PoliceRegionService {
      * @param type the police region type to find
      * @return list of regions matching the type (never null)
      */
-    @NotNull List<Region> getRegionsOfType(@NotNull World world, @NotNull PoliceRegionType type);
+    @NotNull List<Region> getRegionsOfType(@NotNull World world, @NotNull PoliceFlagType type);
 
     /**
      * Checks if a block is inside a police region of the specified type.
@@ -55,7 +55,7 @@ public interface PoliceRegionService {
      * @param type the police region type to check for
      * @return true if the block is inside a matching police region
      */
-    boolean isInPoliceRegion(@NotNull Block block, @NotNull PoliceRegionType type);
+    boolean isInPoliceRegion(@NotNull Block block, @NotNull PoliceFlagType type);
 
     /**
      * Gets all police region types that apply at a specific block.
@@ -65,5 +65,5 @@ public interface PoliceRegionService {
      * @param block the block to check
      * @return list of police region types at this location (never null)
      */
-    @NotNull List<PoliceRegionType> getPoliceRegionTypesAt(@NotNull Block block);
+    @NotNull List<PoliceFlagType> getPoliceRegionTypesAt(@NotNull Block block);
 }

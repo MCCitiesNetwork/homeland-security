@@ -13,13 +13,51 @@ public interface PlayerCorpseDto extends EntityCorpseDto {
 
     @NotNull
     @Contract("_, _, _, _, _ -> new")
-    static PlayerCorpseDto of(@NotNull UUID investigationUniqueIdentifier, @NotNull UUID entityUniqueIdentifier, @NotNull UUID corpseUniqueIdentifier, @NotNull TimestampDto timeOfDeath, @NotNull LocationDto location) {
-        return new PlayerCorpseDtoImp(investigationUniqueIdentifier, corpseUniqueIdentifier, timeOfDeath, location, entityUniqueIdentifier);
+    static PlayerCorpseDto of(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull UUID entityUniqueIdentifier,
+            @NotNull UUID corpseUniqueIdentifier,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull LocationDto location
+    ) {
+        return new PlayerCorpseDtoImp(
+                investigationUniqueIdentifier,
+                corpseUniqueIdentifier,
+                timeOfDeath,
+                location,
+                entityUniqueIdentifier
+        );
+    }
+
+    @NotNull
+    @Contract("_, _, _, _, _, _ -> new")
+    static PlayerCorpseDto of(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull UUID entityUniqueIdentifier,
+            @NotNull UUID corpseUniqueIdentifier,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull LocationDto location,
+            @NotNull String playerName
+    ) {
+        return new PlayerCorpseDtoImp(
+                investigationUniqueIdentifier,
+                corpseUniqueIdentifier,
+                timeOfDeath,
+                location,
+                entityUniqueIdentifier,
+                playerName
+        );
     }
 
     @NotNull
     @Contract("_, _, _, _, _ -> new")
-    static PlayerCorpseDto of(@NotNull UUID investigationUniqueIdentifier, @NotNull Player player, @NotNull UUID corpseId, @NotNull LocationDto location, @NotNull TimestampDto timeOfDeath) {
+    static PlayerCorpseDto of(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull Player player,
+            @NotNull UUID corpseId,
+            @NotNull LocationDto location,
+            @NotNull TimestampDto timeOfDeath
+    ) {
         return new PlayerCorpseDtoImp(investigationUniqueIdentifier, player, timeOfDeath, location, corpseId);
     }
 }

@@ -30,11 +30,18 @@ public class InvestigationScannerImp extends LocationToolImp<InvestigationScanne
         super(
                 plugin.getInvestigationScannerToolConfig(),
                 PlayerInteractEvent.class,
-                plugin.getInvestigationScannerLocations(),
+                plugin.getInvestigationScannerLocations().getLocations(),
                 plugin
         );
         this.investigationManager = plugin.getInvestigationManager();
-        this.menu = DialogFactory.create(new InvestigationScannerToolMainMenu(this, new InvestigationScannerMainMenuConfig(plugin.getInvestigationScannerMainMenuConfig(), Map.of()), investigationManager));
+        this.menu = DialogFactory.create(new InvestigationScannerToolMainMenu(
+                this,
+                new InvestigationScannerMainMenuConfig(plugin.getInvestigationScannerMainMenuConfig(), Map.of()),
+                investigationManager,
+                plugin
+                )
+
+        );
     }
 
 
@@ -45,12 +52,19 @@ public class InvestigationScannerImp extends LocationToolImp<InvestigationScanne
 
     @Override
     public @NotNull Dialog getMenu() {
+        if (menu == null) {
+            throw new IllegalStateException("InvestigationScanner menu could not be created.");
+        }
         return menu;
     }
 
     @Override
     public void activate(@NotNull Player player, @NotNull PlayerInteractEvent event) {
-        player.showDialog(getMenu());
+        // DialogFactory.create is nullable: a failed menu build must not NPE the interact handler.
+        if (menu == null) {
+            return;
+        }
+        player.showDialog(menu);
     }
 
     @Override

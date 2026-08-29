@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.util.database;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.democracyLib.api.database.MySQLManager;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.InvestigationDaoRepository;
@@ -15,25 +16,35 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class DatabaseBootstrap {
 
-    private final InvestigationDaoRepository investigationDaoRepository;
-    private final PlayerCorpseClueDaoRepository playerCorpseClueDaoRepository;
-    private final TameableCorpseClueDaoRepository tameableCorpseClueDaoRepository;
-    private final MurderInvestigationDaoRepository murderInvestigationDaoRepository;
-    private final ItemClueDaoRepository itemClueDaoRepository;
-    private final FightsTableDaoRepository fightsTableDaoRepository;
-    private final AttacksTableDaoRepository attacksTableDaoRepository;
-    private final InvestigationScannerLocationsDaoRepository investigationScannerLocationsDaoRepository;
-    private final InvestigationDetectiveDaoRepository investigationDetectiveDaoRepository;
-    private final PoliceRecordDaoRepository policeRecordDaoRepository;
-    private final CriminalRecordDaoRepository criminalRecordDaoRepository;
-    private final WantedLevelHistoryDaoRepository wantedLevelHistoryDaoRepository;
-    private final MySQLManager mysql;
-    private final HomelandSecurity plugin;
+    private final @NotNull InvestigationDaoRepository investigationDaoRepository;
+    private final @NotNull PlayerCorpseClueDaoRepository playerCorpseClueDaoRepository;
+    private final @NotNull TameableCorpseClueDaoRepository tameableCorpseClueDaoRepository;
+    private final @NotNull MurderInvestigationDaoRepository murderInvestigationDaoRepository;
+    private final @NotNull ItemClueDaoRepository itemClueDaoRepository;
+    private final @NotNull FightsTableDaoRepository fightsTableDaoRepository;
+    private final @NotNull AttacksTableDaoRepository attacksTableDaoRepository;
+    private final @NotNull InvestigationScannerLocationsDaoRepository investigationScannerLocationsDaoRepository;
+    private final @NotNull InvestigationProgressSessionsTableDaoRepository investigationProgressSessionsDaoRepository;
+    private final @NotNull InvestigationSessionCluesTableDaoRepository investigationSessionCluesDaoRepository;
+    private final @NotNull InvestigationSessionAwardsTableDaoRepository investigationSessionAwardsDaoRepository;
+    private final @NotNull InvestigationDetectiveDaoRepository investigationDetectiveDaoRepository;
+    private final @NotNull PoliceRecordDaoRepository policeRecordDaoRepository;
+    private final @NotNull CriminalRecordDaoRepository criminalRecordDaoRepository;
+    private final @NotNull WantedLevelHistoryDaoRepository wantedLevelHistoryDaoRepository;
+    private final @NotNull CaptureHistoryDaoRepository captureHistoryDaoRepository;
+    private final @NotNull JailHistoryDaoRepository jailHistoryDaoRepository;
 
-    public DatabaseBootstrap(HomelandSecurity plugin) {
+    private final @NotNull FugitiveStatusDaoRepository fugitiveStatusDaoRepository;
+    private final @NotNull MySQLManager mysql;
+    private final @NotNull HomelandSecurity plugin;
+
+    public DatabaseBootstrap(@NotNull HomelandSecurity plugin) {
         this.plugin = plugin;
         this.mysql = this.plugin.getMySQLManager();
         this.investigationScannerLocationsDaoRepository = new InvestigationScannerLocationsDaoRepository(mysql);
+        this.investigationProgressSessionsDaoRepository = new InvestigationProgressSessionsTableDaoRepository(mysql);
+        this.investigationSessionCluesDaoRepository = new InvestigationSessionCluesTableDaoRepository(mysql);
+        this.investigationSessionAwardsDaoRepository = new InvestigationSessionAwardsTableDaoRepository(mysql);
         this.investigationDaoRepository = new InvestigationDaoRepository(mysql);
         this.attacksTableDaoRepository = new AttacksTableDaoRepository(mysql);
         this.fightsTableDaoRepository = new FightsTableDaoRepository(mysql);
@@ -45,15 +56,30 @@ public final class DatabaseBootstrap {
         this.policeRecordDaoRepository = new PoliceRecordDaoRepository(mysql);
         this.criminalRecordDaoRepository = new CriminalRecordDaoRepository(mysql);
         this.wantedLevelHistoryDaoRepository = new WantedLevelHistoryDaoRepository(mysql);
+        this.captureHistoryDaoRepository = new CaptureHistoryDaoRepository(mysql);
+        this.jailHistoryDaoRepository = new JailHistoryDaoRepository(mysql);
+        this.fugitiveStatusDaoRepository = new FugitiveStatusDaoRepository(mysql);
     }
 
-    public CompletableFuture<Void> loadTables() {
-        // Create tables in FK-safe order: parent tables first, then children
+    public @NotNull CompletableFuture<Void> loadTables() {
+        // Create tables in order: parent tables first, then children
         // investigations is the parent table - must be created first
         return investigationDaoRepository.createTableIfNotExistsAsync()
                 .thenCompose(ignored -> {
                     // Create investigation_scanner_locations (standalone, no FK dependencies)
                     return investigationScannerLocationsDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(ignored -> {
+                    // Create investigation_progress_sessions (depends on investigations)
+                    return investigationProgressSessionsDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(ignored -> {
+                    // Create investigation_session_clues (depends on investigation_progress_sessions)
+                    return investigationSessionCluesDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(ignored -> {
+                    // Create investigation_session_awards (depends on investigation_progress_sessions)
+                    return investigationSessionAwardsDaoRepository.createTableIfNotExistsAsync();
                 })
                 .thenCompose(ignored -> {
                     // After investigations is created, create fights (depends on investigations)
@@ -92,10 +118,22 @@ public final class DatabaseBootstrap {
                     return criminalRecordDaoRepository.createTableIfNotExistsAsync();
                 })
                 .thenCompose(ignored -> {
-                    // Create wanted_level_history (standalone)
+                    // Create wanted_level_history (stores wanted level changes with audit trail)
                     return wantedLevelHistoryDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenRun(() -> plugin.getLogger().info("All database tables created successfully."))
+                .thenCompose(ignored -> {
+                    // Create capture_history (stores arrest records)
+                    return captureHistoryDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(ignored -> {
+                    // Create jail_history (stores jail events: jailed and released)
+                    return jailHistoryDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(ignored -> {
+                    // Create fugitive_status (stores fugitive status information)
+                    return fugitiveStatusDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenRun(() -> StyledLog.info(plugin.getComponentLogger(), "Database", "All database tables created successfully."))
                 .exceptionally(exception -> {
                     logFailedTableCreation("database tables", exception);
                     throw new RuntimeException("Failed to create database tables", exception);
@@ -103,7 +141,7 @@ public final class DatabaseBootstrap {
     }
 
     private void logFailedTableCreation(@NotNull String tableName, @NotNull Throwable exception) {
-        plugin.getLogger().severe("Failed to create " + tableName + " table");
+        StyledLog.error(plugin.getComponentLogger(), "Database", "Failed to create " + tableName + " table");
         exception.printStackTrace();
     }
 
@@ -143,6 +181,18 @@ public final class DatabaseBootstrap {
         return investigationScannerLocationsDaoRepository;
     }
 
+    public @NotNull InvestigationProgressSessionsTableDaoRepository getInvestigationProgressSessionsDaoRepository() {
+        return investigationProgressSessionsDaoRepository;
+    }
+
+    public @NotNull InvestigationSessionCluesTableDaoRepository getInvestigationSessionCluesDaoRepository() {
+        return investigationSessionCluesDaoRepository;
+    }
+
+    public @NotNull InvestigationSessionAwardsTableDaoRepository getInvestigationSessionAwardsDaoRepository() {
+        return investigationSessionAwardsDaoRepository;
+    }
+
     public @NotNull InvestigationDetectiveDaoRepository getInvestigationDetectiveDaoRepository() {
         return investigationDetectiveDaoRepository;
     }
@@ -157,5 +207,17 @@ public final class DatabaseBootstrap {
 
     public @NotNull WantedLevelHistoryDaoRepository getWantedLevelHistoryDaoRepository() {
         return wantedLevelHistoryDaoRepository;
+    }
+
+    public @NotNull CaptureHistoryDaoRepository getCaptureHistoryDaoRepository() {
+        return captureHistoryDaoRepository;
+    }
+
+    public @NotNull JailHistoryDaoRepository getJailHistoryDaoRepository() {
+        return jailHistoryDaoRepository;
+    }
+
+    public @NotNull FugitiveStatusDaoRepository getFugitiveStatusDaoRepository() {
+        return fugitiveStatusDaoRepository;
     }
 }

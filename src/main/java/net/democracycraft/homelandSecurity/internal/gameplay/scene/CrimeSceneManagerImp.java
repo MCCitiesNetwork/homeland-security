@@ -95,12 +95,7 @@ public class CrimeSceneManagerImp implements CrimeSceneManager {
     @Override
     public boolean deactivateScene(@NotNull Investigation<?, ?> investigation) {
         Objects.requireNonNull(investigation, "investigation");
-
-        boolean result = deactivateSceneInternal(investigation.getUniqueIdentifier());
-        if (result) {
-            investigation.clearCrimeScene();
-        }
-        return result;
+        return deactivateSceneInternal(investigation.getUniqueIdentifier());
     }
 
     @Override
@@ -203,16 +198,16 @@ public class CrimeSceneManagerImp implements CrimeSceneManager {
 
     @Override
     public void cleanupAll() {
-        // Clean up all active scenes
-        for (CrimeScene<?> scene : new ArrayList<>(byInvestigationId.values())) {
-            cleanupScene(scene);
+        // Clean up all active scenes through the same clear path as a normal deactivation
+        // so corpse NPCs despawn on plugin disable
+        for (UUID investigationId : new ArrayList<>(byInvestigationId.keySet())) {
+            deactivateSceneInternal(investigationId);
         }
 
         byInvestigationId.clear();
         byType.clear();
     }
 
-    // ==================== Private Helper Methods ====================
 
     /**
      * Sets the scene on the investigation object for direct access.
@@ -301,7 +296,7 @@ public class CrimeSceneManagerImp implements CrimeSceneManager {
     }
 
     /**
-     * Cleans up a scene - hides borders, deactivates brushables, etc.
+     * Cleans up a scene, hides borders, deactivates brushables, etc.
      */
     private void cleanupScene(@NotNull CrimeScene<?> scene) {
         // Hide from all players in scene
@@ -310,9 +305,11 @@ public class CrimeSceneManagerImp implements CrimeSceneManager {
             scene.hideCluesDisplay(player);
         }
 
-        // Deactivate brushables for murder scenes
+        // The scene is going away: dispose rather than deactivate, so displays of a case nobody
+        // ever searched are removed too instead of being left standing in the world.
         if (scene instanceof MurderCrimeScene murderScene) {
-            murderScene.deactivateBrushables();
+            murderScene.disposeBrushables();
         }
     }
+
 }

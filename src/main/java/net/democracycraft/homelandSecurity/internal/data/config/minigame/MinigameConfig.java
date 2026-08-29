@@ -9,7 +9,6 @@ import net.democracycraft.democracyLib.api.config.Configurable;
  * Implements {@link TimedMinigameConfig}, {@link TitledMinigameConfig}, and {@link BaseMinigameConfig}
  * to provide full minigame configuration through interface composition.
  */
-@Configurable(name = "GeneratedMinigameConfig")
 public class MinigameConfig implements TimedMinigameConfig, TitledMinigameConfig, BaseMinigameConfig {
 
     // TitledMinigameConfig fields

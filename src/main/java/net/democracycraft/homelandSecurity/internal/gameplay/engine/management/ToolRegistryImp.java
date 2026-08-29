@@ -5,6 +5,8 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ToolRe
 import net.democracycraft.homelandSecurity.api.gameplay.tool.PlayerCooldownTool;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.PlayerEffectTool;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.Tool;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.NamespacedKey;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
@@ -22,8 +24,21 @@ public class ToolRegistryImp implements ToolRegistry {
     private final Map<NamespacedKey, Tool<?>> byKey = new ConcurrentHashMap<>();
     private final Map<Class<? extends Tool<?>>, Set<Tool<?>>> byType = new ConcurrentHashMap<>();
     private final Map<Class<?>, Set<Tool<?>>> byEventClass = new ConcurrentHashMap<>();
-    private final Map<Class<? extends PlayerEffectTool<?>>, Map<UUID, Long>> playerEffectCache = new ConcurrentHashMap<>();
-    private final Map<Class<? extends PlayerCooldownTool<?>>, Map<UUID, Long>> playerCooldownCache = new ConcurrentHashMap<>();
+
+    /**
+     * Active effects per player, keyed by the tool's {@link NamespacedKey} → expiry epoch millis.
+     * <p>
+     * Keyed by the tool's key rather than its class so that (a) different tools can never collide
+     * on a shared supertype, and (b) effects survive {@code reloadTools()}, which replaces tool
+     * instances but keeps their keys. Class- or interface-based queries resolve the key back to
+     * the currently registered instance and match by {@code isInstance}.
+     */
+    private final Map<UUID, Map<NamespacedKey, Long>> playerEffects = new ConcurrentHashMap<>();
+
+    /**
+     * Active cooldowns per player, keyed the same way as {@link #playerEffects}.
+     */
+    private final Map<UUID, Map<NamespacedKey, Long>> playerCooldowns = new ConcurrentHashMap<>();
 
     public ToolRegistryImp(HomelandSecurity plugin) {
         this.plugin = plugin;
@@ -107,8 +122,8 @@ public class ToolRegistryImp implements ToolRegistry {
         byKey.clear();
         byType.clear();
         byEventClass.clear();
-        playerEffectCache.clear();
-        playerCooldownCache.clear();
+        playerEffects.clear();
+        playerCooldowns.clear();
     }
 
     private void removeFromIndexes(@NotNull Tool<?> tool) {
@@ -161,38 +176,24 @@ public class ToolRegistryImp implements ToolRegistry {
         return types;
     }
 
-    // ==================== Effect Cache ====================
+    // Effect Cache
 
     @Override
     public @NotNull CompletableFuture<Boolean> isPlayerUnderEffect(@NotNull UUID playerUUID, @NotNull Class<? extends PlayerEffectTool<?>> playerEffectToolClass) {
         Objects.requireNonNull(playerUUID, "playerUUID cannot be null");
         Objects.requireNonNull(playerEffectToolClass, "playerEffectToolClass cannot be null");
 
-        return CompletableFuture.supplyAsync(() -> {
-            Map<UUID, Long> effectMap = playerEffectCache.get(playerEffectToolClass);
-            if (effectMap == null || !effectMap.containsKey(playerUUID)) {
-                return false;
-            }
-            Long expiryTime = effectMap.get(playerUUID);
-            return expiryTime != null && System.currentTimeMillis() < expiryTime;
-        });
+        return CompletableFuture.supplyAsync(() ->
+                !resolveActiveEffects(playerUUID, playerEffectToolClass).isEmpty());
     }
 
     @Override
     public @NotNull CompletableFuture<Collection<UUID>> getPlayersUnderEffect(@NotNull Class<? extends PlayerEffectTool<?>> playerEffectToolClass) {
         Objects.requireNonNull(playerEffectToolClass, "playerEffectToolClass cannot be null");
 
-        return CompletableFuture.supplyAsync(() -> {
-            Map<UUID, Long> effectMap = playerEffectCache.get(playerEffectToolClass);
-            if (effectMap == null || effectMap.isEmpty()) {
-                return Collections.emptyList();
-            }
-            long now = System.currentTimeMillis();
-            return effectMap.entrySet().stream()
-                    .filter(entry -> entry.getValue() != null && now < entry.getValue())
-                    .map(Map.Entry::getKey)
-                    .toList();
-        });
+        return CompletableFuture.supplyAsync(() -> playerEffects.keySet().stream()
+                .filter(playerUUID -> !resolveActiveEffects(playerUUID, playerEffectToolClass).isEmpty())
+                .toList());
     }
 
     @Override
@@ -201,16 +202,11 @@ public class ToolRegistryImp implements ToolRegistry {
         Objects.requireNonNull(playerEffectToolClass, "playerEffectToolClass cannot be null");
 
         return CompletableFuture.supplyAsync(() -> {
-            Map<UUID, Long> effectMap = playerEffectCache.get(playerEffectToolClass);
-            if (effectMap == null) {
-                return Optional.empty();
-            }
-            Long expiryTime = effectMap.get(playerUUID);
-            if (expiryTime == null) {
-                return Optional.empty();
-            }
-            long remaining = expiryTime - System.currentTimeMillis();
-            return remaining > 0 ? Optional.of(remaining) : Optional.empty();
+            long now = System.currentTimeMillis();
+            return resolveActiveEffects(playerUUID, playerEffectToolClass).values().stream()
+                    .map(expiry -> expiry - now)
+                    .filter(remaining -> remaining > 0)
+                    .max(Long::compareTo);
         });
     }
 
@@ -219,17 +215,11 @@ public class ToolRegistryImp implements ToolRegistry {
         Objects.requireNonNull(playerUUID, "playerUUID cannot be null");
         Objects.requireNonNull(effectTool, "effectTool cannot be null");
 
-        long newExpiryTime = System.currentTimeMillis() + effectTool.getEffectDurationMillis();
-        return CompletableFuture.runAsync(() -> {
-            for (Class<? extends Tool<?>> type : findAllToolTypes(effectTool.getClass())) {
-                if (PlayerEffectTool.class.isAssignableFrom(type)) {
-                    @SuppressWarnings("unchecked")
-                    Class<? extends PlayerEffectTool<?>> playerEffectType = (Class<? extends PlayerEffectTool<?>>) type;
-                    playerEffectCache.computeIfAbsent(playerEffectType, k -> new ConcurrentHashMap<>())
-                            .put(playerUUID, newExpiryTime);
-                }
-            }
-        });
+        // The caller's duration is authoritative; tools that want their configured duration pass it.
+        long newExpiryTime = System.currentTimeMillis() + duration;
+        return CompletableFuture.runAsync(() ->
+                playerEffects.computeIfAbsent(playerUUID, ignored -> new ConcurrentHashMap<>())
+                        .put(effectTool.getNamespaceKey(), newExpiryTime));
     }
 
     @Override
@@ -237,46 +227,122 @@ public class ToolRegistryImp implements ToolRegistry {
         Objects.requireNonNull(playerUUID, "playerUUID cannot be null");
         Objects.requireNonNull(effectTool, "effectTool cannot be null");
 
+        return CompletableFuture.runAsync(() -> removeEffectByKey(playerUUID, effectTool.getNamespaceKey(), effectTool));
+    }
+
+    /**
+     * Adds an effect to a player using the tool's class instead of an instance. The class is
+     * resolved to the currently registered tool of that type; if none is registered the call is a
+     * logged no-op.
+     */
+    @Override
+    public @NotNull CompletableFuture<Void> putEffect(@NotNull UUID playerUUID, @NotNull Class<? extends PlayerEffectTool<?>> effectToolClass, long durationMillis) {
+        Objects.requireNonNull(playerUUID, "playerUUID cannot be null");
+        Objects.requireNonNull(effectToolClass, "effectToolClass cannot be null");
+
+        long newExpiryTime = System.currentTimeMillis() + durationMillis;
+
         return CompletableFuture.runAsync(() -> {
-            for (Class<? extends Tool<?>> type : findAllToolTypes(effectTool.getClass())) {
-                if (PlayerEffectTool.class.isAssignableFrom(type)) {
-                    @SuppressWarnings("unchecked")
-                    Class<? extends PlayerEffectTool<?>> playerEffectType = (Class<? extends PlayerEffectTool<?>>) type;
-                    Map<UUID, Long> effectMap = playerEffectCache.get(playerEffectType);
-                    if (effectMap != null) {
-                        effectMap.remove(playerUUID);
-                        if (effectMap.isEmpty()) {
-                            playerEffectCache.remove(playerEffectType);
-                        }
-                    }
-                }
+            Tool<?> registered = findRegisteredTool(effectToolClass);
+            if (registered == null) {
+                plugin.getComponentLogger().warn(Component.text()
+                        .append(Component.text("[ToolRegistry] ", NamedTextColor.GOLD))
+                        .append(Component.text("putEffect: no registered tool of type ", NamedTextColor.GRAY))
+                        .append(Component.text(effectToolClass.getSimpleName(), NamedTextColor.YELLOW))
+                        .append(Component.text(" - effect not applied.", NamedTextColor.GRAY))
+                        .build());
+                return;
+            }
+            playerEffects.computeIfAbsent(playerUUID, ignored -> new ConcurrentHashMap<>())
+                    .put(registered.getNamespaceKey(), newExpiryTime);
+        });
+    }
+
+    /**
+     * Removes every effect on the player whose tool matches the given class or interface.
+     */
+    @Override
+    public @NotNull CompletableFuture<Void> removeEffect(@NotNull UUID playerUUID, @NotNull Class<? extends PlayerEffectTool<?>> effectToolClass) {
+        Objects.requireNonNull(playerUUID, "playerUUID cannot be null");
+        Objects.requireNonNull(effectToolClass, "effectToolClass cannot be null");
+
+        return CompletableFuture.runAsync(() -> {
+            for (NamespacedKey key : resolveActiveEffects(playerUUID, effectToolClass).keySet()) {
+                removeEffectByKey(playerUUID, key, null);
             }
         });
     }
 
-    // ==================== Cooldown Cache ====================
+    /**
+     * Removes one effect entry and notifies the tool so its physical side (follow tasks, potions)
+     * stops with the registry state. The notification goes to the currently registered instance —
+     * after a reload that is the live one — falling back to the caller-provided instance.
+     */
+    private void removeEffectByKey(@NotNull UUID playerUUID, @NotNull NamespacedKey key, @Nullable PlayerEffectTool<?> fallbackTool) {
+        Map<NamespacedKey, Long> effects = playerEffects.get(playerUUID);
+        if (effects == null || effects.remove(key) == null) {
+            return;
+        }
+        if (effects.isEmpty()) {
+            playerEffects.remove(playerUUID, effects);
+        }
+
+        Tool<?> registered = byKey.get(key);
+        PlayerEffectTool<?> target = registered instanceof PlayerEffectTool<?> effectTool ? effectTool : fallbackTool;
+        if (target != null) {
+            target.onEffectRemoved(playerUUID);
+        }
+    }
+
+    /**
+     * Resolves the player's live effect entries matching a class or interface: expired entries and
+     * entries whose tool is no longer registered are evicted on the way.
+     *
+     * @return matching entries as {@code key -> expiry}, empty when none
+     */
+    private @NotNull Map<NamespacedKey, Long> resolveActiveEffects(@NotNull UUID playerUUID, @NotNull Class<?> toolClass) {
+        Map<NamespacedKey, Long> effects = playerEffects.get(playerUUID);
+        if (effects == null || effects.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        long now = System.currentTimeMillis();
+        Map<NamespacedKey, Long> matches = new HashMap<>();
+
+        for (Map.Entry<NamespacedKey, Long> entry : effects.entrySet()) {
+            Tool<?> tool = byKey.get(entry.getKey());
+            boolean stale = tool == null || entry.getValue() == null || entry.getValue() <= now;
+            if (stale) {
+                effects.remove(entry.getKey(), entry.getValue());
+                continue;
+            }
+            if (toolClass.isInstance(tool)) {
+                matches.put(entry.getKey(), entry.getValue());
+            }
+        }
+
+        if (effects.isEmpty()) {
+            playerEffects.remove(playerUUID, effects);
+        }
+        return matches;
+    }
+
+    private @Nullable Tool<?> findRegisteredTool(@NotNull Class<? extends Tool<?>> toolClass) {
+        Set<Tool<?>> candidates = byType.get(toolClass);
+        if (candidates == null) {
+            return null;
+        }
+        return candidates.stream().filter(toolClass::isInstance).findFirst().orElse(null);
+    }
+
+    // Cooldown Cache
 
     @Override
     public @NotNull CompletableFuture<Boolean> isPlayerUnderCooldown(@NotNull UUID playerUUID, @NotNull PlayerCooldownTool<?> tool) {
         Objects.requireNonNull(playerUUID, "playerUUID cannot be null");
         Objects.requireNonNull(tool, "tool cannot be null");
 
-        return CompletableFuture.supplyAsync(() -> {
-            for (Class<? extends Tool<?>> type : findAllToolTypes(tool.getClass())) {
-                if (PlayerCooldownTool.class.isAssignableFrom(type)) {
-                    @SuppressWarnings("unchecked")
-                    Class<? extends PlayerCooldownTool<?>> cooldownType = (Class<? extends PlayerCooldownTool<?>>) type;
-                    Map<UUID, Long> cooldownMap = playerCooldownCache.get(cooldownType);
-                    if (cooldownMap != null && cooldownMap.containsKey(playerUUID)) {
-                        Long expiryTime = cooldownMap.get(playerUUID);
-                        if (expiryTime != null && System.currentTimeMillis() < expiryTime) {
-                            return true;
-                        }
-                    }
-                }
-            }
-            return false;
-        });
+        return getRemainingCooldownTime(playerUUID, tool).thenApply(Optional::isPresent);
     }
 
     @Override
@@ -285,23 +351,26 @@ public class ToolRegistryImp implements ToolRegistry {
         Objects.requireNonNull(tool, "tool cannot be null");
 
         return CompletableFuture.supplyAsync(() -> {
-            for (Class<? extends Tool<?>> type : findAllToolTypes(tool.getClass())) {
-                if (PlayerCooldownTool.class.isAssignableFrom(type)) {
-                    @SuppressWarnings("unchecked")
-                    Class<? extends PlayerCooldownTool<?>> cooldownType = (Class<? extends PlayerCooldownTool<?>>) type;
-                    Map<UUID, Long> cooldownMap = playerCooldownCache.get(cooldownType);
-                    if (cooldownMap != null) {
-                        Long expiryTime = cooldownMap.get(playerUUID);
-                        if (expiryTime != null) {
-                            long remaining = expiryTime - System.currentTimeMillis();
-                            if (remaining > 0) {
-                                return Optional.of(remaining);
-                            }
-                        }
-                    }
-                }
+            Map<NamespacedKey, Long> cooldowns = playerCooldowns.get(playerUUID);
+            if (cooldowns == null) {
+                return Optional.empty();
             }
-            return Optional.empty();
+
+            Long expiryTime = cooldowns.get(tool.getNamespaceKey());
+            if (expiryTime == null) {
+                return Optional.empty();
+            }
+
+            long remaining = expiryTime - System.currentTimeMillis();
+            if (remaining <= 0) {
+                // Lazy eviction: an expired cooldown is gone the first time anything asks about it.
+                cooldowns.remove(tool.getNamespaceKey(), expiryTime);
+                if (cooldowns.isEmpty()) {
+                    playerCooldowns.remove(playerUUID, cooldowns);
+                }
+                return Optional.empty();
+            }
+            return Optional.of(remaining);
         });
     }
 
@@ -311,16 +380,9 @@ public class ToolRegistryImp implements ToolRegistry {
         Objects.requireNonNull(tool, "tool cannot be null");
 
         long newExpiryTime = System.currentTimeMillis() + durationMillis;
-        return CompletableFuture.runAsync(() -> {
-            for (Class<? extends Tool<?>> type : findAllToolTypes(tool.getClass())) {
-                if (PlayerCooldownTool.class.isAssignableFrom(type)) {
-                    @SuppressWarnings("unchecked")
-                    Class<? extends PlayerCooldownTool<?>> cooldownType = (Class<? extends PlayerCooldownTool<?>>) type;
-                    playerCooldownCache.computeIfAbsent(cooldownType, k -> new ConcurrentHashMap<>())
-                            .put(playerUUID, newExpiryTime);
-                }
-            }
-        });
+        return CompletableFuture.runAsync(() ->
+                playerCooldowns.computeIfAbsent(playerUUID, ignored -> new ConcurrentHashMap<>())
+                        .put(tool.getNamespaceKey(), newExpiryTime));
     }
 
     @Override
@@ -329,18 +391,13 @@ public class ToolRegistryImp implements ToolRegistry {
         Objects.requireNonNull(tool, "tool cannot be null");
 
         return CompletableFuture.runAsync(() -> {
-            for (Class<? extends Tool<?>> type : findAllToolTypes(tool.getClass())) {
-                if (PlayerCooldownTool.class.isAssignableFrom(type)) {
-                    @SuppressWarnings("unchecked")
-                    Class<? extends PlayerCooldownTool<?>> cooldownType = (Class<? extends PlayerCooldownTool<?>>) type;
-                    Map<UUID, Long> cooldownMap = playerCooldownCache.get(cooldownType);
-                    if (cooldownMap != null) {
-                        cooldownMap.remove(playerUUID);
-                        if (cooldownMap.isEmpty()) {
-                            playerCooldownCache.remove(cooldownType);
-                        }
-                    }
-                }
+            Map<NamespacedKey, Long> cooldowns = playerCooldowns.get(playerUUID);
+            if (cooldowns == null) {
+                return;
+            }
+            cooldowns.remove(tool.getNamespaceKey());
+            if (cooldowns.isEmpty()) {
+                playerCooldowns.remove(playerUUID, cooldowns);
             }
         });
     }

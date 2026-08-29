@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.*;
@@ -24,9 +25,17 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class AttacksModule implements InvestigationSaveModule {
 
+    private final HomelandSecurity plugin;
+
+    public AttacksModule(@NotNull HomelandSecurity plugin) {
+        this.plugin = plugin;
+    }
+
     @Override
-    public @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto,
-                                                       @NotNull DatabaseBootstrap databaseBootstrap) {
+    public @NotNull CompletableFuture<Void> saveAsync(
+            @NotNull MurderInvestigationDto dto,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    ) {
 
         List<CompletableFuture<Void>> futures = new ArrayList<>();
 
@@ -51,8 +60,10 @@ public final class AttacksModule implements InvestigationSaveModule {
     }
 
     @Override
-    public @NotNull CompletableFuture<Void> loadAsync(@NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-                                                       @NotNull DatabaseBootstrap databaseBootstrap) {
+    public @NotNull CompletableFuture<Void> loadAsync(
+            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    ) {
 
         List<CompletableFuture<Void>> futures = new ArrayList<>();
 
@@ -74,7 +85,7 @@ public final class AttacksModule implements InvestigationSaveModule {
         return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
     }
 
-    private AttacksTableDaoImpl toEntity(UUID investigationUuid, AttackDto attack) {
+    private AttacksTableDaoImpl toEntity(@NotNull UUID investigationUuid, @NotNull AttackDto attack) {
         AttacksTableDaoImpl.Builder builder = AttacksTableDaoImpl.builder()
                 .uniqueIdentifier(attack.getUniqueIdentifier())
                 .investigationUniqueIdentifier(investigationUuid)
@@ -115,7 +126,7 @@ public final class AttacksModule implements InvestigationSaveModule {
         return builder.build();
     }
 
-    private AttackDto fromEntity(AttacksTableDao dao) {
+    private @NotNull AttackDto fromEntity(@NotNull AttacksTableDao dao) {
         DamageType damageType = DamageType.fromDb(dao.getDamageType());
         LocationDto location = LocationDto.of(
                 UUID.fromString(dao.getWorld()),
@@ -126,6 +137,7 @@ public final class AttacksModule implements InvestigationSaveModule {
 
         return switch (damageType) {
             case PROJECTILE -> ProjectileAttackDto.of(
+                    dao.getUniqueIdentifier(),
                     TimestampDto.of(dao.getTimestampEpochMs()),
                     dao.getAttackerUniqueIdentifier(),
                     dao.getVictimUniqueIdentifier(),
@@ -140,6 +152,7 @@ public final class AttacksModule implements InvestigationSaveModule {
                     dao.getPitch() != null ? dao.getPitch() : 0.0
             );
             case WEAPON -> WeaponAttackDto.of(
+                    dao.getUniqueIdentifier(),
                     TimestampDto.of(dao.getTimestampEpochMs()),
                     dao.getAttackerUniqueIdentifier(),
                     dao.getVictimUniqueIdentifier(),
@@ -150,6 +163,7 @@ public final class AttacksModule implements InvestigationSaveModule {
                     dao.getWeaponBytes() != null ? dao.getWeaponBytes() : new byte[0]
             );
             case ENTITY -> EntityAttackDto.of(
+                    dao.getUniqueIdentifier(),
                     TimestampDto.of(dao.getTimestampEpochMs()),
                     dao.getVictimUniqueIdentifier(),
                     location,
@@ -159,6 +173,7 @@ public final class AttacksModule implements InvestigationSaveModule {
                     dao.getDamagerEntityType() != null ? dao.getDamagerEntityType() : "UNKNOWN"
             );
             case ANONYMOUS -> new AnonymousAttackDtoImp(
+                    dao.getUniqueIdentifier(),
                     TimestampDto.of(dao.getTimestampEpochMs()),
                     dao.getVictimUniqueIdentifier(),
                     location,

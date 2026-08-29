@@ -27,6 +27,8 @@ public class PlayerToolEffectRemovedEvent extends HomelandSecurityPlayerEvent {
         PLAYER_DISCONNECT,
         /** Plugin reload or shutdown */
         PLUGIN_UNLOAD,
+        /** The affected player broke out of the effect themselves (handcuff escape roll) */
+        ESCAPED,
         /** Unknown or other reason */
         OTHER
     }

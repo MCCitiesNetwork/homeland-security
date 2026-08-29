@@ -36,13 +36,14 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
 
     private final ItemStack item;
 
-    public ItemClueImp(@NotNull UUID clueOwnerUniqueIdentifier,
-                       @NotNull Component name,
-                       @NotNull Component description,
-                       @NotNull ItemStack item,
-                       @NotNull Location location,
-                       @NotNull UUID investigationUniqueIdentifier,
-                       @NotNull AttackType attackType
+    public ItemClueImp(
+            @NotNull UUID clueOwnerUniqueIdentifier,
+            @NotNull Component name,
+            @NotNull Component description,
+            @NotNull ItemStack item,
+            @NotNull Location location,
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull AttackType attackType
     ) {
         super(
                 UUID.randomUUID(),
@@ -59,7 +60,78 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
         );
         this.item = Objects.requireNonNull(item, "item").clone();
         addInvestigationInfoToItem();
-        addAttackTypeToItem(attackType);
+        addPersistenceToItem(attackType);
+    }
+
+    public ItemClueImp(
+            @NotNull UUID clueIdentifier,
+            @NotNull UUID clueOwnerUniqueIdentifier,
+            @NotNull Component name,
+            @NotNull Component description,
+            @NotNull ItemStack item,
+            @NotNull Location location,
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull AttackType attackType
+    ) {
+        super(
+                Objects.requireNonNull(clueIdentifier, "clueIdentifier"),
+                Objects.requireNonNull(clueOwnerUniqueIdentifier, "clueOwnerUniqueIdentifier"),
+                new KeyedDescribableImp(
+                        HomelandSecurityNamespacedKey.CLUE.getKey(),
+                        new DescribableImp(
+                                Objects.requireNonNull(name, "name"),
+                                Objects.requireNonNull(description, "description")
+                        )
+                ),
+                Objects.requireNonNull(location, "location"),
+                investigationUniqueIdentifier
+        );
+        this.item = Objects.requireNonNull(item, "item").clone();
+        addInvestigationInfoToItem();
+        addPersistenceToItem(attackType);
+    }
+
+
+    public ItemClueImp(
+            @NotNull UUID clueIdentifier,
+            @NotNull UUID clueOwnerUniqueIdentifier,
+            @NotNull Component name,
+            @NotNull Component description,
+            byte @NotNull [] itemBytes,
+            @NotNull Location location,
+            @NotNull UUID investigationUniqueIdentifier
+    ) {
+
+        this(
+                clueIdentifier,
+                clueOwnerUniqueIdentifier,
+                name,
+                description,
+                ItemStack.deserializeBytes(Objects.requireNonNull(itemBytes, "itemBytes")),
+                location,
+                investigationUniqueIdentifier,
+                extractAttackTypeFromItem(ItemStack.deserializeBytes(Objects.requireNonNull(itemBytes, "itemBytes")))
+        );
+    }
+
+    public ItemClueImp(
+            @NotNull UUID clueOwnerUniqueIdentifier,
+            @NotNull Component name,
+            @NotNull Component description,
+            byte @NotNull [] itemBytes,
+            @NotNull Location location,
+            @NotNull UUID investigationUniqueIdentifier
+    ) {
+
+        this(
+                clueOwnerUniqueIdentifier,
+                name,
+                description,
+                ItemStack.deserializeBytes(Objects.requireNonNull(itemBytes, "itemBytes")),
+                location,
+                investigationUniqueIdentifier,
+                extractAttackTypeFromItem(ItemStack.deserializeBytes(Objects.requireNonNull(itemBytes, "itemBytes")))
+        );
     }
 
     public void addInvestigationInfoToItem() {
@@ -96,23 +168,7 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
         return AttackType.MELEE; // default fallback
     }
 
-    public ItemClueImp(@NotNull UUID clueOwnerUniqueIdentifier,
-                       @NotNull Component name,
-                       @NotNull Component description,
-                       byte @NotNull [] itemBytes,
-                       @NotNull Location location,
-                       @NotNull UUID investigationUniqueIdentifier
-    ) {
-
-        this(clueOwnerUniqueIdentifier, name, description,
-                ItemStack.deserializeBytes(Objects.requireNonNull(itemBytes, "itemBytes")),
-                location,
-                investigationUniqueIdentifier,
-                extractAttackTypeFromItem( ItemStack.deserializeBytes(Objects.requireNonNull(itemBytes, "itemBytes")))
-        );
-    }
-
-    private void addAttackTypeToItem(@NotNull AttackType attackType) {
+    private void addPersistenceToItem(@NotNull AttackType attackType) {
         ItemMeta itemMeta = item.getItemMeta();
         if (itemMeta == null) {
             itemMeta = Bukkit.getItemFactory().getItemMeta(item.getType());
@@ -121,6 +177,7 @@ public final class ItemClueImp extends OwnedClueImp<ItemClueDto> implements Item
 
         PersistentDataContainer dataContainer = itemMeta.getPersistentDataContainer();
         dataContainer.set(HomelandSecurityNamespacedKey.ATTACK_TYPE.getKey(), PersistentDataType.STRING, attackType.name());
+        dataContainer.set(HomelandSecurityNamespacedKey.CLUE_UNIQUE_IDENTIFIER.getKey(), PersistentDataType.STRING, uniqueIdentifier.toString());
         item.setItemMeta(itemMeta);
     }
 

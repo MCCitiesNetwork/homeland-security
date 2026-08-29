@@ -2,26 +2,43 @@ package net.democracycraft.homelandSecurity.internal.util.npc;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.npc.EntityNPC;
+import net.democracycraft.homelandSecurity.internal.util.namespace.HomelandSecurityNamespacedKey;
 import org.bukkit.Location;
 import org.bukkit.entity.*;
+import org.bukkit.persistence.PersistentDataType;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
 
 import java.util.UUID;
 
-public class EntityNPCImp extends NPCImp implements EntityNPC {
+public class EntityNPCImp<Type extends Entity> extends NPCImp implements EntityNPC<Type> {
 
-    private final Entity entity;
+    private final Type entity;
 
     public EntityNPCImp(
             @NotNull EntityType entityType,
             @NotNull Location location,
             @NotNull HomelandSecurity plugin
+    ){
+        this(location, plugin, captureEntityClass(entityType));
+    }
+
+    public EntityNPCImp(
+            @NotNull Location location,
+            @NotNull HomelandSecurity plugin,
+            @NotNull Class<Type> entityClass
     ) {
         super(plugin, location);
-        this.entity = location.getWorld().spawnEntity(location, entityType);
+
+        this.entity = location.getWorld().spawn(location, entityClass);
 
         entity.setVisibleByDefault(false);
+
+        entity.getPersistentDataContainer().set(
+                HomelandSecurityNamespacedKey.ENTITY_NPC.getKey(),
+                PersistentDataType.BOOLEAN,
+                true
+        );
 
         if (entity instanceof LivingEntity livingEntity) {
             livingEntity.setAI(false);
@@ -42,25 +59,30 @@ public class EntityNPCImp extends NPCImp implements EntityNPC {
     }
 
     @Override
-    public @NonNull Entity getEntity() {
+    public @NotNull Type getEntity() {
         return entity;
     }
 
+
     @Override
-    public @NonNull UUID getUniqueIdentifier() {
+    public @NotNull UUID getUniqueIdentifier() {
         return entity.getUniqueId();
     }
 
     @Override
     public void spawn(@NotNull Player player) {
         viewers.add(player.getUniqueId());
-        player.showEntity(plugin, entity);
+        if (plugin.isEnabled()) {
+            player.showEntity(plugin, entity);
+        }
     }
 
     @Override
     public void despawn(@NotNull Player player) {
         viewers.remove(player.getUniqueId());
-        player.hideEntity(plugin, entity);
+        if (plugin.isEnabled()) {
+            player.hideEntity(plugin, entity);
+        }
     }
 
     @Override
@@ -69,5 +91,10 @@ public class EntityNPCImp extends NPCImp implements EntityNPC {
         entity.remove();
     }
 
+    @Contract(pure = true)
+    @SuppressWarnings("unchecked")
+    private static <T extends Entity> Class<T> captureEntityClass(@NotNull EntityType entityType) {
+        return (Class<T>) entityType.getEntityClass();
+    }
 }
 

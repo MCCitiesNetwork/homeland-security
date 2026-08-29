@@ -15,7 +15,7 @@ public interface InvestigationDao {
     @Column(name = "title_plain_text", type = SqlType.VARCHAR, length = 256, nullable = false)
     String getTitlePlainText();
 
-    @Column(name = "description_plain_text", type = SqlType.TEXT, nullable = false)
+    @Column(name = "status", type = SqlType.VARCHAR, length = 36, nullable = false)
     String getStatus();
 
     @Column(name = "created_at_epoch_ms", type = SqlType.BIGINT, nullable = false)

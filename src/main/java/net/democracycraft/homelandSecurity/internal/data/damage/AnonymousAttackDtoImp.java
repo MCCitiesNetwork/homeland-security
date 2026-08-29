@@ -12,12 +12,26 @@ import java.util.UUID;
  */
 public class AnonymousAttackDtoImp extends AttackDtoImp implements AnonymousAttackDto {
 
-    public AnonymousAttackDtoImp(@NotNull TimestampDto timestamp,
-                                 @NotNull UUID victimUniqueIdentifier,
-                                 @NotNull LocationDto location,
-                                 boolean wasHit,
-                                 double damage,
-                                 boolean wasLethal) {
+    public AnonymousAttackDtoImp(
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal
+    ) {
         super(UUID.randomUUID(), timestamp, victimUniqueIdentifier, location, wasHit, damage, wasLethal);
+    }
+
+    public AnonymousAttackDtoImp(
+            @NotNull UUID attackUniqueIdentifier,
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal
+    ) {
+        super(attackUniqueIdentifier, timestamp, victimUniqueIdentifier, location, wasHit, damage, wasLethal);
     }
 }

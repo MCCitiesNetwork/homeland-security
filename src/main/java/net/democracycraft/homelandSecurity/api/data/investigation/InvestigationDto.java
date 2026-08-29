@@ -7,13 +7,14 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Serializable snapshot of an investigation.
  */
 public interface InvestigationDto extends Dto {
 
-    @NotNull java.util.UUID uniqueIdentifier();
+    @NotNull UUID uniqueIdentifier();
 
     @NotNull String titlePlainText();
 

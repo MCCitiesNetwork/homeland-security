@@ -7,10 +7,10 @@ import org.bukkit.World;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public abstract class NPCImp implements NPC {
 
@@ -20,7 +20,8 @@ public abstract class NPCImp implements NPC {
 
     protected final World world;
 
-    protected final List<UUID> viewers = new ArrayList<>();
+    // Concurrent set: spawn/despawn run per-player while destroy() iterates, and re-entries must not duplicate
+    protected final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
 
     protected NPCImp(@NotNull HomelandSecurity plugin, @NonNull Location location) {
         this.plugin = plugin;

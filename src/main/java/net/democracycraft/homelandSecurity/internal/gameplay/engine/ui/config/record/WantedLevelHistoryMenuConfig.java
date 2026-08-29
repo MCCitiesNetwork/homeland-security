@@ -27,7 +27,7 @@ import java.util.Map;
  * wanted level at capture, date of capture, and officer name.
  */
 @Configurable(name = "GeneratedWantedLevelHistoryMenuConfig")
-public class WantedLevelHistoryMenuConfig implements DialogConfig {
+    public class WantedLevelHistoryMenuConfig implements DialogConfig {
 
     @ConfigValue(fieldName = "menu-title-minimessage", comment = "The MiniMessage title of the menu. Placeholders: %player_name%")
     private final String menuTitleMiniMessage;
@@ -44,7 +44,7 @@ public class WantedLevelHistoryMenuConfig implements DialogConfig {
     @ConfigValue(fieldName = "no-history-message-minimessage", comment = "Message shown when there is no capture history")
     private final String noHistoryMessageMiniMessage;
 
-    @ConfigValue(fieldName = "history-entry-minimessage", comment = "Format for history entries. Placeholders: %wanted_level%, %date%, %officer%")
+    @ConfigValue(fieldName = "history-entry-minimessage", comment = "Format for history entries. Placeholders: %wanted_level%, %previous_wanted_level%, %date%, %officer%, %reason%, %investigation%, %metadata% (the note recorded with the change, already labelled, e.g. Victim: Steve)")
     private final String historyEntryMiniMessage;
 
     @ConfigValue(fieldName = "history-entry-width", comment = "Width of each history entry button in pixels")
@@ -151,6 +151,17 @@ public class WantedLevelHistoryMenuConfig implements DialogConfig {
         return MiniMessageUtil.parseOrPlain(historyEntryMiniMessage, placeholders);
     }
 
+    /**
+     * Renders one history entry row, merging the menu-level placeholders with the per-entry ones
+     * ({@code %wanted_level%}, {@code %previous_wanted_level%}, {@code %date%}, {@code %officer%},
+     * {@code %reason%}).
+     */
+    public @NotNull Component getHistoryEntry(@NotNull Map<String, String> entryPlaceholders) {
+        Map<String, String> merged = new HashMap<>(placeholders);
+        merged.putAll(entryPlaceholders);
+        return MiniMessageUtil.parseOrPlain(historyEntryMiniMessage, merged);
+    }
+
     public @Range(from = 1, to = 1024) int getHistoryEntryWidth() {
         return historyEntryWidth;
     }
@@ -197,18 +208,4 @@ public class WantedLevelHistoryMenuConfig implements DialogConfig {
     public String getNextPageButtonMiniMessage() { return nextPageButtonMiniMessage; }
     public String getBackButtonMiniMessage() { return backButtonMiniMessage; }
 
-    @Contract(" -> new")
-    public static @NotNull WantedLevelHistoryMenuConfig createTestConfig() {
-        return new WantedLevelHistoryMenuConfig(
-                "<red>Wanted Level History</red>", 200,
-                "<white>Criminal: %player_name%</white>", 200,
-                "<gray>No capture history recorded.</gray>",
-                "<yellow>Level %wanted_level%</yellow> <gray>- Captured on %date% by %officer%</gray>", 250,
-                "<gray>Page %current_page% of %total_pages%</gray>", 150,
-                "<gold>← Previous</gold>", 100,
-                "<gold>Next →</gold>", 100,
-                "<red>Back</red>", 80,
-                new HashMap<>()
-        );
-    }
 }

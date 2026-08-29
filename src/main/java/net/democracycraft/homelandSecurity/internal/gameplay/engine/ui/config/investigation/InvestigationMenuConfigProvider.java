@@ -15,7 +15,13 @@ public class InvestigationMenuConfigProvider {
     private @Nullable GeneratedInvestigationListMenuConfig investigationListMenuConfig;
     private @Nullable GeneratedInvestigationDetailMenuConfig investigationDetailMenuConfig;
     private @Nullable GeneratedInvestigationClueListMenuConfig investigationClueListMenuConfig;
+    private @Nullable GeneratedInvestigationItemClueMenuConfig investigationItemClueMenuConfig;
+    private @Nullable GeneratedInvestigationCorpseClueMenuConfig investigationCorpseClueMenuConfig;
     private @Nullable GeneratedInvestigationSuspectListMenuConfig investigationSuspectListMenuConfig;
+    private @Nullable GeneratedSuspectDetailMenuConfig suspectDetailMenuConfig;
+    private @Nullable GeneratedInvestigationStepsMenuConfig investigationStepsMenuConfig;
+    private @Nullable GeneratedStepDetailMenuConfig stepDetailMenuConfig;
+    private @Nullable GeneratedVictimDetailMenuConfig victimDetailMenuConfig;
     private @Nullable GeneratedMurderInvestigationMenuConfig murderInvestigationDetailMenuConfig;
     private @Nullable GeneratedFightMenuConfig fightDetailMenuConfig;
     private @Nullable GeneratedAttackListMenuConfig attackListMenuConfig;
@@ -41,8 +47,20 @@ public class InvestigationMenuConfigProvider {
         this.investigationClueListMenuConfig = config;
     }
 
+    public void setInvestigationItemClueMenuConfig(@NotNull GeneratedInvestigationItemClueMenuConfig config) {
+        this.investigationItemClueMenuConfig = config;
+    }
+
+    public void setInvestigationCorpseClueMenuConfig(@NotNull GeneratedInvestigationCorpseClueMenuConfig config) {
+        this.investigationCorpseClueMenuConfig = config;
+    }
+
     public void setInvestigationSuspectListMenuConfig(@NotNull GeneratedInvestigationSuspectListMenuConfig config) {
         this.investigationSuspectListMenuConfig = config;
+    }
+
+    public void setVictimDetailMenuConfig(@NotNull GeneratedVictimDetailMenuConfig config) {
+        this.victimDetailMenuConfig = config;
     }
 
     public void setMurderInvestigationDetailMenuConfig(@NotNull GeneratedMurderInvestigationMenuConfig config) {
@@ -78,11 +96,65 @@ public class InvestigationMenuConfigProvider {
         return investigationClueListMenuConfig;
     }
 
+    public @NotNull GeneratedInvestigationItemClueMenuConfig getInvestigationItemClueMenuConfig() {
+        if (investigationItemClueMenuConfig == null) {
+            throw new IllegalStateException("InvestigationItemClueMenuConfig is not loaded yet.");
+        }
+        return investigationItemClueMenuConfig;
+    }
+
+    public @NotNull GeneratedInvestigationCorpseClueMenuConfig getInvestigationCorpseClueMenuConfig() {
+        if (investigationCorpseClueMenuConfig == null) {
+            throw new IllegalStateException("InvestigationCorpseClueMenuConfig is not loaded yet.");
+        }
+        return investigationCorpseClueMenuConfig;
+    }
+
     public @NotNull GeneratedInvestigationSuspectListMenuConfig getInvestigationSuspectListMenuConfig() {
         if (investigationSuspectListMenuConfig == null) {
             throw new IllegalStateException("InvestigationSuspectListMenuConfig is not loaded yet.");
         }
         return investigationSuspectListMenuConfig;
+    }
+
+    public void setSuspectDetailMenuConfig(@NotNull GeneratedSuspectDetailMenuConfig config) {
+        this.suspectDetailMenuConfig = config;
+    }
+
+    public void setInvestigationStepsMenuConfig(@NotNull GeneratedInvestigationStepsMenuConfig config) {
+        this.investigationStepsMenuConfig = config;
+    }
+
+    public @NotNull GeneratedInvestigationStepsMenuConfig getInvestigationStepsMenuConfig() {
+        if (investigationStepsMenuConfig == null) {
+            throw new IllegalStateException("InvestigationStepsMenuConfig is not loaded yet.");
+        }
+        return investigationStepsMenuConfig;
+    }
+
+    public void setStepDetailMenuConfig(@NotNull GeneratedStepDetailMenuConfig config) {
+        this.stepDetailMenuConfig = config;
+    }
+
+    public @NotNull GeneratedStepDetailMenuConfig getStepDetailMenuConfig() {
+        if (stepDetailMenuConfig == null) {
+            throw new IllegalStateException("StepDetailMenuConfig is not loaded yet.");
+        }
+        return stepDetailMenuConfig;
+    }
+
+    public @NotNull GeneratedSuspectDetailMenuConfig getSuspectDetailMenuConfig() {
+        if (suspectDetailMenuConfig == null) {
+            throw new IllegalStateException("SuspectDetailMenuConfig is not loaded yet.");
+        }
+        return suspectDetailMenuConfig;
+    }
+
+    public @NotNull GeneratedVictimDetailMenuConfig getVictimDetailMenuConfig() {
+        if (victimDetailMenuConfig == null) {
+            throw new IllegalStateException("VictimDetailMenuConfig is not loaded yet.");
+        }
+        return victimDetailMenuConfig;
     }
 
     public @NotNull GeneratedMurderInvestigationMenuConfig getMurderInvestigationDetailMenuConfig() {
@@ -117,7 +189,13 @@ public class InvestigationMenuConfigProvider {
         return investigationListMenuConfig != null
                 && investigationDetailMenuConfig != null
                 && investigationClueListMenuConfig != null
+                && investigationItemClueMenuConfig != null
+                && investigationCorpseClueMenuConfig != null
                 && investigationSuspectListMenuConfig != null
+                && suspectDetailMenuConfig != null
+                && investigationStepsMenuConfig != null
+                && stepDetailMenuConfig != null
+                && victimDetailMenuConfig != null
                 && murderInvestigationDetailMenuConfig != null
                 && fightDetailMenuConfig != null
                 && attackListMenuConfig != null

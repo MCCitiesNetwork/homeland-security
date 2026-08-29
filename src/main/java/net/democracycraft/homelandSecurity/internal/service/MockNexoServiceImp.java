@@ -12,10 +12,9 @@ public class MockNexoServiceImp implements NexoService {
     @Override
     public @NotNull Optional<ItemStack> getNexoItem(@NotNull String nexoIdentifier) {
         var item = new ItemStack(Material.PAPER, 1);
-        item.getItemMeta()
-                .displayName(
-                        Component.text("Mock Nexo Item: " + nexoIdentifier)
-                );
+        // editMeta writes the mutated meta back; getItemMeta() alone hands out a copy whose
+        // changes are lost, which produced mock papers with no name at all.
+        item.editMeta(meta -> meta.displayName(Component.text("Mock Nexo Item: " + nexoIdentifier)));
 
         return Optional.of(item);
     }

@@ -7,8 +7,8 @@ import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
-import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import net.democracycraft.homelandSecurity.internal.data.config.minigame.GeneratedMurderClueCaptureMinigameConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.ClueSearchInitMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.clue.CorpseClueMenu;
@@ -16,12 +16,16 @@ import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.Murde
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
-import org.jspecify.annotations.NonNull;
+import org.jetbrains.annotations.NotNull;
 
 @Dialog
 public class ClueSearchInitMenu<CorpseType extends Corpse<?>> extends CorpseClueMenu<CorpseType, ClueSearchInitMenuConfig> {
 
-    public ClueSearchInitMenu(CorpseType clue, ClueSearchInitMenuConfig config, MurderInvestigation investigation) {
+    public ClueSearchInitMenu(
+            @NotNull CorpseType clue,
+            @NotNull ClueSearchInitMenuConfig config,
+            @NotNull MurderInvestigation investigation
+    ) {
         super(clue, config, investigation);
     }
 
@@ -33,7 +37,12 @@ public class ClueSearchInitMenu<CorpseType extends Corpse<?>> extends CorpseClue
     }
 
     @DialogButtonHandler(buttonId = "start_search")
-    public void handleStartSearchButtonClick(@NonNull DialogContext context) {
+    public void handleStartSearchButtonClick(@NotNull DialogContext context) {
+        if(this.investigation.getStatus().equals(InvestigationStatus.SEARCHED)) {
+            context.getAudience().sendMessage(Component.text("This investigation has already been searched!", NamedTextColor.RED));
+            return;
+        }
+
         if (context.getAudience() instanceof Player player) {
             HomelandSecurity plugin = HomelandSecurity.getInstance();
 

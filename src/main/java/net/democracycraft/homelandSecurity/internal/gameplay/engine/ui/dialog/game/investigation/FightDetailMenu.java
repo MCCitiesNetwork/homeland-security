@@ -46,7 +46,8 @@ public class FightDetailMenu extends HomelandSecurityMenu<FightMenuConfig> {
             @NotNull FightDto fight,
             @NotNull FightMenuConfig config,
             @NotNull InvestigationManager investigationManager,
-            @NotNull String victimName) {
+            @NotNull String victimName
+    ) {
         super(config);
         this.plugin = plugin;
         this.investigation = investigation;
@@ -122,7 +123,8 @@ public class FightDetailMenu extends HomelandSecurityMenu<FightMenuConfig> {
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        Map<String, String> placeholders = MurderInvestigationMenu.createPlaceholders(investigation, victimName);
+        Map<String, String> placeholders = investigation.getPlaceholders();
+        placeholders.put("%victim_name%", victimName);
         MurderInvestigationMenuConfig configWithPlaceholders = new MurderInvestigationMenuConfig(
                 plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
                 placeholders
@@ -133,7 +135,8 @@ public class FightDetailMenu extends HomelandSecurityMenu<FightMenuConfig> {
                 investigation,
                 configWithPlaceholders,
                 investigationManager,
-                victimName
+                victimName,
+                player
         );
 
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(detailMenu);

@@ -3,37 +3,142 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.g
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
+import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
+import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
 import net.democracycraft.democracyLib.api.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
+import net.democracycraft.democracyLib.api.dialog.DialogInput;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailConfirmMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingEntryImp;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
+
 @Dialog
 public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig> {
+
+    /** Bounds of the sentence slider, matching what the dialog offers. */
+    private static final float MINIMUM_AMOUNT = 1.0f;
+    private static final float MAXIMUM_AMOUNT = 100.0f;
+
+    /**
+     * The units the dialog offers, largest first, with how many minutes each is worth.
+     * <p>
+     * Seconds are left out on purpose: the suggestion is a whole number of minutes, so minutes
+     * always express it exactly and a smaller unit could only make the number bigger.
+     */
+    private enum SentenceUnit {
+        DAYS("days", 60 * 24),
+        HOURS("hours", 60),
+        MINUTES("minutes", 1);
+
+        private final @NotNull String id;
+        private final int minutes;
+
+        SentenceUnit(@NotNull String id, int minutes) {
+            this.id = id;
+            this.minutes = minutes;
+        }
+    }
 
     private final HomelandSecurity plugin;
     private final Player targetPlayer;
     private final Region targetJail;
 
+    /** The target's wanted level, resolved before the menu was built; drives the suggested sentence. */
+    private final int wantedLevel;
+
     public JailConfirmMenu(
             @NotNull HomelandSecurity plugin,
             @NotNull Player targetPlayer,
             @NotNull Region targetJail,
-            @NotNull JailConfirmMenuConfig config) {
+            @NotNull JailConfirmMenuConfig config
+    ) {
+        this(plugin, targetPlayer, targetJail, 0, config);
+    }
+
+    public JailConfirmMenu(
+            @NotNull HomelandSecurity plugin,
+            @NotNull Player targetPlayer,
+            @NotNull Region targetJail,
+            int wantedLevel,
+            @NotNull JailConfirmMenuConfig config
+    ) {
         super(config);
         this.plugin = plugin;
         this.targetPlayer = targetPlayer;
         this.targetJail = targetJail;
+        this.wantedLevel = Math.max(0, wantedLevel);
     }
 
-    public Component getTitle() {
+    /**
+     * The sentence the dialog opens on: the configured minutes per wanted level, expressed in the
+     * unit that says it best.
+     * <p>
+     * A suggestion, not a rule — the officer moves either field freely. Choosing the unit is the
+     * whole job, for two reasons. It has to read naturally: six wanted points at ten minutes each is
+     * <em>one hour</em>, not sixty minutes. And it has to fit: the slider stops at
+     * {@value #MAXIMUM_AMOUNT}, so a hundred points at ten minutes each cannot be offered as a
+     * thousand minutes at all, and picking minutes would silently clamp it to a tenth of the
+     * intended sentence.
+     * <p>
+     * So an exact fit in the largest possible unit wins; when nothing lands exactly on the slider,
+     * whichever unit gets closest to the intended time does.
+     */
+    private record SuggestedSentence(float amount, @NotNull String unit) {
+
+        static @NotNull SuggestedSentence of(int totalMinutes) {
+            if (totalMinutes <= 0) {
+                return new SuggestedSentence(MINIMUM_AMOUNT, SentenceUnit.HOURS.id);
+            }
+
+            // Exact, largest unit first: 60 minutes is 1 hour, 1440 is 1 day.
+            for (SentenceUnit unit : SentenceUnit.values()) {
+                if (totalMinutes % unit.minutes != 0) {
+                    continue;
+                }
+                int value = totalMinutes / unit.minutes;
+                if (value >= MINIMUM_AMOUNT && value <= MAXIMUM_AMOUNT) {
+                    return new SuggestedSentence(value, unit.id);
+                }
+            }
+
+            // Nothing lands exactly on the slider (1000 minutes is neither whole hours nor days, and
+            // is past the slider in minutes): offer whichever unit misses by the least.
+            SentenceUnit closestUnit = SentenceUnit.HOURS;
+            int closestValue = (int) MINIMUM_AMOUNT;
+            int smallestError = Integer.MAX_VALUE;
+
+            for (SentenceUnit unit : SentenceUnit.values()) {
+                int value = Math.clamp(Math.round(totalMinutes / (float) unit.minutes),
+                        (int) MINIMUM_AMOUNT, (int) MAXIMUM_AMOUNT);
+                int error = Math.abs(value * unit.minutes - totalMinutes);
+
+                if (error < smallestError) {
+                    closestUnit = unit;
+                    closestValue = value;
+                    smallestError = error;
+                }
+            }
+
+            return new SuggestedSentence(closestValue, closestUnit.id);
+        }
+    }
+
+    private @NotNull SuggestedSentence suggestedSentence() {
+        return SuggestedSentence.of(wantedLevel * config.getMinutesPerWantedPoint());
+    }
+
+    public @NotNull Component getTitle() {
         return config.title();
     }
 
@@ -42,20 +147,124 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
         return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getInfoText(), config.getInfoTextWidth());
     }
 
-    @DialogButton(id = "send", order = 2)
-    public ActionButton.Builder getSendButton() {
-        ActionButton.Builder builder = ActionButton.builder(config.getSendToJailButton())
-                .action(DialogAction.customClick((response, audience) -> {
-                    if (audience instanceof Player) {
-                        plugin.getJailingManager().jailPlayer(targetPlayer, targetJail);
-                    }
-                }, ClickCallback.Options.builder().build()));
-        int w = config.getSendToJailButtonWidth();
-        if (w >= 1 && w <= 1024) builder.width(w);
-        return builder;
+    @DialogInput(id = "jailing_reason", order = 1)
+    public io.papermc.paper.registry.data.dialog.input.DialogInput getJailingReasonInput() {
+        // Starts filled in from config, with the target's wanted level already resolved. It is a
+        // suggestion the officer types over, not a decision made for them.
+        return io.papermc.paper.registry.data.dialog.input.DialogInput.text(
+                "jailing_reason",
+                config.getJailingReasonInputWidth(),
+                config.getJailingReasonInputLabelMiniMessage(),
+                true,
+                config.getAutoReason(),
+                config.getJailingReasonInputMaxLength(),
+                TextDialogInput.MultilineOptions.create(
+                        config.getJailingReasonInputMaxLines(),
+                        config.getJailingReasonMaxHeight()
+                )
+        );
     }
 
-    @DialogButton(id = "cancel", order = 3)
+    @DialogInput(id = "time_amount", order = 2)
+    public io.papermc.paper.registry.data.dialog.input.DialogInput getTimeAmountInput() {
+        // The minimum is 1, never 0: a zero-length sentence would expire on the next serving tick
+        // and wipe the wanted level, turning a misclick into an instant pardon. The initial is the
+        // sentence suggested by the target's wanted level, which the officer is free to move.
+        return io.papermc.paper.registry.data.dialog.input.DialogInput.numberRange(
+                        "time_amount",
+                        config.getTimeAmountInputLabel(),
+                        MINIMUM_AMOUNT,
+                        MAXIMUM_AMOUNT
+                ).width(config.getTimeAmountInputWidth())
+                .labelFormat("%s: %s")
+                .initial(suggestedSentence().amount())
+                .step(1.0f)
+                .build();
+    }
+
+    @DialogInput(id = "time_unit", order = 3)
+    public io.papermc.paper.registry.data.dialog.input.DialogInput getTimeUnitInput() {
+        // Pre-selected to match the suggested amount: the two fields are one sentence, and an
+        // amount of 5 next to a unit of hours means nothing if the amount meant minutes.
+        String suggestedUnit = suggestedSentence().unit();
+
+        return io.papermc.paper.registry.data.dialog.input.DialogInput.singleOption(
+                "time_unit",
+                config.getTimeUnitInputWidth(),
+                List.of(
+                        SingleOptionDialogInput.OptionEntry.create("seconds", config.getTimeUnitSecondsLabel(), suggestedUnit.equals("seconds")),
+                        SingleOptionDialogInput.OptionEntry.create("minutes", config.getTimeUnitMinutesLabel(), suggestedUnit.equals("minutes")),
+                        SingleOptionDialogInput.OptionEntry.create("hours", config.getTimeUnitHoursLabel(), suggestedUnit.equals("hours")),
+                        SingleOptionDialogInput.OptionEntry.create("days", config.getTimeUnitDaysLabel(), suggestedUnit.equals("days"))
+                ),
+                config.getTimeUnitInputLabel(),
+                true
+        );
+    }
+
+        @DialogButton(id = "send", order = 4)
+        public ActionButton.Builder getSendButton() {
+            ActionButton.Builder builder = ActionButton.builder(config.getSendToJailButton())
+                    .action(DialogAction.customClick((response, audience) -> {
+                        if (audience instanceof Player player) {
+                            // Free text typed by the officer: neutralize markup here, at the point
+                            // it enters the system, so it can never be parsed as MiniMessage when
+                            // it is later shown through a %reason% placeholder.
+                            var reason = MiniMessageUtil.escape(response.getText("jailing_reason"));
+
+                            var timeAmount = response.getFloat("time_amount");
+                            var timeUnit = response.getText("time_unit");
+
+                            // Default matches the dialog's pre-selected unit (hours); a null
+                            // selection must not silently jail for a fraction of the intent.
+                            long multiplier = 3600_000L;
+                            if (timeUnit != null) {
+                                switch (timeUnit.toLowerCase()) {
+                                    case "seconds" -> multiplier = 1000L;
+                                    case "minutes" -> multiplier = 60_000L;
+                                    case "hours" -> multiplier = 3600_000L;
+                                    case "days" -> multiplier = 86400_000L;
+                                }
+                            }
+
+                            long sentenceLengthMs = 0L;
+                            if (timeAmount != null) {
+                                try {
+                                    sentenceLengthMs = (long) (timeAmount * multiplier);
+                                } catch (NumberFormatException ignored) {
+                                }
+                            }
+
+                            var entry = new JailingEntryImp(
+                                    player,
+                                    targetPlayer,
+                                    targetJail
+                            );
+
+                            var result = plugin.getJailingManager().jailPlayer(
+                                    entry,
+                                    reason,
+                                    sentenceLengthMs
+                            );
+
+                            // Processing only ends when the jailing actually happened; on failure
+                            // the officer keeps the entry and can retry without re-capturing.
+                            if (result.success()) {
+                                plugin.getJailProcessingManager().stopProcessing(targetPlayer);
+                            } else if (!targetPlayer.isOnline()) {
+                                // The only silent failure path in jailPlayer.
+                                player.sendMessage(Component.text(targetPlayer.getName() + " is no longer online.", NamedTextColor.RED));
+                            }
+
+                        }
+                    }, ClickCallback.Options.builder().build()));
+
+            int w = config.getSendToJailButtonWidth();
+            if (w >= 1 && w <= 1024) builder.width(w);
+            return builder;
+        }
+
+    @DialogButton(id = "cancel", order = 5)
     public ActionButton.Builder getCancelButton() {
         ActionButton.Builder builder = ActionButton.builder(config.getCancelButton());
         int w = config.getCancelButtonWidth();

@@ -2,9 +2,12 @@ package net.democracycraft.homelandSecurity.api.gameplay.region;
 
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import org.bukkit.World;
+import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * Manager that loads and caches police regions indexed by their type.
@@ -36,7 +39,7 @@ public interface PoliceRegionManager {
      * @param type the police region type to query
      * @return non-null collection of regions matching the type (O(1) lookup)
      */
-    @NotNull Collection<Region> getPoliceRegions(@NotNull PoliceRegionType type);
+    @NotNull Collection<Region> getPoliceRegions(@NotNull PoliceFlagType type);
 
     /**
      * Gets all regions of a specific police type in a specific world.
@@ -45,7 +48,7 @@ public interface PoliceRegionManager {
      * @param world the world to filter by
      * @return non-null collection of regions matching the type in the specified world
      */
-    @NotNull Collection<Region> getPoliceRegions(@NotNull PoliceRegionType type, @NotNull World world);
+    @NotNull Collection<Region> getPoliceRegions(@NotNull PoliceFlagType type, @NotNull World world);
 
     /**
      * Checks if a region is a police region of the specified type.
@@ -54,7 +57,24 @@ public interface PoliceRegionManager {
      * @param type the police region type
      * @return true if the region is indexed as the specified type
      */
-    boolean isPoliceRegion(@NotNull Region region, @NotNull PoliceRegionType type);
+    boolean isPoliceRegionOfType(@NotNull Region region, @NotNull PoliceFlagType type);
+
+    /**
+     * Checks if a region is a police region.
+     * This calls {@link #getTypeForRegion(Region)} and returns true if a type is present.
+     *
+     * @param region the region to check
+     * @return true if the region is a police region
+     */
+    boolean isPoliceRegion(@NotNull Region region);
+    @NotNull Optional<PoliceFlagType> getTypeForRegion(@NotNull Region region);
+
+
+    @NotNull Map<PoliceFlagType, Collection<Region>> getAllPoliceRegions();
+
+    boolean isInsideRegion(@NotNull Vector position, @NotNull Region region);
+
+    boolean isInsideRegionOfType(@NotNull Vector position, @NotNull PoliceFlagType type);
 
     /**
      * Clears all cached regions.

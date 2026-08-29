@@ -12,18 +12,14 @@ public class MurderCrimeSceneConfig extends CrimeSceneConfig{
     @ConfigValue(fieldName = "clue-generation-y-tolerance", comment = "The vertical tolerance for clue generation around the crime scene center.")
     private final int clueGenerationYTolerance;
 
-    public MurderCrimeSceneConfig(int sizeX, int sizeY, int sizeZ, int clueGenerationRadius, int clueGenerationYTolerance) {
-        super(sizeX, sizeY, sizeZ);
+    public MurderCrimeSceneConfig(int sceneSize, int clueGenerationRadius, int clueGenerationYTolerance) {
+        super(sceneSize);
         this.clueGenerationRadius = clueGenerationRadius;
         this.clueGenerationYTolerance = clueGenerationYTolerance;
     }
 
     public MurderCrimeSceneConfig(@NotNull GeneratedMurderCrimeSceneConfig config){
-        super(
-                config.getSizeX(),
-                config.getSizeY(),
-                config.getSizeZ()
-        );
+        super(config.getSceneSize());
         this.clueGenerationRadius = config.getClueGenerationRadius();
         this.clueGenerationYTolerance = config.getClueGenerationYTolerance();
     }

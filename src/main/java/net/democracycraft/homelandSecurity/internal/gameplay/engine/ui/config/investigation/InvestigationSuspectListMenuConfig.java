@@ -4,10 +4,10 @@ import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -142,6 +142,16 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
 
     public @NotNull Component getSuspectItemButton() {
         return MiniMessageUtil.parseOrPlain(suspectItemButtonMiniMessage, placeholders);
+    }
+
+    /**
+     * Renders one suspect row, merging the menu-level placeholders with the per-suspect ones
+     * ({@code %suspect_name%}).
+     */
+    public @NotNull Component getSuspectItemButton(@NotNull Map<String, String> suspectPlaceholders) {
+        Map<String, String> merged = new HashMap<>(placeholders);
+        merged.putAll(suspectPlaceholders);
+        return MiniMessageUtil.parseOrPlain(suspectItemButtonMiniMessage, merged);
     }
 
     public @Range(from = 1, to = 1024) int getSuspectItemButtonWidth() {

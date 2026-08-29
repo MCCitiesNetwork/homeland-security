@@ -21,14 +21,31 @@ public interface EntityAttackDto extends AttackDto {
     @NotNull String getEntityType();
 
     @Contract("_, _, _, _, _, _, _ -> new")
-    static @NotNull EntityAttackDto of(@NotNull TimestampDto timestamp,
-                                       @NotNull UUID victimUniqueIdentifier,
-                                       @NotNull LocationDto location,
-                                       boolean wasHit,
-                                       double damage,
-                                       boolean wasLethal,
-                                       @NotNull String entityType) {
+    static @NotNull EntityAttackDto of(
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal,
+            @NotNull String entityType
+    ) {
         return new EntityAttackDtoImp(timestamp, victimUniqueIdentifier, location, wasHit, damage, wasLethal, entityType);
     }
+
+    @Contract("_,_, _, _, _, _, _, _ -> new")
+    static @NotNull EntityAttackDto of(
+            @NotNull UUID attackUniqueIdentifier,
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal,
+            @NotNull String entityType
+    ) {
+        return new EntityAttackDtoImp(attackUniqueIdentifier, timestamp, victimUniqueIdentifier, location, wasHit, damage, wasLethal, entityType);
+    }
+
 
 }

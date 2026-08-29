@@ -22,12 +22,14 @@ public interface ItemClue extends OwnedClue<ItemClueDto> {
     // factory methods ------
 
     @Contract("_,_,_,_,_,_ -> new")
-    private static @NotNull ItemClue getItemClue(@NotNull UUID clueOwnerUniqueIdentifier,
-                                                 @NotNull Location location,
-                                                 @NotNull String name,
-                                                 @NotNull String description,
-                                                 byte @NotNull [] bytes,
-                                                 @NotNull UUID investigationUniqueIdentifier) {
+    private static @NotNull ItemClue getItemClue(
+            @NotNull UUID clueOwnerUniqueIdentifier,
+            @NotNull Location location,
+            @NotNull String name,
+            @NotNull String description,
+            byte @NotNull [] bytes,
+            @NotNull UUID investigationUniqueIdentifier
+    ) {
         ItemClue itemClue = new ItemClueImp(
                 clueOwnerUniqueIdentifier,
                 Component.text(name),
@@ -50,10 +52,12 @@ public interface ItemClue extends OwnedClue<ItemClueDto> {
     }
 
     @Contract("_,_,_,_ -> new")
-    static @NotNull ItemClue weaponOfVictim(@NotNull UUID victimUniqueIdentifier,
-                                            @NotNull Location location,
-                                            byte @NotNull [] bytes,
-                                            @NotNull UUID investigationUniqueIdentifier) {
+    static @NotNull ItemClue weaponOfVictim(
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull Location location,
+            byte @NotNull [] bytes,
+            @NotNull UUID investigationUniqueIdentifier
+    ) {
         NamespacedKey key = new NamespacedKey(HomelandSecurity.getInstance(), "clue.weapon.victim");
         return getItemClue(victimUniqueIdentifier, location, Text.WEAPON_VICTIM_NAME, Text.WEAPON_VICTIM_DESCRIPTION, bytes, investigationUniqueIdentifier);
     }

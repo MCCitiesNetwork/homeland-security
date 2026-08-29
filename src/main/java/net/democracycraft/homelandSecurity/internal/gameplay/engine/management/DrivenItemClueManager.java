@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.democracyLib.api.config.ConfigFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackType;
@@ -41,10 +42,10 @@ public class DrivenItemClueManager {
             activeClues.addAll(loaded.values().stream().map(config -> new DrivenItemClueDtoImp(config).toDrivenItemClue()).toList());
 
 
-            plugin.getLogger().info("Loaded " + loaded.size() + " driven item clues from " + folder.getAbsolutePath());
+            StyledLog.info(plugin.getComponentLogger(), "DrivenClues", "Loaded " + loaded.size() + " driven item clues from " + folder.getAbsolutePath());
             loadedFuture.complete(null);
         }).exceptionally(ex ->{
-            plugin.getLogger().severe("Failed to load driven item clues from " + folder.getAbsolutePath() + ": " + ex.getMessage());
+            StyledLog.error(plugin.getComponentLogger(), "DrivenClues", "Failed to load driven item clues from " + folder.getAbsolutePath() + ": " + ex.getMessage());
             loadedFuture.completeExceptionally(ex);
             return null;
         });

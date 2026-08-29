@@ -8,16 +8,19 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.CriminalRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedLevelHistoryMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.JailHistoryMenu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,11 +29,17 @@ public class CriminalRecordMenu extends HomelandSecurityMenu<CriminalRecordMenuC
 
     private final CriminalRecord criminalRecord;
     private final String playerName;
+    private final HomelandSecurity plugin;
 
-    public CriminalRecordMenu(@NotNull CriminalRecord criminalRecord, @NotNull CriminalRecordMenuConfig config, @NotNull String playerName) {
+    public CriminalRecordMenu(
+            @NotNull CriminalRecord criminalRecord,
+            @NotNull CriminalRecordMenuConfig config,
+            @NotNull String playerName,
+            @NotNull HomelandSecurity plugin) {
         super(config);
         this.criminalRecord = criminalRecord;
         this.playerName = playerName;
+        this.plugin = plugin;
     }
 
     @DialogBody(id = "player_name", order = 1)
@@ -68,19 +77,30 @@ public class CriminalRecordMenu extends HomelandSecurityMenu<CriminalRecordMenuC
             return;
         }
 
+        openInvestigationsRecordListMenu(player, investigations);
+    }
+
+    private void openInvestigationsRecordListMenu(
+            @NotNull Player player,
+            @NotNull Collection<Investigation<?, ?>> investigations
+    ) {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%player_name%", playerName);
         placeholders.put("%current_page%", "1");
-        placeholders.put("%total_pages%", String.valueOf(Math.max(1, (int) Math.ceil(investigations.size() / 5.0))));
+        placeholders.put("%total_pages%", String.valueOf(Math.max(1, (int) Math.ceil(investigations.size() / 5.0)))); // 5 per page
         placeholders.put("%investigation_count%", String.valueOf(investigations.size()));
 
-        RecordInvestigationListMenuConfig listConfig = RecordInvestigationListMenuConfig.createTestConfig();
+        RecordInvestigationListMenuConfig listConfig = new RecordInvestigationListMenuConfig(
+                plugin.getRecordInvestigationListMenuConfig(),
+                placeholders
+        );
         RecordInvestigationListMenu listMenu = new RecordInvestigationListMenu(
                 criminalRecord,
                 RecordInvestigationListMenu.RecordType.CRIMINAL,
                 listConfig,
                 playerName,
-                investigations
+                investigations,
+                plugin
         );
 
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(listMenu);
@@ -98,21 +118,22 @@ public class CriminalRecordMenu extends HomelandSecurityMenu<CriminalRecordMenuC
     public void handleViewWantedHistory(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%player_name%", playerName);
-        placeholders.put("%current_page%", "1");
-        placeholders.put("%total_pages%", String.valueOf(Math.max(1, (int) Math.ceil(criminalRecord.getWantedLevelHistory().size() / 5.0))));
-
-        WantedLevelHistoryMenuConfig historyConfig = WantedLevelHistoryMenuConfig.createTestConfig();
-
-        WantedLevelHistoryMenu historyMenu = new WantedLevelHistoryMenu(criminalRecord, historyConfig, playerName);
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(historyMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+        WantedLevelHistoryMenu.open(player, plugin, criminalRecord, playerName, 0);
     }
 
-    @DialogButton(id = "close", order = 3)
+    @DialogButton(id = "view_jail_history", order = 3)
+    public ActionButton.Builder getViewJailHistoryButton() {
+        return ActionButton.builder(Component.text("View Jail History", NamedTextColor.GOLD)).width(150);
+    }
+
+    @DialogButtonHandler(buttonId = "view_jail_history")
+    public void handleViewJailHistory(@NotNull DialogContext context) {
+        if (!(context.getAudience() instanceof Player player)) return;
+
+        JailHistoryMenu.open(player, plugin, criminalRecord, playerName, 0);
+    }
+
+    @DialogButton(id = "close", order = 4)
     public ActionButton.Builder getCloseButton() {
         return ActionButton.builder(config.getCloseButton()).width(config.getCloseButtonWidth());
     }

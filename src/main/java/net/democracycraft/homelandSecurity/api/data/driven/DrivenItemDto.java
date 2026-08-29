@@ -35,7 +35,7 @@ public interface DrivenItemDto extends Dto {
             @NotNull String key
     ) {
         return new DrivenItemDtoImp(
-                null,
+                null, // no nexo since we are copying the ItemStack
                 itemMaterial,
                 itemNameMiniMessage,
                 itemLoreMiniMessage,

@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
+import com.nexomc.nexo.glyphs.SpriteAnimatedGlyph;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
 import net.democracycraft.democracyLib.api.dialog.Dialog;
@@ -8,6 +9,8 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.record.PoliceRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.PoliceRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationListMenuConfig;
@@ -17,6 +20,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -25,11 +29,18 @@ public class PoliceRecordMenu extends HomelandSecurityMenu<PoliceRecordMenuConfi
 
     private final PoliceRecord policeRecord;
     private final String playerName;
+    private final HomelandSecurity plugin;
 
-    public PoliceRecordMenu(@NotNull PoliceRecord policeRecord, @NotNull PoliceRecordMenuConfig config, @NotNull String playerName) {
+    public PoliceRecordMenu(
+            @NotNull PoliceRecord policeRecord,
+            @NotNull PoliceRecordMenuConfig config,
+            @NotNull String playerName,
+            @NotNull HomelandSecurity plugin
+    ) {
         super(config);
         this.policeRecord = policeRecord;
         this.playerName = playerName;
+        this.plugin = plugin;
     }
 
     @DialogBody(id = "player_name", order = 1)
@@ -62,19 +73,30 @@ public class PoliceRecordMenu extends HomelandSecurityMenu<PoliceRecordMenuConfi
             return;
         }
 
+        openInvestigationsRecordListMenu(player, investigations);
+    }
+
+    private void openInvestigationsRecordListMenu(
+            @NotNull Player player,
+            @NotNull Collection<Investigation<?, ?>> investigations
+    ) {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%player_name%", playerName);
         placeholders.put("%current_page%", "1");
         placeholders.put("%total_pages%", String.valueOf(Math.max(1, (int) Math.ceil(investigations.size() / 5.0))));
         placeholders.put("%investigation_count%", String.valueOf(investigations.size()));
 
-        RecordInvestigationListMenuConfig listConfig = RecordInvestigationListMenuConfig.createTestConfig();
+        RecordInvestigationListMenuConfig listConfig = new RecordInvestigationListMenuConfig(
+                plugin.getRecordInvestigationListMenuConfig(),
+                placeholders
+        );
         RecordInvestigationListMenu listMenu = new RecordInvestigationListMenu(
                 policeRecord,
                 RecordInvestigationListMenu.RecordType.POLICE,
                 listConfig,
                 playerName,
-                investigations
+                investigations,
+                plugin
         );
 
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(listMenu);

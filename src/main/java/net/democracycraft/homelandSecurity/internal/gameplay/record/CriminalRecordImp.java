@@ -1,33 +1,33 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.record;
 
 import net.democracycraft.homelandSecurity.api.data.record.CriminalRecordDto;
+import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
 import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
+import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.internal.data.record.CriminalRecordDtoImp;
-import net.democracycraft.homelandSecurity.internal.data.record.WantedLevelHistoryEntryDtoImp;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
 import java.util.UUID;
 
 /**
  * Implementation of a criminal record.
  * <p>
  * Involved investigations are derived from InvestigationManager at runtime.
- * Wanted level is stored and can be modified.
+ * Wanted level and Jail history are delegated to their respective managers.
  */
 public class CriminalRecordImp extends PlayerRecordImp implements CriminalRecord {
 
-    private int wantedLevel;
-    private final List<WantedLevelHistoryEntryDto> wantedLevelHistory;
+    private final WantedLevelManager wantedLevelManager;
+    private final JailHistoryManager jailHistoryManager;
     private @Nullable PlayerRecordManager playerRecordManager;
 
     public CriminalRecordImp(
@@ -37,8 +37,8 @@ public class CriminalRecordImp extends PlayerRecordImp implements CriminalRecord
             @NotNull InvestigationManager investigationManager
     ) {
         super(ownerUniqueIdentifier, createdAtEpochMs, investigationManager);
-        this.wantedLevel = Math.max(0, wantedLevel);
-        this.wantedLevelHistory = new ArrayList<>();
+        this.wantedLevelManager = new WantedLevelManager(ownerUniqueIdentifier, wantedLevel);
+        this.jailHistoryManager = new JailHistoryManager(ownerUniqueIdentifier);
     }
 
     public CriminalRecordImp(
@@ -46,11 +46,12 @@ public class CriminalRecordImp extends PlayerRecordImp implements CriminalRecord
             long createdAtEpochMs,
             int wantedLevel,
             @NotNull InvestigationManager investigationManager,
-            @NotNull Collection<WantedLevelHistoryEntryDto> history
+            @NotNull Collection<WantedLevelHistoryEntryDto> wantedHistory,
+            @NotNull Collection<JailHistoryDto> jailHistory
     ) {
         super(ownerUniqueIdentifier, createdAtEpochMs, investigationManager);
-        this.wantedLevel = Math.max(0, wantedLevel);
-        this.wantedLevelHistory = new ArrayList<>(history);
+        this.wantedLevelManager = new WantedLevelManager(ownerUniqueIdentifier, wantedLevel, wantedHistory);
+        this.jailHistoryManager = new JailHistoryManager(ownerUniqueIdentifier, jailHistory);
     }
 
     /**
@@ -61,6 +62,10 @@ public class CriminalRecordImp extends PlayerRecordImp implements CriminalRecord
      */
     public void setPlayerRecordManager(@Nullable PlayerRecordManager playerRecordManager) {
         this.playerRecordManager = playerRecordManager;
+
+        // Delegate to managers so they can save history entries
+        this.wantedLevelManager.setPlayerRecordManager(playerRecordManager);
+        this.jailHistoryManager.setPlayerRecordManager(playerRecordManager);
     }
 
     @Override
@@ -73,59 +78,71 @@ public class CriminalRecordImp extends PlayerRecordImp implements CriminalRecord
 
     @Override
     public int getWantedLevel() {
-        return wantedLevel;
+        return wantedLevelManager.getWantedLevel();
     }
 
     @Override
-    public void addWantedLevel(int amount) {
-        if (amount < 0) {
-            throw new IllegalArgumentException("Amount must be positive");
-        }
-        this.wantedLevel += amount;
+    public void recordWantedLevelChange(
+            @NotNull String actorIdentifier,
+            @Nullable String reason,
+            @Nullable UUID investigationUniqueIdentifier,
+            int amount
+    ) {
+        wantedLevelManager.recordWantedLevelChange(actorIdentifier, reason, investigationUniqueIdentifier, amount);
     }
 
     @Override
-    public void removeWantedLevel(int amount) {
-        if (amount < 0) {
-            throw new IllegalArgumentException("Amount must be positive");
-        }
-        this.wantedLevel = Math.max(0, this.wantedLevel - amount);
+    public void recordWantedLevelChange(
+            @NotNull String actorIdentifier,
+            @Nullable String reason,
+            @Nullable UUID investigationUniqueIdentifier,
+            int amount,
+            @Nullable String metadata
+    ) {
+        wantedLevelManager.recordWantedLevelChange(actorIdentifier, reason, investigationUniqueIdentifier, amount, metadata);
     }
 
     @Override
-    public void recordCapture(@NotNull UUID capturedByUniqueIdentifier) {
-        if (this.wantedLevel <= 0) {
-            return; // Nothing to record if not wanted
-        }
-
-        WantedLevelHistoryEntryDto entry = new WantedLevelHistoryEntryDtoImp(
-                ownerUniqueIdentifier,
-                System.currentTimeMillis(),
-                this.wantedLevel,
-                capturedByUniqueIdentifier
-        );
-
-        wantedLevelHistory.add(entry);
-
-        // Persist to database if manager is available
-        if (playerRecordManager != null) {
-            playerRecordManager.saveWantedLevelHistoryEntry(entry);
-        }
-    }
-
-    @Override
-    public void release() {
-        this.wantedLevel = 0;
+    public void release(@NotNull String actorIdentifier, @Nullable String reason) {
+        wantedLevelManager.release(actorIdentifier, reason);
     }
 
     @Override
     public @NotNull Collection<WantedLevelHistoryEntryDto> getWantedLevelHistory() {
-        return Collections.unmodifiableList(wantedLevelHistory);
+        return wantedLevelManager.getWantedLevelHistory();
     }
 
     @Override
+    public @NotNull JailHistoryDto  recordJail(
+            @NotNull String actorIdentifier,
+            @NotNull String reason,
+            @NotNull String jailRegionIdentifier,
+            long sentenceLengthMs,
+            @Nullable String metadata,
+            @NotNull Player player,
+            @NotNull Region region
+    ) {
+        return jailHistoryManager.recordJail(actorIdentifier, reason, jailRegionIdentifier, sentenceLengthMs, metadata, player, region);
+    }
+    @Override
+    public @NotNull JailHistoryDto  recordRelease(
+            @NotNull String actorIdentifier,
+            @NotNull String reason,
+            @NotNull String jailRegionIdentifier,
+            long sentenceLengthMs,
+            @Nullable String metadata,
+            @NotNull OfflinePlayer player
+    ) {
+        return jailHistoryManager.recordRelease(actorIdentifier, reason, jailRegionIdentifier, sentenceLengthMs, metadata, player);
+    }
+
+    public @NotNull Collection<JailHistoryDto> getJailHistory() {
+        return jailHistoryManager.getJailHistory();
+    }
+
+
+    @Override
     public @NotNull CriminalRecordDto toDto() {
-        return new CriminalRecordDtoImp(ownerUniqueIdentifier, createdAtEpochMs, wantedLevel);
+        return new CriminalRecordDtoImp(ownerUniqueIdentifier, createdAtEpochMs, wantedLevelManager.getWantedLevel());
     }
 }
-

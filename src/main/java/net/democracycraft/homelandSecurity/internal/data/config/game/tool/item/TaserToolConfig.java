@@ -35,7 +35,23 @@ public class TaserToolConfig extends ItemToolConfig implements PlayerEffectToolC
 	private final double effectDurationMillis;
 	private final long cooldownDurationMillis;
 
-	public TaserToolConfig(@Nullable String nexoIdentifier, @NotNull String itemMaterial, @NotNull String itemNameMiniMessage, @NotNull List<String> itemLoreMiniMessage, boolean enchanted, @NotNull List<String> customModelDataComponentStrings, @NotNull String namespace, @NotNull String key, @NotNull String particle, @NotNull List<String> potionEffectTypeIdentifiers, double effectDurationMillis, long cooldownDurationMillis, double particleSpeed, int particleCount, int effectMultiplier) {
+	public TaserToolConfig(
+			@Nullable String nexoIdentifier,
+			@NotNull String itemMaterial,
+			@NotNull String itemNameMiniMessage,
+			@NotNull List<String> itemLoreMiniMessage,
+			boolean enchanted,
+			@NotNull List<String> customModelDataComponentStrings,
+			@NotNull String namespace,
+			@NotNull String key,
+			@NotNull String particle,
+			@NotNull List<String> potionEffectTypeIdentifiers,
+			double effectDurationMillis,
+			long cooldownDurationMillis,
+			double particleSpeed,
+			int particleCount,
+			int effectMultiplier
+	) {
 		super(nexoIdentifier, itemMaterial, itemNameMiniMessage, itemLoreMiniMessage, enchanted, customModelDataComponentStrings, namespace, key);
 		this.particle = particle;
 		this.particleSpeed = particleSpeed;
@@ -45,9 +61,24 @@ public class TaserToolConfig extends ItemToolConfig implements PlayerEffectToolC
 		this.effectDurationMillis = effectDurationMillis;
 		this.cooldownDurationMillis = cooldownDurationMillis;
 	}
-
-	public TaserToolConfig(@NotNull GeneratedPepperSprayToolConfig config) {
-		this(config.getNexoIdentifier(), config.getItemMaterial(), config.getItemNameMiniMessage(), config.getItemLoreMiniMessage(), config.isEnchanted(), config.getCustomModelDataComponentStrings(), config.getNamespace(), config.getKey(), config.getParticle(), config.getPotionEffectTypes(), config.getEffectDurationMillis(), config.getCooldownDurationMillis(), config.getParticleSpeed(), config.getParticleCount(), config.getEffectMultiplier());
+	public TaserToolConfig(@NotNull GeneratedTaserToolConfig config) {
+		this(
+				config.getNexoIdentifier(),
+				config.getItemMaterial(),
+				config.getItemNameMiniMessage(),
+				config.getItemLoreMiniMessage(),
+				config.isEnchanted(),
+				config.getCustomModelDataComponentStrings(),
+				config.getNamespace(),
+				config.getKey(),
+				config.getParticle(),
+				config.getPotionEffectTypeIdentifiers(),
+				config.getEffectDurationMillis(),
+				config.getCooldownDurationMillis(),
+				config.getParticleSpeed(),
+				config.getParticleCount(),
+				config.getEffectMultiplier()
+		);
 	}
 
 	@Override

@@ -4,6 +4,7 @@ import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.EntityCorpseDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
+import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.MurderVictim;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
 
@@ -12,9 +13,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Concrete {@link net.democracycraft.homelandSecurity.api.gameplay.roles.victim.MurderVictim} implementation.
+ * Concrete {@link MurderVictim} implementation.
  */
-public final class MurderVictimImp extends VictimImp implements net.democracycraft.homelandSecurity.api.gameplay.roles.victim.MurderVictim {
+public final class MurderVictimImp extends VictimImp implements MurderVictim {
 
     private final Corpse<EntityCorpseDto> corpse;
     private final DeathCause deathCause;

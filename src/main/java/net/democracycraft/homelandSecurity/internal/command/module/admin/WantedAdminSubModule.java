@@ -1,12 +1,15 @@
 package net.democracycraft.homelandSecurity.internal.command.module.admin;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.command.module.SubModule;
+import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
+
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -16,7 +19,7 @@ import java.util.stream.Stream;
 
 public class WantedAdminSubModule implements SubModule {
 
-    private static final String PERMISSION = "democracycrime.admin.tools";
+    private static final String PERMISSION = HomelandSecurityPermission.ADMIN_TOOLS.getPermission();
 
     private final HomelandSecurity plugin;
 
@@ -27,6 +30,11 @@ public class WantedAdminSubModule implements SubModule {
     @Override
     public @NotNull String getName() {
         return "wanted";
+    }
+
+    @Override
+    public @NotNull Component getDescription() {
+        return Component.text("Adds, removes or sets a player's wanted level");
     }
 
     @Override
@@ -52,7 +60,7 @@ public class WantedAdminSubModule implements SubModule {
 
     private List<String> getOnlinePlayerNames(String partial) {
         return Bukkit.getOnlinePlayers().stream()
-                .map(org.bukkit.entity.Player::getName)
+                .map(Player::getName)
                 .filter(name -> name.toLowerCase().startsWith(partial.toLowerCase()))
                 .toList();
     }
@@ -76,65 +84,63 @@ public class WantedAdminSubModule implements SubModule {
             return false;
         }
 
+        if (amount < 0) {
+            sender.sendMessage(Component.text("Amount must be 0 or higher. Use the remove operation to lower a level.", NamedTextColor.RED));
+            return false;
+        }
+
+        if (!operation.equals("add") && !operation.equals("remove") && !operation.equals("set")) {
+            sender.sendMessage(Component.text("Invalid operation: " + operation + ". Use add, remove, or set.", NamedTextColor.RED));
+            return false;
+        }
+
+        String actorIdentifier = sender instanceof Player playerSender
+                ? "player:" + playerSender.getName()
+                : "admin:console";
+
         resolvePlayerUuid(playerArg).thenAccept(uuid -> {
             if (uuid == null) {
                 sender.sendMessage(Component.text("Player not found: " + playerArg, NamedTextColor.RED));
                 return;
             }
 
-            plugin.getPlayerRecordManager().getOrCreateCriminalRecord(uuid).thenAccept(record -> {
-                int oldLevel = record.getWantedLevel();
+            plugin.getPlayerRecordManager().getOrCreateCriminalRecord(uuid)
+                    // The wanted mutation fires WantedLevelChangedEvent, so it runs on the main thread.
+                    .thenAccept(record -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+                        int oldLevel = record.getWantedLevel();
+                        int delta = switch (operation) {
+                            case "add" -> amount;
+                            case "remove" -> -amount;
+                            default -> amount - oldLevel; // set
+                        };
 
-                switch (operation) {
-                    case "add":
-                        record.addWantedLevel(amount);
-                        break;
-                    case "remove":
-                        record.removeWantedLevel(amount);
-                        break;
-                    case "set":
-                        int diff = amount - oldLevel;
-                        if (diff > 0) {
-                            record.addWantedLevel(diff);
-                        } else if (diff < 0) {
-                            record.removeWantedLevel(-diff);
-                        }
-                        break;
-                    default:
-                        sender.sendMessage(Component.text("Invalid operation: " + operation + ". Use add, remove, or set.", NamedTextColor.RED));
-                        return;
-                }
+                        record.recordWantedLevelChange(actorIdentifier, "Admin wanted " + operation, null, delta);
 
-                int newLevel = record.getWantedLevel();
+                        int newLevel = record.getWantedLevel();
 
-                plugin.getPlayerRecordManager().saveCriminalRecord(record).thenRun(() ->
-                    sender.sendMessage(Component.text("Wanted level updated for " + playerArg + ": " + oldLevel + " -> " + newLevel, NamedTextColor.GREEN))
-                );
-            });
+                        plugin.getPlayerRecordManager().saveCriminalRecord(record)
+                                .thenRun(() -> sender.sendMessage(Component.text(
+                                        "Wanted level updated for " + playerArg + ": " + oldLevel + " -> " + newLevel, NamedTextColor.GREEN)))
+                                .exceptionally(ex -> {
+                                    sender.sendMessage(Component.text("Failed to save wanted level: " + ex.getMessage(), NamedTextColor.RED));
+                                    return null;
+                                });
+                    }))
+                    .exceptionally(ex -> {
+                        sender.sendMessage(Component.text("Failed to load criminal record: " + ex.getMessage(), NamedTextColor.RED));
+                        return null;
+                    });
+        }).exceptionally(ex -> {
+            sender.sendMessage(Component.text("Failed to resolve player: " + ex.getMessage(), NamedTextColor.RED));
+            return null;
         });
 
         return true;
     }
 
     private CompletableFuture<UUID> resolvePlayerUuid(@NotNull String playerArg) {
-        try {
-            return CompletableFuture.completedFuture(UUID.fromString(playerArg));
-        } catch (IllegalArgumentException ignored) {
-            // Not a UUID
-        }
-
-        var onlinePlayer = Bukkit.getPlayerExact(playerArg);
-        if (onlinePlayer != null) {
-            return CompletableFuture.completedFuture(onlinePlayer.getUniqueId());
-        }
-
-        @SuppressWarnings("deprecation")
-        OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(playerArg);
-        if (offlinePlayer.hasPlayedBefore() || offlinePlayer.isOnline()) {
-            return CompletableFuture.completedFuture(offlinePlayer.getUniqueId());
-        }
-
-        return CompletableFuture.completedFuture(null);
+        return PlayerTargetResolver.resolve(plugin, playerArg)
+                .thenApply(target -> target != null ? target.uniqueIdentifier() : null);
     }
 
     private void sendUsage(@NotNull CommandSender sender) {

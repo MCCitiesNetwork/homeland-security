@@ -49,6 +49,12 @@ public class MurderInvestigationMenuConfig extends InvestigationDetailMenuConfig
     @ConfigValue(fieldName = "self-defence-width", comment = "Width of self defence label in pixels")
     private final int selfDefenceWidth;
 
+    @ConfigValue(fieldName = "view-steps-button-minimessage", comment = "Text for the my-steps button, shown only to the case's own detectives.")
+    private final String viewStepsButtonMiniMessage;
+
+    @ConfigValue(fieldName = "view-steps-button-width", comment = "Width of the my-steps button in pixels")
+    private final int viewStepsButtonWidth;
+
     public MurderInvestigationMenuConfig(
             @Range(from = 1, to = 1024) int investigationTitleWidth,
             @Range(from = 1, to = 1024) int investigationDescriptionWidth,
@@ -101,6 +107,8 @@ public class MurderInvestigationMenuConfig extends InvestigationDetailMenuConfig
         this.deathCauseWidth = deathCauseWidth;
         this.selfDefenceMiniMessage = selfDefenceMiniMessage;
         this.selfDefenceWidth = selfDefenceWidth;
+        this.viewStepsButtonMiniMessage = "";
+        this.viewStepsButtonWidth = 0;
     }
 
     public MurderInvestigationMenuConfig(
@@ -139,6 +147,23 @@ public class MurderInvestigationMenuConfig extends InvestigationDetailMenuConfig
         this.deathCauseWidth = config.getDeathCauseWidth();
         this.selfDefenceMiniMessage = config.getSelfDefenceMiniMessage();
         this.selfDefenceWidth = config.getSelfDefenceWidth();
+        this.viewStepsButtonMiniMessage = config.getViewStepsButtonMiniMessage();
+        this.viewStepsButtonWidth = config.getViewStepsButtonWidth();
+    }
+
+    /**
+     * The my-steps button, falling back to plain text so the button exists before the key is
+     * filled - a blank label would render an invisible, unclickable-looking button.
+     */
+    public @NotNull Component getViewStepsButton() {
+        if (viewStepsButtonMiniMessage == null || viewStepsButtonMiniMessage.isBlank()) {
+            return Component.text("My steps");
+        }
+        return MiniMessageUtil.parseOrPlain(viewStepsButtonMiniMessage, placeholders);
+    }
+
+    public @Range(from = 1, to = 1024) int getViewStepsButtonWidth() {
+        return viewStepsButtonWidth >= 1 && viewStepsButtonWidth <= 1024 ? viewStepsButtonWidth : DEFAULT_BUTTON_WIDTH;
     }
 
     private static final int DEFAULT_BUTTON_WIDTH = 150;

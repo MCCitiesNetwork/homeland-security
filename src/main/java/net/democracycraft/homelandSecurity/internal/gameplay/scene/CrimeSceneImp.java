@@ -31,12 +31,13 @@ public abstract class CrimeSceneImp<InvestigationType extends Investigation<?,?>
         centerLocation = investigation.getCrimeLocation();
         this.config = config;
         this.api = api;
-        this.sceneBorder = new SceneBorder(BoundingBox.of(centerLocation, config.getSizeX(),config.getSizeY(),config.getSizeZ()), api);
+        int sceneSize = config.getSceneSize();
+        this.sceneBorder = new SceneBorder(BoundingBox.of(centerLocation, sceneSize, sceneSize, sceneSize), api);
     }
 
     @Override
     public @NotNull BoundingBox getBoundingBox() {
-        return sceneBorder.getBoundingBox() ; // TODO make configurable range
+        return sceneBorder.getBoundingBox();
     }
 
     @Override
@@ -66,6 +67,11 @@ public abstract class CrimeSceneImp<InvestigationType extends Investigation<?,?>
                 .stream()
                 .map(entity -> (Player) entity)
                 .toList();
+    }
+
+    @Override
+    public boolean isInScene(@NotNull Player player){
+        return getPlayersInScene().contains(player);
     }
 
 }

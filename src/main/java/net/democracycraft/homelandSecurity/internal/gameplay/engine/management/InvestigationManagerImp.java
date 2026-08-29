@@ -1,11 +1,16 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.investigation.InvestigationCreateEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.DetectiveInactivityEvaluator;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.InvestigationImp;
+import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationPersistenceService;
 import org.bukkit.Bukkit;
 import org.jetbrains.annotations.NotNull;
@@ -18,12 +23,15 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class InvestigationManagerImp implements InvestigationManager {
 
-    private final InvestigationPersistenceService persistence;
+    private final InvestigationPersistenceService<MurderInvestigationDto> persistence;
 
     private final Map<UUID, Investigation<?, ?>> byId = new ConcurrentHashMap<>();
     private final Map<UUID, Set<Investigation<?, ?>>> byVictim = new ConcurrentHashMap<>();
-    private final Map<UUID, Set<Investigation<?, ?>>> byPerpetrator = new ConcurrentHashMap<>();
 
+    /** Cases deleted this session; their saves are refused so no async chain can resurrect them. */
+    private final Set<UUID> deletedInvestigationIds = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Set<Investigation<?, ?>>> byPerpetrator = new ConcurrentHashMap<>();
+    private final HomelandSecurity plugin;
     /**
      * Type index keyed by any Investigation type (concrete class, superclass or interface).
      * <p>
@@ -32,10 +40,16 @@ public class InvestigationManagerImp implements InvestigationManager {
     private final Map<Class<? extends Investigation<?, ?>>, Set<Investigation<?, ?>>> byType = new ConcurrentHashMap<>();
 
     /**
+     * Takes cases away from detectives who sat on them. Driven by the lookups below instead of a
+     * scheduled task, and internally throttled, so ordinary reads stay cheap.
+     */
+    private final DetectiveInactivityEvaluator inactivityEvaluator;
+
+    /**
      * Creates an InvestigationManager without persistence support.
      */
-    public InvestigationManagerImp() {
-        this(null);
+    public InvestigationManagerImp(@NotNull HomelandSecurity plugin) {
+        this(null, plugin);
     }
 
     /**
@@ -43,13 +57,24 @@ public class InvestigationManagerImp implements InvestigationManager {
      *
      * @param persistence the persistence service, or null to disable persistence
      */
-    public InvestigationManagerImp(@Nullable InvestigationPersistenceService persistence) {
+    public InvestigationManagerImp(@Nullable InvestigationPersistenceService<MurderInvestigationDto> persistence, @NotNull HomelandSecurity plugin) {
         this.persistence = persistence;
+        this.plugin = plugin;
+        // Reads the index directly: going through getInvestigations() would re-enter the evaluator.
+        this.inactivityEvaluator = new DetectiveInactivityEvaluator(plugin, () -> List.copyOf(byId.values()));
+    }
+
+    /**
+     * @return the inactivity evaluator driven by this manager's lookups.
+     */
+    public @NotNull DetectiveInactivityEvaluator getInactivityEvaluator() {
+        return inactivityEvaluator;
     }
 
     @NotNull
     @Override
     public Collection<Investigation<?, ?>> getInvestigations() {
+        inactivityEvaluator.maybeEvaluate();
         return List.copyOf(byId.values());
     }
 
@@ -58,6 +83,7 @@ public class InvestigationManagerImp implements InvestigationManager {
     @SuppressWarnings("unchecked")
     public <InvestigationType extends Investigation<?, ?>> Collection<InvestigationType> getInvestigationsByType(@NotNull Class<InvestigationType> investigationTypeClass) {
         Objects.requireNonNull(investigationTypeClass, "investigationTypeClass");
+        inactivityEvaluator.maybeEvaluate();
         Set<Investigation<?, ?>> set = byType.get(investigationTypeClass);
         if (set == null || set.isEmpty()) return Collections.emptyList();
 
@@ -71,29 +97,34 @@ public class InvestigationManagerImp implements InvestigationManager {
     public @NotNull CompletableFuture<Void> saveInDatabase(@NotNull Investigation<?, ?> investigation) {
         Objects.requireNonNull(investigation, "investigation");
 
-        InvestigationPersistenceService investigationPersistenceService = this.persistence;
+        // A deleted case never saves again: see removeInvestigation's tombstone.
+        if (deletedInvestigationIds.contains(investigation.getUniqueIdentifier())) {
+            return CompletableFuture.completedFuture(null);
+        }
+
+        InvestigationPersistenceService<MurderInvestigationDto> investigationPersistenceService = this.persistence;
         if (investigationPersistenceService == null) {
+            StyledLog.warn(plugin.getComponentLogger(), "Investigations", "[HomelandSecurity] Cannot save investigation - persistence service is null");
+            return CompletableFuture.completedFuture(null);
+        }
+        if (!plugin.isEnabled()) {
             return CompletableFuture.completedFuture(null);
         }
 
         try {
             if (investigation instanceof MurderInvestigation murder) {
+                // Not logged: every progress award, status change and detective assignment saves.
                 return investigationPersistenceService.saveAsync(murder.toDto())
                         .exceptionally(ex -> {
-                            net.democracycraft.homelandSecurity.HomelandSecurity.getInstance().getLogger().severe("[HomelandSecurity] Failed to persist investigation " + investigation.getUniqueIdentifier() + ": " + ex);
+                            StyledLog.error(plugin.getComponentLogger(), "Investigations", "[HomelandSecurity] Failed to persist investigation " + investigation.getUniqueIdentifier() + ": " + ex);
                             return null;
                         });
             }
         } catch (Throwable t) {
-            net.democracycraft.homelandSecurity.HomelandSecurity.getInstance().getLogger().severe("[HomelandSecurity] Persistence threw for investigation " + investigation.getUniqueIdentifier() + ": " + t);
+            StyledLog.error(plugin.getComponentLogger(), "Investigations", "[HomelandSecurity] Persistence threw for investigation " + investigation.getUniqueIdentifier() + ": " + t);
         }
 
         return CompletableFuture.completedFuture(null);
-    }
-
-    @Override
-    public void addInvestigation(@NotNull Investigation<?, ?> investigation) {
-        addInvestigation(investigation, true);
     }
 
     /**
@@ -101,6 +132,8 @@ public class InvestigationManagerImp implements InvestigationManager {
      *
      * @param persist if true, the investigation will be persisted asynchronously.
      */
+
+    @Override
     public void addInvestigation(@NotNull Investigation<?, ?> investigation, boolean persist) {
         Objects.requireNonNull(investigation, "investigation");
         UUID id = Objects.requireNonNull(investigation.getUniqueIdentifier(), "investigation.getUniqueIdentifier()");
@@ -127,6 +160,13 @@ public class InvestigationManagerImp implements InvestigationManager {
             byType.computeIfAbsent(type, k -> ConcurrentHashMap.newKeySet()).add(investigation);
         }
 
+        // Set mutation callback to auto-save on changes
+        if (investigation instanceof InvestigationImp<?,?> investigationImp) {
+            investigationImp.setOnMutateCallback(() -> {
+                saveInDatabase(investigation);
+            });
+        }
+
         // Persist asynchronously (never block the server thread).
         if (persist) {
             saveInDatabase(investigation);
@@ -140,11 +180,18 @@ public class InvestigationManagerImp implements InvestigationManager {
         Objects.requireNonNull(investigation, "investigation");
         UUID id = investigation.getUniqueIdentifier();
 
+        // Tombstoned first, unconditionally: removal means deletion, and any save of this case
+        // that fires from here on - a straggling onMutate, an autosave - must become a no-op.
+        // Without this, an async save chain racing the row deletion re-inserts the base row and
+        // either resurrects the case as a childless zombie or dies on child foreign keys.
+        deletedInvestigationIds.add(id);
+
         Investigation<?, ?> current = byId.get(id);
         if (current == null) return;
 
         byId.remove(id);
         removeFromIndexes(current);
+        inactivityEvaluator.forget(id);
     }
 
     private void removeFromIndexes(@NotNull Investigation<?, ?> investigation) {
@@ -225,6 +272,7 @@ public class InvestigationManagerImp implements InvestigationManager {
     @Override
     public @NotNull Collection<Investigation<?, ?>> getInvestigationsByDetectiveUniqueIdentifier(@NotNull UUID detectiveUniqueIdentifier) {
         Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
+        inactivityEvaluator.maybeEvaluate();
         List<Investigation<?, ?>> out = new ArrayList<>();
         for (Investigation<?, ?> investigation : byId.values()) {
             if (investigation.isDetective(detectiveUniqueIdentifier)) {
@@ -249,6 +297,7 @@ public class InvestigationManagerImp implements InvestigationManager {
     @Override
     public Investigation<?, ?> getInvestigation(@NotNull UUID investigationUniqueIdentifier) {
         Objects.requireNonNull(investigationUniqueIdentifier, "investigationUniqueIdentifier");
+        inactivityEvaluator.maybeEvaluate();
         return byId.get(investigationUniqueIdentifier);
     }
 

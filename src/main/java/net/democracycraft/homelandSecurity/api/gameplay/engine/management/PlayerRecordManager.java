@@ -6,6 +6,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.record.PoliceRecord;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -48,6 +49,17 @@ public interface PlayerRecordManager {
      * @return a future that completes with an Optional containing the record if found
      */
     @NotNull CompletableFuture<Optional<CriminalRecord>> findCriminalRecord(@NotNull UUID playerUniqueIdentifier);
+
+    /**
+     * Finds every player who currently has a wanted level above zero.
+     * <p>
+     * Reads the stored records and then re-checks each one against the live in-memory record, so a
+     * level that changed since the row was written decides the result: a player pardoned a second
+     * ago is not listed, and one who just became wanted is.
+     *
+     * @return a future completing with the wanted players' criminal records, highest level first
+     */
+    @NotNull CompletableFuture<List<CriminalRecord>> findWantedCriminalRecords();
 
     /**
      * Saves a police record to the database.

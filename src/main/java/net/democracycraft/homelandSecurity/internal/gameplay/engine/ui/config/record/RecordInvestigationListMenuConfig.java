@@ -102,7 +102,10 @@ public class RecordInvestigationListMenuConfig implements DialogConfig {
         this.placeholders = placeholders;
     }
 
-    public RecordInvestigationListMenuConfig(@NotNull GeneratedRecordInvestigationListMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public RecordInvestigationListMenuConfig(
+            @NotNull GeneratedRecordInvestigationListMenuConfig config,
+            @NotNull Map<String, String> placeholders
+    ) {
         this(
                 config.getMenuTitleMiniMessage(),
                 config.getMenuTitleWidth(),
@@ -188,18 +191,4 @@ public class RecordInvestigationListMenuConfig implements DialogConfig {
     public String getNextPageButtonMiniMessage() { return nextPageButtonMiniMessage; }
     public String getBackButtonMiniMessage() { return backButtonMiniMessage; }
 
-    @Contract(" -> new")
-    public static @NotNull RecordInvestigationListMenuConfig createTestConfig() {
-        return new RecordInvestigationListMenuConfig(
-                "<gold>Investigations</gold>", 200,
-                "<white>Player: %player_name%</white>", 200,
-                "<gray>No investigations found.</gray>",
-                250,
-                "<gray>Page %current_page% of %total_pages%</gray>", 150,
-                "<gold>← Previous</gold>", 100,
-                "<gold>Next →</gold>", 100,
-                "<red>Back</red>", 80,
-                new HashMap<>()
-        );
-    }
 }

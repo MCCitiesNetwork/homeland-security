@@ -2,14 +2,9 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.c
 
 import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.config.Configurable;
-import net.democracycraft.democracyLib.api.data.SkinDto;
-import net.kyori.adventure.text.Component;
-import org.checkerframework.checker.units.qual.N;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
-import java.util.Locale;
 import java.util.Map;
 
 @Configurable(name = "GeneratedCorpseClueMenuConfig")

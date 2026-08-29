@@ -28,8 +28,10 @@ import java.util.concurrent.CompletableFuture;
 public final class ItemCluesModule implements InvestigationSaveModule {
 
     @Override
-    public @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto,
-                                                       @NotNull DatabaseBootstrap databaseBootstrap) {
+    public @NotNull CompletableFuture<Void> saveAsync(
+            @NotNull MurderInvestigationDto dto,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    ) {
 
         List<CompletableFuture<Void>> futures = new ArrayList<>();
 
@@ -55,9 +57,18 @@ public final class ItemCluesModule implements InvestigationSaveModule {
         return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
     }
 
+    /**
+     * Loads all item clues for the given investigations
+     *
+     * @param builders map of investigation UUID to builder accumulating loaded data
+     * @param databaseBootstrap  provides access to generated DAO repositories
+     * @return a CompletableFuture that completes when all item clues have been loaded and added to their respective builders
+     */
     @Override
-    public @NotNull CompletableFuture<Void> loadAsync(@NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-                                                       @NotNull DatabaseBootstrap databaseBootstrap) {
+    public @NotNull CompletableFuture<Void> loadAsync(
+            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    ) {
 
         List<CompletableFuture<Void>> futures = new ArrayList<>();
 
@@ -79,7 +90,7 @@ public final class ItemCluesModule implements InvestigationSaveModule {
         return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
     }
 
-    private ItemClueDaoImpl toEntity(UUID investigationUuid, ItemClueDto dto) {
+    private ItemClueDaoImpl toEntity(@NotNull UUID investigationUuid, @NotNull ItemClueDto dto) {
         KeyedDescribableDto kd = dto.keyedDescribable();
         LocationDto loc = dto.location();
 
@@ -102,7 +113,7 @@ public final class ItemCluesModule implements InvestigationSaveModule {
                 .build();
     }
 
-    private ItemClueDto fromEntity(ItemClueDao dao) {
+    private @NotNull ItemClueDto fromEntity(@NotNull ItemClueDao dao) {
         KeyedDescribableDto keyedDescribable = new KeyedDescribableDtoImp(
                 dao.getNamespace(),
                 dao.getKey(),

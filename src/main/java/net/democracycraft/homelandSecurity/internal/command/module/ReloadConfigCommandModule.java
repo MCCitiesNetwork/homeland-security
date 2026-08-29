@@ -1,6 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.command.module;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
@@ -21,6 +23,11 @@ public class ReloadConfigCommandModule implements CommandModule{
     }
 
     @Override
+    public @NotNull Component getDescription() {
+        return Component.text("Reloads the plugin's configs and tools");
+    }
+
+    @Override
     public int getMinArgs() {
         return 0;
     }
@@ -34,17 +41,24 @@ public class ReloadConfigCommandModule implements CommandModule{
     public boolean execute(@NotNull CommandSender sender, @NonNull @NotNull String[] args) {
         sender.sendMessage("Reloading HomelandSecurity configs...");
         plugin.reloadHomelandSecurity()
-            .thenRun(() -> {
+            .thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
                 // Reload tools after configs are loaded (only if InvestigationManager is ready)
                 if (plugin.isInvestigationManagerReady()) {
                     plugin.reloadTools();
-                    sender.sendMessage("HomelandSecurity configs and tools reloaded successfully.");
+
+                    sender.sendMessage("HomelandSecurity configs and tools reloaded successfully. total clues [" +    plugin.getToolRegistry().getAllTools().size() + "]");
                 } else {
                     sender.sendMessage("HomelandSecurity configs reloaded. Tools not reloaded (InvestigationManager not ready).");
                 }
-            })
+
+                plugin.getJailingManager().load();
+                sender.sendMessage("Loaded jail history");
+
+                plugin.getInvestigationScannerLocations().reloadAsync()
+                        .thenRun(() -> sender.sendMessage("Reloaded scanner locations"));
+            }))
             .exceptionally(throwable -> {
-                plugin.getLogger().severe("An error occurred while reloading the config:");
+                StyledLog.error(plugin.getComponentLogger(), "Reload", "An error occurred while reloading the config:");
                 throwable.printStackTrace();
                 sender.sendMessage("Error reloading HomelandSecurity. Check console for details.");
                 return null;

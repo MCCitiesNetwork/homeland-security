@@ -26,8 +26,10 @@ public interface InvestigationSaveModule {
      * @param databaseBootstrap  provides access to generated DAO repositories
      * @return a CompletableFuture that completes when the save operation finishes
      */
-    @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto,
-                                                @NotNull DatabaseBootstrap databaseBootstrap);
+    @NotNull CompletableFuture<Void> saveAsync(
+            @NotNull MurderInvestigationDto dto,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    );
 
     /**
      * Loads data from the database and populates the investigation builder map.
@@ -39,8 +41,10 @@ public interface InvestigationSaveModule {
      * @param databaseBootstrap  provides access to generated DAO repositories
      * @return a CompletableFuture that completes when the load operation finishes
      */
-    @NotNull CompletableFuture<Void> loadAsync(@NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-                                                @NotNull DatabaseBootstrap databaseBootstrap);
+    @NotNull CompletableFuture<Void> loadAsync(
+            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    );
 
     /**
      * Descriptive name of this module for logging purposes.

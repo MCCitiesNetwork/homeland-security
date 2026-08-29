@@ -9,6 +9,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
@@ -45,6 +46,7 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
         POLICE
     }
 
+    private final HomelandSecurity plugin;
     private final PlayerRecord record;
     private final RecordType recordType;
     private final String playerName;
@@ -53,6 +55,7 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
     private final int itemsPerPage;
 
     public RecordInvestigationListMenu(
+            @NotNull HomelandSecurity plugin,
             @NotNull PlayerRecord record,
             @NotNull RecordType recordType,
             @NotNull RecordInvestigationListMenuConfig config,
@@ -62,6 +65,7 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
             int itemsPerPage
     ) {
         super(config);
+        this.plugin = plugin;
         this.record = record;
         this.recordType = recordType;
         this.playerName = playerName;
@@ -75,9 +79,10 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
             @NotNull RecordType recordType,
             @NotNull RecordInvestigationListMenuConfig config,
             @NotNull String playerName,
-            @NotNull Collection<Investigation<?, ?>> investigations
+            @NotNull Collection<Investigation<?, ?>> investigations,
+            @NotNull HomelandSecurity plugin
     ) {
-        this(record, recordType, config, playerName, investigations, 0, 5);
+        this(plugin, record, recordType, config, playerName, investigations, 0, 5);
     }
 
     private int getTotalPages() {
@@ -144,19 +149,19 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
     private void navigateToPage(@NotNull Player player, int page) {
         Map<String, String> placeholders = createPlaceholders(page);
         RecordInvestigationListMenuConfig newConfig = new RecordInvestigationListMenuConfig(
-                config.getMenuTitleMiniMessage(), config.getMenuTitleWidth(),
-                config.getPlayerNameMiniMessage(), config.getPlayerNameWidth(),
-                config.getNoInvestigationsMessageMiniMessage(),
-                config.getInvestigationEntryWidth(),
-                config.getPageInfoMiniMessage(), config.getPageInfoWidth(),
-                config.getPreviousPageButtonMiniMessage(), config.getPreviousPageButtonWidth(),
-                config.getNextPageButtonMiniMessage(), config.getNextPageButtonWidth(),
-                config.getBackButtonMiniMessage(), config.getBackButtonWidth(),
+                plugin.getRecordInvestigationListMenuConfig(),
                 placeholders
         );
 
         RecordInvestigationListMenu newMenu = new RecordInvestigationListMenu(
-                record, recordType, newConfig, playerName, investigations, page, itemsPerPage
+                plugin,
+                record,
+                recordType,
+                newConfig,
+                playerName,
+                investigations,
+                page,
+                itemsPerPage
         );
 
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(newMenu);
@@ -220,36 +225,70 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
         if (recordType == RecordType.CRIMINAL && record instanceof CriminalRecord criminalRecord) {
-            Map<String, String> placeholders = new HashMap<>();
-            placeholders.put("%player_name%", playerName);
-            placeholders.put("%created_at%", dateFormat.format(new Date(criminalRecord.getCreatedAtEpochMs())));
-            placeholders.put("%wanted_level%", String.valueOf(criminalRecord.getWantedLevel()));
-            placeholders.put("%involved_count%", String.valueOf(criminalRecord.getInvolvedInvestigations().size()));
-
-            CriminalRecordMenuConfig recordConfig = new CriminalRecordMenuConfig(HomelandSecurityApi.getInstance().getCriminalRecordMenuConfig(), placeholders);
-            CriminalRecordMenu recordMenu = new CriminalRecordMenu(criminalRecord, recordConfig, playerName);
-
-            io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(recordMenu);
-            if (dialog != null) {
-                player.showDialog(dialog);
-            }
+            openCriminalRecordMenu(player, criminalRecord, dateFormat);
         } else if (recordType == RecordType.POLICE && record instanceof PoliceRecord policeRecord) {
-            Map<String, String> placeholders = new HashMap<>();
-            placeholders.put("%player_name%", playerName);
-            placeholders.put("%created_at%", dateFormat.format(new Date(policeRecord.getCreatedAtEpochMs())));
-            placeholders.put("%completed_count%", String.valueOf(policeRecord.getCompletedInvestigations().size()));
-
-            PoliceRecordMenuConfig recordConfig = new PoliceRecordMenuConfig(HomelandSecurityApi.getInstance().getPoliceRecordMenuConfig(), placeholders);
-            PoliceRecordMenu recordMenu = new PoliceRecordMenu(policeRecord, recordConfig, playerName);
-
-            io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(recordMenu);
-            if (dialog != null) {
-                player.showDialog(dialog);
-            }
+            openPoliceRecordMenu(player, policeRecord, dateFormat);
         }
     }
 
-    private Map<String, String> createPlaceholders(int page) {
+    private void openCriminalRecordMenu(
+            @NotNull Player player,
+            @NotNull CriminalRecord criminalRecord,
+            @NotNull SimpleDateFormat dateFormat
+    ) {
+        Map<String, String> placeholders = new HashMap<>();
+        placeholders.put("%player_name%", playerName);
+        placeholders.put("%created_at%", dateFormat.format(new Date(criminalRecord.getCreatedAtEpochMs())));
+        placeholders.put("%wanted_level%", String.valueOf(criminalRecord.getWantedLevel()));
+        placeholders.put("%involved_count%", String.valueOf(criminalRecord.getInvolvedInvestigations().size()));
+
+        CriminalRecordMenuConfig recordConfig = new CriminalRecordMenuConfig(
+                plugin.getCriminalRecordMenuConfig(),
+                placeholders
+        );
+
+        CriminalRecordMenu recordMenu = new CriminalRecordMenu(
+                criminalRecord,
+                recordConfig,
+                playerName,
+                plugin
+        );
+
+        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(recordMenu);
+        if (dialog != null) {
+            player.showDialog(dialog);
+        }
+    }
+
+    private void openPoliceRecordMenu(
+            @NotNull Player player,
+            @NotNull PoliceRecord policeRecord,
+            @NotNull SimpleDateFormat dateFormat
+    ) {
+        Map<String, String> placeholders = new HashMap<>();
+        placeholders.put("%player_name%", playerName);
+        placeholders.put("%created_at%", dateFormat.format(new Date(policeRecord.getCreatedAtEpochMs())));
+        placeholders.put("%completed_count%", String.valueOf(policeRecord.getCompletedInvestigations().size()));
+
+        PoliceRecordMenuConfig recordConfig = new PoliceRecordMenuConfig(
+                plugin.getPoliceRecordMenuConfig(),
+                placeholders
+        );
+
+        PoliceRecordMenu recordMenu = new PoliceRecordMenu(
+                policeRecord,
+                recordConfig,
+                playerName,
+                plugin
+        );
+
+        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(recordMenu);
+        if (dialog != null) {
+            player.showDialog(dialog);
+        }
+    }
+
+    private @NotNull Map<String, String> createPlaceholders(int page) {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%player_name%", playerName);
         placeholders.put("%current_page%", String.valueOf(page + 1));

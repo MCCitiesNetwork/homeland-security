@@ -21,7 +21,7 @@ public abstract class OwnedClueMenu<OwnedClueType extends OwnedClue<?>,OwnedClue
     @DialogBody(id = "owner_info", order = 4)
     public PlainMessageDialogBody getOwnerInfo(){
         return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getOwnerInfo(
-                Map.of("%owner_name%", PlainTextComponentSerializer.plainText().serialize(clue.getKeyedDescribable().getName()))
+                Map.of("%owner_name%", clue.getClueOwnerUniqueIdentifier().toString().substring(0, 8))
         ));
     }
 }

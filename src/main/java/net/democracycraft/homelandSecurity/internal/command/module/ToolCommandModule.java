@@ -4,6 +4,8 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ToolRegistry;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.ItemTool;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.Tool;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -24,6 +26,11 @@ public class ToolCommandModule implements CommandModule{
     @Override
     public @NotNull String getName() {
         return "tool";
+    }
+
+    @Override
+    public @NotNull Component getDescription() {
+        return Component.text("Gives yourself an investigation tool item");
     }
 
     @Override
@@ -61,6 +68,12 @@ public class ToolCommandModule implements CommandModule{
     public boolean execute(@NotNull CommandSender sender, @NonNull @NotNull String @NonNull [] args) {
         if (!(sender instanceof Player player)) {
             sender.sendMessage("This command can only be executed by a player!");
+            return false;
+        }
+
+        // Giving tools is its own permission on top of the module's main one.
+        if (!HomelandSecurityPermission.CORE_TOOL_GIVE.has(player)) {
+            sender.sendMessage("You don't have permission to give yourself tools.");
             return false;
         }
 

@@ -27,6 +27,6 @@ public interface CorpseDto extends OwnedClueDto {
      */
     @Override
     default @NonNull KeyedDescribableDto keyedDescribable() {
-        return net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseKeyedDescribables.defaultCorpseKeyedDescribable();
+        return CorpseKeyedDescribables.defaultCorpseKeyedDescribable();
     }
 }

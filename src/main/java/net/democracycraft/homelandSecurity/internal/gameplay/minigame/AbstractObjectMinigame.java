@@ -26,7 +26,7 @@ public abstract class AbstractObjectMinigame<E> extends AbstractMinigame impleme
         super(plugin, player, durationSeconds);
     }
 
-    protected abstract UUID getEntityId(@NotNull E entity);
+    protected abstract @NotNull UUID getEntityId(@NotNull E entity);
 
     @Override
     public @NotNull Collection<E> getTrackedEntities() {
@@ -88,7 +88,7 @@ public abstract class AbstractObjectMinigame<E> extends AbstractMinigame impleme
     }
 
     @Override
-    protected Map<String, String> getActionBarPlaceholders() {
+    protected @NotNull Map<String, String> getActionBarPlaceholders() {
         Map<String, String> placeholders = super.getActionBarPlaceholders();
         placeholders.put("%total_entities%", String.valueOf(getTrackedEntityCount()));
         placeholders.put("%completed_entities%", String.valueOf(getCompletedEntityCount()));

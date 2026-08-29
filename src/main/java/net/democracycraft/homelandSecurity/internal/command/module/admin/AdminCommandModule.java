@@ -1,17 +1,22 @@
 package net.democracycraft.homelandSecurity.internal.command.module.admin;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.command.HelpRenderer;
 import net.democracycraft.homelandSecurity.internal.command.module.CommandModule;
 import net.democracycraft.homelandSecurity.internal.command.module.SubModule;
+import net.democracycraft.homelandSecurity.internal.data.config.game.HelpConfig;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * Parent command module for all admin commands.
@@ -19,8 +24,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * Usage: /hs admin &lt;submodule&gt; [args...]
  */
 public class AdminCommandModule implements CommandModule {
-
-    private static final String PERMISSION = "democracycrime.admin.tools";
 
     private final HomelandSecurity plugin;
     private final Map<String, SubModule> subModules = new ConcurrentHashMap<>();
@@ -34,6 +37,11 @@ public class AdminCommandModule implements CommandModule {
         registerSubModule(new InvestigationAdminSubModule(plugin));
         registerSubModule(new MinigameAdminSubModule(plugin));
         registerSubModule(new WantedAdminSubModule(plugin));
+        registerSubModule(new ScannerAdminCommandModule(plugin));
+        registerSubModule(new ConfigAdminSubModule(plugin));
+        registerSubModule(new JailAdminSubModule(plugin));
+        registerSubModule(new ReleaseAdminSubModule(plugin));
+        registerSubModule(new SentenceAdminSubModule(plugin));
     }
 
     private void registerSubModule(@NotNull SubModule subModule) {
@@ -56,18 +64,20 @@ public class AdminCommandModule implements CommandModule {
 
     @Override
     public @NotNull List<String> getPermissions() {
-        return List.of(PERMISSION);
+        return List.of(HomelandSecurityPermission.ADMIN_TOOLS.getPermission());
     }
 
     @Override
     public @NotNull List<@NotNull String> getCompletions(@NotNull CommandSender sender, @NotNull String[] args) {
-        if (!sender.hasPermission(PERMISSION)) return List.of();
+        if (!HomelandSecurityPermission.ADMIN_TOOLS.has(sender)) return List.of();
 
         if (args.length == 1) {
             String partial = args[0].toLowerCase();
-            return subModules.values().stream()
-                    .filter(sub -> sender.hasPermission(sub.getPermission()))
-                    .map(SubModule::getName)
+            return Stream.concat(
+                            Stream.of("help"),
+                            subModules.values().stream()
+                                    .filter(sub -> sender.hasPermission(sub.getPermission()))
+                                    .map(SubModule::getName))
                     .filter(name -> name.toLowerCase().startsWith(partial))
                     .toList();
         }
@@ -84,14 +94,14 @@ public class AdminCommandModule implements CommandModule {
 
     @Override
     public boolean execute(@NotNull CommandSender sender, @NotNull String[] args) {
-        if (!sender.hasPermission(PERMISSION)) {
+        if (!HomelandSecurityPermission.ADMIN_TOOLS.has(sender)) {
             sender.sendMessage(Component.text("You don't have permission to use admin commands.", NamedTextColor.RED));
             return false;
         }
 
-        if (args.length == 0) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
             sendUsage(sender);
-            return false;
+            return args.length > 0;
         }
 
         SubModule subModule = getSubModule(args[0]);
@@ -116,12 +126,28 @@ public class AdminCommandModule implements CommandModule {
         return subModule.execute(sender, subArgs);
     }
 
+    /**
+     * The admin help: permission-filtered like the plain help, rendered through the same
+     * {@link HelpRenderer} templates.
+     */
     private void sendUsage(@NotNull CommandSender sender) {
-        sender.sendMessage(Component.text("=== Admin Commands ===", NamedTextColor.GOLD));
-        for (SubModule sub : subModules.values()) {
-            if (sender.hasPermission(sub.getPermission())) {
-                sender.sendMessage(Component.text("  /hs admin " + sub.getName(), NamedTextColor.YELLOW));
-            }
+        List<HelpRenderer.HelpEntry> entries = subModules.values().stream()
+                .filter(sub -> sender.hasPermission(sub.getPermission()))
+                .sorted(Comparator.comparing(SubModule::getName))
+                .map(sub -> new HelpRenderer.HelpEntry(
+                        "/hs admin " + sub.getName(),
+                        sub.getDescribable(),
+                        sub.getPermission()
+                ))
+                .toList();
+
+        HelpConfig helpConfig;
+        try {
+            helpConfig = plugin.getHelpConfig();
+        } catch (IllegalStateException notLoadedYet) {
+            helpConfig = null;
         }
+
+        HelpRenderer.render(sender, helpConfig, "/hs admin", entries);
     }
 }

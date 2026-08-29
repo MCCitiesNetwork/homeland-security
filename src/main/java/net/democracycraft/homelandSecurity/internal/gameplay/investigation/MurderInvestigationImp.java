@@ -19,7 +19,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 
@@ -75,35 +74,45 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
         this.selfDefence = selfDefence;
         this.corpse = Objects.requireNonNull(corpse, "corpse");
         this.fight = Objects.requireNonNull(fight, "fight");
-        // Crime scene is NOT created here - use CrimeSceneManager to activate when needed
+        // Crime scene is not created here - use CrimeSceneManager to activate when needed
         this.murderCrimeScene = null;
         // ensure corpse is always a clue inside this investigation's manager
         this.clueManager.addClue(this.corpse);
     }
 
     @Override
-    public @NonNull MurderVictim getVictim() {
+    public @NotNull MurderVictim getVictim() {
         return victim;
     }
 
     @Override
-    public @NonNull Collection<MurderPerpetrator> getPerpetrators() {
+    public @NotNull Collection<MurderPerpetrator> getPerpetrators() {
         return perpetrators;
     }
 
     @Override
-    public @NonNull Location getCrimeLocation() {
+    public boolean isPerpetrator(@NotNull UUID uniqueIdentifier){
+        return perpetrators
+                .stream()
+                .anyMatch(perp ->
+                        perp.getUniqueIdentifier()
+                                .equals(uniqueIdentifier)
+                );
+    }
+
+    @Override
+    public @NotNull Location getCrimeLocation() {
         return crimeLocation;
     }
 
     @Override
-    public @NonNull Collection<Clue<?>> getClues() {
+    public @NotNull Collection<Clue<?>> getClues() {
         return clueManager.getClues();
     }
 
     @Override
-    public boolean isClue(Clue<?> clue) {
-        return clue != null && clueManager.getClues().contains(clue);
+    public boolean isClue(@NotNull Clue<?> clue) {
+        return clueManager.getClues().contains(clue);
     }
 
     @Override
@@ -166,11 +175,14 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
     public void setCrimeScene(@NotNull MurderCrimeScene crimeScene) {
         Objects.requireNonNull(crimeScene, "crimeScene");
         this.murderCrimeScene = crimeScene;
+        onMutate.run(); // Trigger persistence callback
     }
 
     @Override
     public void clearCrimeScene() {
+        this.getCorpse().destroy();
         this.murderCrimeScene = null;
+        onMutate.run(); // Trigger persistence callback
     }
 
     @Override

@@ -21,9 +21,9 @@ import java.util.UUID;
 public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleType extends Perpetrator>
         extends DtoMutable<InvestigationDto> {
 
-    void setStatus(InvestigationStatus status);
+    void setStatus(@NotNull InvestigationStatus status);
 
-    void setTitle(Component title);
+    void setTitle(@NotNull Component title);
 
     @NotNull Component getTitle();
 
@@ -32,6 +32,8 @@ public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleTyp
     @NotNull VictimRoleType getVictim();
 
     @NotNull Collection<PerpetratorRoleType> getPerpetrators();
+
+    boolean isPerpetrator(@NotNull UUID uniqueIdentifier);
 
     @NotNull InvestigationStatus getStatus();
 
@@ -64,11 +66,11 @@ public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleTyp
      */
     void clearCrimeScene();
 
-    boolean isClue(Clue<?> clue);
+    boolean isClue(@NotNull Clue<?> clue);
 
     boolean isSelfDefence();
 
-    // ==================== Detective Management ====================
+    // Detective Management
 
     /**
      * Assigns a detective to this investigation.
@@ -130,8 +132,6 @@ public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleTyp
      * @param progress the new progress value
      */
     void setDetectiveProgress(@NotNull UUID detectiveUniqueIdentifier, int progress);
-
-    // ==================== Placeholder Support ====================
 
     /**
      * Gets all available placeholders for this investigation.

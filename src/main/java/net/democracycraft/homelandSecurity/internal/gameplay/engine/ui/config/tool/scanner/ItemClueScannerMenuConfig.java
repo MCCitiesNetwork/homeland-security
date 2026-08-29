@@ -19,11 +19,11 @@ public class ItemClueScannerMenuConfig extends ItemClueMenuConfig {
     @ConfigValue(fieldName = "scan-clue-button-label-mini-message", comment = "The MiniMessage label of the scan clue button")
     private final String scanClueButtonLabel;
 
-    @ConfigValue(fieldName = "next-available-clue-button-width", comment = "The width of the next available clue button")
-    private final int nextAvailableClueButtonWidth;
+    @ConfigValue(fieldName = "back-clue-button-width", comment = "The width of the Back button")
+    private final int backButtonWidth;
 
-    @ConfigValue(fieldName = "next-available-clue-button-label-mini-message", comment = "The MiniMessage label of the next available clue button")
-    private final String nextAvailableClueButtonLabel;
+    @ConfigValue(fieldName = "back-clue-button-label-mini-message", comment = "The MiniMessage label of the Back button")
+    private final String backButtonLabel;
 
     public ItemClueScannerMenuConfig(
             @NotNull String clueTitle,
@@ -53,8 +53,8 @@ public class ItemClueScannerMenuConfig extends ItemClueMenuConfig {
         );
         this.scanClueButtonWidth = scanClueButtonWidth;
         this.scanClueButtonLabel = scanClueButtonLabel;
-        this.nextAvailableClueButtonWidth = nextAvailableClueButtonWidth;
-        this.nextAvailableClueButtonLabel = nextAvailableClueButtonLabel;
+        this.backButtonWidth = nextAvailableClueButtonWidth;
+        this.backButtonLabel = nextAvailableClueButtonLabel;
     }
 
     public ItemClueScannerMenuConfig(@NotNull GeneratedItemClueScannerMenuConfig config, @NotNull Map<String, String> placeholders) {
@@ -71,23 +71,23 @@ public class ItemClueScannerMenuConfig extends ItemClueMenuConfig {
         );
         this.scanClueButtonWidth = config.getScanClueButtonWidth();
         this.scanClueButtonLabel = config.getScanClueButtonLabel();
-        this.nextAvailableClueButtonWidth = config.getNextAvailableClueButtonWidth();
-        this.nextAvailableClueButtonLabel = config.getNextAvailableClueButtonLabel();
+        this.backButtonWidth = config.getBackButtonWidth();
+        this.backButtonLabel = config.getBackButtonLabel();
     }
 
     public @Range(from = 1, to = 1024) int getScanClueButtonWidth() {
         return scanClueButtonWidth;
     }
 
-    public Component getScanClueButtonLabel() {
+    public @NotNull Component getScanClueButtonLabel() {
         return MiniMessageUtil.parseOrPlain(scanClueButtonLabel, placeholders);
     }
 
-    public Component getNextAvailableClueButtonLabel(){
-        return MiniMessageUtil.parseOrPlain(nextAvailableClueButtonLabel, placeholders);
+    public @NotNull Component getBackButtonLabel(){
+        return MiniMessageUtil.parseOrPlain(backButtonLabel, placeholders);
     }
 
-    public @Range(from = 1, to = 1024) int getNextAvailableClueButtonWidth(){
-        return nextAvailableClueButtonWidth;
+    public @Range(from = 1, to = 1024) int getBackButtonWidth(){
+        return backButtonWidth;
     }
 }

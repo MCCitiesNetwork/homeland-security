@@ -2,11 +2,14 @@ name: HomelandSecurity
 version: '1.0.0'
 main: net.democracycraft.homelandSecurity.HomelandSecurity
 api-version: '1.21'
-load: STARTUP
 authors: [ Alepando ]
-depends: [ WorldGuard ]
+depends: [ WorldGuard, packetevents ]
 softdepend:
     - Nexo
+    # Vault takes the money for bails; without it every charge is refused.
+    - Vault
+    # EssentialsX mails notifications to players who were offline when they were sent.
+    - Essentials
 
 commands:
     homelandsecurity:
@@ -17,12 +20,18 @@ commands:
         description: Submit a quick emergency report by aiming at a corpse
         usage: /911
         permission: homelandsecurity.emergency.send
+    cases:
+        description: Open the emergency reports menu (shortcut for /hs emergency menu)
+        usage: /cases
+        permission: homelandsecurity.detective
+    wanted:
+        description: Open the wanted list, or create a wanted entry (shortcut for /hs wanted)
+        usage: /wanted [create <player>]
+        # Deliberately ungated here: viewing and creating are separate nodes, and a command-level
+        # permission would make one of them a prerequisite for the other. Each branch checks its own.
 
 permissions:
-    # ==================== HomelandSecurity Core Permissions ====================
-    homelandsecurity:
-        description: Allows use of HomelandSecurity commands
-        default: op
+    # HomelandSecurity Core Permissions
     homelandsecurity.reload:
         description: Allows reloading of HomelandSecurity configuration
         default: op
@@ -51,92 +60,69 @@ permissions:
         description: Allows viewing investigation details
         default: op
 
-    # ==================== DemocracyCrime Player Permissions ====================
-    democracycrime.player.consent:
-        description: Permission to give consent for crime-related actions
+    # DemocracyCrime Jail Permissions
+    homelandsecurity.jail.exit.bypass:
+        description: Allows leaving jail through otherwise-blocked teleports while serving (staff extraction, audited)
+        default: op
+    homelandsecurity.jail.sentence.self:
+        description: Allows viewing your own active jail sentence (/hs sentence)
+        default: true
+    homelandsecurity.jail.bail:
+        description: Allows paying any player's jail bail (/hs bail <player>)
+        default: op
+    homelandsecurity.jail.bail.self:
+        description: Allows paying your own jail bail (/hs bail)
         default: true
 
-    # ==================== DemocracyCrime Jail Permissions ====================
-    democracycrime.jail.bail.pay:
-        description: Permission to pay bail to get out of jail
-        default: true
-    democracycrime.jail.bail.set:
-        description: Permission to set bail amounts for jailed players
+    # DemocracyCrime Wanted Permissions
+    homelandsecurity.wanted.view:
+        description: Allows viewing the list of wanted players and their wanted history (/hs wanted). Grant to your police and detective groups.
+        default: op
+    homelandsecurity.wanted.create:
+        description: Allows filing wanted entries by hand (/wanted create <player>). Independent of wanted.view - neither grants the other.
         default: op
 
-    # ==================== DemocracyCrime Cases Permissions ====================
-    democracycrime.cases.view:
-        description: Permission to view cases
-        default: op
-    democracycrime.cases.claim:
-        description: Permission to claim a case for investigation
-        default: op
-    democracycrime.cases.drop:
-        description: Permission to drop a claimed case
-        default: op
-
-    # ==================== DemocracyCrime Wanted Permissions ====================
-    democracycrime.wanted.view:
-        description: Permission to view wanted players
-        default: true
-    democracycrime.wanted.assign:
-        description: Permission to assign wanted levels to players
-        default: op
-    democracycrime.wanted.create:
-        description: Permission to create new wanted entries
-        default: op
-
-    # ==================== DemocracyCrime Profile Permissions ====================
-    democracycrime.profile.view:
-        description: Permission to view own criminal profile
-        default: true
-    democracycrime.profile.view.others:
-        description: Permission to view other players criminal profiles
-        default: op
-
-    # ==================== DemocracyCrime Records Permissions ====================
-    democracycrime.records.view:
-        description: Permission to view criminal records
-        default: op
-    democracycrime.police.jail:
+    # DemocracyCrime Police Permissions
+    homelandsecurity.police.jail:
         description: Permission to jail a player with wanted level greater than 0
         default: op
-    democracycrime.records.archive:
-        description: Permission to archive criminal records
-        default: op
-    democracycrime.records.archiveaccess:
-        description: Permission to access archived records
-        default: op
 
-    # ==================== DemocracyCrime Admin Permissions ====================
-    democracycrime.admin.tools:
+    # DemocracyCrime Admin Permissions
+    homelandsecurity.admin.tools:
         description: Permission to use admin tools
         default: op
-    democracycrime.admin.minigame:
-        description: Permission to manage minigames (pause, resume, cancel, etc.)
+    homelandsecurity.admin.scanner.manage:
+        description: Permission to add/remove investigation scanners
         default: op
-    democracycrime.admin.scene.force:
-        description: Permission to force activate crime scenes on any investigation (including SOLVED/COLD cases)
+    homelandsecurity.admin.jail:
+        description: Allows jailing, releasing and re-sentencing players directly (/hs admin jail|release|sentence)
+        default: op
+    homelandsecurity.jail.processing.gps:
+        description: Allows using the processing-room guide (/hs processing), a compass action bar towards the chosen room
         default: op
 
-    # ==================== DemocracyCrime Role Permissions ====================
-    democracycrime.detective:
+    # DemocracyCrime Role Permissions
+    homelandsecurity.detective:
         description: Defines a player as a detective
-        default: false
-    democracycrime.officer:
+        default: op
+    homelandsecurity.officer:
         description: Defines a player as a police officer
-        default: false
+        default: op
 
-    # ==================== DemocracyCrime Investigation Permissions ====================
-    democracycrime.investigation.override:
+    #  DemocracyCrime Investigation Permissions
+    homelandsecurity.investigation.override:
         description: Allows viewing any investigation without being assigned (bypasses progress requirements)
         default: op
+    homelandsecurity.investigation.status:
+        description: Allows changing investigation status (solve/close/archive)
+        default: op
 
-    # ==================== HomelandSecurity Emergency Permissions ====================
+    # HomelandSecurity Emergency Permissions
     homelandsecurity.emergency.send:
         description: Allows sending emergency reports (/911)
         default: true
     homelandsecurity.emergency.view:
         description: Allows viewing/managing emergency reports
         default: op
+
 

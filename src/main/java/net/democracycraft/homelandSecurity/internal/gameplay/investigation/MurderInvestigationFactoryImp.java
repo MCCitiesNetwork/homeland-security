@@ -4,6 +4,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.EntityCorpseDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
+import net.democracycraft.homelandSecurity.api.gameplay.corpse.TameableCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
@@ -15,6 +16,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.Victim;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.perpetrator.MurderPerpetratorImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.victim.MurderVictimImp;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.entity.LivingEntity;
 import org.jetbrains.annotations.NotNull;
@@ -32,41 +34,43 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
         this.plugin = plugin;
     }
 
-    private @NotNull CompletableFuture<MurderInvestigation> buildInvestigation(@NotNull MurderVictim victim,
-                                                          @NotNull Location crimeLocation,
-                                                          @NotNull FightDto fight,
-                                                          @NotNull Collection<Clue<?>> clues,
-                                                          @NotNull Corpse<?> corpse,
-                                                            @NotNull UUID investigationId) {
+    private @NotNull CompletableFuture<MurderInvestigation> buildInvestigation(
+            @NotNull MurderVictim victim,
+            @NotNull Location crimeLocation,
+            @NotNull FightDto fight,
+            @NotNull Collection<Clue<?>> clues,
+            @NotNull Corpse<?> corpse,
+            @NotNull UUID investigationId
+    ) {
 
         UUID victimId = victim.getUniqueIdentifier();
         final Collection<MurderPerpetrator> perpetrators = buildPerpetrators(fight, crimeLocation, victimId);
 
         final boolean selfDefence = SelfDefenceResolver.isSelfDefence(fight, victimId);
 
-        plugin.getLogger().info("[MurderInvestigationFactory] Building investigation for victim=" + victimId);
-        plugin.getLogger().info("[MurderInvestigationFactory] MojangService=" + plugin.getMojangService());
+        boolean isPetVictim = corpse instanceof TameableCorpse;
+        UUID nameSourceId = isPetVictim
+                ? ((TameableCorpse) corpse).getTameableOwnerUniqueIdentifier()
+                : victimId;
 
-        return plugin.getMojangService().getName(victimId).thenCompose(name -> {
-            plugin.getLogger().info("[MurderInvestigationFactory] Got name from MojangService: " + name);
-            String finalName = name == null ? "Unknown" : name;
+        return plugin.getMojangService().getName(nameSourceId).thenCompose(name -> {
+            String resolvedName = name == null ? "Unknown" : name;
+            String finalName = isPetVictim ? resolvedName + "'s Pet" : resolvedName;
             Map<String, String> placeholders = Map.of("%player%", finalName);
             Component baseTitle = plugin.getClueCollector().getClueCollectorConfig().getDefaultMurderTitle(placeholders);
 
-            // Add investigation number suffix if victim has multiple investigations
-            int existingCount = plugin.getInvestigationManager()
-                    .getInvestigationsByVictimUniqueIdentifier(victimId).size();
+            int existingCount = isPetVictim
+                    ? countPetInvestigationsOfOwner(nameSourceId)
+                    : plugin.getInvestigationManager().getInvestigationsByVictimUniqueIdentifier(victimId).size();
             Component title = existingCount > 0
                     ? baseTitle.append(Component.text(" #" + (existingCount + 1)))
                     : baseTitle;
 
-            plugin.getLogger().info("[MurderInvestigationFactory] Title=" + title);
 
             CompletableFuture<MurderInvestigation> future = new CompletableFuture<>();
 
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 try {
-                    plugin.getLogger().info("[MurderInvestigationFactory] Creating MurderInvestigationImp...");
                     MurderInvestigationImp investigation = new MurderInvestigationImp(
                             investigationId,
                             victim,
@@ -79,10 +83,16 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
                             corpse,
                             fight
                     );
-                    plugin.getLogger().info("[MurderInvestigationFactory] Investigation created successfully!");
+                    // Reported by DeathInvestigationListener once the case is fully assembled.
                     future.complete(investigation);
                 } catch (Exception e) {
-                    plugin.getLogger().severe("[MurderInvestigationFactory] Exception creating investigation: " + e.getMessage());
+                    plugin.getComponentLogger().error(
+                            Component.text()
+                                    .append(Component.text("Failed to create investigation: ", NamedTextColor.RED))
+                                    .append(Component.text(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName(), NamedTextColor.YELLOW))
+                                    .build(),
+                            e
+                    );
                     e.printStackTrace();
                     future.completeExceptionally(e);
                 }
@@ -90,19 +100,27 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
 
             return future;
         }).exceptionally(throwable -> {
-            plugin.getLogger().severe("[MurderInvestigationFactory] Exception in thenCompose: " + throwable.getMessage());
+            plugin.getComponentLogger().error(
+                    Component.text()
+                            .append(Component.text("Exception during async investigation build: ", NamedTextColor.RED))
+                            .append(Component.text(throwable.getMessage() != null ? throwable.getMessage() : throwable.getClass().getSimpleName(), NamedTextColor.YELLOW))
+                            .build(),
+                    throwable
+            );
             throwable.printStackTrace();
             return null;
         });
     }
 
     @Override
-    public @NotNull CompletableFuture<MurderInvestigation> create(@NotNull UUID investigationId,
-                                               @NotNull Victim victim,
-                                               @NotNull Location crimeLocation,
-                                               @NotNull FightDto fight,
-                                               @NotNull Collection<Clue<?>> clues,
-                                               @NotNull Corpse<?> corpse) {
+    public @NotNull CompletableFuture<MurderInvestigation> create(
+            @NotNull UUID investigationId,
+            @NotNull Victim victim,
+            @NotNull Location crimeLocation,
+            @NotNull FightDto fight,
+            @NotNull Collection<Clue<?>> clues,
+            @NotNull Corpse<?> corpse
+    ) {
         Objects.requireNonNull(victim, "victim");
         Objects.requireNonNull(crimeLocation, "crimeLocation");
         Objects.requireNonNull(fight, "fight");
@@ -133,12 +151,14 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
     }
 
     @Override
-    public @NotNull CompletableFuture<MurderInvestigation> create(@NotNull UUID investigationId,
-                                               @NotNull LivingEntity victimEntity,
-                                               @NotNull Location crimeLocation,
-                                               @NotNull FightDto fight,
-                                               @NotNull Collection<Clue<?>> clues,
-                                               @NotNull Corpse<?> corpse) {
+    public @NotNull CompletableFuture<MurderInvestigation> create(
+            @NotNull UUID investigationId,
+            @NotNull LivingEntity victimEntity,
+            @NotNull Location crimeLocation,
+            @NotNull FightDto fight,
+            @NotNull Collection<Clue<?>> clues,
+            @NotNull Corpse<?> corpse
+    ) {
         Objects.requireNonNull(victimEntity, "victimEntity");
         Objects.requireNonNull(crimeLocation, "crimeLocation");
         Objects.requireNonNull(fight, "fight");
@@ -149,10 +169,12 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
     }
 
     @Override
-    public @NotNull CompletableFuture<MurderInvestigation> create(@NotNull LivingEntity victimEntity,
-                                               @NotNull Location crimeLocation,
-                                               @NotNull FightDto fight,
-                                               @NotNull Collection<Clue<?>> clues) {
+    public @NotNull CompletableFuture<MurderInvestigation> create(
+            @NotNull LivingEntity victimEntity,
+            @NotNull Location crimeLocation,
+            @NotNull FightDto fight,
+            @NotNull Collection<Clue<?>> clues
+    ) {
         Objects.requireNonNull(victimEntity, "victimEntity");
         Objects.requireNonNull(crimeLocation, "crimeLocation");
         Objects.requireNonNull(fight, "fight");
@@ -165,7 +187,13 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
     }
 
     @NotNull
-    private CompletableFuture<MurderInvestigation> getMurderInvestigation(@NotNull LivingEntity victimEntity, @NotNull Location crimeLocation, @NotNull FightDto fight, @NotNull Collection<Clue<?>> clues, Corpse<?> corpse, UUID investigationId) {
+    private CompletableFuture<MurderInvestigation> getMurderInvestigation(
+            @NotNull LivingEntity victimEntity,
+            @NotNull Location crimeLocation,
+            @NotNull FightDto fight,
+            @NotNull Collection<Clue<?>> clues,
+            @NotNull Corpse<?> corpse,
+            @NotNull UUID investigationId) {
         @SuppressWarnings("unchecked")
         Corpse<EntityCorpseDto> typedCorpse = (Corpse<EntityCorpseDto>) corpse;
 
@@ -187,9 +215,24 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
         );
     }
 
-    private @NotNull @Unmodifiable Collection<MurderPerpetrator> buildPerpetrators(@NotNull FightDto fight,
-                                                                                   @NotNull Location crimeLocation,
-                                                                                   @NotNull UUID victimId) {
+    /**
+     * Counts the existing murder investigations whose victim was a pet of the given owner, so a
+     * second pet of the same player becomes "#2" rather than a duplicate title.
+     */
+    private int countPetInvestigationsOfOwner(@NotNull UUID ownerUniqueIdentifier) {
+        return (int) plugin.getInvestigationManager()
+                .getInvestigationsByType(MurderInvestigation.class)
+                .stream()
+                .filter(investigation -> investigation.getCorpse() instanceof TameableCorpse tameableCorpse
+                        && tameableCorpse.getTameableOwnerUniqueIdentifier().equals(ownerUniqueIdentifier))
+                .count();
+    }
+
+    private @NotNull @Unmodifiable Collection<MurderPerpetrator> buildPerpetrators(
+            @NotNull FightDto fight,
+            @NotNull Location crimeLocation,
+            @NotNull UUID victimId
+    ) {
         return MurderInvestigationFactory.resolvePerpetratorIds(fight).stream()
                 .filter(id -> !id.equals(victimId))
                 .map(id -> (MurderPerpetrator) new MurderPerpetratorImp(id, crimeLocation, List.copyOf(fight.getAttacks())))

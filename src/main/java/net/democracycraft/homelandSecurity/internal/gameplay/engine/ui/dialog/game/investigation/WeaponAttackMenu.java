@@ -85,7 +85,7 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
                 .plainMessage(config.getLocationInfo(), config.getLocationInfoWidth());
     }
 
-    // --- WEAPON DISPLAY SECTION ---
+    // Weapon display section
 
     @DialogBody(id = "weapon_label", order = 6)
     public PlainMessageDialogBody getWeaponLabelBody() {
@@ -140,12 +140,12 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        // Reconstruct the placeholders for the list menu
-        // We need to calculate total pages again for the config context
-        int itemsPerPage = 5; // Assuming default or needing retrieval from a config provider
+        // Reconstruct the placeholders for the list menu. The page size must come from the same
+        // config the list was built with, or back lands on a page slicing different attacks.
+        int itemsPerPage = plugin.getInvestigationMenuConfigProvider().getAttackListMenuConfig().getItemsPerPage();
         int totalPages = Math.max(1, (int) Math.ceil((double) fight.getAttacks().size() / itemsPerPage));
         
-        Map<String, String> placeholders = AttackListMenu.createPlaceholders(fight, investigation, sourcePage, totalPages);
+        Map<String, String> placeholders = fight.getPlaceholders(sourcePage,totalPages);
         
         AttackListMenuConfig listConfig = new AttackListMenuConfig(
                 plugin.getInvestigationMenuConfigProvider().getAttackListMenuConfig(),

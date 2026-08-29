@@ -4,9 +4,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.PlayerToolAffectedEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.PlayerToolEffectRemovedEvent;
-import net.democracycraft.homelandSecurity.api.gameplay.tool.ItemTool;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.item.BatonTool;
-import net.democracycraft.homelandSecurity.api.util.permission.CrimePermission;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.BatonToolConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ItemToolImp;
 import org.bukkit.Bukkit;
@@ -15,7 +13,6 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -25,7 +22,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class BatonToolImp extends ItemToolImp<BatonToolConfig, EntityDamageByEntityEvent> implements BatonTool {
 
-    private final Map<UUID, BatonStackState> stackStates = new ConcurrentHashMap<>();
+    /**
+     * Stack state by hit player. Static: tool instances are disposable (rebuilt on every reload),
+     * but the pending expiry task and stack count must stay visible to whichever instance handles
+     * the next hit or removal.
+     */
+    private static final Map<UUID, BatonStackState> stackStates = new ConcurrentHashMap<>();
 
     public BatonToolImp(@NotNull HomelandSecurity plugin) {
         super(
@@ -37,14 +39,33 @@ public class BatonToolImp extends ItemToolImp<BatonToolConfig, EntityDamageByEnt
     }
 
     @Override
-    @Contract(value = " -> new", pure = true)
-    public @NotNull ItemTool<EntityDamageByEntityEvent> getCopy() {
-        return new BatonToolImp(plugin);
-    }
-
-    @Override
     public long getEffectDurationMillis() {
         return (long) config.getEffectDurationMillis();
+    }
+
+    /**
+     * Clears the stacks and potion effects when the registry removes the effect, keeping the
+     * physical side in step with the registry state. Bukkit work hops to the main thread; no
+     * registry calls happen here, so there is no removal loop.
+     */
+    @Override
+    public void onEffectRemoved(@NotNull UUID playerUniqueIdentifier) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            BatonStackState state = stackStates.remove(playerUniqueIdentifier);
+            if (state == null) {
+                return;
+            }
+            if (state.expiryTask != null) {
+                state.expiryTask.cancel();
+            }
+
+            Player target = Bukkit.getPlayer(playerUniqueIdentifier);
+            if (target != null) {
+                for (PotionEffectType effectType : config.getEffectTypes()) {
+                    target.removePotionEffect(effectType);
+                }
+            }
+        });
     }
 
     @Override

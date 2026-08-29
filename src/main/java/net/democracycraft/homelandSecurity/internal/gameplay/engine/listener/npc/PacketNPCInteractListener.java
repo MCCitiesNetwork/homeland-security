@@ -25,8 +25,6 @@ public class PacketNPCInteractListener extends PacketListenerAbstract {
         if (event.getPacketType() == PacketType.Play.Client.INTERACT_ENTITY) {
             WrapperPlayClientInteractEntity wrapper = new WrapperPlayClientInteractEntity(event);
 
-            // api.getLogger().info("Received INTERACT_ENTITY packet: EntityID=" + wrapper.getEntityId() + ", Action=" + wrapper.getAction());
-
             if (wrapper.getAction() == WrapperPlayClientInteractEntity.InteractAction.INTERACT_AT) {
                 return;
             }

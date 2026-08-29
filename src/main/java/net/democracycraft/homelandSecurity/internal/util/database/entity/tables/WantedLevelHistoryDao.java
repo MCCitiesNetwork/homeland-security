@@ -5,25 +5,40 @@ import net.democracycraft.democracyLib.api.database.annotations.*;
 import java.util.UUID;
 
 /**
- * DAO for wanted level history entries.
- * <p>
- * Records each capture event with the wanted level at time of capture.
+ * Stores an auditable history of wanted level changes.
+ * Records every increase or decrease of a criminal's wanted level,
+ * including the actor who made the change, reason, and linked investigation (if any).
  */
 @Table("wanted_level_history")
 public interface WantedLevelHistoryDao {
+
+    @Column(name = "change_uuid", nullable = false, type = SqlType.VARCHAR, length = 36)
+    @PrimaryKey
+    UUID getChangeUuid();
 
     @Column(name = "criminal_unique_identifier", nullable = false, type = SqlType.VARCHAR, length = 36)
     @Index
     UUID getCriminalUniqueIdentifier();
 
-    @Column(name = "captured_at_epoch_ms", nullable = false, type = SqlType.BIGINT)
-    @PrimaryKey
-    long getCapturedAtEpochMs();
+    @Column(name = "changed_at_epoch_ms", nullable = false, type = SqlType.BIGINT)
+    long getChangedAtEpochMs();
 
-    @Column(name = "wanted_level_at_capture", nullable = false, type = SqlType.INT)
-    int getWantedLevelAtCapture();
+    @Column(name = "previous_wanted_level", nullable = false, type = SqlType.INT)
+    int getPreviousWantedLevel();
 
-    @Column(name = "captured_by_unique_identifier", nullable = false, type = SqlType.VARCHAR, length = 36)
+    @Column(name = "new_wanted_level", nullable = false, type = SqlType.INT)
+    int getNewWantedLevel();
+
+    @Column(name = "actor_identifier", nullable = true, type = SqlType.VARCHAR, length = 255)
+    String getActorIdentifier();
+
+    @Column(name = "reason", nullable = true, type = SqlType.TEXT)
+    String getReason();
+
+    @Column(name = "investigation_unique_identifier", nullable = true, type = SqlType.VARCHAR, length = 36)
     @Index
-    UUID getCapturedByUniqueIdentifier();
+    UUID getInvestigationUniqueIdentifier();
+
+    @Column(name = "metadata", nullable = true, type = SqlType.TEXT)
+    String getMetadata();
 }

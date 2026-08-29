@@ -5,6 +5,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.item.MagnifiedGlass;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.MagnifiedGlassConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.MurderClueCaptureMinigame;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ItemToolImp;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -22,23 +23,15 @@ public class MagnifiedGlassImp extends ItemToolImp<MagnifiedGlassConfig,PlayerIn
     private MagnifiedGlassRunnable runnable = null;
 
     public MagnifiedGlassImp(
-            @NotNull MagnifiedGlassConfig config,
             @NotNull HomelandSecurity plugin) {
         super(
-                config,
-                config.getItemStack(),
+                plugin.getMagnifiedGlassConfig(),
+                plugin.getMagnifiedGlassConfig().getItemStack(),
                 PlayerInteractEvent.class,
                 plugin
         );
     }
 
-    @Override
-    public @NotNull MagnifiedGlass getCopy() {
-        return new MagnifiedGlassImp(
-                config,
-                plugin
-        );
-    }
 
     @Override
     public Optional<BukkitRunnable> getRunnable() {
@@ -56,7 +49,7 @@ public class MagnifiedGlassImp extends ItemToolImp<MagnifiedGlassConfig,PlayerIn
         if(itemInHand.getPersistentDataContainer().has(getNamespaceKey())){
             // start the runnable to check for clues
             runnable = new MagnifiedGlassRunnable(parameter, itemInHand, plugin);
-            runnable.runTaskTimer(plugin, 0L, 10L); // make period and delay configurable TODO
+            runnable.runTaskTimer(plugin, 0L, 10L); 
         }
     }
 
@@ -97,7 +90,20 @@ public class MagnifiedGlassImp extends ItemToolImp<MagnifiedGlassConfig,PlayerIn
                     }
 
                     for (CrimeScene<?> foundScene : foundScenes) {
-                        foundScene.showCluesHints(player); // this only sends 1 pulse of particles
+
+                        var minigame = plugin.getMinigameManager().getMinigameByPlayer(player);
+
+                        if(minigame == null){
+                            continue;
+                        }
+
+                        if(minigame instanceof MurderClueCaptureMinigame clueSearchMinigame){
+                           boolean isSameInvestigation = clueSearchMinigame.getInvestigation().getUniqueIdentifier().equals(foundScene.getInvestigation().getUniqueIdentifier());
+
+                            if(isSameInvestigation){
+                                foundScene.showCluesHints(player); // player is in minigame
+                            }
+                        }
                     }
 
                 }else{

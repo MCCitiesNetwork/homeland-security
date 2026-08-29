@@ -10,6 +10,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.management.NPCMan
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ToolRegistry;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableManager;
+import net.democracycraft.homelandSecurity.api.gameplay.jail.JailProcessingManager;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionManager;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeSceneManager;
@@ -17,6 +18,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInve
 import net.democracycraft.homelandSecurity.api.service.EmergencyManager;
 import net.democracycraft.homelandSecurity.api.service.NexoService;
 import net.democracycraft.homelandSecurity.api.service.RegionService;
+import net.democracycraft.homelandSecurity.api.service.InvestigationProgressManager;
 import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.InvestigationScannerToolConfig;
@@ -33,10 +35,8 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.re
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedPoliceRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedInvestigationScannerMainMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedItemClueScannerMenuConfig;
-import org.bukkit.Location;
+import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.InvestigationScannerLocations;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.Collection;
 
 public interface HomelandSecurityApi {
 
@@ -83,7 +83,7 @@ public interface HomelandSecurityApi {
 
     @NotNull InvestigationScannerToolConfig getInvestigationScannerToolConfig();
 
-    @NotNull Collection<Location> getInvestigationScannerLocations();
+    @NotNull InvestigationScannerLocations getInvestigationScannerLocations();
 
     @NotNull GeneratedClueSearchInitMenuConfig getClueSearchInitMenuConfig();
 
@@ -109,7 +109,11 @@ public interface HomelandSecurityApi {
 
     @NotNull EmergencyTargetingConfig getEmergencyTargetingConfig();
 
+    @NotNull InvestigationProgressManager getInvestigationProgressManager();
+
     @NotNull NexoService getNexoService();
+
+    @NotNull JailProcessingManager getJailProcessingManager();
 
 
 }

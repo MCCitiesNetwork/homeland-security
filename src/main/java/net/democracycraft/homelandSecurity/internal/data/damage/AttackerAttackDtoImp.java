@@ -27,6 +27,22 @@ public abstract class AttackerAttackDtoImp extends AttackDtoImp implements Attac
         this.entityType = entityType;
     }
 
+    protected AttackerAttackDtoImp(
+            @NotNull UUID attackUniqueIdentifier,
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID attackerUniqueIdentifier,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal,
+            @NotNull String entityType
+    ) {
+        super(attackUniqueIdentifier, timestamp, victimUniqueIdentifier, location, wasHit, damage, wasLethal);
+        this.attackerUniqueIdentifier = attackerUniqueIdentifier;
+        this.entityType = entityType;
+    }
+
     @Override
     public @NotNull UUID getAttackerUniqueIdentifier() {
         return attackerUniqueIdentifier;

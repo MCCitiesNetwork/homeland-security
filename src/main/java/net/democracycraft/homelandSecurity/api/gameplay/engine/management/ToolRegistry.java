@@ -56,6 +56,17 @@ public interface ToolRegistry {
      */
     @NotNull CompletableFuture<Void> removeEffect(@NotNull UUID playerUUID, @NotNull PlayerEffectTool<?> effectTool);
 
+
+    /**
+     * Puts a player under an effect from a tool.
+     */
+    @NotNull CompletableFuture<Void> putEffect(@NotNull UUID playerUUID, @NotNull Class<? extends PlayerEffectTool<?>> effectTool, long durationMillis);
+
+    /**
+     * Removes a player's effect from a tool.
+     */
+    @NotNull CompletableFuture<Void> removeEffect(@NotNull UUID playerUUID, @NotNull Class<? extends PlayerEffectTool<?>> effectTool);
+
     /**
      * Checks if a player is under a cooldown for a specific tool.
      */

@@ -1,104 +1,136 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.scene;
 
-import com.github.retrooper.packetevents.event.PacketListenerAbstract;
-import com.github.retrooper.packetevents.event.PacketReceiveEvent;
-import com.github.retrooper.packetevents.protocol.packettype.PacketType;
-import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPosition;
-import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPositionAndRotation;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
-import org.bukkit.Bukkit;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.movement.AbstractMovementListener;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.BoundingBox;
-import org.jspecify.annotations.NonNull;
+import org.bukkit.util.Vector;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
-public class AsyncCrimeSceneListener extends PacketListenerAbstract {
+public class AsyncCrimeSceneListener extends AbstractMovementListener {
 
     private final HomelandSecurity api;
-
-    private final Map<UUID, Position> lastPositions = new ConcurrentHashMap<>();
 
     public AsyncCrimeSceneListener(HomelandSecurity api) {
         this.api = api;
     }
 
     @Override
-    public void onPacketReceive(@NonNull PacketReceiveEvent event) {
-        if (event.getPacketType() != PacketType.Play.Client.PLAYER_POSITION &&
-                event.getPacketType() != PacketType.Play.Client.PLAYER_POSITION_AND_ROTATION) {
-            return;
-        }
+    protected void handleMovement(
+            @NotNull UUID uid,
+            @NotNull UUID worldId,
+            @Nullable Vector oldPosition,
+            @NotNull Vector newPosition
+    ) {
 
-        double x, y, z;
-        if (event.getPacketType() == PacketType.Play.Client.PLAYER_POSITION) {
-            var wrapper = new WrapperPlayClientPlayerPosition(event);
-            x = wrapper.getPosition().getX();
-            y = wrapper.getPosition().getY();
-            z = wrapper.getPosition().getZ();
-        } else {
-            var wrapper = new WrapperPlayClientPlayerPositionAndRotation(event);
-            x = wrapper.getPosition().getX();
-            y = wrapper.getPosition().getY();
-            z = wrapper.getPosition().getZ();
-        }
-
-        UUID uid = event.getUser().getUUID();
-        Position lastPos = lastPositions.get(uid);
-
-        if (lastPos != null && lastPos.x == x && lastPos.y == y && lastPos.z == z) {
-            return;
-        }
-
-        // update cache
-        lastPositions.put(uid, new Position(x, y, z));
-
-        // Skip if investigation manager is not initialized yet
         if (!api.isInvestigationManagerReady()) {
             return;
         }
 
-        // Iterate through active crime scenes from the manager
         for (CrimeScene<?> crimeScene : api.getCrimeSceneManager().getScenes()) {
+
+            // Scenes of other worlds are not comparable by coordinates.
+            if (!isSceneInWorld(crimeScene, worldId)) {
+                continue;
+            }
 
             BoundingBox region = crimeScene.getBoundingBox();
 
-            // trigger zone to hide / show borders (smaller than full region for smoother transitions)
             BoundingBox triggerZone = region.clone().expand(-1.2, 0, -1.2);
 
-            // async math check using the TRIGGER zone, not the full region
-            boolean isNowInside = triggerZone.contains(x, y, z);
-            boolean wasInside = (lastPos != null) && triggerZone.contains(lastPos.x, lastPos.y, lastPos.z);
+            boolean isNowInside = triggerZone.contains(
+                    newPosition.getX(),
+                    newPosition.getY(),
+                    newPosition.getZ()
+            );
 
-            // skip if no state change
+            boolean wasInside = (oldPosition != null) && triggerZone.contains(
+                    oldPosition.getX(),
+                    oldPosition.getY(),
+                    oldPosition.getZ()
+            );
+
             if (isNowInside == wasInside) {
                 continue;
             }
 
-            new BukkitRunnable(){
-                @Override
-                public void run() {
-                    var player = Bukkit.getPlayer(uid);
-                    if (player == null || !player.isOnline()) return;
-
-                    // check world
-                    if (!player.getWorld().equals(crimeScene.getCenterLocation().getWorld())) {
-                        return;
-                    }
-
-                    if (isNowInside) {
-                        crimeScene.managePlayerEntry(player);
-                    } else {
-                        crimeScene.managePlayerExit(player);
-                    }
-                }
-            }.runTask(api);
+            dispatchTransition(uid, crimeScene, isNowInside);
         }
     }
 
+    @Override
+    protected void handleWorldChange(
+            @NotNull UUID uid,
+            @NotNull UUID oldWorldId,
+            @NotNull Vector lastPositionInOldWorld
+    ) {
+        if (!api.isInvestigationManagerReady()) {
+            return;
+        }
 
-    private record Position(double x, double y, double z) {}
+        // Leaving a world exits every scene the player occupied there; entries in the new world
+        // fire from the regular movement path (old position reads as null there).
+        for (CrimeScene<?> crimeScene : api.getCrimeSceneManager().getScenes()) {
+            if (!isSceneInWorld(crimeScene, oldWorldId)) {
+                continue;
+            }
+
+            BoundingBox triggerZone = crimeScene.getBoundingBox().clone().expand(-1.2, 0, -1.2);
+            if (triggerZone.contains(
+                    lastPositionInOldWorld.getX(),
+                    lastPositionInOldWorld.getY(),
+                    lastPositionInOldWorld.getZ())) {
+                dispatchTransition(uid, crimeScene, false);
+            }
+        }
+    }
+
+    private static boolean isSceneInWorld(@NotNull CrimeScene<?> crimeScene, @NotNull UUID worldId) {
+        World sceneWorld = crimeScene.getCenterLocation().getWorld();
+        return sceneWorld != null && sceneWorld.getUID().equals(worldId);
+    }
+
+    private void dispatchTransition(@NotNull UUID uid, @NotNull CrimeScene<?> crimeScene, boolean entered) {
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                var player = api.getServer().getPlayer(uid);
+                if (player == null || !player.isOnline()) return;
+
+                if (entered) {
+                    // Entry still requires the player to actually be in the scene's world by the
+                    // time this runs (they may have teleported again mid-flight); exits are always
+                    // safe to process.
+                    if (!player.getWorld().equals(crimeScene.getCenterLocation().getWorld())) {
+                        return;
+                    }
+                    crimeScene.managePlayerEntry(player);
+                    awardDetectiveVisit(crimeScene, player);
+                } else {
+                    crimeScene.managePlayerExit(player);
+                }
+            }
+        }.runTask(api);
+    }
+
+    /**
+     * Awards the crime scene visit progress when the entering player is a detective on the
+     * scene's investigation. The once-per-detective guard lives in the access helper.
+     */
+    private void awardDetectiveVisit(@NotNull CrimeScene<?> crimeScene, @NotNull Player player) {
+        try {
+            var investigation = crimeScene.getInvestigation();
+            if (investigation.isDetective(player.getUniqueId())) {
+                api.getInvestigationAccessHelper().awardVisitCrimeScene(player, investigation);
+            }
+        } catch (IllegalStateException notReady) {
+            // Access helper not initialized yet; the visit simply does not award this early.
+        }
+    }
 }

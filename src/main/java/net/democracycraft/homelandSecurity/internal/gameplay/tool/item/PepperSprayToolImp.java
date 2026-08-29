@@ -1,12 +1,11 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.tool.item;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.gameplay.tool.ItemTool;
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
+import net.democracycraft.homelandSecurity.api.gameplay.tool.AimIndependentTool;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.item.PepperSprayTool;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.PepperSprayToolConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ItemToolImp;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -19,14 +18,20 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-public class PepperSprayToolImp extends ItemToolImp<PepperSprayToolConfig, PlayerInteractEvent> implements PepperSprayTool {
+public class PepperSprayToolImp extends ItemToolImp<PepperSprayToolConfig, PlayerInteractEvent>
+        implements PepperSprayTool, AimIndependentTool {
 
+    /** Below one second a potion effect is over before the player registers it. */
+    private static final int MINIMUM_PERCEPTIBLE_TICKS = 20;
+
+    /** Keeps the too-short-effect complaint to once per reload; tools are rebuilt on reload. */
+    private final AtomicBoolean warnedAboutShortEffect = new AtomicBoolean();
 
     public PepperSprayToolImp(
             @NotNull HomelandSecurity plugin
@@ -39,17 +44,10 @@ public class PepperSprayToolImp extends ItemToolImp<PepperSprayToolConfig, Playe
         );
     }
 
-    @Override
-    @Contract(value = " -> new", pure = true)
-    public @NotNull ItemTool<PlayerInteractEvent> getCopy() {
-        return new PepperSprayToolImp(
-                plugin
-        );
-    }
 
     @Override
     public long getEffectDurationMillis() {
-        return config.getCooldownDurationMillis();
+        return (long) config.getEffectDurationMillis();
     }
 
     @Override
@@ -57,19 +55,28 @@ public class PepperSprayToolImp extends ItemToolImp<PepperSprayToolConfig, Playe
             @NotNull Player parameter,
             @NotNull PlayerInteractEvent event
     ) {
+        if (event.getAction() != Action.RIGHT_CLICK_AIR &&
+                event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        activateAimIndependent(parameter);
+    }
+
+    /**
+     * Sprays from the user's eyes along their view direction. The spray never depends on what is
+     * being aimed at, so this is also the entry point used when the player right-clicks an entity
+     * (which suppresses the regular interact event).
+     */
+    @Override
+    public void activateAimIndependent(@NotNull Player parameter) {
         var toolRegistry = plugin.getToolRegistry();
 
         toolRegistry
-                .isPlayerUnderCooldown(parameter.getUniqueId(), this)
-                .thenAccept(isOnCooldown -> {
+                .getRemainingCooldownTime(parameter.getUniqueId(), this)
+                .thenAccept(remainingCooldown -> {
             Bukkit.getScheduler().runTask(plugin, () -> {
-                if(isOnCooldown){
-                    parameter.sendMessage(Component.text("Pepper Spray is on cooldown!", NamedTextColor.RED));
-                    return;
-                }
-
-                if(event.getAction() != Action.RIGHT_CLICK_AIR &&
-                        event.getAction() != Action.RIGHT_CLICK_BLOCK){
+                if(remainingCooldown.isPresent()){
+                    plugin.getToolNotificationService().notifyCooldown(parameter, this, remainingCooldown.get());
                     return;
                 }
 
@@ -110,17 +117,20 @@ public class PepperSprayToolImp extends ItemToolImp<PepperSprayToolConfig, Playe
 
                 if (hitEntity instanceof LivingEntity livingHit) {
 
-                    for (PotionEffectType potionEffectType : config.getPotionEffectTypes()) {
-                        List<PotionEffect> potionEffects = new ArrayList<>();
+                    int effectTicks = (int) Math.round(config.getEffectDurationMillis() / 50.0);
+                    List<PotionEffectType> effectTypes = config.getPotionEffectTypes();
 
-                        potionEffects.add(
-                                new PotionEffect(
-                                        potionEffectType,
-                                        (int) config.getEffectDurationMillis(),
-                                        config.getEffectMultiplier()
-                                )
-                        );
-
+                    if (effectTicks <= 0 || effectTypes.isEmpty()) {
+                        StyledLog.warn(plugin.getComponentLogger(), "Tools",
+                                "PepperSpray applied no effect: effect-duration-millis=" + config.getEffectDurationMillis()
+                                        + " (" + effectTicks + " ticks), potionEffectTypes=" + effectTypes.size()
+                                        + ". Check pepperspray-config.yml.");
+                    } else {
+                        warnIfImperceptible(effectTicks);
+                        List<PotionEffect> potionEffects = new ArrayList<>(effectTypes.size());
+                        for (PotionEffectType potionEffectType : effectTypes) {
+                            potionEffects.add(new PotionEffect(potionEffectType, effectTicks, config.getEffectMultiplier()));
+                        }
                         livingHit.addPotionEffects(potionEffects);
                     }
                 }
@@ -146,5 +156,26 @@ public class PepperSprayToolImp extends ItemToolImp<PepperSprayToolConfig, Playe
     @Override
     public long getCooldownDurationMillis() {
         return config.getCooldownDurationMillis();
+    }
+
+    /**
+     * Warns once per reload when the configured effect is too short to be noticed.
+     * <p>
+     * Potion effects are quantised to 50 ms ticks, so a duration written in milliseconds is easy to
+     * set an order of magnitude too low: the spray then fires, shows its particles and applies an
+     * effect that is over before the screen finishes fading, which reads as a tool that does
+     * nothing. Once per reload rather than per use, so a deliberate short effect does not spam.
+     *
+     * @param effectTicks the duration the effect will actually be applied for
+     */
+    private void warnIfImperceptible(int effectTicks) {
+        if (effectTicks >= MINIMUM_PERCEPTIBLE_TICKS || !warnedAboutShortEffect.compareAndSet(false, true)) {
+            return;
+        }
+
+        StyledLog.warn(plugin.getComponentLogger(), "Tools",
+                "PepperSpray effect-duration-millis=" + config.getEffectDurationMillis() + " lasts only "
+                        + effectTicks + " ticks, which players will not notice. Potion effects tick every 50 ms, "
+                        + "so use something like 5000 for five seconds.");
     }
 }

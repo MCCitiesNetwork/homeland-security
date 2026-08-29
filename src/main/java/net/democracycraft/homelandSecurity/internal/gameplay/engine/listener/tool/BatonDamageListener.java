@@ -3,6 +3,7 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.to
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.ItemTool;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.Tool;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -24,9 +25,14 @@ public class BatonDamageListener implements Listener {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onEntityDamageByEntity(@NotNull EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Player actorPlayer)) {
+            return;
+        }
+
+        // Police equipment: same gate the taser enforces.
+        if (!HomelandSecurityPermission.OFFICER.has(actorPlayer)) {
             return;
         }
 

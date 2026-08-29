@@ -1,43 +1,103 @@
 package net.democracycraft.homelandSecurity.api.data.record;
 
 import net.democracycraft.homelandSecurity.api.data.Dto;
+import net.democracycraft.homelandSecurity.internal.data.record.WantedLevelHistoryEntryDtoImp;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
 /**
  * DTO for a wanted level history entry.
  * <p>
- * Records when a criminal was captured, at what wanted level,
- * and by which officer.
+ * Records every increase or decrease of a criminal's wanted level,
+ * including the actor who made the change, the reason, and any linked investigation.
  */
 public interface WantedLevelHistoryEntryDto extends Dto {
 
     /**
-     * Gets the UUID of the criminal who was captured.
+     * Gets the unique UUID of this specific history change entry.
+     *
+     * @return the change entry's UUID
+     */
+    @NotNull UUID changeUuid();
+
+    /**
+     * Gets the UUID of the criminal whose wanted level was changed.
      *
      * @return the criminal's UUID
      */
     @NotNull UUID criminalUniqueIdentifier();
 
     /**
-     * Gets the timestamp when the capture occurred.
+     * Gets the timestamp when the wanted level change occurred.
      *
-     * @return capture timestamp in epoch milliseconds
+     * @return change timestamp in epoch milliseconds
      */
-    long capturedAtEpochMs();
+    long changedAtEpochMs();
 
     /**
-     * Gets the wanted level at the time of capture.
+     * Gets the wanted level the criminal had before this change.
      *
-     * @return the wanted level when captured
+     * @return the previous wanted level
      */
-    int wantedLevelAtCapture();
+    int previousWantedLevel();
 
     /**
-     * Gets the UUID of the officer who made the capture.
+     * Gets the new wanted level after the change was applied.
      *
-     * @return the capturing officer's UUID
+     * @return the new wanted level
      */
-    @NotNull UUID capturedByUniqueIdentifier();
+    int newWantedLevel();
+
+    /**
+     * Gets the identifier (e.g., UUID string, name, or system tag) of the actor
+     * who made the wanted level change.
+     *
+     * @return the actor's identifier, or null if not applicable/unknown
+     */
+    @Nullable String actorIdentifier();
+
+    /**
+     * Gets the reason or justification for the wanted level change.
+     *
+     * @return the reason for the change, or null if not provided
+     */
+    @Nullable String reason();
+
+    /**
+     * Gets the UUID of the investigation linked to this wanted level change, if any.
+     *
+     * @return the linked investigation's UUID, or null if there is no linked investigation
+     */
+    @Nullable UUID investigationUniqueIdentifier();
+
+    /**
+     * Gets any additional metadata associated with this change, usually in JSON format.
+     *
+     * @return metadata string, or null if empty
+     */
+    @Nullable String metadata();
+
+    @Contract("_, _, _, _, _, _, _ -> new")
+    static @NotNull WantedLevelHistoryEntryDto create(
+            @NotNull UUID criminalUUID,
+            int previousLevel,
+            int newLevel,
+            @Nullable String actorIdentifier,
+            @Nullable String reason,
+            @Nullable UUID investigationUUID,
+            @Nullable String metadata
+    ){
+        return WantedLevelHistoryEntryDtoImp.create(
+                criminalUUID,
+                previousLevel,
+                newLevel,
+                actorIdentifier,
+                reason,
+                investigationUUID,
+                metadata
+        );
+    }
 }

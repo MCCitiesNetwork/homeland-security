@@ -1,12 +1,20 @@
 package net.democracycraft.homelandSecurity.api.gameplay.jail;
 
+import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
-import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionType;
+import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
+import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
+import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Manager responsible for jailing players in police regions.
@@ -16,38 +24,170 @@ import java.util.Optional;
  */
 public interface JailingManager {
 
-    /**
-     * Jails a player in any available region of the specified type.
-     * <p>
-     * Searches all loaded worlds for an available jail region with a
-     * configured teleport location.
-     *
-     * @param player the player to jail
-     * @param type   the type of jail region (JAIL, SOLITARY_CONFINEMENT, etc.)
-     * @return the result of the jailing operation
-     */
-    @NotNull JailResult jailPlayer(@NotNull Player player, @NotNull PoliceRegionType type);
+    void load();
 
     /**
      * Jails a player in a specific region.
      * <p>
      * The region must have a teleport location configured.
      *
-     * @param player the player to jail
-     * @param region the specific jail region to use
      * @return the result of the jailing operation
      */
-    @NotNull JailResult jailPlayer(@NotNull Player player, @NotNull Region region);
+    @NotNull JailResult jailPlayer(
+            @NotNull JailingEntry entry,
+            @Nullable String reason,
+            long sentenceMs
+    );
+
+    @NotNull FugitiveManager getFugitiveManager();
 
     /**
-     * Jails a player in a region of the specified type within a specific world.
+     * The reasons a criminal is still answerable for: every wanted entry filed since their last
+     * jailing.
+     * <p>
+     * A jailing settles the record up to the moment it happened — whatever they were wanted for
+     * before being locked up, they served for — so only what came after still counts. Lives on the
+     * jailing manager because that is the rule being expressed: what a jailing does and does not
+     * cover.
      *
-     * @param player the player to jail
-     * @param type   the type of jail region
-     * @param world  the world to search for jail regions
-     * @return the result of the jailing operation
+     * @param record the criminal's record
+     * @return the outstanding reasons, oldest first; empty when nothing is pending
      */
-    @NotNull JailResult jailPlayerInWorld(@NotNull Player player, @NotNull PoliceRegionType type, @NotNull World world);
+    @NotNull List<String> getOutstandingWantedReasons(@NotNull CriminalRecord record);
+
+    /**
+     * Gets the entity acting as the player's active sentence: their most recent {@code JAIL}
+     * history row, whose working columns are mutated in place as the sentence is served.
+     *
+     * @param playerUniqueIdentifier the player to look up
+     * @return the active sentence row, or empty if the player has no outstanding sentence
+     */
+    @NotNull Optional<JailHistoryDao> getActiveSentence(@NotNull UUID playerUniqueIdentifier);
+
+    /**
+     * Gets the player's remaining sentence time, live: while the sentence is being served the
+     * value advances with the wall clock on every read, so displays are exact between task runs.
+     *
+     * @param playerUniqueIdentifier the player to look up
+     * @return remaining milliseconds, or empty if the player has no outstanding sentence
+     */
+    @NotNull OptionalLong getRemainingSentenceMs(@NotNull UUID playerUniqueIdentifier);
+
+    /**
+     * Reduces the player's outstanding sentence and checkpoints the row. The single write path
+     * for sentence credits: the jail mine, bail, admin commutations.
+     * <p>
+     * A reduction that brings the remaining time to zero triggers the release flow.
+     *
+     * @param playerUniqueIdentifier the sentenced player
+     * @param creditMs               milliseconds to subtract
+     * @param reason                 human readable reason, for the audit trail
+     * @return a future completing once the checkpoint (and any triggered release) is persisted
+     */
+    @NotNull CompletableFuture<Void> reduceSentence(@NotNull UUID playerUniqueIdentifier, long creditMs, @NotNull String reason);
+
+    /**
+     * Rewrites the time a player still owes, in one read-modify-write so the sentence clock cannot
+     * advance between reading the remaining time and setting the new one.
+     * <p>
+     * The single write path behind every sentence change; {@link #reduceSentence} is the jail mine
+     * and bail's entry into it. Landing on zero releases the player through the normal release flow,
+     * crediting {@code actorIdentifier} for it.
+     *
+     * @param playerUniqueIdentifier the sentenced player
+     * @param adjustment             how {@code amountMs} applies to what they still owe
+     * @param amountMs               the amount to add, subtract or set; never negative
+     * @param actorIdentifier        who is changing it, e.g. {@code "player:Steve"}
+     * @param reason                 human readable reason, for the audit trail
+     * @return a future completing once the change (and any triggered release) is persisted
+     */
+    @NotNull CompletableFuture<Void> adjustSentence(
+            @NotNull UUID playerUniqueIdentifier,
+            @NotNull SentenceAdjustment adjustment,
+            long amountMs,
+            @NotNull String actorIdentifier,
+            @NotNull String reason
+    );
+
+    /**
+     * How an amount of time applies to a sentence.
+     */
+    enum SentenceAdjustment {
+        /** Adds the amount to what the player still owes. */
+        ADD,
+        /** Subtracts the amount, floored at zero. */
+        REDUCE,
+        /** Replaces what they owe with the amount. */
+        SET
+    }
+
+    /**
+     * Ends the player's active sentence: finalizes the {@code JAIL} row, writes the
+     * {@code RELEASE} audit row, zeroes their wanted level, fires {@code PlayerReleasedEvent} and
+     * moves them to the configured release point. The single exit from a sentence, whichever way it
+     * ended — served, bailed, mined down or waived by staff — so everything that has to happen on
+     * release happens exactly once and in one place.
+     *
+     * @param playerUniqueIdentifier the player to release
+     * @param actorIdentifier        who released them, e.g. {@code "system:expiry"}
+     * @param reason                 human readable reason
+     * @return a future completing once the release is persisted
+     */
+    @NotNull CompletableFuture<Void> releaseSentence(@NotNull UUID playerUniqueIdentifier, @NotNull String actorIdentifier, @NotNull String reason);
+
+    /**
+     * Moves a freed player to the configured release point.
+     * <p>
+     * Called from {@link #releaseSentence} for every way a sentence can end, and again on join for
+     * anyone freed while they were offline - a sentence that runs out, or an admin release, does not
+     * wait for them to be here. Does nothing when no release point is configured, which leaves the
+     * old behavior of prisoners walking out of the jail themselves.
+     * <p>
+     * Must be called on the main thread.
+     *
+     * @param player the freed player, or null when they are not online
+     */
+    void teleportToReleasePoint(@Nullable Player player);
+
+    /**
+     * Pauses the player's sentence clock (quit, flagged fugitive) and checkpoints the row.
+     *
+     * @param playerUniqueIdentifier the sentenced player
+     * @return a future completing once the checkpoint is persisted
+     */
+    @NotNull CompletableFuture<Void> pauseSentence(@NotNull UUID playerUniqueIdentifier);
+
+    /**
+     * Resumes the player's sentence clock (rejoin while not fugitive, recapture) and
+     * checkpoints the row.
+     *
+     * @param playerUniqueIdentifier the sentenced player
+     * @return a future completing once the checkpoint is persisted
+     */
+    @NotNull CompletableFuture<Void> resumeSentence(@NotNull UUID playerUniqueIdentifier);
+
+    /**
+     * Advances and persists every active sentence. Used by the periodic autosave and, blocking
+     * with a timeout, by the plugin's {@code onDisable} flush — the one place where waiting on
+     * this future is legitimate, because the scheduler is shutting down.
+     *
+     * @return a future completing once every active sentence row is saved
+     */
+    @NotNull CompletableFuture<Void> saveAllSentences();
+
+    /**
+     * Writes every active sentence on the calling thread, without touching the Bukkit scheduler.
+     * <p>
+     * The async repository dispatches its work through the scheduler, which refuses new tasks once
+     * the plugin is disabling — so the shutdown flush cannot go through {@link #saveAllSentences()}.
+     * This variant issues the update directly over the pooled connection instead. Only for
+     * {@code onDisable}: it blocks on I/O.
+     */
+    void saveAllSentencesOnShutdown();
+
+    @NotNull List<JailHistoryDto> getJailHistoryDtos();
+
+    @NotNull List<JailHistoryDto> getJailHistoryDtos(@NotNull Player player);
 
     /**
      * Finds an available jail region of the specified type across all worlds.
@@ -57,7 +197,7 @@ public interface JailingManager {
      * @param type the type of jail region to find
      * @return an optional containing the region if found, empty otherwise
      */
-    @NotNull Optional<Region> findAvailableJailRegion(@NotNull PoliceRegionType type);
+    @NotNull Optional<Region> findAvailableJailRegion(@NotNull PoliceFlagType type);
 
     /**
      * Finds an available jail region of the specified type in a specific world.
@@ -66,7 +206,16 @@ public interface JailingManager {
      * @param world the world to search in
      * @return an optional containing the region if found, empty otherwise
      */
-    @NotNull Optional<Region> findAvailableJailRegion(@NotNull PoliceRegionType type, @NotNull World world);
+    @NotNull Optional<Region> findAvailableJailRegion(@NotNull PoliceFlagType type, @NotNull World world);
+
+    /**
+     * Finds the solitary confinement region bound to a jail through the solitary-confinement
+     * WorldGuard flag, used for fugitives (recapture and death-respawn recapture).
+     *
+     * @param jailRegion the jail whose solitary confinement to look up
+     * @return an optional containing the solitary region if one is bound to this jail
+     */
+    @NotNull Optional<Region> findSolitaryConfinementForJail(@NotNull Region jailRegion);
 
     /**
      * Checks if a player is currently located within any jail region.
@@ -76,11 +225,13 @@ public interface JailingManager {
      */
     boolean isInJailRegion(@NotNull Player player);
 
+    boolean isJailed(@NotNull UUID uuid);
+
     /**
      * Gets the type of jail region the player is currently in, if any.
      *
      * @param player the player to check
      * @return an optional containing the jail type if in a jail region, empty otherwise
      */
-    @NotNull Optional<PoliceRegionType> getCurrentJailType(@NotNull Player player);
+    @NotNull Optional<PoliceFlagType> getCurrentJailType(@NotNull Player player);
 }

@@ -1,7 +1,9 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail;
 
 import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.democracycraft.democracyLib.api.dialog.Dialog;
+import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
@@ -33,7 +35,8 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
             @NotNull List<Region> jailRegions,
             @NotNull JailListMenuConfig config,
             int currentPage,
-            int itemsPerPage) {
+            int itemsPerPage
+    ) {
         super(config);
         this.plugin = plugin;
         this.targetPlayer = targetPlayer;
@@ -46,7 +49,8 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
             @NotNull HomelandSecurity plugin,
             @NotNull Player targetPlayer,
             @NotNull List<Region> jailRegions,
-            @NotNull JailListMenuConfig config) {
+            @NotNull JailListMenuConfig config
+    ) {
         this(plugin, targetPlayer, jailRegions, config, 0, 5);
     }
 
@@ -68,21 +72,12 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
         return config.title();
     }
 
-    @DialogButton(id = "page_info", order = 1)
-    public ActionButton.Builder getPageInfoButton() {
-        JailListMenuConfig pageConfig = new JailListMenuConfig(
-                plugin.getJailMenuConfigProvider().getJailListMenuConfig(),
-                Map.of(
-                        "current_page", String.valueOf(currentPage + 1),
-                        "total_pages", String.valueOf(getTotalPages())
-                )
-        );
-        ActionButton.Builder builder = ActionButton.builder(pageConfig.getPageInfo());
-        int w = config.getJailItemButtonWidth();
-        if (w >= 1 && w <= 1024) {
-            builder.width(w);
-        }
-        return builder;
+    @DialogBody(id = "page_info", order = 1)
+    public io.papermc.paper.registry.data.dialog.body.DialogBody getPageInfoButton() {
+        return  io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getPageInfo(Map.of(
+                "%current_page%", String.valueOf(currentPage + 1),
+                "%total_pages%", String.valueOf(getTotalPages())
+        )));
     }
 
     @DialogButton(id = "jail_items", order = 2)
@@ -100,14 +95,8 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
         for (Region jail : pageItems) {
             String jailName = jail.getIdentifier();
 
-            // Temporary config with placeholder
-            JailListMenuConfig tempConfig = new JailListMenuConfig(
-                    plugin.getJailMenuConfigProvider().getJailListMenuConfig(),
-                    Map.of("jail_name", jailName)
-            );
-
-            ActionButton.Builder jailBtnBuilder = ActionButton.builder(tempConfig.getJailItemButton())
-                    .action(io.papermc.paper.registry.data.dialog.action.DialogAction.customClick((response, audience) -> {
+            ActionButton.Builder jailBtnBuilder = ActionButton.builder(config.getJailItemButton(  Map.of("%jail_name%", jailName)))
+                    .action(DialogAction.customClick((response, audience) -> {
                         if (audience instanceof Player officer) {
                             openConfirmMenu(officer, jail);
                         }
@@ -124,8 +113,8 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
     @DialogButton(id = "prev_page", order = 3)
     public ActionButton.Builder getPrevPageButton() {
         if (currentPage <= 0) return null;
-        return ActionButton.builder(config.getPreviousPageButton())
-                .action(io.papermc.paper.registry.data.dialog.action.DialogAction.customClick((response, audience) -> {
+        return ActionButton.builder(config.getPreviousPageButton(Map.of()))
+                .action(DialogAction.customClick((response, audience) -> {
                     if (audience instanceof Player player) {
                         JailListMenu newMenu = new JailListMenu(plugin, targetPlayer, jailRegions, config, currentPage - 1, itemsPerPage);
                         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(newMenu);
@@ -137,8 +126,8 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
     @DialogButton(id = "next_page", order = 4)
     public ActionButton.Builder getNextPageButton() {
         if (currentPage >= getTotalPages() - 1) return null;
-        return ActionButton.builder(config.getNextPageButton())
-                .action(io.papermc.paper.registry.data.dialog.action.DialogAction.customClick((response, audience) -> {
+        return ActionButton.builder(config.getNextPageButton(Map.of()))
+                .action(DialogAction.customClick((response, audience) -> {
                     if (audience instanceof Player player) {
                         JailListMenu newMenu = new JailListMenu(plugin, targetPlayer, jailRegions, config, currentPage + 1, itemsPerPage);
                         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(newMenu);
@@ -147,14 +136,57 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
                 }, ClickCallback.Options.builder().build()));
     }
 
-    private void openConfirmMenu(Player officer, Region jail) {
+    /**
+     * Opens the jailing dialog, with the target's wanted level resolved first.
+     * <p>
+     * The lookup happens here rather than inside the dialog because the wanted level is what both
+     * pre-filled fields are derived from - the suggested reason and the suggested sentence - and a
+     * dialog renders synchronously, so anything it shows has to exist before it is built.
+     */
+    private void openConfirmMenu(@NotNull Player officer, @NotNull Region jail) {
+        plugin.getPlayerRecordManager().getOrCreateCriminalRecord(targetPlayer.getUniqueId())
+                .thenAccept(record -> plugin.getServer().getScheduler().runTask(plugin,
+                        () -> showConfirmMenu(officer, jail, record.getWantedLevel(),
+                                plugin.getJailingManager().getOutstandingWantedReasons(record))))
+                .exceptionally(_ -> {
+                    // A record that will not load must not block an arrest: the officer still gets
+                    // the dialog, only without the suggestions.
+                    plugin.getServer().getScheduler().runTask(plugin,
+                            () -> showConfirmMenu(officer, jail, 0, List.of()));
+                    return null;
+                });
+    }
+
+    private void showConfirmMenu(
+            @NotNull Player officer,
+            @NotNull Region jail,
+            int wantedLevel,
+            @NotNull List<String> outstandingReasons
+    ) {
+        if (!officer.isOnline()) {
+            return;
+        }
+
+        var generatedConfig = plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig();
+
         JailConfirmMenuConfig confirmConfig = new JailConfirmMenuConfig(
-                plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig(),
-                Map.of("player", targetPlayer.getName(), "jail_name", jail.getIdentifier())
+                generatedConfig,
+                Map.of(
+                        "%player_name%",
+                        targetPlayer.getName(),
+                        "%jail_name%",
+                        jail.getIdentifier(),
+                        "%wanted_level%",
+                        String.valueOf(wantedLevel),
+                        "%wanted_reasons%",
+                        JailConfirmMenuConfig.formatWantedReasons(generatedConfig, outstandingReasons)
+                )
         );
 
-        JailConfirmMenu confirmMenu = new JailConfirmMenu(plugin, targetPlayer, jail, confirmConfig);
+        JailConfirmMenu confirmMenu = new JailConfirmMenu(plugin, targetPlayer, jail, wantedLevel, confirmConfig);
+
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(confirmMenu);
+
         if (dialog != null) {
             officer.showDialog(dialog);
         }

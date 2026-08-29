@@ -53,22 +53,25 @@ public interface PacketBrushableAdapter extends BrushableAdapter {
      */
     void setRevealed(boolean revealed);
 
+    boolean isRevealed();
+
     @NotNull
-    @Contract("_, _, _, _ -> new")
-    static PacketBrushableAdapter of(@NotNull Location location, @NotNull ItemStack item, @NotNull ItemStack originalItem, @NotNull BrushableAdapterConfig config) {
-        return new PacketBrushableAdapterImp(location, item, originalItem, config, null, null);
+    @Contract("_, _, _, _, _ -> new")
+    static PacketBrushableAdapter of(@NotNull Location location, @NotNull ItemStack item, @NotNull ItemStack originalItem, @NotNull BrushableAdapterConfig config, @NotNull HomelandSecurity plugin) {
+        return new PacketBrushableAdapterImp(location, item, originalItem, config, null, null, plugin);
     }
 
     @NotNull
-    @Contract("_, _, _, _, _, _ -> new")
+    @Contract("_, _, _, _, _, _, _ -> new")
     static PacketBrushableAdapter of(
             @NotNull Location location,
             @NotNull ItemStack item,
             @NotNull ItemStack originalItem,
             @NotNull BrushableAdapterConfig config,
             @NotNull Clue<?> clue,
-            @NotNull Investigation<?, ?> investigation
+            @NotNull Investigation<?, ?> investigation,
+            @NotNull HomelandSecurity plugin
     ) {
-        return new PacketBrushableAdapterImp(location, item, originalItem, config, clue, investigation);
+        return new PacketBrushableAdapterImp(location, item, originalItem, config, clue, investigation, plugin);
     }
 }

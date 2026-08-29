@@ -17,7 +17,6 @@ import org.bukkit.Location;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Map;
@@ -34,14 +33,16 @@ public class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> implements
 
     private final HomelandSecurity plugin;
 
-    public PlayerCorpseImp(@NotNull UUID investigationUniqueIdentifier,
-                           @NotNull UUID entityUniqueIdentifier,
-                           @NotNull UUID corpseUniqueIdentifier,
-                           @NotNull TimestampDto timeOfDeath,
-                           @NotNull Location location,
-                           @NotNull String name,
-                           @NotNull SkinDto skin,
-                           @NotNull HomelandSecurity plugin) {
+    public PlayerCorpseImp(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull UUID entityUniqueIdentifier,
+            @NotNull UUID corpseUniqueIdentifier,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull Location location,
+            @NotNull String name,
+            @NotNull SkinDto skin,
+            @NotNull HomelandSecurity plugin
+    ) {
         super(
                 investigationUniqueIdentifier,
                 EntityType.PLAYER,
@@ -64,17 +65,19 @@ public class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> implements
                 entityUniqueIdentifier,
                 corpseUniqueIdentifier,
                 timeOfDeath,
-                LocationDto.of(location)
+                LocationDto.of(location),
+                name
         );
-        keyedDescribable = defineKeyedDescribable(Component.text(EntityType.PLAYER.name()));
+        keyedDescribable = defineKeyedDescribable(Component.text(name));
     }
 
-    public PlayerCorpseImp(@NotNull Player player,
-                           @NotNull UUID investigationUniqueIdentifier,
-                           @NotNull UUID corpseUniqueIdentifier,
-                           @NotNull Location location,
-                           @NotNull TimestampDto timeOfDeath,
-                           @NotNull HomelandSecurity plugin
+    public PlayerCorpseImp(
+            @NotNull Player player,
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull UUID corpseUniqueIdentifier,
+            @NotNull Location location,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull HomelandSecurity plugin
     ) {
         super(
                 investigationUniqueIdentifier,
@@ -89,8 +92,24 @@ public class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> implements
         keyedDescribable = defineKeyedDescribable(player.name());
     }
 
-    private static @NonNull PacketNPC createNPC(@NotNull UUID entityUniqueIdentifier, @NotNull String name, @NotNull SkinDto skin, @NotNull Location location, @NotNull HomelandSecurity plugin) {
-        UserProfile userProfile = new UserProfile(entityUniqueIdentifier, name, List.of(new TextureProperty("textures",skin.value(), skin.signature())));
+    private static @NotNull PacketNPC createNPC(
+            @NotNull UUID entityUniqueIdentifier,
+            @NotNull String name,
+            @NotNull SkinDto skin,
+            @NotNull Location location,
+            @NotNull HomelandSecurity plugin
+    ) {
+        UserProfile userProfile = new UserProfile(
+                entityUniqueIdentifier,
+                name,
+                List.of(
+                        new TextureProperty(
+                                "textures",
+                                skin.value(),
+                                skin.signature()
+                        )
+                )
+        );
         PlayerSnapshot playerSnapshot = new PlayerSnapshot(userProfile, location, Map.of());
         return PacketNPC.fromSnapshot(playerSnapshot, plugin);
     }
@@ -106,12 +125,12 @@ public class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> implements
     }
 
     @Override
-    public void spawn(@NonNull Player player) {
+    public void spawn(@NotNull Player player) {
         getNPC().spawn(player);
     }
 
     @Override
-    public void despawn(@NonNull Player player) {
+    public void despawn(@NotNull Player player) {
         getNPC().despawn(player);
     }
 

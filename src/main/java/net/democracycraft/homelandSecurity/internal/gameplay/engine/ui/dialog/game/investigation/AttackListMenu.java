@@ -64,7 +64,8 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
             @NotNull InvestigationManager investigationManager,
             @NotNull String victimName,
             int currentPage,
-            int itemsPerPage) {
+            int itemsPerPage
+    ) {
         super(config);
         this.plugin = plugin;
         this.investigation = investigation;
@@ -129,7 +130,11 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
         return buttons;
     }
 
-    private @NotNull CompletableFuture<Void> attackButtonCallback(DialogResponseView response, Audience audience, AttackDto attackDto) {
+    private @NotNull CompletableFuture<Void> attackButtonCallback(
+            @NotNull DialogResponseView response,
+            @NotNull Audience audience,
+            @NotNull AttackDto attackDto
+    ) {
 
         Map<String, String> placeholders = createAttackPlaceholders(attackDto);
 
@@ -264,7 +269,7 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        Map<String, String> placeholders = FightDetailMenu.createPlaceholders(investigation, fight);
+        Map<String, String> placeholders = fight.getPlaceHolders();
         FightMenuConfig fightConfig = new FightMenuConfig(
                 plugin.getInvestigationMenuConfigProvider().getFightDetailMenuConfig(),
                 placeholders
@@ -285,7 +290,7 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
         }
     }
 
-    private Map<String, String> createPlaceholders(int page) {
+    private @NotNull Map<String, String> createPlaceholders(int page) {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%fight_id%", fight.getFightUniqueIdentifier().toString().substring(0, 8));
         placeholders.put("%attack_count%", String.valueOf(attacks.size()));
@@ -295,7 +300,7 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
         return placeholders;
     }
 
-    private Map<String, String> createAttackPlaceholders(@NotNull AttackDto attack) {
+    private @NotNull Map<String, String> createAttackPlaceholders(@NotNull AttackDto attack) {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%attack_id%", attack.getUniqueIdentifier().toString().substring(0, 8));
         placeholders.put("%attack_time%", DATE_FORMAT.format(new Date(attack.getTimestamp().toEpochMilliUtc())));
@@ -311,13 +316,4 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
         return placeholders;
     }
 
-    public static Map<String, String> createPlaceholders(@NotNull FightDto fight, @NotNull MurderInvestigation investigation, int page, int totalPages) {
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%fight_id%", fight.getFightUniqueIdentifier().toString().substring(0, 8));
-        placeholders.put("%attack_count%", String.valueOf(fight.getAttacks().size()));
-        placeholders.put("%current_page%", String.valueOf(page + 1));
-        placeholders.put("%total_pages%", String.valueOf(totalPages));
-        placeholders.put("%investigation_title%", PlainTextComponentSerializer.plainText().serialize(investigation.getTitle()));
-        return placeholders;
-    }
 }

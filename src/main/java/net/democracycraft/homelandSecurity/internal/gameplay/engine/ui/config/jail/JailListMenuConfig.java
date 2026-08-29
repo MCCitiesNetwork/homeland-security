@@ -35,7 +35,6 @@ public class JailListMenuConfig implements DialogConfig {
     @ConfigValue(fieldName = "no-jails-minimessage", comment = "message shown when there are no jails to display (MiniMessage)")
     private final String noJailsMiniMessage;
 
-    private final Map<String, String> placeholders;
 
     public JailListMenuConfig(
             @NotNull String menuTitleMiniMessage,
@@ -52,12 +51,10 @@ public class JailListMenuConfig implements DialogConfig {
         this.nextPageButtonMiniMessage = nextPageButtonMiniMessage;
         this.pageInfoMiniMessage = pageInfoMiniMessage;
         this.noJailsMiniMessage = noJailsMiniMessage;
-        this.placeholders = Map.of();
     }
 
     public JailListMenuConfig(
-            @NotNull GeneratedJailListMenuConfig config,
-            @NotNull Map<String, String> placeholders) {
+            @NotNull GeneratedJailListMenuConfig config) {
         this.menuTitleMiniMessage = config.getMenuTitleMiniMessage();
         this.jailItemButtonMiniMessage = config.getJailItemButtonMiniMessage();
         this.jailItemButtonWidth = config.getJailItemButtonWidth();
@@ -65,15 +62,14 @@ public class JailListMenuConfig implements DialogConfig {
         this.nextPageButtonMiniMessage = config.getNextPageButtonMiniMessage();
         this.pageInfoMiniMessage = config.getPageInfoMiniMessage();
         this.noJailsMiniMessage = config.getNoJailsMiniMessage();
-        this.placeholders = placeholders;
     }
 
     @Override
     public @NotNull Component title() {
-        return MiniMessageUtil.parseOrPlain(menuTitleMiniMessage, placeholders);
+        return MiniMessageUtil.parseOrPlain(menuTitleMiniMessage);
     }
 
-    public @NotNull Component getJailItemButton() {
+    public @NotNull Component getJailItemButton(@NotNull Map<String, String> placeholders) {
         return MiniMessageUtil.parseOrPlain(jailItemButtonMiniMessage, placeholders);
     }
 
@@ -81,20 +77,20 @@ public class JailListMenuConfig implements DialogConfig {
         return jailItemButtonWidth;
     }
 
-    public @NotNull Component getPreviousPageButton() {
+    public @NotNull Component getPreviousPageButton(@NotNull Map<String, String> placeholders) {
         return MiniMessageUtil.parseOrPlain(previousPageButtonMiniMessage, placeholders);
     }
 
-    public @NotNull Component getNextPageButton() {
+    public @NotNull Component getNextPageButton(@NotNull Map<String, String> placeholders) {
         return MiniMessageUtil.parseOrPlain(nextPageButtonMiniMessage, placeholders);
     }
 
-    public @NotNull Component getPageInfo() {
+    public @NotNull Component getPageInfo(@NotNull Map<String, String> placeholders) {
         return MiniMessageUtil.parseOrPlain(pageInfoMiniMessage, placeholders);
     }
 
     public @NotNull Component getNoJails() {
-        return MiniMessageUtil.parseOrPlain(noJailsMiniMessage, placeholders);
+        return MiniMessageUtil.parseOrPlain(noJailsMiniMessage);
     }
 
     public @NotNull String getMenuTitleMiniMessage() { return menuTitleMiniMessage; }

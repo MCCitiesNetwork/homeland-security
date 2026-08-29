@@ -9,13 +9,17 @@ import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.TameableCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
 import net.democracycraft.homelandSecurity.api.driven.DrivenItemClue;
 import net.democracycraft.homelandSecurity.internal.data.config.management.ClueCollectorConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.PlayerCorpseImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.TameableCorpseImp;
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.kyori.adventure.nbt.BinaryTagIO;
 import net.kyori.adventure.nbt.BinaryTagIO.Compression;
 import net.kyori.adventure.nbt.CompoundBinaryTag;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -28,7 +32,6 @@ import java.io.ByteArrayInputStream;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Helper responsible for collecting investigation clues from runtime data.
@@ -49,30 +52,37 @@ public final class ClueCollector {
         this.clueCollectorConfig = clueCollectorConfig;
     }
 
-    private record EvidenceItem(UUID owner, byte[] itemBytes, AttackType attackType) {}
+    public record EvidenceItem(UUID owner, byte[] itemBytes, AttackType attackType) {}
 
     /**
      * Builds the initial clues for a player-victim investigation.
      */
-    public @NotNull CompletableFuture<MurderInvestigation> createInvestigation(@NotNull Player victim,
-                                                          @NotNull Location atCrimeLocation,
-                                                          @NotNull TimestampDto timeOfDeath,
-                                                          @NotNull FightDto fight) { // Removed 'plugin' arg as we have it in field
+    public @NotNull CompletableFuture<MurderInvestigation> createInvestigation(
+            @NotNull Player victim,
+            @NotNull Location atCrimeLocation,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull FightDto fight
+    ) {
         UUID investigationUniqueIdentifier = UUID.randomUUID();
         List<Clue<?>> clues = new ArrayList<>();
 
         EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath);
         clues.add(corpse);
 
-        addItemEvidenceClues(
+        List<EvidenceItem> evidenceItems = collectEvidenceFromFight(fight);
+
+        return addItemEvidenceClues(
                 clues,
                 investigationUniqueIdentifier,
                 atCrimeLocation,
-                collectEvidenceFromFight(fight),
-                plugin
-        );
-
-        return plugin.getMurderInvestigationFactory().create(investigationUniqueIdentifier, victim, atCrimeLocation, fight, clues, corpse);
+                evidenceItems
+        ).thenCompose(ignored -> {
+            if (!hasItemClues(clues)) {
+                logEvidencelessFight(victim.getUniqueId(), fight, evidenceItems);
+                return CompletableFuture.completedFuture(null);
+            }
+            return plugin.getMurderInvestigationFactory().create(investigationUniqueIdentifier, victim, atCrimeLocation, fight, clues, corpse);
+        });
     }
 
     public ClueCollectorConfig getClueCollectorConfig() {
@@ -84,10 +94,12 @@ public final class ClueCollector {
      * <p>
      * Note: only supported when the tameable has an owner UUID.
      */
-    public @NotNull CompletableFuture<MurderInvestigation> createInvestigation(@NotNull Tameable victim,
-                                                          @NotNull Location atCrimeLocation,
-                                                          @NotNull TimestampDto timeOfDeath,
-                                                          @NotNull FightDto fight) { // Removed 'plugin' arg
+    public @NotNull CompletableFuture<MurderInvestigation> createInvestigation(
+            @NotNull Tameable victim,
+            @NotNull Location atCrimeLocation,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull FightDto fight
+    ) {
 
         UUID investigationUniqueIdentifier = UUID.randomUUID();
         List<Clue<?>> clues = new ArrayList<>();
@@ -95,23 +107,56 @@ public final class ClueCollector {
         EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath);
         clues.add(corpse);
 
-        addItemEvidenceClues(
+        List<EvidenceItem> evidenceItems = collectEvidenceFromFight(fight);
+
+        return addItemEvidenceClues(
                 clues,
                 investigationUniqueIdentifier,
                 atCrimeLocation,
-                collectEvidenceFromFight(fight),
-                plugin
-        );
-
-        return plugin.getMurderInvestigationFactory().create(investigationUniqueIdentifier, victim, atCrimeLocation, fight, clues, corpse);
+                evidenceItems
+        ).thenCompose(ignored -> {
+            if (!hasItemClues(clues)) {
+                logEvidencelessFight(victim.getUniqueId(), fight, evidenceItems);
+                return CompletableFuture.completedFuture(null);
+            }
+            return plugin.getMurderInvestigationFactory().create(investigationUniqueIdentifier, victim, atCrimeLocation, fight, clues, corpse);
+        });
     }
 
+    /**
+     * Whether anything beyond the corpse made it into the clue list.
+     */
+    private static boolean hasItemClues(@NotNull List<Clue<?>> clues) {
+        return clues.stream().anyMatch(clue -> clue instanceof ItemClue);
+    }
+
+    /**
+     * Reports a fight that produced no evidence, and therefore no case.
+     * <p>
+     * Only reachable for real fights - deaths without a perpetrator are dropped silently by the
+     * death listener before any clue building starts, and that silence is correct. Getting here
+     * means a player was attacked by somebody and still nothing became an item clue: an
+     * uninvestigable case, which is refused rather than opened, and worth a loud line because it
+     * should never happen - every attack that carried an item is supposed to match at least a
+     * driven-clue fallback. The most likely legitimate trigger is a kill with completely empty
+     * hands, which produces no evidence bytes at all; if this line shows up for those, the fix is a
+     * driven clue for bare-handed attacks, not silencing the log.
+     */
+    private void logEvidencelessFight(@NotNull UUID victimId, @NotNull FightDto fight, @NotNull List<EvidenceItem> evidenceItems) {
+        StyledLog.entry("Investigations", "A fight produced no evidence, so no case was opened")
+                .field("victim", victimId)
+                .field("fight", fight.getFightUniqueIdentifier())
+                .field("attacks", fight.getAttacks().size())
+                .field("evidence_items", evidenceItems.size())
+                .field("available_driven_clues", plugin.getDrivenItemClueManager().getActiveClues().size())
+                .error(plugin.getComponentLogger());
+    }
 
     private boolean hasBytes(byte[] bytes) {
         return bytes != null && bytes.length > 0;
     }
 
-    private @NonNull List<EvidenceItem> collectEvidenceFromFight(@NonNull FightDto fight) {
+    private @NotNull List<EvidenceItem> collectEvidenceFromFight(@NonNull FightDto fight) {
         List<EvidenceItem> evidence = new ArrayList<>();
         for (AttackDto attack : fight.getAttacks()) {
             if (attack instanceof ProjectileAttackDto pad) {
@@ -130,42 +175,53 @@ public final class ClueCollector {
         return evidence;
     }
 
-    private void addItemEvidenceClues(@NotNull List<Clue<?>> clues,
-                                             @NotNull UUID investigationUniqueIdentifier,
-                                             @NotNull Location clueLocation,
-                                             @NotNull List<EvidenceItem> evidenceItems,
-                                             @NotNull HomelandSecurity plugin) {
-        int amount = clueCollectorConfig.getMaxItemClues();
+    public @NotNull CompletableFuture<Void> addItemEvidenceClues(
+            @NotNull List<Clue<?>> clues,
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull Location clueLocation,
+            @NotNull List<EvidenceItem> evidenceItems
+    ) {
 
-        Collection<DrivenItemClue> availableClues = plugin.getDrivenItemClueManager().getActiveClues();
+        CompletableFuture<Void> loadedFuture = plugin.getDrivenItemClueManager().getLoadedFuture();
 
-        // If driven clues are not loaded yet, wait a short time for the async loader to finish
-        if (availableClues.isEmpty()) {
-            try {
-                CompletableFuture<Void> loadedFuture = plugin.getDrivenItemClueManager().getLoadedFuture();
-                if (loadedFuture != null && !loadedFuture.isDone()) {
-                    plugin.getLogger().info("[ClueCollector] Driven clues not yet loaded; waiting up to 1000ms for load to complete");
-                    try {
-                        loadedFuture.get(1000, TimeUnit.MILLISECONDS);
-                    } catch (Exception e) {
-                        plugin.getLogger().warning("[ClueCollector] Timed out or failed while waiting for driven clues to load: " + e.getMessage());
-                    }
-                    // re-read available clues after wait
-                    availableClues = plugin.getDrivenItemClueManager().getActiveClues();
-                }
-            } catch (Exception ignored) {}
+        // If data is already loaded (or the future is null), process immediately
+        if (loadedFuture == null || loadedFuture.isDone()) {
+            processEvidenceClues(clues, investigationUniqueIdentifier, clueLocation, evidenceItems, plugin);
+            return CompletableFuture.completedFuture(null);
         }
 
-        plugin.getLogger().info("[ClueCollector] Adding item evidence clues. Max clues: " + amount
-                + ", Evidence items: " + evidenceItems.size()
-                + ", Available driven clues: " + availableClues.size());
+        CompletableFuture<Void> completionFuture = new CompletableFuture<>();
 
-        // Debug: list available clues' trigger types and materials to help reproduce race/mismatch
-        try {
-            plugin.getLogger().info("[ClueCollector] Available driven clues debug: " + availableClues.stream()
-                    .map(c -> c.getTriggerAttackType() + "/" + c.getTriggerMaterials()).toList());
-        } catch (Exception ignored) {}
+        loadedFuture.thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+            try {
+                processEvidenceClues(clues, investigationUniqueIdentifier, clueLocation, evidenceItems, plugin);
+                completionFuture.complete(null);
+            } catch (Exception e) {
+                plugin.getComponentLogger().error(
+                        Component.text()
+                                .append(Component.text("Error processing evidence clues: ", NamedTextColor.RED))
+                                .append(Component.text(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName(), NamedTextColor.YELLOW))
+                                .build(),
+                        e
+                );
+                completionFuture.completeExceptionally(e);
+            }
+        }));
 
+        return completionFuture;
+    }
+
+    private void processEvidenceClues(@NotNull List<Clue<?>> clues,
+                                      @NotNull UUID investigationUniqueIdentifier,
+                                      @NotNull Location clueLocation,
+                                      @NotNull List<EvidenceItem> evidenceItems,
+                                      @NotNull HomelandSecurity plugin) {
+
+        int amount = clueCollectorConfig.getMaxItemClues();
+        Collection<DrivenItemClue> availableClues = plugin.getDrivenItemClueManager().getActiveClues();
+
+        // Per-item tracing lived here; the death listener now reports the finished case in one line.
+        // What remains are the warnings, which are about evidence that failed to become a clue.
         for (EvidenceItem evidence : evidenceItems) {
             if (clues.size() >= amount + 1) break; // +1 for corpse
 
@@ -181,29 +237,32 @@ public final class ClueCollector {
             }
 
             if (materialName == null || materialName.isEmpty()) {
-                plugin.getLogger().warning("[ClueCollector] Could not parse material name from evidence bytes");
+                plugin.getComponentLogger().warn(
+                        Component.text("Could not parse material name from evidence bytes", NamedTextColor.RED)
+                );
                 continue;
             }
-
 
             Material material = resolveMaterial(materialName);
             if (material == null) {
-                plugin.getLogger().warning("[ClueCollector] Could not match material: " + materialName);
+                plugin.getComponentLogger().warn(
+                        Component.text()
+                                .append(Component.text("Could not match material: ", NamedTextColor.GRAY))
+                                .append(Component.text(materialName, NamedTextColor.RED))
+                                .build()
+                );
                 continue;
             }
 
-            plugin.getLogger().info("[ClueCollector] Processing evidence with material: " + material + ", attack type: " + evidence.attackType);
-
-            // Attempt matching with fallbacks to be more robust against config mismatches
             List<DrivenItemClue> matchingClues;
             String matchingStage = "strict";
 
-            // Strict: material matches (or generic) AND attack type matches
+            // Strict
             matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> (
                     (clue.getTriggerMaterials().contains(material) || clue.getTriggerMaterials().isEmpty())
             ) && clue.getTriggerAttackType() == evidence.attackType ).toList());
 
-            // Fallback 1: material match regardless of attack type
+            // Fallback 1
             if (matchingClues.isEmpty()) {
                 matchingStage = "material-only";
                 matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> (
@@ -211,7 +270,7 @@ public final class ClueCollector {
                 )).toList());
             }
 
-            // Fallback 2: attack type match regardless of material
+            // Fallback 2
             if (matchingClues.isEmpty()) {
                 matchingStage = "attack-only";
                 matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> (
@@ -219,24 +278,28 @@ public final class ClueCollector {
                 )).toList());
             }
 
-            // Fallback 3: generic clues only (triggerMaterials empty) any attack type
+            // Fallback 3
             if (matchingClues.isEmpty()) {
                 matchingStage = "generic";
                 matchingClues = new ArrayList<>(availableClues.stream().filter(clue -> clue.getTriggerMaterials().isEmpty()).toList());
             }
 
             if(matchingClues.isEmpty()) {
-                // log additional context to debug why matching failed
-                plugin.getLogger().warning("[ClueCollector] No matching driven clues found for material: " + material + " and attack type: " + evidence.attackType
-                        + ", availableClues=" + availableClues.size() + ", attemptedStage=" + matchingStage);
-                try {
-                    plugin.getLogger().warning("[ClueCollector] availableClues detail: " + availableClues.stream()
-                            .map(c -> c.getTriggerAttackType() + "/" + c.getTriggerMaterials()).toList());
-                } catch (Exception ignored2) {}
+                plugin.getComponentLogger().warn(
+                        Component.text()
+                                .append(Component.text("No matching driven clues for material ", NamedTextColor.GRAY))
+                                .append(Component.text(material.name().toLowerCase(), NamedTextColor.RED))
+                                .append(Component.text(" & attack ", NamedTextColor.GRAY))
+                                .append(Component.text(evidence.attackType.name().toLowerCase(), NamedTextColor.RED))
+                                .append(Component.text(" (stage: ", NamedTextColor.GRAY))
+                                .append(Component.text(matchingStage, NamedTextColor.DARK_GRAY))
+                                .append(Component.text(", total available: ", NamedTextColor.GRAY))
+                                .append(Component.text(availableClues.size(), NamedTextColor.YELLOW))
+                                .append(Component.text(")", NamedTextColor.GRAY))
+                                .build()
+                );
                 continue;
             }
-
-            plugin.getLogger().info("[ClueCollector] Found " + matchingClues.size() + " matching driven clues (stage=" + matchingStage + ")");
 
             DrivenItemClue selectedClue = matchingClues.get(ThreadLocalRandom.current().nextInt(matchingClues.size()));
 
@@ -247,11 +310,7 @@ public final class ClueCollector {
                             investigationUniqueIdentifier
                     )
             );
-
-            plugin.getLogger().info("[ClueCollector] Added ItemClue. Total clues now: " + clues.size());
         }
-
-        plugin.getLogger().info("[ClueCollector] Finished adding evidence clues. Final clue count: " + clues.size() + " (including corpse)");
     }
 
     /**
@@ -281,18 +340,22 @@ public final class ClueCollector {
         return Material.matchMaterial(materialName.toUpperCase(Locale.ROOT));
     }
 
-    private @NotNull PlayerCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,
-                                              @NotNull Player victim,
-                                              @NotNull Location location,
-                                              @NotNull TimestampDto timeOfDeath) {
+    private @NotNull PlayerCorpse createCorpse(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull Player victim,
+            @NotNull Location location,
+            @NotNull TimestampDto timeOfDeath
+    ) {
         UUID corpseId = UUID.randomUUID();
         return new PlayerCorpseImp(victim, investigationUniqueIdentifier, corpseId, location, timeOfDeath, plugin);
     }
 
-    private @NotNull TameableCorpse createCorpse(@NotNull UUID investigationUniqueIdentifier,
-                                                @NotNull Tameable victim,
-                                                @NotNull Location location,
-                                                @NotNull TimestampDto timeOfDeath) {
+    private @NotNull TameableCorpse createCorpse(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull Tameable victim,
+            @NotNull Location location,
+            @NotNull TimestampDto timeOfDeath
+    ) {
         if (victim.getOwnerUniqueId() == null) {
             throw new IllegalArgumentException("Unsupported tameable corpse: missing owner UUID (" + victim.getType() + ")");
         }

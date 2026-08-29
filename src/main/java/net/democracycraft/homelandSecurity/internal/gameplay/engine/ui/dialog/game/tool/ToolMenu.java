@@ -5,8 +5,9 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.Tool;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.ToolMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import org.bukkit.event.Event;
 
-public abstract class ToolMenu<ToolType extends Tool, ToolMenuConfigType extends ToolMenuConfig> extends HomelandSecurityMenu<ToolMenuConfigType> {
+public abstract class ToolMenu<ToolType extends Tool<? extends Event>, ToolMenuConfigType extends ToolMenuConfig> extends HomelandSecurityMenu<ToolMenuConfigType> {
 
     protected final ToolType tool;
 

@@ -40,22 +40,28 @@ public interface MurderInvestigationFactory {
         throw new IllegalStateException("No corpse clue was produced.");
     }
 
-    @NotNull CompletableFuture<MurderInvestigation> create(@NotNull UUID investigationId,
-                                        @NotNull Victim victim,
-                                        @NotNull Location crimeLocation,
-                                        @NotNull FightDto fight,
-                                        @NotNull Collection<Clue<?>> clues,
-                                        @NotNull Corpse<?> corpse);
+    @NotNull CompletableFuture<MurderInvestigation> create(
+            @NotNull UUID investigationId,
+            @NotNull Victim victim,
+            @NotNull Location crimeLocation,
+            @NotNull FightDto fight,
+            @NotNull Collection<Clue<?>> clues,
+            @NotNull Corpse<?> corpse
+    );
 
-    @NotNull CompletableFuture<MurderInvestigation> create(@NotNull UUID investigationId,
-                                        @NotNull LivingEntity victimEntity,
-                                        @NotNull Location crimeLocation,
-                                        @NotNull FightDto fight,
-                                        @NotNull Collection<Clue<?>> clues,
-                                        @NotNull Corpse<?> corpse);
+    @NotNull CompletableFuture<MurderInvestigation> create(
+            @NotNull UUID investigationId,
+            @NotNull LivingEntity victimEntity,
+            @NotNull Location crimeLocation,
+            @NotNull FightDto fight,
+            @NotNull Collection<Clue<?>> clues,
+            @NotNull Corpse<?> corpse
+    );
 
-    @NotNull CompletableFuture<MurderInvestigation> create(@NotNull LivingEntity victimEntity,
-                                        @NotNull Location crimeLocation,
-                                        @NotNull FightDto fight,
-                                        @NotNull Collection<Clue<?>> clues);
+    @NotNull CompletableFuture<MurderInvestigation> create(
+            @NotNull LivingEntity victimEntity,
+            @NotNull Location crimeLocation,
+            @NotNull FightDto fight,
+            @NotNull Collection<Clue<?>> clues
+    );
 }

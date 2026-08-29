@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.minigame;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.clue.BrushableClueRevealEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
@@ -28,38 +29,28 @@ public class MinigameClueListener implements Listener {
     public void onBrushableClueReveal(@NotNull BrushableClueRevealEvent event) {
         Player player = event.getPlayer();
 
-        plugin.getLogger().info("[MinigameClueListener] Received BrushableClueRevealEvent for player: " + player.getName());
-
+        // A clue reveal is an ordinary step of a search that fires several times per minigame; the
+        // only thing worth a line is the one outcome that should never happen.
         Minigame minigame = plugin.getMinigameManager().getMinigameByPlayer(player);
-        if (minigame == null) {
-            plugin.getLogger().info("[MinigameClueListener] No active minigame for player " + player.getName());
+        if (!(minigame instanceof MurderClueCaptureMinigame clueMinigame)) {
             return;
         }
 
-        if (minigame instanceof MurderClueCaptureMinigame clueMinigame) {
-            Optional<Clue<?>> clueOpt = event.getClue();
-            plugin.getLogger().info("[MinigameClueListener] Got MurderClueCaptureMinigame, clue present: " + clueOpt.isPresent());
-            if (clueOpt.isPresent()) {
-                Clue<?> revealedClue = clueOpt.get();
-                plugin.getLogger().info("[MinigameClueListener] Revealed clue UUID: " + revealedClue.getUniqueIdentifier());
-                plugin.getLogger().info("[MinigameClueListener] Tracked entities count: " + clueMinigame.getTrackedEntities().size());
-                // Check if this clue is being tracked by the minigame
-                boolean found = false;
-                for (Clue<?> trackedClue : clueMinigame.getTrackedEntities()) {
-                    plugin.getLogger().info("[MinigameClueListener] Comparing with tracked clue: " + trackedClue.getUniqueIdentifier());
-                    if (trackedClue.getUniqueIdentifier().equals(revealedClue.getUniqueIdentifier())) {
-                        clueMinigame.collectClue(trackedClue);
-                        plugin.getLogger().info("[MinigameClueListener] Clue collected successfully!");
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    plugin.getLogger().warning("[MinigameClueListener] Revealed clue not found in tracked entities!");
-                }
-            }
-        } else {
-            plugin.getLogger().info("[MinigameClueListener] Minigame is not MurderClueCaptureMinigame: " + minigame.getClass().getSimpleName());
+        Optional<Clue<?>> clueOpt = event.getClue();
+        if (clueOpt.isEmpty()) {
+            return;
         }
+
+        Clue<?> revealedClue = clueOpt.get();
+        for (Clue<?> trackedClue : clueMinigame.getTrackedEntities()) {
+            if (trackedClue.getUniqueIdentifier().equals(revealedClue.getUniqueIdentifier())) {
+                clueMinigame.collectClue(trackedClue);
+                return;
+            }
+        }
+
+        StyledLog.warn(plugin.getComponentLogger(), "Minigame",
+                "Brushed clue " + revealedClue.getUniqueIdentifier() + " is not tracked by " + player.getName()
+                        + "'s search, so it does not count towards it.");
     }
 }

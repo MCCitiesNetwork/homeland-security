@@ -45,7 +45,7 @@ public class PacketNPCFactory {
 
         WrapperPlayServerPlayerInfoUpdate.PlayerInfo info = new WrapperPlayServerPlayerInfoUpdate.PlayerInfo(
                 profile,
-                true, // Listed
+                false, // Listed
                 0,    // Ping
                 GameMode.SURVIVAL,
                 Component.text(profile.getName()), // Display Name

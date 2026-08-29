@@ -28,12 +28,9 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
     private final PacketEventsAPI<?> packetEvents;
 
-    private final List<UUID> viewers = new ArrayList<>();
-
     private final PlayerSnapshot playerSnapshot;
 
-
-    public PacketNPCImp(@NotNull PlayerSnapshot playerSnapshot, @NonNull HomelandSecurity plugin) {
+    public PacketNPCImp(@NotNull PlayerSnapshot playerSnapshot, @NotNull HomelandSecurity plugin) {
         super(plugin, playerSnapshot.location());
         this.location = playerSnapshot.location();
         this.packetEvents = plugin.getPacketEventsAPI();
@@ -46,7 +43,7 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
         plugin.getNPCManager().addNPC(this);
     }
 
-    public PacketNPCImp(@NotNull Player player, @NonNull HomelandSecurity plugin) {
+    public PacketNPCImp(@NotNull Player player, @NotNull HomelandSecurity plugin) {
         super(plugin, player.getLocation());
         PlayerSnapshot snapshot = PlayerSnapshot.extractFromPlayer(player, false);
         this.playerSnapshot = snapshot;
@@ -62,12 +59,17 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     }
 
     @Override
-    public @NonNull UUID getUniqueIdentifier() {
+    public @NotNull UUID getUniqueIdentifier() {
         return profile.getUUID();
     }
 
     @Override
     public void spawn(@NotNull Player player) {
+        // destroy() unregisters; re-register so interact lookups by entityId resolve after scene reactivation
+        if (plugin.getNPCManager().getPacketNPCByEntityId(entityId) == null) {
+            plugin.getNPCManager().addNPC(this);
+        }
+
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createInfoPacket(profile, true));
 
@@ -79,16 +81,18 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
         setHeadRotation(player, location);
 
         float headYaw = location.getYaw();
-
         WrapperPlayServerEntityHeadLook headPacket = new WrapperPlayServerEntityHeadLook(entityId, headYaw);
         packetEvents.getPlayerManager().sendPacket(player, headPacket);
 
-        // Check if corpse is against a wall/block in any direction
         if(isCorpseAgainstWall(location)){
             setPose(player, EntityPose.SWIMMING);
-        }else{
+        } else {
             setPose(player, EntityPose.SLEEPING);
         }
+
+        packetEvents.getPlayerManager().sendPacket(player,
+                PacketNPCFactory.createInfoPacket(profile, false));
+
         viewers.add(player.getUniqueId());
     }
 
@@ -96,7 +100,7 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
      * Checks if there's a solid block adjacent to the corpse location in any horizontal direction
      * (up to 1.5 blocks away). Returns true if corpse should be in crawl pose.
      */
-    private boolean isCorpseAgainstWall(@NonNull Location loc) {
+    private boolean isCorpseAgainstWall(@NotNull Location loc) {
         Location checkLoc = loc.clone().toCenterLocation();
         double checkDistance = 2.0;
 
@@ -131,7 +135,8 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
     @Override
     public void destroy() {
-        for (UUID viewer : viewers) {
+        // Snapshot: despawn(player) removes from viewers while we iterate
+        for (UUID viewer : List.copyOf(viewers)) {
             Player player = plugin.getServer().getPlayer(viewer);
             if (player != null && player.isOnline()) {
                 despawn(player);
@@ -142,13 +147,13 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     }
 
     @Override
-    public void setPose(@NonNull Player player, @NonNull EntityPose pose) {
+    public void setPose(@NotNull Player player, @NotNull EntityPose pose) {
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createPoseMetadataPacket(entityId, pose));
     }
 
     @Override
-    public void teleport(@NonNull Player player, @NonNull Location newLocation) {
+    public void teleport(@NotNull Player player, @NotNull Location newLocation) {
 
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createTeleportPacket(entityId, newLocation));
@@ -156,14 +161,14 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
 
     @Override
-    public void setEquipment(@NonNull Player player, @NonNull Map<EquipmentSlot, ItemStack> equipment) {
+    public void setEquipment(@NotNull Player player, @NotNull Map<EquipmentSlot, ItemStack> equipment) {
         if (equipment.isEmpty()) return;
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createEquipmentPacket(entityId, equipment));
     }
 
     @Override
-    public void setHeadRotation(@NonNull Player player, @NonNull Location location) {
+    public void setHeadRotation(@NotNull Player player, @NotNull Location location) {
         packetEvents.getPlayerManager().sendPacket(player,
                 PacketNPCFactory.createHeadLookPacket(entityId, location));
     }
@@ -185,4 +190,7 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     }
 
 
+    public @NotNull PlayerSnapshot getPlayerSnapshot() {
+        return playerSnapshot;
+    }
 }

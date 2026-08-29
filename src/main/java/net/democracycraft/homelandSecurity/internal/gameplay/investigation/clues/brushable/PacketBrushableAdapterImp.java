@@ -37,9 +37,10 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
             @NotNull ItemStack originalItem,
             @NotNull BrushableAdapterConfig config,
             @Nullable Clue<?> clue,
-            @Nullable Investigation<?, ?> investigation
+            @Nullable Investigation<?, ?> investigation,
+            @NotNull HomelandSecurity plugin
     ) {
-        super(location, item, originalItem, config);
+        super(location, item, originalItem, config, plugin);
 
         this.blockChangePacket = buildPacket(snapshot);
         this.animator = new BrushableAnimatorImp(brushItem, location);
@@ -62,6 +63,19 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
         return animator;
     }
 
+    /**
+     * Removes the animator's reveal display as well.
+     * <p>
+     * This adapter owns two displays: the base one this class inherits, and the animator's, which
+     * is spawned when the clue starts being uncovered. Only the base one was removed on restore, so
+     * every brushed clue left its reveal display standing after the scene was cleaned up.
+     */
+    @Override
+    public void restore() {
+        animator.remove();
+        super.restore();
+    }
+
     @Override
     public @NotNull Optional<Clue<?>> getClue() {
         return Optional.ofNullable(clue);
@@ -79,6 +93,14 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
      */
     @Override
     public void apply(@NotNull HomelandSecurity api, @NotNull Player @NotNull ... players) {
+        // Journaled before the block changes: a crash after this line can always be swept on boot.
+        api.getBrushableRestoreJournal().record(location, getOriginalBlockData());
+
+        if(itemDisplay != null){
+            if(!itemDisplay.isValid()){
+                this.respawnDisplay();
+            }
+        }
         Block block = location.getBlock();
 
         block.setType(Material.SUSPICIOUS_SAND, false);
@@ -87,7 +109,7 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
         brushable.setItem(brushItem);
         brushable.update(true, false);
 
-        Bukkit.getScheduler().runTaskLater(api, () -> {
+        plugin.getServer().getScheduler().runTaskLater(api, () -> {
             for (Player player : players) {
                 refresh(player, api);
             }
@@ -124,5 +146,10 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
     @Override
     public void setRevealed(boolean revealed) {
         this.revealed = revealed;
+    }
+
+    @Override
+    public boolean isRevealed() {
+        return revealed;
     }
 }

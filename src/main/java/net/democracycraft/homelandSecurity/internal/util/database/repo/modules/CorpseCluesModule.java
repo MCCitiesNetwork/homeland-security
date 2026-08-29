@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
-import net.democracycraft.homelandSecurity.api.data.KeyedDescribableDto;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
@@ -174,7 +173,8 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
                 dao.getOwnerUniqueIdentifier(), // entityUniqueIdentifier
                 dao.getUniqueIdentifier(),
                 TimestampDto.of(dao.getTimeOfDeathEpochMs()),
-                LocationDto.of(dao.getWorldUniqueIdentifier(), dao.getX(), dao.getY(), dao.getZ())
+                LocationDto.of(dao.getWorldUniqueIdentifier(), dao.getX(), dao.getY(), dao.getZ()),
+                dao.getName()
         );
     }
 

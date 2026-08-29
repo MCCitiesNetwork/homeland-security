@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * Container record to transport data extracted from a real Player.
  */
-public record PlayerSnapshot(UserProfile profile, Location location, Map<EquipmentSlot, ItemStack> equipment) {
+public record PlayerSnapshot(@NotNull UserProfile profile, @NotNull Location location, @NotNull Map<EquipmentSlot, ItemStack> equipment) {
 
 
     /**
@@ -29,7 +29,7 @@ public record PlayerSnapshot(UserProfile profile, Location location, Map<Equipme
      * @param copyItems Whether to copy the player's current equipment.
      * @return A snapshot with the profile, location, and converted equipment.
      */
-    public static PlayerSnapshot extractFromPlayer(Player player, boolean copyItems) {
+    public static @NotNull PlayerSnapshot extractFromPlayer(@NotNull Player player, boolean copyItems) {
         UserProfile profile = getUserProfile(player);
         // Extract Location
         Location location = player.getLocation();
@@ -50,7 +50,7 @@ public record PlayerSnapshot(UserProfile profile, Location location, Map<Equipme
         return new PlayerSnapshot(profile, location, equipment);
     }
 
-    private static @NotNull UserProfile getUserProfile(Player player) {
+    private static @NotNull UserProfile getUserProfile(@NotNull Player player) {
         UserProfile profile = new UserProfile(player.getUniqueId(), player.getName());
 
         if (player.getPlayerProfile().hasTextures()) {

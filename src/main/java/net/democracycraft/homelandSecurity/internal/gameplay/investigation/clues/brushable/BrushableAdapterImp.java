@@ -3,6 +3,8 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clue
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.BrushableAdapter;
 import net.democracycraft.homelandSecurity.internal.data.config.game.BrushableAdapterConfig;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -16,7 +18,6 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
 
 public abstract class BrushableAdapterImp implements BrushableAdapter {
 
@@ -28,49 +29,78 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
     protected ItemDisplay itemDisplay;
     protected BrushableAdapterConfig config;
 
+    protected final HomelandSecurity plugin;
+
     public BrushableAdapterImp(
             @NotNull Location location,
             @NotNull ItemStack item,
             @NotNull ItemStack originalItem,
-            @NotNull BrushableAdapterConfig config
+            @NotNull BrushableAdapterConfig config,
+            @NotNull HomelandSecurity plugin
     ) {
         this.originalItem = originalItem;
         this.location = location.clone();
         this.brushItem = item;
         this.original = location.getBlock();
+        this.plugin = plugin;
         this.snapshot = original.getBlockData().clone();
         this.config = config;
-        itemDisplay = getBrushableDisplay(location);
+        this.itemDisplay = getBrushableDisplay(location);
     }
 
     @Override
-    public @NonNull Location location() {
+    public @NotNull Location location() {
         return location.clone();
     }
 
     @Override
-    public @NonNull ItemStack getItem() {
+    public @NotNull ItemStack getItem() {
         return brushItem;
     }
 
     @Override
     public void restore() {
-        original.setType(snapshot.getMaterial(), false);
+        itemDisplay.remove();
+        original.setBlockData(snapshot, false);
+        // Every restore path converges here - dispose, delayed unregister, reveal, shutdown - so
+        // this is the one place the crash journal forgets the block.
+        plugin.getBrushableRestoreJournal().remove(location);
     }
 
     @Override
-    public void setBrushItem(@NonNull ItemStack item) {
+    public @NotNull BlockData getOriginalBlockData() {
+        return snapshot.clone();
+    }
+
+    @Override
+    public void setBrushItem(@NotNull ItemStack item) {
         this.brushItem = item;
+        respawnDisplay();
     }
 
     @Override
-    public void showDisplay(@NonNull Player player) {
-        player.showEntity(HomelandSecurity.getInstance(), itemDisplay);
+    public void showDisplay(@NotNull Player player) {
+        if (plugin.isEnabled()) {
+            // isValid() first: a removed display keeps reporting its item stack, so checking only
+            // the stack would hand the player an entity that no longer exists and show nothing.
+            if(!itemDisplay.isValid() || itemDisplay.getItemStack().isEmpty()){
+                respawnDisplay();
+            }
+            player.showEntity(plugin, itemDisplay);
+        }else{
+            plugin.getComponentLogger()
+                    .warn(Component.text("Plugin is not enabled, cannot show brushable display to player: " + player.getName(), NamedTextColor.YELLOW));
+        }
+    }
+
+    protected void respawnDisplay() {
+        itemDisplay.remove();
+        itemDisplay = getBrushableDisplay(location);
     }
 
     @Override
-    public void showHint(@NonNull Player player) {
-        var finalHintLocation = location.clone().add(0,1.2,0).toCenterLocation(); // make configurable todo
+    public void showHint(@NotNull Player player) {
+        var finalHintLocation = location.clone().add(0,1.2,0).toCenterLocation();
 
         player.spawnParticle(
                 Particle.GLOW,
@@ -85,7 +115,12 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
 
     @Override
     public void hideDisplay(@NotNull Player player) {
-        player.hideEntity(HomelandSecurity.getInstance(), itemDisplay);
+        if (plugin.isEnabled()) {
+            player.hideEntity(plugin, itemDisplay);
+        }else{
+            plugin.getComponentLogger()
+                    .warn(Component.text("Plugin is not enabled, cannot hide brushable display from player: " + player.getName(), NamedTextColor.YELLOW));
+        }
     }
 
     @Contract("_ -> new")
@@ -108,6 +143,8 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
         itemDisplay.setItemStack(originalItem.clone()); // displays the original item no the brushable clue, the brushable will still drop the brushable clue item when brushed
 
         itemDisplay.setVisibleByDefault(false);
+
+        itemDisplay.setPersistent(false);
 
         itemDisplay.setGlowing(true);
 

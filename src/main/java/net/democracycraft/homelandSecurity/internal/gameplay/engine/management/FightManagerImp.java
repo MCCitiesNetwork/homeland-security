@@ -56,10 +56,8 @@ public class FightManagerImp implements FightManager {
             removeFromIndexes(previous);
         }
 
-        UUID victimId = inferredVictimId(fight);
-
-        if (victimId != null) {
-            byVictim.computeIfAbsent(victimId, k -> ConcurrentHashMap.newKeySet()).add(fight);
+        for (UUID victimId : victimIds(fight)) {
+            byVictim.computeIfAbsent(victimId, _ -> ConcurrentHashMap.newKeySet()).add(fight);
         }
 
         for (AttackerAttackDto ad : fight.getDamageManager().getDamagesByType(AttackerAttackDto.class)) {
@@ -81,8 +79,7 @@ public class FightManagerImp implements FightManager {
     }
 
     private void removeFromIndexes(@NotNull FightDto fight) {
-        UUID victimId = inferredVictimId(fight);
-        if (victimId != null) {
+        for (UUID victimId : victimIds(fight)) {
             Set<FightDto> set = byVictim.get(victimId);
             if (set != null) {
                 set.remove(fight);
@@ -101,10 +98,22 @@ public class FightManagerImp implements FightManager {
         }
     }
 
-    private static @Nullable UUID inferredVictimId(@NotNull FightDto fight) {
+    /**
+     * Every entity that took a hit in this fight.
+     * <p>
+     * A fight has no single victim: it accumulates every attack between its participants, so anyone
+     * who was hit can be the one who ends up dead. Indexing by the first attack's victim alone left
+     * the fight unreachable by name for everybody else in it - a brawl that opened with the killer
+     * taking a hit, or with them taking fall damage, ended up filed under the killer. The death
+     * lookup then found nothing, fell back to an empty fight, and the investigation was built with
+     * no attacks and therefore no weapon to turn into evidence.
+     */
+    private static @NotNull Set<UUID> victimIds(@NotNull FightDto fight) {
+        Set<UUID> victims = new HashSet<>();
         for (AttackDto attackDto : fight.getAttacks()) {
-            return attackDto.getVictimUniqueIdentifier();
+            UUID victimId = attackDto.getVictimUniqueIdentifier();
+            victims.add(victimId);
         }
-        return null;
+        return victims;
     }
 }

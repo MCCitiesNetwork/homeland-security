@@ -14,15 +14,43 @@ public class WeaponAttackDtoImp extends AttackerAttackDtoImp implements WeaponAt
 
     private final byte[] weaponBytes;
 
-    public WeaponAttackDtoImp(@NotNull TimestampDto timestamp,
-                              @NotNull UUID attackerUniqueIdentifier,
-                              @NotNull UUID victimUniqueIdentifier,
-                              @NotNull LocationDto location,
-                              boolean wasHit,
-                              double damage,
-                              boolean wasLethal,
-                              byte @NotNull [] weaponBytes) {
-        super(timestamp,
+    public WeaponAttackDtoImp(
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID attackerUniqueIdentifier,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal,
+            byte @NotNull [] weaponBytes
+    ) {
+        super(
+                timestamp,
+                attackerUniqueIdentifier,
+                victimUniqueIdentifier,
+                location,
+                wasHit,
+                damage,
+                wasLethal,
+                "UNKNOWN"
+        );
+        this.weaponBytes = weaponBytes.clone();
+    }
+
+    public WeaponAttackDtoImp(
+            @NotNull UUID attackUniqueIdentifier,
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID attackerUniqueIdentifier,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal,
+            byte @NotNull [] weaponBytes
+    ) {
+        super(
+                attackUniqueIdentifier,
+                timestamp,
                 attackerUniqueIdentifier,
                 victimUniqueIdentifier,
                 location,

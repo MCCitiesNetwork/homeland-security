@@ -16,13 +16,21 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Configurable(name = "GeneratedDrivenItemDto")
 public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenItemDto {
 
     public static final Map<DrivenItemDtoImp, ItemStack> ITEM_STACK_CACHE = new ConcurrentHashMap<>();
+
+    /**
+     * Drops every cached item stack. Called when tools reload so stacks built from previous
+     * config values cannot be served to the rebuilt tools.
+     */
+    public static void clearItemStackCache() {
+        ITEM_STACK_CACHE.clear();
+    }
 
     @ConfigValue(fieldName = "item-material", comment = "Material of the item, e.g., DIAMOND_SWORD")
     protected final String itemMaterial;
@@ -39,7 +47,7 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
 
 
     public DrivenItemDtoImp(
-            @Nullable String nexoIdentifier,
+            @Nullable String rawNexoIdentifier,
             @Nullable String itemMaterial,
             @Nullable String itemNameMiniMessage,
             @Nullable List<String> itemLoreMiniMessage,
@@ -47,6 +55,25 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
             @Nullable List<String> customModelDataComponentStrings,
             @NotNull String namespace,
             @NotNull String key
+    ) {
+        this(blankToNull(rawNexoIdentifier), itemMaterial, itemNameMiniMessage, itemLoreMiniMessage,
+                enchanted, customModelDataComponentStrings, namespace, key, null);
+    }
+
+    private static @Nullable String blankToNull(@Nullable String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    private DrivenItemDtoImp(
+            @Nullable String nexoIdentifier,
+            @Nullable String itemMaterial,
+            @Nullable String itemNameMiniMessage,
+            @Nullable List<String> itemLoreMiniMessage,
+            boolean enchanted,
+            @Nullable List<String> customModelDataComponentStrings,
+            @NotNull String namespace,
+            @NotNull String key,
+            @Nullable Void normalizedMarker
     ) {
         super(
                 (nexoIdentifier != null) ? namespace : (itemLoreMiniMessage != null ? String.join("\n", itemLoreMiniMessage) : ""),
@@ -110,6 +137,12 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
 
             if(itemOpt.isPresent()) {
                 var itemStack = itemOpt.get();
+                // Tool dispatch requires pdc.has(key): a Nexo item without the stamp is inert.
+                var nexoMeta = itemStack.getItemMeta();
+                if (nexoMeta != null) {
+                    nexoMeta.getPersistentDataContainer().set(new NamespacedKey(getNamespace(), getKey()), PersistentDataType.BYTE, (byte) 1);
+                    itemStack.setItemMeta(nexoMeta);
+                }
                 ITEM_STACK_CACHE.put(this, itemStack);
                 return itemStack;
             }
@@ -132,6 +165,9 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
             meta.displayName(itemName);
             meta.lore(newLore);
             meta.getPersistentDataContainer().set(new NamespacedKey(getNamespace(),getKey()), PersistentDataType.BYTE, (byte)1);
+            if (enchanted) {
+                meta.setEnchantmentGlintOverride(true);
+            }
             if (customModelDataComponentStrings != null && !customModelDataComponentStrings.isEmpty()) {
                 meta.getCustomModelDataComponent().setStrings(customModelDataComponentStrings);
             }
@@ -159,14 +195,23 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
-        if (!super.equals(o)) return false;
 
         DrivenItemDtoImp that = (DrivenItemDtoImp) o;
 
-        if (enchanted != that.enchanted) return false;
-        if (!itemMaterial.equals(that.itemMaterial)) return false;
-        if (!itemNameMiniMessage.equals(that.itemNameMiniMessage)) return false;
-        if (!itemLoreMiniMessage.equals(that.itemLoreMiniMessage)) return false;
-        return customModelDataComponentStrings.equals(that.customModelDataComponentStrings);
+        // Objects.equals throughout: itemMaterial/itemNameMiniMessage are null for Nexo items.
+        return enchanted == that.enchanted
+                && Objects.equals(getNamespace(), that.getNamespace())
+                && Objects.equals(getKey(), that.getKey())
+                && Objects.equals(nexoIdentifier, that.nexoIdentifier)
+                && Objects.equals(itemMaterial, that.itemMaterial)
+                && Objects.equals(itemNameMiniMessage, that.itemNameMiniMessage)
+                && Objects.equals(itemLoreMiniMessage, that.itemLoreMiniMessage)
+                && Objects.equals(customModelDataComponentStrings, that.customModelDataComponentStrings);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getNamespace(), getKey(), nexoIdentifier, itemMaterial, itemNameMiniMessage,
+                itemLoreMiniMessage, enchanted, customModelDataComponentStrings);
     }
 }

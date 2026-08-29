@@ -16,21 +16,22 @@ public interface CrimeScene<InvestigationType extends Investigation<?,?>> {
 
     @NotNull Location getCenterLocation();
 
-    void showBorders(Player player);
+    void showBorders(@NotNull Player player);
 
-    void hideBorders(Player player);
+    void hideBorders(@NotNull Player player);
 
-    void showCluesDisplay(Player player);
+    void showCluesDisplay(@NotNull Player player);
 
-    void showCluesHints(Player player);
+    void showCluesHints(@NotNull Player player);
 
-    void hideCluesDisplay(Player player);
+    void hideCluesDisplay(@NotNull Player player);
 
-    void managePlayerEntry(Player player);
+    void managePlayerEntry(@NotNull Player player);
 
-    void managePlayerExit(Player player);
+    void managePlayerExit(@NotNull Player player);
 
     @NotNull Collection<Player> getPlayersInScene();
 
+    boolean isInScene(@NotNull Player player);
 
 }

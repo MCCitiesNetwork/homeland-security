@@ -6,13 +6,12 @@ import com.sk89q.worldedit.util.Location;
 import com.sk89q.worldguard.WorldGuard;
 import com.sk89q.worldguard.protection.flags.Flag;
 import com.sk89q.worldguard.protection.flags.Flags;
-import com.sk89q.worldguard.protection.flags.LocationFlag;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import com.sk89q.worldguard.protection.regions.RegionContainer;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.service.RegionService;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.RegionImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.region.RegionImp;
 import org.bukkit.util.Vector;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -40,11 +39,15 @@ public class RegionServiceImp implements RegionService {
     }
 
     /**
-     * Returns regions in the given world that overlap the provided bounding box.
+     * Returns regions in the given world that contain the provided block.
      * Data is fetched live from WorldGuard on each call.
+     * <p>
+     * Containment is decided by the original WorldGuard region, never by the bounding box: for a
+     * non-cuboid region the box is only the rectangular envelope of the selection, and a point
+     * inside the box can be well outside the region. The box serves as a cheap pre-filter.
      *
      * @param block       the block to check (not null)
-     * @return a list of regions overlapping the box (never null)
+     * @return a list of regions containing the block (never null)
      */
     @Override
     public @NotNull List<Region> getRegionsAt(@NotNull Block block) {
@@ -53,6 +56,7 @@ public class RegionServiceImp implements RegionService {
 
         return getRegionsIn(block.getWorld()).stream()
                 .filter(region -> containsInclusive(region.getBoundingBox(), pos))
+                .filter(region -> region.getWorldGuardRegion().contains(block.getX(), block.getY(), block.getZ()))
                 .toList();
     }
 
@@ -172,6 +176,7 @@ public class RegionServiceImp implements RegionService {
                 new ArrayList<>(ownerSet),
                 world.getUID(),
                 bukkitTeleportLocation, // safe to pass null
+                protectedRegion, // original WorldGuard region
                 priority
         );
     }

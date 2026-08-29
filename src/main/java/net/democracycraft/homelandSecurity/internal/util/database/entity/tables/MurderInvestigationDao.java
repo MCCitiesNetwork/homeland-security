@@ -8,7 +8,7 @@ import java.util.UUID;
 /**
  * Subtype table for murder investigations.
  * <p>
- * This table stores ONLY murder-specific fields and is linked 1:1 to the canonical row in
+ * This table stores only murder-specific fields and is linked 1:1 to the canonical row in
  * {@code investigations} via {@code investigation_uuid}.
  * <p>
  */

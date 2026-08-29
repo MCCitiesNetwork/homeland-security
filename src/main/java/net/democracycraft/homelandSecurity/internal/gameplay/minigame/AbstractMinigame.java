@@ -33,7 +33,7 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
 
     protected MinigameState state;
     protected int remainingTimeSeconds;
-    protected BukkitTask timerTask;
+    protected BukkitTask minigameTask;
     protected long pausedAt;
     protected long startedAt;
 
@@ -188,12 +188,12 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
     /**
      * Gets the ActionBar format string. Subclasses should override.
      */
-    protected abstract String getActionbarFormat();
+    protected abstract @NotNull String getActionbarFormat();
 
     /**
      * Gets the ActionBar format string when paused. Subclasses should override.
      */
-    protected abstract String getActionbarPausedFormat();
+    protected abstract @NotNull String getActionbarPausedFormat();
 
     /**
      * Gets whether the ActionBar should be shown. Subclasses should override.
@@ -205,14 +205,14 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
      *
      * @return the title in MiniMessage format
      */
-    protected abstract String getTitleMiniMessage();
+    protected abstract @NotNull String getTitleMiniMessage();
 
     /**
      * Gets the subtitle MiniMessage format string. Subclasses should override.
      *
      * @return the subtitle in MiniMessage format, or null for no subtitle
      */
-    protected abstract String getSubtitleMiniMessage();
+    protected abstract @NotNull String getSubtitleMiniMessage();
 
     /**
      * Gets the title fade in duration in ticks. Subclasses should override.
@@ -238,7 +238,7 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
     @Override
     public @NotNull Component getTitle() {
         String titleFormat = getTitleMiniMessage();
-        if (titleFormat == null || titleFormat.isEmpty()) {
+        if (titleFormat.isEmpty()) {
             return Component.text(getClass().getSimpleName(), NamedTextColor.GOLD);
         }
 
@@ -256,7 +256,7 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
      */
     public @NotNull Component getSubtitle() {
         String subtitleFormat = getSubtitleMiniMessage();
-        if (subtitleFormat == null || subtitleFormat.isEmpty()) {
+        if (subtitleFormat.isEmpty()) {
             return Component.empty();
         }
 
@@ -273,7 +273,7 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
      *
      * @return map of placeholder keys to values
      */
-    protected Map<String, String> getTitlePlaceholders() {
+    protected @NotNull Map<String, String> getTitlePlaceholders() {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%player_name%", player.getName());
         placeholders.put("%minigame_type%", getClass().getSimpleName());
@@ -286,7 +286,7 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
      *
      * @return map of placeholder keys to values
      */
-    protected Map<String, String> getActionBarPlaceholders() {
+    protected @NotNull Map<String, String> getActionBarPlaceholders() {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%time%", formatTime(remainingTimeSeconds));
         placeholders.put("%time_seconds%", String.valueOf(remainingTimeSeconds));
@@ -364,9 +364,9 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
         state = MinigameState.PAUSED;
         pausedAt = System.currentTimeMillis();
 
-        if (timerTask != null) {
-            timerTask.cancel();
-            timerTask = null;
+        if (minigameTask != null) {
+            minigameTask.cancel();
+            minigameTask = null;
         }
 
         updateDisplay();
@@ -415,11 +415,9 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
     }
 
     /**
-     * Called when the minigame is cancelled. Override to add custom cancellation logic.
+     * Called when the minigame is canceled. Override to add custom cancellation logic.
      */
-    protected void onCancel() {
-        // Override in subclasses
-    }
+    public abstract void onCancel();
 
     @Override
     public void forceWin() {
@@ -474,9 +472,9 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
      * Cleans up resources when the minigame ends.
      */
     protected void cleanup() {
-        if (timerTask != null) {
-            timerTask.cancel();
-            timerTask = null;
+        if (minigameTask != null) {
+            minigameTask.cancel();
+            minigameTask = null;
         }
 
         if (announcementTask != null) {
@@ -495,7 +493,7 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
      * Starts the countdown timer.
      */
     protected void startTimer() {
-        timerTask = new BukkitRunnable() {
+        minigameTask = new BukkitRunnable() {
             @Override
             public void run() {
                 if (state != MinigameState.RUNNING) {

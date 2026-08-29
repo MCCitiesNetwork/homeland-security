@@ -8,6 +8,4 @@ public interface ItemTool<EventType extends Event> extends Tool<EventType> {
 
     @NotNull ItemStack getItemStack();
 
-    @NotNull ItemTool<EventType> getCopy();
-
 }

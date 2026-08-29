@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.command.module.admin;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.Minigame;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameManager;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameState;
@@ -11,11 +12,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
@@ -33,7 +35,7 @@ import java.util.stream.Stream;
  */
 public class MinigameAdminSubModule implements SubModule {
 
-    private static final String PERMISSION = "democracycrime.admin.tools";
+    private static final String PERMISSION = HomelandSecurityPermission.ADMIN_TOOLS.getPermission();
 
     private final HomelandSecurity plugin;
 
@@ -47,6 +49,11 @@ public class MinigameAdminSubModule implements SubModule {
     }
 
     @Override
+    public @NotNull Component getDescription() {
+        return Component.text("Pause, resume, cancel, force-end or list active minigames");
+    }
+
+    @Override
     public int getMinArgs() {
         return 1;
     }
@@ -56,12 +63,12 @@ public class MinigameAdminSubModule implements SubModule {
         return PERMISSION;
     }
 
-    private MinigameManager getMinigameManager() {
+    private @NotNull MinigameManager getMinigameManager() {
         return plugin.getMinigameManager();
     }
 
     @Override
-    public @NotNull List<@NotNull String> getCompletions(@NotNull CommandSender sender, @NotNull String[] args) {
+    public @NotNull List<@NotNull String> getCompletions(@NotNull CommandSender sender, @NotNull String @NotNull [] args) {
         return switch (args.length) {
             case 1 -> Stream.of("pause", "resume", "cancel", "win", "lose", "list")
                     .filter(s -> s.startsWith(args[0].toLowerCase()))
@@ -84,7 +91,7 @@ public class MinigameAdminSubModule implements SubModule {
         };
     }
 
-    private List<String> getPlayersInMinigames(String partial) {
+    private @NotNull @Unmodifiable List<String> getPlayersInMinigames(String partial) {
         return getMinigameManager().getAllMinigames().stream()
                 .filter(m -> m.getState() == MinigameState.RUNNING || m.getState() == MinigameState.PAUSED)
                 .map(m -> m.getPlayer().getName())
@@ -93,7 +100,7 @@ public class MinigameAdminSubModule implements SubModule {
     }
 
     @Override
-    public boolean execute(@NotNull CommandSender sender, @NotNull String[] args) {
+    public boolean execute(@NotNull CommandSender sender, @NotNull String @NotNull [] args) {
         if (args.length == 0) {
             sendUsage(sender);
             return false;
@@ -117,7 +124,7 @@ public class MinigameAdminSubModule implements SubModule {
         };
     }
 
-    private boolean handlePause(@NotNull CommandSender sender, @NotNull String[] args) {
+    private boolean handlePause(@NotNull CommandSender sender, @NotNull String @NotNull [] args) {
         if (args.length < 1) {
             sender.sendMessage(Component.text("Usage: /hs admin minigame pause <player|all>", NamedTextColor.RED));
             return false;
@@ -141,7 +148,7 @@ public class MinigameAdminSubModule implements SubModule {
         });
     }
 
-    private boolean handleResume(@NotNull CommandSender sender, @NotNull String[] args) {
+    private boolean handleResume(@NotNull CommandSender sender, @NotNull String @NotNull [] args) {
         if (args.length < 1) {
             sender.sendMessage(Component.text("Usage: /hs admin minigame resume <player|all>", NamedTextColor.RED));
             return false;
@@ -165,7 +172,7 @@ public class MinigameAdminSubModule implements SubModule {
         });
     }
 
-    private boolean handleCancel(@NotNull CommandSender sender, @NotNull String[] args) {
+    private boolean handleCancel(@NotNull CommandSender sender, @NotNull String @NotNull [] args) {
         if (args.length < 1) {
             sender.sendMessage(Component.text("Usage: /hs admin minigame cancel <player|all>", NamedTextColor.RED));
             return false;
@@ -185,7 +192,7 @@ public class MinigameAdminSubModule implements SubModule {
         });
     }
 
-    private boolean handleWin(@NotNull CommandSender sender, @NotNull String[] args) {
+    private boolean handleWin(@NotNull CommandSender sender, @NotNull String @NotNull [] args) {
         if (args.length < 1) {
             sender.sendMessage(Component.text("Usage: /hs admin minigame win <player>", NamedTextColor.RED));
             return false;
@@ -197,7 +204,7 @@ public class MinigameAdminSubModule implements SubModule {
         });
     }
 
-    private boolean handleLose(@NotNull CommandSender sender, @NotNull String[] args) {
+    private boolean handleLose(@NotNull CommandSender sender, @NotNull String @NotNull [] args) {
         if (args.length < 1) {
             sender.sendMessage(Component.text("Usage: /hs admin minigame lose <player>", NamedTextColor.RED));
             return false;
@@ -236,7 +243,7 @@ public class MinigameAdminSubModule implements SubModule {
         return true;
     }
 
-    private boolean resolveAndExecute(@NotNull CommandSender sender, @NotNull String target, @NotNull java.util.function.Consumer<Minigame> action) {
+    private boolean resolveAndExecute(@NotNull CommandSender sender, @NotNull String target, @NotNull Consumer<Minigame> action) {
         // Try to resolve as UUID first
         try {
             UUID uuid = UUID.fromString(target);

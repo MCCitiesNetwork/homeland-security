@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
  * Saves and loads detective assignments from the {@code investigation_detectives} table.
@@ -22,40 +23,49 @@ public final class DetectivesModule implements InvestigationSaveModule {
                                                        @NotNull DatabaseBootstrap databaseBootstrap) {
 
         Collection<DetectiveDto> detectives = dto.detectives();
-        if (detectives.isEmpty()) {
-            return CompletableFuture.completedFuture(null);
-        }
 
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
+        // The stored rows are reconciled against the investigation rather than only appended to:
+        // a detective who was dropped, whether by an admin or by the inactivity rules, must not be
+        // restored the next time the investigation is loaded.
+        return databaseBootstrap.getInvestigationDetectiveDaoRepository()
+                .findByInvestigationUniqueIdentifierAsync(dto.uniqueIdentifier())
+                .thenCompose(existingList -> {
+                    Set<UUID> assignedDetectives = detectives.stream()
+                            .map(DetectiveDto::detectiveUniqueIdentifier)
+                            .collect(Collectors.toSet());
 
-        for (DetectiveDto detective : detectives) {
-            // First check if detective already exists to avoid duplicate key error
-            CompletableFuture<Void> future = databaseBootstrap.getInvestigationDetectiveDaoRepository()
-                    .findByInvestigationUniqueIdentifierAsync(dto.uniqueIdentifier())
-                    .thenCompose(existingList -> {
-                        // Check if this specific detective is already in the list
-                        boolean exists = existingList.stream()
-                                .anyMatch(d -> d.getDetectiveUniqueIdentifier().equals(detective.detectiveUniqueIdentifier()));
+                    Set<UUID> storedDetectives = existingList.stream()
+                            .map(InvestigationDetectiveDao::getDetectiveUniqueIdentifier)
+                            .collect(Collectors.toSet());
 
-                        if (exists) {
-                            // Detective already saved, skip insert
-                            return CompletableFuture.completedFuture(null);
+                    List<CompletableFuture<?>> operations = new ArrayList<>();
+
+                    for (InvestigationDetectiveDao stored : existingList) {
+                        if (!assignedDetectives.contains(stored.getDetectiveUniqueIdentifier())) {
+                            operations.add(databaseBootstrap.getInvestigationDetectiveDaoRepository()
+                                    .deleteAsync(stored));
+                        }
+                    }
+
+                    for (DetectiveDto detective : detectives) {
+                        if (storedDetectives.contains(detective.detectiveUniqueIdentifier())) {
+                            // Already stored; inserting again would violate the primary key.
+                            continue;
                         }
 
                         InvestigationDetectiveDaoImpl entity = InvestigationDetectiveDaoImpl.builder()
+                                .assignmentUniqueIdentifier(UUID.randomUUID())
                                 .investigationUniqueIdentifier(dto.uniqueIdentifier())
                                 .detectiveUniqueIdentifier(detective.detectiveUniqueIdentifier())
                                 .progress(detective.progress())
                                 .build();
 
-                        return databaseBootstrap.getInvestigationDetectiveDaoRepository()
-                                .saveAsync(entity)
-                                .thenApply(ignored -> null);
-                    });
-            futures.add(future);
-        }
+                        operations.add(databaseBootstrap.getInvestigationDetectiveDaoRepository()
+                                .saveAsync(entity));
+                    }
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+                    return CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]));
+                });
     }
 
     @Override

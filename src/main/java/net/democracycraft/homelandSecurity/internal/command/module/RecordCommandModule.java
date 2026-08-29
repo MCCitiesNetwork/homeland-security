@@ -1,15 +1,16 @@
 package net.democracycraft.homelandSecurity.internal.command.module;
 
+import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
-import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
-import net.democracycraft.homelandSecurity.api.gameplay.record.PoliceRecord;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.CriminalRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.PoliceRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.CriminalRecordMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.LoadingRecordMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.PoliceRecordMenu;
+import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -20,14 +21,9 @@ import org.jetbrains.annotations.NotNull;
 
 import java.text.SimpleDateFormat;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 public class RecordCommandModule implements CommandModule {
-
-    private static final String PERMISSION_POLICE_SELF = "homelandsecurity.record.police.self";
-    private static final String PERMISSION_CRIMINAL_SELF = "homelandsecurity.record.criminal.self";
-    private static final String PERMISSION_POLICE_OTHER = "homelandsecurity.record.police.other";
-    private static final String PERMISSION_CRIMINAL_OTHER = "homelandsecurity.record.criminal.other";
 
     private final HomelandSecurity plugin;
 
@@ -35,7 +31,7 @@ public class RecordCommandModule implements CommandModule {
         this.plugin = plugin;
     }
 
-    private PlayerRecordManager getRecordManager() {
+    private @NotNull PlayerRecordManager getRecordManager() {
         return plugin.getPlayerRecordManager();
     }
 
@@ -45,19 +41,31 @@ public class RecordCommandModule implements CommandModule {
     }
 
     @Override
+    public @NotNull Component getDescription() {
+        return Component.text("Views police and criminal records");
+    }
+
+    @Override
     public int getMinArgs() {
         return 1; // At least "police" or "criminal"
     }
 
     @Override
-    public @NotNull List<@NotNull String> getCompletions(@NotNull CommandSender sender, @NotNull String[] args) {
+    public @NotNull List<@NotNull String> getCompletions(@NotNull CommandSender sender, @NotNull String @NotNull [] args) {
         if (args.length == 1) {
             String partial = args[0].toLowerCase();
-            return List.of("police", "criminal").stream()
+            return Stream.of("police", "criminal")
                     .filter(s -> s.startsWith(partial))
                     .toList();
         }
         if (args.length == 2) {
+            // Other players' names are only suggested to senders who may view others' records.
+            boolean canViewOthers = sender.hasPermission(HomelandSecurityPermission.RECORD_POLICE_OTHER.getPermission())
+                    || sender.hasPermission(HomelandSecurityPermission.RECORD_CRIMINAL_OTHER.getPermission());
+            if (!canViewOthers) {
+                return List.of();
+            }
+
             String partial = args[1].toLowerCase();
             // Suggest online player names
             return Bukkit.getOnlinePlayers().stream()
@@ -93,65 +101,58 @@ public class RecordCommandModule implements CommandModule {
         // Check permissions
         boolean isOther = targetArg != null && (!(sender instanceof Player) || !sender.getName().equalsIgnoreCase(targetArg));
         String requiredPermission = isPolice
-                ? (isOther ? PERMISSION_POLICE_OTHER : PERMISSION_POLICE_SELF)
-                : (isOther ? PERMISSION_CRIMINAL_OTHER : PERMISSION_CRIMINAL_SELF);
+                ? (isOther ? HomelandSecurityPermission.RECORD_POLICE_OTHER.getPermission() : HomelandSecurityPermission.RECORD_POLICE_SELF.getPermission())
+                : (isOther ? HomelandSecurityPermission.RECORD_CRIMINAL_OTHER.getPermission() : HomelandSecurityPermission.RECORD_CRIMINAL_SELF.getPermission());
 
         if (!sender.hasPermission(requiredPermission)) {
             sender.sendMessage(Component.text("You don't have permission to view this record.", NamedTextColor.RED));
             return false;
         }
 
-        // Determine target UUID
-        UUID targetUUID;
-        String targetName;
-
+        // Self: no resolution needed.
         if (targetArg == null) {
-            // Self
-            targetUUID = ((Player) sender).getUniqueId();
-            targetName = ((Player) sender).getName();
-        } else {
-            // Try to parse as UUID first
-            try {
-                targetUUID = UUID.fromString(targetArg);
-                // Get name from online player or use Unknown
-                Player onlinePlayer = Bukkit.getPlayer(targetUUID);
-                targetName = onlinePlayer != null ? onlinePlayer.getName() : targetArg;
-            } catch (IllegalArgumentException e) {
-                // Not a UUID, try to get by name from online players
-                Player onlinePlayer = Bukkit.getPlayer(targetArg);
-                if (onlinePlayer != null) {
-                    targetUUID = onlinePlayer.getUniqueId();
-                    targetName = onlinePlayer.getName();
-                } else {
-                    sender.sendMessage(Component.text("Player not found or not online: " + targetArg, NamedTextColor.RED));
-                    return false;
-                }
-            }
+            Player self = (Player) sender;
+            openRecord(sender, isPolice, self.getUniqueId(), self.getName());
+            return true;
         }
 
+        // Any valid account resolves, online or not: online match, UUID literal, the offline
+        // cache, and finally a Mojang lookup for players never seen on this server.
+        PlayerTargetResolver.resolve(plugin, targetArg)
+                .thenAccept(target -> Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (target == null) {
+                        sender.sendMessage(Component.text("Player not found: " + targetArg, NamedTextColor.RED));
+                        return;
+                    }
+                    openRecord(sender, isPolice, target.uniqueIdentifier(), target.name());
+                }))
+                .exceptionally(ex -> {
+                    Bukkit.getScheduler().runTask(plugin, () ->
+                            sender.sendMessage(Component.text("Failed to resolve player: " + ex.getMessage(), NamedTextColor.RED)));
+                    return null;
+                });
+        return true;
+    }
+
+    private void openRecord(@NotNull CommandSender sender, boolean isPolice, @NotNull UUID targetUUID, @NotNull String targetName) {
         // Show loading dialog for players
         if (sender instanceof Player player) {
             LoadingRecordMenu loadingMenu = new LoadingRecordMenu();
-            io.papermc.paper.dialog.Dialog loadingDialog = DialogFactory.create(loadingMenu);
+            Dialog loadingDialog = DialogFactory.create(loadingMenu);
             if (loadingDialog != null) {
                 player.showDialog(loadingDialog);
             }
         }
 
-        final UUID finalUUID = targetUUID;
-        final String finalName = targetName;
-
         if (isPolice) {
-            showPoliceRecord(sender, finalUUID, finalName);
+            showPoliceRecord(sender, targetUUID, targetName);
         } else {
-            showCriminalRecord(sender, finalUUID, finalName);
+            showCriminalRecord(sender, targetUUID, targetName);
         }
-
-        return true;
     }
 
     private void showPoliceRecord(@NotNull CommandSender sender, @NotNull UUID uuid, @NotNull String playerName) {
-        getRecordManager().getOrCreatePoliceRecord(uuid).thenAccept(policeRecord -> {
+        getRecordManager().getOrCreatePoliceRecord(uuid).thenAccept(policeRecord -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (sender instanceof Player player) {
                 Map<String, String> placeholders = new HashMap<>();
                 placeholders.put("%player_name%", playerName);
@@ -163,8 +164,8 @@ public class RecordCommandModule implements CommandModule {
                         placeholders
                 );
 
-                PoliceRecordMenu menu = new PoliceRecordMenu(policeRecord, config, playerName);
-                io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
+                PoliceRecordMenu menu = new PoliceRecordMenu(policeRecord, config, playerName, plugin);
+                Dialog dialog = DialogFactory.create(menu);
                 if (dialog != null) {
                     Bukkit.getScheduler().runTask(plugin, () -> player.showDialog(dialog));
                 }
@@ -175,11 +176,16 @@ public class RecordCommandModule implements CommandModule {
                 sender.sendMessage(Component.text("Record Created: " + formatTimestamp(policeRecord.getCreatedAtEpochMs()), NamedTextColor.GRAY));
                 sender.sendMessage(Component.text("Completed Investigations: " + policeRecord.getCompletedInvestigations().size(), NamedTextColor.YELLOW));
             }
+        })).exceptionally(ex -> {
+            // Without this the player is left staring at the loading dialog with no feedback.
+            Bukkit.getScheduler().runTask(plugin, () ->
+                    sender.sendMessage(Component.text("Failed to load the police record: " + ex.getMessage(), NamedTextColor.RED)));
+            return null;
         });
     }
 
     private void showCriminalRecord(@NotNull CommandSender sender, @NotNull UUID uuid, @NotNull String playerName) {
-        getRecordManager().getOrCreateCriminalRecord(uuid).thenAccept(criminalRecord -> {
+        getRecordManager().getOrCreateCriminalRecord(uuid).thenAccept(criminalRecord -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (sender instanceof Player player) {
                 Map<String, String> placeholders = new HashMap<>();
                 placeholders.put("%player_name%", playerName);
@@ -192,8 +198,8 @@ public class RecordCommandModule implements CommandModule {
                         placeholders
                 );
 
-                CriminalRecordMenu menu = new CriminalRecordMenu(criminalRecord, config, playerName);
-                io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
+                CriminalRecordMenu menu = new CriminalRecordMenu(criminalRecord, config, playerName, plugin);
+                Dialog dialog = DialogFactory.create(menu);
                 if (dialog != null) {
                     Bukkit.getScheduler().runTask(plugin, () -> player.showDialog(dialog));
                 }
@@ -205,6 +211,11 @@ public class RecordCommandModule implements CommandModule {
                 sender.sendMessage(Component.text("Wanted Level: " + criminalRecord.getWantedLevel(), NamedTextColor.YELLOW));
                 sender.sendMessage(Component.text("Involved Investigations: " + criminalRecord.getInvolvedInvestigations().size(), NamedTextColor.YELLOW));
             }
+        })).exceptionally(ex -> {
+            // Without this the player is left staring at the loading dialog with no feedback.
+            Bukkit.getScheduler().runTask(plugin, () ->
+                    sender.sendMessage(Component.text("Failed to load the criminal record: " + ex.getMessage(), NamedTextColor.RED)));
+            return null;
         });
     }
 
@@ -214,6 +225,11 @@ public class RecordCommandModule implements CommandModule {
 
     @Override
     public @NotNull List<String> getPermissions() {
-        return List.of(PERMISSION_POLICE_SELF, PERMISSION_CRIMINAL_SELF, PERMISSION_POLICE_OTHER, PERMISSION_CRIMINAL_OTHER);
+        return List.of(
+                HomelandSecurityPermission.RECORD_POLICE_SELF.getPermission(),
+                HomelandSecurityPermission.RECORD_CRIMINAL_SELF.getPermission(),
+                HomelandSecurityPermission.RECORD_POLICE_OTHER.getPermission(),
+                HomelandSecurityPermission.RECORD_CRIMINAL_OTHER.getPermission()
+        );
     }
 }

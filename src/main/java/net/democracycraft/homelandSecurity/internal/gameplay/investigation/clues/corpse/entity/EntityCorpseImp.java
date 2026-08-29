@@ -15,8 +15,8 @@ import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
 
 import java.util.Locale;
 import java.util.UUID;
@@ -25,13 +25,21 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
         extends CorpseImp<EntityCorpseDataType>
         implements EntityCorpse<EntityCorpseDataType>  {
 
-    private final EntityType entityType;
-    private final UUID entityUniqueIdentifier;
-    private final KeyedDescribable keyedDescribable;
+    private final @NotNull  EntityType entityType;
+    private final @NotNull  UUID entityUniqueIdentifier;
+    private final @NotNull KeyedDescribable keyedDescribable;
     protected final Class<? extends Entity> entityClass;
     private final NPC npc;
 
-    public EntityCorpseImp(UUID investigationUniqueIdentifier, @NotNull EntityType entityType, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, TimestampDto timeOfDeath, Location location, NPC npc) {
+    public EntityCorpseImp(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull EntityType entityType,
+            @NotNull UUID entityUniqueIdentifier,
+            @NotNull UUID corpseUniqueIdentifier,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull Location location,
+            @NotNull NPC npc
+    ) {
         super(investigationUniqueIdentifier, corpseUniqueIdentifier, entityUniqueIdentifier, timeOfDeath, location);
         this.npc = npc;
         this.entityType = entityType;
@@ -40,7 +48,14 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
         this.entityClass = entityType.getEntityClass();
     }
 
-    public EntityCorpseImp(UUID investigationUniqueIdentifier, @NotNull EntityType entityType, UUID entityUniqueIdentifier, UUID corpseUniqueIdentifier, Location corpseLocation, NPC npc) {
+    public EntityCorpseImp(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull EntityType entityType,
+            @NotNull UUID entityUniqueIdentifier,
+            @NotNull UUID corpseUniqueIdentifier,
+            @NotNull Location corpseLocation,
+            @NotNull NPC npc
+    ) {
         super(investigationUniqueIdentifier,entityUniqueIdentifier ,corpseUniqueIdentifier , corpseLocation);
         this.npc = npc;
         this.entityType = entityType;
@@ -49,7 +64,13 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
         this.entityClass = entityType.getEntityClass();
     }
 
-    public EntityCorpseImp(UUID investigationUniqueIdentifier, @NotNull Entity entity, UUID corpseUniqueIdentifier, Location location, NPC npc) {
+    public EntityCorpseImp(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull Entity entity,
+            UUID corpseUniqueIdentifier,
+            @NotNull Location location,
+            @NotNull NPC npc
+    ) {
         super(investigationUniqueIdentifier, entity.getUniqueId(), corpseUniqueIdentifier, location);
         this.npc = npc;
         this.entityType = entity.getType();
@@ -59,27 +80,27 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
     }
 
     @Override
-    public @NonNull NPC getNPC() {
+    public @NotNull NPC getNPC() {
         return npc;
     }
 
     @Override
-    public @NonNull EntityType getEntityType() {
+    public @NotNull EntityType getEntityType() {
         return entityType;
     }
 
     @Override
-    public @NonNull UUID getEntityUniqueIdentifier() {
+    public @NotNull UUID getEntityUniqueIdentifier() {
         return entityUniqueIdentifier;
     }
 
-    public @NotNull KeyedDescribable defineKeyedDescribable(Component entityName) {
+    public @NotNull KeyedDescribable defineKeyedDescribable(@NotNull Component entityName) {
         final KeyedDescribable keyedDescribable;
 
         // NamespacedKey keys must only contain [a-z0-9_.-/]
         String plain = PlainTextComponentSerializer.plainText().serialize(entityName);
         if (plain.isBlank()) {
-            plain = entityType != null ? entityType.name() : "unknown";
+            plain = entityType.name();
         }
 
         NamespacedKey namespacedKey = getNamespacedKey(plain);
@@ -91,14 +112,15 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
         return keyedDescribable;
     }
 
-    private @NotNull NamespacedKey getNamespacedKey(String plain) {
+    @Contract("_ -> new")
+    private @NotNull NamespacedKey getNamespacedKey(@NotNull String plain) {
         String normalized = plain.toLowerCase(Locale.ROOT)
                 .replace(' ', '_')
                 .replaceAll("[^a-z0-9_.-/]", "");
 
         // Ensure non-empty key part
         if (normalized.isBlank()) {
-            normalized = entityType != null ? entityType.name().toLowerCase(Locale.ROOT) : "unknown";
+            normalized = entityType.name().toLowerCase(Locale.ROOT);
         }
 
         // Keep it reasonably short to avoid exceeding NamespacedKey limits.

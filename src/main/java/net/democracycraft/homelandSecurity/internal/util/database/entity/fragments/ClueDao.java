@@ -7,7 +7,7 @@ import java.util.UUID;
 /**
  * Base DAO fragment for any clue-like record.
  * <p>
- * Intentionally NOT annotated with {@link Table}. This interface is meant to be inherited by
+ * Intentionally not annotated with {@link Table}. This interface is meant to be inherited by
  * concrete table DAOs.
  */
 public interface ClueDao extends KeyedDescribableDao {
@@ -22,6 +22,7 @@ public interface ClueDao extends KeyedDescribableDao {
 
     @Column(name = "clue_unique_identifier", type = SqlType.VARCHAR, length = 36, nullable = false)
     @Index(unique = true)
+    @PrimaryKey
     UUID getUniqueIdentifier();
 
     @Column(name = "clue_type", type = SqlType.VARCHAR, length = 64, nullable = false)

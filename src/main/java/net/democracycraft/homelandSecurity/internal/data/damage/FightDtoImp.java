@@ -24,11 +24,24 @@ public class FightDtoImp implements FightDto {
     private final Set<UUID> involvedPlayers;
     private final UUID fightUniqueIdentifier;
 
-    public FightDtoImp(@NotNull TimestampDto fightStart,
-                       @NotNull TimestampDto fightEnd,
-                       @NotNull Collection<AttackDto> attacks,
-                       @NotNull Collection<UUID> involvedPlayers,
-                       @NotNull UUID fightUniqueIdentifier) {
+    /**
+     * When this fight last saw a hit, on the wall clock ({@link System#currentTimeMillis()}).
+     * <p>
+     * Kept apart from the attack timestamps on purpose: staleness is measured against the wall
+     * clock, so it has to be stamped by the wall clock. {@link TimestampDto#toEpochMilliUtc()}
+     * cannot be compared against it - it reads local wall-clock fields as if they were UTC, so on
+     * any server not running UTC it is off by the zone offset, which once made every fight look
+     * hours idle and got it evicted on the very next hit.
+     */
+    private volatile long lastActivityAtEpochMs = System.currentTimeMillis();
+
+    public FightDtoImp(
+            @NotNull TimestampDto fightStart,
+            @NotNull TimestampDto fightEnd,
+            @NotNull Collection<AttackDto> attacks,
+            @NotNull Collection<UUID> involvedPlayers,
+            @NotNull UUID fightUniqueIdentifier
+    ) {
         this.fightStart = Objects.requireNonNull(fightStart, "fightStart");
         this.fightEnd = Objects.requireNonNull(fightEnd, "fightEnd");
         this.attacks = new ArrayList<>(Objects.requireNonNull(attacks, "attacks"));
@@ -54,6 +67,15 @@ public class FightDtoImp implements FightDto {
         Objects.requireNonNull(attackDto, "damageDto");
         this.attacks.add(attackDto);
         this.damageManager.addDamage(attackDto);
+        this.lastActivityAtEpochMs = System.currentTimeMillis();
+    }
+
+    /**
+     * When this fight last saw a hit, in wall-clock epoch milliseconds. Routing measures staleness
+     * against this and nothing else.
+     */
+    public long getLastActivityAtEpochMs() {
+        return lastActivityAtEpochMs;
     }
 
     /**

@@ -17,19 +17,53 @@ public class ProjectileAttackDtoImp extends WeaponAttackDtoImp implements Projec
     private final double yawAtShot;
     private final double pitchAtShot;
 
-    public ProjectileAttackDtoImp(@NotNull TimestampDto timestamp,
-                                  @NotNull UUID attackerUniqueIdentifier,
-                                  @NotNull UUID victimUniqueIdentifier,
-                                  @NotNull LocationDto location,
-                                  boolean wasHit,
-                                  double damage,
-                                  boolean wasLethal,
-                                  byte @NotNull [] weaponBytes,
-                                  byte @NotNull [] projectileBytes,
-                                  double distanceFromTarget,
-                                  double yawAtShot,
-                                  double pitchAtShot) {
+    public ProjectileAttackDtoImp(
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID attackerUniqueIdentifier,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal,
+            byte @NotNull [] weaponBytes,
+            byte @NotNull [] projectileBytes,
+            double distanceFromTarget,
+            double yawAtShot,
+            double pitchAtShot
+    ) {
         super(timestamp, attackerUniqueIdentifier, victimUniqueIdentifier, location, wasHit, damage, wasLethal, weaponBytes);
+        this.projectileBytes = projectileBytes.clone();
+        this.distanceFromTarget = distanceFromTarget;
+        this.yawAtShot = yawAtShot;
+        this.pitchAtShot = pitchAtShot;
+    }
+
+    public ProjectileAttackDtoImp(
+            @NotNull UUID attackUniqueIdentifier,
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID attackerUniqueIdentifier,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal,
+            byte @NotNull [] weaponBytes,
+            byte @NotNull [] projectileBytes,
+            double distanceFromTarget,
+            double yawAtShot,
+            double pitchAtShot
+    ) {
+        super(
+                attackUniqueIdentifier,
+                timestamp,
+                attackerUniqueIdentifier,
+                victimUniqueIdentifier,
+                location,
+                wasHit,
+                damage,
+                wasLethal,
+                weaponBytes
+        );
         this.projectileBytes = projectileBytes.clone();
         this.distanceFromTarget = distanceFromTarget;
         this.yawAtShot = yawAtShot;

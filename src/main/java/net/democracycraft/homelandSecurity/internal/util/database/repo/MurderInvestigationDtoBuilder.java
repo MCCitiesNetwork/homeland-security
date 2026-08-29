@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.util.database.repo;
 
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.DetectiveDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
@@ -11,6 +12,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
 import net.democracycraft.homelandSecurity.internal.data.damage.FightDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.investigation.DetectiveDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.investigation.MurderInvestigationDtoImp;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,7 +45,7 @@ public final class MurderInvestigationDtoBuilder {
     public MurderInvestigationDtoBuilder() {
     }
 
-    // ---- Base Investigation fields ----
+    // Base Investigation fields
 
     public MurderInvestigationDtoBuilder uniqueIdentifier(@NotNull UUID uniqueIdentifier) {
         this.uniqueIdentifier = uniqueIdentifier;
@@ -65,7 +67,7 @@ public final class MurderInvestigationDtoBuilder {
         return this;
     }
 
-    // ---- Murder-specific fields ----
+    // Murder-specific fields
 
     public MurderInvestigationDtoBuilder selfDefence(boolean selfDefence) {
         this.selfDefence = selfDefence;
@@ -88,7 +90,7 @@ public final class MurderInvestigationDtoBuilder {
         return this;
     }
 
-    // ---- Fight fields ----
+    // Fight fields
 
     public MurderInvestigationDtoBuilder fightUniqueIdentifier(@NotNull UUID fightUniqueIdentifier) {
         this.fightUniqueIdentifier = fightUniqueIdentifier;
@@ -132,7 +134,7 @@ public final class MurderInvestigationDtoBuilder {
         return this;
     }
 
-    // ---- Detective fields ----
+    // Detective fields
 
     /**
      * Adds a detective with their progress on this investigation.
@@ -156,7 +158,7 @@ public final class MurderInvestigationDtoBuilder {
         return addDetective(detectiveUniqueIdentifier, 0);
     }
 
-    // ---- Getters for partial access ----
+    //  Getters for partial access
 
     public @Nullable UUID getUniqueIdentifier() {
         return uniqueIdentifier;
@@ -166,15 +168,15 @@ public final class MurderInvestigationDtoBuilder {
         return fightUniqueIdentifier;
     }
 
-    public List<AttackDto> getAttacks() {
+    public @NotNull List<AttackDto> getAttacks() {
         return attacks;
     }
 
-    public List<ClueDto> getClues() {
+    public @NotNull List<ClueDto> getClues() {
         return clues;
     }
 
-    // ---- Build ----
+    // Build
 
     /**
      * Builds the immutable {@link MurderInvestigationDto}.
@@ -212,7 +214,8 @@ public final class MurderInvestigationDtoBuilder {
         );
     }
 
-    private FightDto buildFight() {
+    @Contract(" -> new")
+    private @NotNull FightDto buildFight() {
         if (fightUniqueIdentifier == null) {
             throw new IllegalStateException("fightUniqueIdentifier is required");
         }
@@ -223,11 +226,19 @@ public final class MurderInvestigationDtoBuilder {
             fightEnd = fightStart;
         }
 
+        Set<UUID> involvedPlayers = new HashSet<>();
+        for (AttackDto attack : attacks) {
+            if (attack instanceof AttackerAttackDto attackerAttack) {
+                involvedPlayers.add(attackerAttack.getAttackerUniqueIdentifier());
+            }
+            involvedPlayers.add(attack.getVictimUniqueIdentifier());
+        }
+
         return new FightDtoImp(
                 fightStart,
                 fightEnd,
                 attacks,
-                Collections.emptyList(), // involved players will be derived from attacks if needed
+                involvedPlayers,
                 fightUniqueIdentifier
         );
     }

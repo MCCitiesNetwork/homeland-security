@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
+import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
 import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
@@ -8,21 +10,19 @@ import net.democracycraft.homelandSecurity.api.gameplay.record.PoliceRecord;
 import net.democracycraft.homelandSecurity.internal.data.record.WantedLevelHistoryEntryDtoImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.record.CriminalRecordImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.record.PoliceRecordImp;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.CriminalRecordDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.CriminalRecordDaoRepository;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PoliceRecordDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PoliceRecordDaoRepository;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.WantedLevelHistoryDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.WantedLevelHistoryDaoRepository;
+import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,35 +36,30 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
     private final PoliceRecordDaoRepository policeRecordDaoRepository;
     private final CriminalRecordDaoRepository criminalRecordDaoRepository;
     private final WantedLevelHistoryDaoRepository wantedLevelHistoryDaoRepository;
+    private final CaptureHistoryDaoRepository captureHistoryDaoRepository;
 
     // In-memory caches
     private final Map<UUID, PoliceRecord> policeRecordCache = new ConcurrentHashMap<>();
     private final Map<UUID, CriminalRecord> criminalRecordCache = new ConcurrentHashMap<>();
     private final Map<UUID, List<WantedLevelHistoryEntryDto>> wantedLevelHistoryCache = new ConcurrentHashMap<>();
+    private final HomelandSecurity plugin;
 
     public PlayerRecordManagerImp(
             @NotNull InvestigationManager investigationManager,
             @Nullable PoliceRecordDaoRepository policeRecordDaoRepository,
             @Nullable CriminalRecordDaoRepository criminalRecordDaoRepository,
-            @Nullable WantedLevelHistoryDaoRepository wantedLevelHistoryDaoRepository
+            @Nullable WantedLevelHistoryDaoRepository wantedLevelHistoryDaoRepository,
+            @Nullable CaptureHistoryDaoRepository captureHistoryDaoRepository,
+            @NotNull HomelandSecurity plugin
     ) {
         this.investigationManager = Objects.requireNonNull(investigationManager, "investigationManager");
         this.policeRecordDaoRepository = policeRecordDaoRepository;
         this.criminalRecordDaoRepository = criminalRecordDaoRepository;
         this.wantedLevelHistoryDaoRepository = wantedLevelHistoryDaoRepository;
+        this.captureHistoryDaoRepository = captureHistoryDaoRepository;
+        this.plugin = plugin;
     }
 
-    /**
-     * @deprecated Use the constructor with WantedLevelHistoryDaoRepository instead.
-     */
-    @Deprecated
-    public PlayerRecordManagerImp(
-            @NotNull InvestigationManager investigationManager,
-            @Nullable PoliceRecordDaoRepository policeRecordDaoRepository,
-            @Nullable CriminalRecordDaoRepository criminalRecordDaoRepository
-    ) {
-        this(investigationManager, policeRecordDaoRepository, criminalRecordDaoRepository, null);
-    }
 
     @Override
     public @NotNull CompletableFuture<PoliceRecord> getOrCreatePoliceRecord(@NotNull UUID playerUniqueIdentifier) {
@@ -187,7 +182,7 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
         return criminalRecordDaoRepository.findOneByColumnAsync("player_unique_identifier", playerUniqueIdentifier)
                 .thenCompose(optionalDao -> {
                     if (optionalDao.isEmpty()) {
-                        return CompletableFuture.completedFuture(Optional.<CriminalRecord>empty());
+                        return CompletableFuture.completedFuture(Optional.empty());
                     }
 
                     var dao = optionalDao.get();
@@ -195,19 +190,77 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                     // Load history
                     return getWantedLevelHistory(playerUniqueIdentifier)
                             .thenApply(history -> {
-                                CriminalRecordImp record = new CriminalRecordImp(
-                                        dao.getPlayerUniqueIdentifier(),
-                                        dao.getCreatedAtEpochMs(),
-                                        dao.getWantedLevel(),
-                                        investigationManager,
-                                        history
-                                );
 
-                                record.setPlayerRecordManager(this);
+                                var jailHistory =  plugin.getJailingManager()
+                                        .getJailHistoryDtos()
+                                        .stream()
+                                        .filter(jailHistoryDto ->
+                                                jailHistoryDto
+                                                        .criminalUniqueIdentifier()
+                                                        .equals(playerUniqueIdentifier)
+                                        ).toList();
+
+                                CriminalRecordImp record = getCriminalRecord(history, dao, jailHistory);
                                 criminalRecordCache.put(playerUniqueIdentifier, record);
-                                return Optional.<CriminalRecord>of(record);
+                                return Optional.of(record);
                             });
                 });
+    }
+
+    @Override
+    public @NotNull CompletableFuture<List<CriminalRecord>> findWantedCriminalRecords() {
+        // Candidates from both sides: the table knows about players who have not been touched this
+        // session, the cache knows about levels that changed since their row was written.
+        Set<UUID> candidates = new LinkedHashSet<>();
+        for (CriminalRecord cached : criminalRecordCache.values()) {
+            if (cached.getWantedLevel() > 0) {
+                candidates.add(cached.getOwnerUniqueIdentifier());
+            }
+        }
+
+        CompletableFuture<Void> stored = criminalRecordDaoRepository == null
+                ? CompletableFuture.completedFuture(null)
+                : criminalRecordDaoRepository.loadAllAsync().thenAccept(daos -> {
+                    for (CriminalRecordDao dao : daos) {
+                        if (dao.getWantedLevel() > 0) {
+                            candidates.add(dao.getPlayerUniqueIdentifier());
+                        }
+                    }
+                });
+
+        return stored.thenCompose(ignored -> {
+            List<CompletableFuture<Optional<CriminalRecord>>> lookups = candidates.stream()
+                    .map(this::findCriminalRecord)
+                    .toList();
+
+            return CompletableFuture.allOf(lookups.toArray(new CompletableFuture[0]))
+                    .thenApply(_ -> lookups.stream()
+                            .map(lookup -> lookup.getNow(Optional.empty()))
+                            .flatMap(Optional::stream)
+                            // Final say to the loaded record: a stored row is only a candidate, the
+                            // record is what the rest of the plugin reads and mutates.
+                            .filter(record -> record.getWantedLevel() > 0)
+                            .sorted(Comparator.comparingInt(CriminalRecord::getWantedLevel).reversed())
+                            .toList());
+        });
+    }
+
+    private @NotNull CriminalRecordImp getCriminalRecord(
+            @NotNull Collection<WantedLevelHistoryEntryDto> history,
+            @NotNull CriminalRecordDao dao,
+            @NotNull List<JailHistoryDto> jailHistory
+    ) {
+        CriminalRecordImp record = new CriminalRecordImp(
+                dao.getPlayerUniqueIdentifier(),
+                dao.getCreatedAtEpochMs(),
+                dao.getWantedLevel(),
+                investigationManager,
+                history,
+                jailHistory
+        );
+
+        record.setPlayerRecordManager(this);
+        return record;
     }
 
     @Override
@@ -277,9 +330,14 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
         // Save to database
         WantedLevelHistoryDaoImpl entity = WantedLevelHistoryDaoImpl.builder()
                 .criminalUniqueIdentifier(entry.criminalUniqueIdentifier())
-                .capturedAtEpochMs(entry.capturedAtEpochMs())
-                .wantedLevelAtCapture(entry.wantedLevelAtCapture())
-                .capturedByUniqueIdentifier(entry.capturedByUniqueIdentifier())
+                .changedAtEpochMs(entry.changedAtEpochMs())
+                .newWantedLevel(entry.newWantedLevel())
+                .actorIdentifier(entry.actorIdentifier())
+                .changeUuid(entry.changeUuid())
+                .previousWantedLevel(entry.previousWantedLevel())
+                .investigationUniqueIdentifier(entry.investigationUniqueIdentifier())
+                .reason(entry.reason())
+                .metadata(entry.metadata())
                 .build();
 
         return wantedLevelHistoryDaoRepository.saveAsync(entity)
@@ -306,10 +364,15 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                 .thenApply(daoList -> {
                     List<WantedLevelHistoryEntryDto> history = daoList.stream()
                             .map(dao -> (WantedLevelHistoryEntryDto) new WantedLevelHistoryEntryDtoImp(
+                                    dao.getChangeUuid(),
                                     dao.getCriminalUniqueIdentifier(),
-                                    dao.getCapturedAtEpochMs(),
-                                    dao.getWantedLevelAtCapture(),
-                                    dao.getCapturedByUniqueIdentifier()
+                                    dao.getChangedAtEpochMs(),
+                                    dao.getPreviousWantedLevel(),
+                                    dao.getNewWantedLevel(),
+                                    dao.getActorIdentifier(),
+                                    dao.getReason(),
+                                    dao.getInvestigationUniqueIdentifier(),
+                                    dao.getMetadata()
                             ))
                             .toList();
 
@@ -318,4 +381,3 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                 });
     }
 }
-

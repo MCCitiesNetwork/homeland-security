@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.command.module;
 
+import io.papermc.paper.dialog.Dialog;
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
@@ -7,6 +9,7 @@ import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.MurderInvestigationMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.InvestigationListMenu;
@@ -38,10 +41,6 @@ import java.util.*;
  * </ul>
  */
 public class InvestigationCommandModule implements CommandModule {
-
-    private static final String PERMISSION_LIST = "homelandsecurity.investigation.list";
-    private static final String PERMISSION_VIEW = "homelandsecurity.investigation.view";
-
     private final HomelandSecurity plugin;
 
     public InvestigationCommandModule(@NotNull HomelandSecurity plugin) {
@@ -58,18 +57,23 @@ public class InvestigationCommandModule implements CommandModule {
     }
 
     @Override
+    public @NotNull Component getDescription() {
+        return Component.text("Browses investigations and views their details");
+    }
+
+    @Override
     public int getMinArgs() {
         return 0; // No args = list, with args = specific investigation
     }
 
     @Override
     public @NotNull List<String> getPermissions() {
-        return List.of(PERMISSION_LIST, PERMISSION_VIEW);
+        return List.of(HomelandSecurityPermission.INVESTIGATION_LIST.getPermission(), HomelandSecurityPermission.INVESTIGATION_VIEW.getPermission());
     }
 
     @Override
     public @NotNull List<@NotNull String> getCompletions(@NotNull CommandSender sender, @NotNull String[] args) {
-        if (!sender.hasPermission(PERMISSION_VIEW)) {
+        if (!HomelandSecurityPermission.INVESTIGATION_VIEW.has(sender)) {
             return List.of();
         }
 
@@ -80,6 +84,15 @@ public class InvestigationCommandModule implements CommandModule {
 
         // Get all investigation titles as plain text
         Collection<Investigation<?, ?>> investigations = getInvestigationManager().getInvestigations();
+
+        if(sender instanceof Player player){
+            if(!HomelandSecurityPermission.INVESTIGATION_OVERRIDE.has(player)){
+               investigations = getInvestigationManager().getInvestigations().stream()
+                          .filter(inv -> inv.getStatus().isSearchable() && inv.isDetective(player.getUniqueId())) // can only see cases they have claimed
+                          .toList();
+            }
+        }
+
         List<String> titles = investigations.stream()
                 .map(inv -> PlainTextComponentSerializer
                         .plainText()
@@ -119,17 +132,82 @@ public class InvestigationCommandModule implements CommandModule {
             @NotNull CommandSender sender,
             @NotNull String @NotNull [] args
     ) {
+        // Support: /hs investigation open <uuid>
+        if (args.length > 0 && args[0].equalsIgnoreCase("open")) {
+            return handleOpenById(sender, args);
+        }
+
         // No arguments - show investigation list
         if (args.length == 0) {
             return handleListCommand(sender);
         }
 
-        // With arguments - try to find and show a specific investigation
+        // With arguments - try to find and show a specific investigation by title
         return handleViewCommand(sender, args);
     }
 
+    private boolean handleOpenById(@NotNull CommandSender sender, @NotNull String[] args) {
+        if (!HomelandSecurityPermission.INVESTIGATION_VIEW.has(sender)) {
+            sender.sendMessage(Component.text("You don't have permission to view investigation details.", NamedTextColor.RED));
+            return false;
+        }
+
+        if (!plugin.isInvestigationManagerReady()) {
+            sender.sendMessage(Component.text("Investigations are still loading. Please wait...", NamedTextColor.YELLOW));
+            return false;
+        }
+
+        if (args.length < 2) {
+            sender.sendMessage(Component.text("Usage: /hs investigation open <investigation-uuid>", NamedTextColor.YELLOW));
+            return false;
+        }
+
+        String uuidString = args[1];
+        try {
+            UUID id = UUID.fromString(uuidString);
+            Investigation<?, ?> investigation = getInvestigationManager().getInvestigation(id);
+            if (investigation == null) {
+                sender.sendMessage(Component.text("Investigation not found: " + uuidString, NamedTextColor.RED));
+                return false;
+            }
+
+            // Player open the investigation detail menu based on type
+            if (sender instanceof Player player) {
+                // Same gate as the by-title path: the UUID leaks through chat links and
+                // placeholders, so knowing it must not bypass the status/detective checks.
+                if (!investigation.getStatus().isSearchable()) {
+                    boolean isCaseDetective = investigation.isDetective(player.getUniqueId());
+                    boolean hasOverride = HomelandSecurityPermission.INVESTIGATION_OVERRIDE.has(sender);
+
+                    if (!isCaseDetective && !hasOverride) {
+                        player.sendMessage(Component.text("Investigation is not in a viewable state: " + investigation.getStatus().name(), NamedTextColor.RED));
+                        return false;
+                    }
+                    if (!isCaseDetective) {
+                        player.sendMessage(Component.text("You are overriding the investigation status check", NamedTextColor.YELLOW));
+                    }
+                }
+
+                if (investigation instanceof MurderInvestigation murderInvestigation) {
+                    openMurderInvestigationMenu(player, murderInvestigation);
+                } else {
+                    player.sendMessage(Component.text("Unknown investigation type. Cannot display details.", NamedTextColor.RED));
+                }
+                return true;
+            }
+
+            sender.sendMessage(Component.text("Investigation: " + investigation.getTitle(), NamedTextColor.GOLD));
+            sender.sendMessage(Component.text("UUID: " + investigation.getUniqueIdentifier(), NamedTextColor.WHITE));
+            sender.sendMessage(Component.text("Status: " + investigation.getStatus().name(), NamedTextColor.YELLOW));
+            return true;
+        } catch (IllegalArgumentException ex) {
+            sender.sendMessage(Component.text("Invalid UUID: " + uuidString, NamedTextColor.RED));
+            return false;
+        }
+    }
+
     private boolean handleListCommand(@NotNull CommandSender sender) {
-        if (!sender.hasPermission(PERMISSION_LIST)) {
+        if (!HomelandSecurityPermission.INVESTIGATION_LIST.has(sender)) {
             sender.sendMessage(
                     Component.text(
                             "You don't have permission to view the investigation list.",
@@ -175,14 +253,13 @@ public class InvestigationCommandModule implements CommandModule {
             return false;
         }
 
-        Map<String, String> placeholders = new HashMap<>();
         InvestigationListMenuConfig listConfig = new InvestigationListMenuConfig(
                 plugin.getInvestigationMenuConfigProvider().getInvestigationListMenuConfig(),
-                placeholders
+                Map.of()
         );
-        InvestigationListMenu listMenu = new InvestigationListMenu(plugin, getInvestigationManager(), listConfig);
+        InvestigationListMenu listMenu = new InvestigationListMenu(plugin, getInvestigationManager(), listConfig, player);
 
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(listMenu);
+        Dialog dialog = DialogFactory.create(listMenu);
         if (dialog != null) {
             player.showDialog(dialog);
         }
@@ -191,7 +268,7 @@ public class InvestigationCommandModule implements CommandModule {
     }
 
     private boolean handleViewCommand(@NotNull CommandSender sender, @NotNull String[] args) {
-        if (!sender.hasPermission(PERMISSION_VIEW)) {
+        if (!HomelandSecurityPermission.INVESTIGATION_VIEW.has(sender)) {
             sender.sendMessage(Component.text("You don't have permission to view investigation details.", NamedTextColor.RED));
             return false;
         }
@@ -242,9 +319,10 @@ public class InvestigationCommandModule implements CommandModule {
         Investigation<?, ?> investigation = foundInvestigation.get();
         String title = PlainTextComponentSerializer.plainText().serialize(investigation.getTitle());
 
+
         if (sender instanceof ConsoleCommandSender) {
-            // Console: show investigation details in text format
-            sender.sendMessage(Component.text("=== Investigation: " + title + " ===", NamedTextColor.GOLD));
+            // Console show investigation details in text format
+            sender.sendMessage(Component.text("Investigation: " + title, NamedTextColor.GOLD));
             sender.sendMessage(Component.text("UUID: " + investigation.getUniqueIdentifier(), NamedTextColor.WHITE));
             sender.sendMessage(Component.text("Status: " + investigation.getStatus().name(), NamedTextColor.YELLOW));
             sender.sendMessage(Component.text("Clues: " + investigation.getClues().size(), NamedTextColor.GRAY));
@@ -254,9 +332,21 @@ public class InvestigationCommandModule implements CommandModule {
             return true;
         }
 
-        // Player: open the investigation detail menu based on type
         if (!(sender instanceof Player player)) {
             return false;
+        }
+
+        if(!investigation.getStatus().isSearchable()){
+            boolean isCaseDetective = investigation.isDetective(player.getUniqueId());
+            boolean hasOverride = HomelandSecurityPermission.INVESTIGATION_OVERRIDE.has(sender);
+
+            if (!isCaseDetective && !hasOverride) {
+                player.sendMessage(Component.text("Investigation is not in a viewable state: " + investigation.getStatus().name(), NamedTextColor.RED));
+                return false;
+            }
+            if (!isCaseDetective) {
+                player.sendMessage(Component.text("You are overriding the investigation status check", NamedTextColor.YELLOW));
+            }
         }
 
         // Detect investigation type and open appropriate menu
@@ -296,23 +386,23 @@ public class InvestigationCommandModule implements CommandModule {
                 placeholders.put("%attack_count%", String.valueOf(fight.getAttacks().size()));
                 placeholders.put("%self_defence%", String.valueOf(investigation.isSelfDefence()));
 
-                MurderInvestigationMenu menu = getMurderInvestigationMenuWithName(investigation, placeholders, resolvedVictimName);
+                MurderInvestigationMenu menu = getMurderInvestigationMenuWithName(investigation, placeholders, resolvedVictimName, player);
 
-                io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
+                Dialog dialog = DialogFactory.create(menu);
                 if (dialog != null) {
                     player.showDialog(dialog);
                 }
             });
         }).exceptionally(ex -> {
-            plugin.getLogger().warning("Failed to resolve victim name for " + victimUuid + ": " + ex.getMessage());
+            StyledLog.warn(plugin.getComponentLogger(), "Investigations", "Failed to resolve victim name for " + victimUuid + ": " + ex.getMessage());
             // Fallback: use UUID
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 String title = PlainTextComponentSerializer.plainText().serialize(investigation.getTitle());
                 Map<String, String> placeholders = extractPlaceHolders(investigation, title, victimUuid);
 
-                MurderInvestigationMenu menu = getMurderInvestigationMenuWithUniqueIdentifier(investigation, victimUuid, placeholders);
+                MurderInvestigationMenu menu = getMurderInvestigationMenuWithUniqueIdentifier(investigation, victimUuid, placeholders, player);
 
-                io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
+                Dialog dialog = DialogFactory.create(menu);
                 if (dialog != null) {
                     player.showDialog(dialog);
                 }
@@ -324,9 +414,12 @@ public class InvestigationCommandModule implements CommandModule {
     private @NotNull MurderInvestigationMenu getMurderInvestigationMenuWithName(
             @NotNull MurderInvestigation investigation,
             @NotNull Map<String, String> placeholders,
-            @NotNull String resolvedVictimName
+            @NotNull String resolvedVictimName,
+            @NotNull Player player
     )
     {
+        placeholders.put("%victim_name%", resolvedVictimName);
+
         MurderInvestigationMenuConfig config = new MurderInvestigationMenuConfig(
                 plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
                 placeholders
@@ -337,15 +430,19 @@ public class InvestigationCommandModule implements CommandModule {
                 investigation,
                 config,
                 getInvestigationManager(),
-                resolvedVictimName
+                resolvedVictimName,
+                player
         );
     }
 
     private @NotNull MurderInvestigationMenu getMurderInvestigationMenuWithUniqueIdentifier(
             @NotNull MurderInvestigation investigation,
             @NotNull UUID victimUuid,
-            @NotNull Map<String, String> placeholders) {
+            @NotNull Map<String, String> placeholders,
+            @NotNull Player player
+    ) {
         String fallbackVictimName = victimUuid.toString().substring(0, 8);
+        placeholders.put("%victim_name%", fallbackVictimName);
         MurderInvestigationMenuConfig config = new MurderInvestigationMenuConfig(
                 plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
                 placeholders
@@ -356,7 +453,8 @@ public class InvestigationCommandModule implements CommandModule {
                 investigation,
                 config,
                 getInvestigationManager(),
-                fallbackVictimName
+                fallbackVictimName,
+                player
         );
     }
 

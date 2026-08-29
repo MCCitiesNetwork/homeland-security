@@ -1,12 +1,11 @@
 package net.democracycraft.homelandSecurity.api.gameplay.engine.management;
 
-import com.sk89q.worldguard.protection.flags.Flag;
+import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import org.bukkit.Location;
 import org.bukkit.util.BoundingBox;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,4 +30,6 @@ public interface Region {
    @NotNull Optional<Location> getTeleportFlagLocation();
 
    int getPriority();
+
+   @NotNull ProtectedRegion getWorldGuardRegion();
 }

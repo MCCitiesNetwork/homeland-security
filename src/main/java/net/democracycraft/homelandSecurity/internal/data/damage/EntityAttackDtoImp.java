@@ -14,14 +14,30 @@ public class EntityAttackDtoImp extends AttackDtoImp implements EntityAttackDto 
 
     private final @NotNull String entityType;
 
-    public EntityAttackDtoImp(@NotNull TimestampDto timestamp,
-                              @NotNull UUID victimUniqueIdentifier,
-                              @NotNull LocationDto location,
-                              boolean wasHit,
-                              double damage,
-                              boolean wasLethal,
-                              @NotNull String entityType) {
+    public EntityAttackDtoImp(
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal,
+            @NotNull String entityType
+    ) {
         super(UUID.randomUUID(), timestamp, victimUniqueIdentifier, location, wasHit, damage, wasLethal);
+        this.entityType = entityType;
+    }
+
+    public EntityAttackDtoImp(
+            @NotNull UUID attackUniqueIdentifier,
+            @NotNull TimestampDto timestamp,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull LocationDto location,
+            boolean wasHit,
+            double damage,
+            boolean wasLethal,
+            @NotNull String entityType
+    ) {
+        super(attackUniqueIdentifier, timestamp, victimUniqueIdentifier, location, wasHit, damage, wasLethal);
         this.entityType = entityType;
     }
 

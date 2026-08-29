@@ -7,22 +7,24 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Collection;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface PacketBrushableManager {
-    void register(PacketBrushableAdapter adapter);
+    void register(@NotNull PacketBrushableAdapter adapter);
 
-    void removeAdapter(Location location);
+    void removeAdapter(@NotNull Location location);
 
-    @NotNull Optional<WrappedBlockState> get(World world, Vector3i pos);
+    @NotNull Optional<WrappedBlockState> get(@NotNull World world, @NotNull Vector3i pos);
 
-    @NotNull Optional<Block> getBlock(World world, Vector3i pos);
+    @NotNull Optional<Block> getBlock(@NotNull World world, @NotNull Vector3i pos);
 
-    void setProgress(Block pos, int stage);
+    void setProgress(@NotNull Block pos, int stage);
 
-    float getStage(Block pos);
+    float getStage(@NotNull Block pos);
 
-    @NotNull Optional<BrushableAnimator> getAnimator(Block block);
+    @NotNull Optional<BrushableAnimator> getAnimator(@NotNull Block block);
 
     /**
      * Gets the PacketBrushableAdapter at the given world and position.
@@ -31,7 +33,18 @@ public interface PacketBrushableManager {
      * @param pos   the position
      * @return an Optional containing the adapter, or empty if not found
      */
-    @NotNull Optional<PacketBrushableAdapter> getAdapter(World world, Vector3i pos);
+    @NotNull Optional<PacketBrushableAdapter> getAdapter(@NotNull World world, @NotNull Vector3i pos);
+
+    /**
+     * Gets every registered adapter whose block lies in the given chunk. Position-only work on the
+     * registry, safe from any thread.
+     *
+     * @param worldUniqueIdentifier the world the chunk belongs to
+     * @param chunkX                the chunk x coordinate
+     * @param chunkZ                the chunk z coordinate
+     * @return the adapters in that chunk, empty when none
+     */
+    @NotNull Collection<PacketBrushableAdapter> getAdaptersInChunk(@NotNull UUID worldUniqueIdentifier, int chunkX, int chunkZ);
 
     void restoreAll();
 
