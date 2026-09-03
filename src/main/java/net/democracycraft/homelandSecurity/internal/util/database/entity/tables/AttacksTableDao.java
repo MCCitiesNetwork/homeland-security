@@ -47,7 +47,7 @@ public interface AttacksTableDao {
     @Column(name = "attack_y_location", nullable = false, type = SqlType.DOUBLE)
     double getY();
 
-    @Column(name = "attack_<_location", nullable = false, type = SqlType.DOUBLE)
+    @Column(name = "attack_z_location", nullable = false, type = SqlType.DOUBLE)
     double getZ();
 
     @Column(name = "was_hit", nullable = false, type = SqlType.BOOLEAN)

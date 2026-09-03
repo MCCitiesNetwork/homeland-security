@@ -1,10 +1,12 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.data.config.game.JailingConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.ServingRegions;
 import net.democracycraft.homelandSecurity.internal.util.PluginTeleport;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -34,14 +36,8 @@ import java.util.Set;
  */
 public class JailEscapeListener implements Listener {
 
-    /**
-     * Region types a sentence is served in — the areas a prisoner may not teleport out of.
-     */
-    private static final Set<PoliceFlagType> SERVING_REGION_TYPES = EnumSet.of(
-            PoliceFlagType.JAIL,
-            PoliceFlagType.SOLITARY_CONFINEMENT,
-            PoliceFlagType.JAIL_MINE
-    );
+    /** Nobody brought them in - they died. Recorded the way the sentence clock records itself. */
+    private static final String RESPAWN_RECAPTURE_ACTOR = "system:recapture";
 
     private final @NotNull HomelandSecurity plugin;
 
@@ -81,7 +77,7 @@ public class JailEscapeListener implements Listener {
 
         if (HomelandSecurityPermission.JAIL_EXIT_BYPASS.has(player)) {
             plugin.getJailNotificationService().notifyExitBypassed(player, cause);
-            plugin.getComponentLogger().info(Component.text()
+            StyledLog.info(plugin.getComponentLogger(), Component.text()
                     .append(Component.text("[Jail] ", NamedTextColor.GOLD))
                     .append(Component.text(player.getName(), NamedTextColor.YELLOW))
                     .append(Component.text(" bypassed the jail exit block (cause ", NamedTextColor.GRAY))
@@ -98,7 +94,7 @@ public class JailEscapeListener implements Listener {
                 return;
             }
             if (!config.hasToggleFor(cause) && warnedUnmappedCauses.add(cause)) {
-                plugin.getComponentLogger().warn(Component.text()
+                StyledLog.warn(plugin.getComponentLogger(), Component.text()
                         .append(Component.text("[Jail] ", NamedTextColor.GOLD))
                         .append(Component.text("Teleport cause ", NamedTextColor.GRAY))
                         .append(Component.text(cause.name(), NamedTextColor.YELLOW))
@@ -165,8 +161,12 @@ public class JailEscapeListener implements Listener {
 
     /**
      * A dead fugitive is back in custody: they respawn in the solitary confinement bound to their
-     * jail (falling back to the jail itself when none is bound), the fugitive flag is cleared —
-     * this is a recapture — and their sentence clock resumes.
+     * jail, falling back to the jail itself when none is bound.
+     * <p>
+     * The booking goes through {@code recaptureFugitive}, the same one a cuffed recapture gets.
+     * Clearing the flag and resuming the clock here instead would leave the escape charge
+     * outstanding, and dying while chased is the commonest way back into custody - so the prisoner
+     * would finish the sentence and be arrested for the escape as they walked out.
      */
     private void recaptureFugitiveOnRespawn(@NotNull PlayerRespawnEvent event, @NotNull Player player, @NotNull String jailRegionIdentifier) {
         Optional<Location> respawnTarget = findJailRegion(jailRegionIdentifier)
@@ -180,17 +180,9 @@ public class JailEscapeListener implements Listener {
 
         event.setRespawnLocation(respawnTarget.get());
 
-        plugin.getJailingManager().getFugitiveManager().clearFugitive(player)
-                .exceptionally(ex -> {
-                    plugin.getComponentLogger().warn(Component.text()
-                            .append(Component.text("[Jail] ", NamedTextColor.GOLD))
-                            .append(Component.text("Failed to persist respawn recapture of ", NamedTextColor.GRAY))
-                            .append(Component.text(player.getName(), NamedTextColor.YELLOW))
-                            .append(Component.text(": " + ex.getMessage(), NamedTextColor.RED))
-                            .build());
-                    return null;
-                });
-        plugin.getJailingManager().resumeSentence(player.getUniqueId());
+        JailingConfig config = jailingConfig();
+        String reason = config == null ? "Recaptured after dying at large" : config.getRecaptureOnDeathReason();
+        plugin.getJailingManager().recaptureFugitive(player, RESPAWN_RECAPTURE_ACTOR, reason);
     }
 
     private @NotNull Optional<Region> findJailRegion(@NotNull String jailRegionIdentifier) {
@@ -203,18 +195,11 @@ public class JailEscapeListener implements Listener {
     }
 
     private boolean isInsideServingRegion(@NotNull Location location) {
-        for (Region region : plugin.getRegionService().getRegionsAt(location.getBlock())) {
-            for (PoliceFlagType type : SERVING_REGION_TYPES) {
-                if (plugin.getPoliceRegionManager().isPoliceRegionOfType(region, type)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ServingRegions.contains(plugin, location);
     }
 
     private @NotNull Optional<Location> findServingRegionTeleport(@NotNull String regionIdentifier) {
-        for (PoliceFlagType type : SERVING_REGION_TYPES) {
+        for (PoliceFlagType type : ServingRegions.types()) {
             for (Region region : plugin.getPoliceRegionManager().getPoliceRegions(type)) {
                 if (region.getIdentifier().equalsIgnoreCase(regionIdentifier)) {
                     return region.getTeleportFlagLocation();

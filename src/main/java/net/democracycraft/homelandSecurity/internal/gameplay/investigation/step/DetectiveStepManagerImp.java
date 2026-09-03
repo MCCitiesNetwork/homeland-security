@@ -5,12 +5,15 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.events.step.Detec
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.step.InvestigationStep;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.step.InvestigationStepProvider;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.step.LocationStep;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.step.StepInfo;
 import net.democracycraft.homelandSecurity.api.service.DetectiveStepManager;
+import net.democracycraft.homelandSecurity.api.service.DirectionService;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationStepsConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.item.HandCuffsImp;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -41,6 +44,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <em>refresh</em> cadence recomputes which step each detective is on (default 40 ticks). Rendering
  * always reads the cached step, so a tick never waits on the progress ledger; the refresh updates
  * the cache asynchronously and fires {@link DetectiveStepChangedEvent} when the step moved.
+ * <p>
+ * A step that carries a location also drives a Directions guidance alongside the bar: pointed at
+ * the step's target while the step is current, re-pointed when the step or its target changes,
+ * stopped when the step has no location or tracking ends. The guidance is display only - every
+ * step detects its own completion, never the guidance's arrival.
  */
 public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
 
@@ -64,6 +72,10 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
         volatile @Nullable UUID pinnedInvestigationId;
         volatile @Nullable UUID defaultInvestigationId;
         volatile @Nullable CachedStep cachedStep;
+        /** Whether the last thing on this player's action bar was ours, so we know to clear it. */
+        volatile boolean actionBarShown;
+        /** Where the Directions guidance this manager started points; null while none is active. */
+        volatile @Nullable Location guidanceTarget;
         final AtomicBoolean refreshing = new AtomicBoolean();
     }
 
@@ -161,7 +173,16 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
 
     @Override
     public void untrackDetective(@NotNull UUID playerUniqueIdentifier) {
-        trackedDetectives.remove(playerUniqueIdentifier);
+        TrackedDetective state = trackedDetectives.remove(playerUniqueIdentifier);
+        if (state == null) {
+            return;
+        }
+        // Tracking ended, so the guidance that mirrored it ends with it. On a quit the player is
+        // already unreachable, and Directions cleans up disconnects by itself.
+        Player player = plugin.getServer().getPlayer(playerUniqueIdentifier);
+        if (player != null) {
+            stopGuidance(player, state);
+        }
     }
 
     @Override
@@ -177,8 +198,11 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
 
         if (!enabled) {
             // Cleared right away instead of letting the last frame linger until it fades - the
-            // minigame's cleanup does the same.
+            // minigame's cleanup does the same. Toggling the steps off silences both surfaces,
+            // so the Directions guidance goes with the bar.
             player.sendActionBar(Component.empty());
+            state.actionBarShown = false;
+            stopGuidance(player, state);
         }
     }
 
@@ -232,8 +256,16 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
                     if (stepChanged(previous, updated) && plugin.isEnabled()) {
                         InvestigationStep<?> previousStep = previous != null && previous.investigationId().equals(updated.investigationId())
                                 ? previous.step() : null;
-                        plugin.getServer().getScheduler().runTask(plugin, () ->
-                                new DetectiveStepChangedEvent(detective, investigation, previousStep, updated.step()).callEvent());
+                        plugin.getServer().getScheduler().runTask(plugin, () -> {
+                            new DetectiveStepChangedEvent(detective, investigation, previousStep, updated.step()).callEvent();
+                            // The step just moved, so the guidance is re-pointed here instead of
+                            // waiting for the next bar tick. Read back from the map: an untrack
+                            // while the refresh was in flight must not resurrect a guidance.
+                            TrackedDetective tracked = trackedDetectives.get(detective.getUniqueId());
+                            if (tracked != null) {
+                                syncGuidance(detective, tracked, investigation);
+                            }
+                        });
                     }
                 })
                 .whenComplete((ignored, throwable) -> state.refreshing.set(false));
@@ -279,6 +311,8 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
             TrackedDetective state = entry.getValue();
             Investigation<?, ?> investigation = resolveFollowedInvestigation(entry.getKey(), state);
             if (investigation == null) {
+                stopGuidance(player, state); // nothing live to follow, so nowhere to guide to
+                clearActionBar(player, state); // and no step to still be telling them to take
                 continue; // not a detective of anything live: no bar, nothing to refresh
             }
 
@@ -286,8 +320,13 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
                 refresh(player, investigation);
             }
 
-            if (sendBar && state.actionBarEnabled && !actionBarOwnedElsewhere(player)) {
-                renderActionBar(player, state, investigation, config);
+            if (sendBar) {
+                // Same cadence as the bar, so a moving target (the nearest scanner) re-points
+                // the guidance as the detective walks; an unchanged target is left alone.
+                syncGuidance(player, state, investigation);
+                if (state.actionBarEnabled && !actionBarOwnedElsewhere(player)) {
+                    renderActionBar(player, state, investigation, config);
+                }
             }
         }
     }
@@ -309,9 +348,12 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
             return true; // the cuffs' own bar (officer + remaining time) outranks the ambient steps
         }
         try {
-            return plugin.getProcessingGuideManager().isGuiding(player.getUniqueId());
+            if (plugin.getProcessingGuideManager().isGuiding(player.getUniqueId())) {
+                return true;
+            }
+            return plugin.getPlayerTrackingManager().isTracking(player.getUniqueId());
         } catch (IllegalStateException notReady) {
-            return false; // guide manager still booting: nothing can be guiding yet
+            return false; // guide managers still booting: nothing can be guiding yet
         }
     }
 
@@ -384,6 +426,29 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
 
         if (bar != null) {
             player.sendActionBar(bar);
+            state.actionBarShown = true;
+        }
+    }
+
+    /**
+     * Takes back the bar when the case being followed ends - solved, gone cold, or the detective
+     * taken off it. Without this the last frame stands until the client fades it, still naming a
+     * step on a case that is over.
+     * <p>
+     * Only ever clears a frame this manager put there. Every player who logs in is tracked, most
+     * of them following nothing, so an unconditional clear here would wipe the bar of every
+     * minigame, countdown and compass on the server once a second.
+     */
+    private void clearActionBar(@NotNull Player player, @NotNull TrackedDetective state) {
+        if (!state.actionBarShown) {
+            return;
+        }
+        state.actionBarShown = false;
+
+        // Somebody else has taken the bar since: our frame is already painted over, and clearing
+        // now would blank theirs instead.
+        if (!actionBarOwnedElsewhere(player)) {
+            player.sendActionBar(Component.empty());
         }
     }
 
@@ -398,6 +463,95 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
             @NotNull Investigation<?, ?> investigation
     ) {
         return ((InvestigationStep<Investigation<?, ?>>) step).getStepInfo(detective, investigation);
+    }
+
+    /**
+     * Points the Directions guidance at whatever the cached current step targets, or stops it
+     * when there is nothing to point at: bar toggled off, a step without a location, or a cache
+     * still resolving another investigation. Starting is skipped while the active guidance
+     * already points at the same block - restarting on every pass would reset the Directions
+     * boss bar for no visible change.
+     * <p>
+     * The distance action bar is untouched: the guidance is a second surface running alongside
+     * it, never a replacement.
+     */
+    private void syncGuidance(@NotNull Player player, @NotNull TrackedDetective state, @NotNull Investigation<?, ?> investigation) {
+        Location desired = null;
+        if (player.isOnline() && state.actionBarEnabled) {
+            CachedStep cached = state.cachedStep;
+            if (cached != null
+                    && cached.investigationId().equals(investigation.getUniqueIdentifier())
+                    && cached.step() instanceof LocationStep<?> locationStep) {
+                desired = resolveTargetLocation(locationStep, player, investigation).orElse(null);
+            }
+        }
+
+        if (desired == null) {
+            stopGuidance(player, state);
+            return;
+        }
+        if (isSameTarget(state.guidanceTarget, desired)) {
+            return; // already guiding there; leave the boss bar's progress alone
+        }
+
+        DirectionService directions = directionService();
+        if (directions == null) {
+            return;
+        }
+        directions.startGuidance(player, desired); // replaces any previous guidance by itself
+        state.guidanceTarget = desired.clone();
+    }
+
+    /**
+     * Stops the guidance this manager started, if any. Steps detect their own arrival and
+     * completion, so stopping here can never lose progress - the guidance is display only.
+     */
+    private void stopGuidance(@NotNull Player player, @NotNull TrackedDetective state) {
+        Location target = state.guidanceTarget;
+        if (target == null) {
+            return; // this manager started none; another feature's guidance is not ours to stop
+        }
+        state.guidanceTarget = null;
+        DirectionService directions = directionService();
+        if (directions != null) {
+            // Targeted: stops only while the live guidance still points at this step's location,
+            // so a guidance another feature started over ours is left alone.
+            directions.stopGuidanceTo(player, target);
+        }
+    }
+
+    /**
+     * Whether the active guidance already points at the desired block. Compared per block: the
+     * fixed targets (scene, scanner) never drift within one, and a new block is a real move.
+     */
+    private static boolean isSameTarget(@Nullable Location active, @NotNull Location desired) {
+        return active != null
+                && Objects.equals(active.getWorld(), desired.getWorld())
+                && active.getBlockX() == desired.getBlockX()
+                && active.getBlockY() == desired.getBlockY()
+                && active.getBlockZ() == desired.getBlockZ();
+    }
+
+    /**
+     * Calls {@code getTargetLocation} across the wildcard. Unchecked but safe for the same
+     * reason as {@link #resolveStepInfo}: the step came from the provider matching this very
+     * investigation's class.
+     */
+    @SuppressWarnings("unchecked")
+    private static @NotNull Optional<Location> resolveTargetLocation(
+            @NotNull LocationStep<?> step,
+            @NotNull Player detective,
+            @NotNull Investigation<?, ?> investigation
+    ) {
+        return ((LocationStep<Investigation<?, ?>>) step).getTargetLocation(detective, investigation);
+    }
+
+    private @Nullable DirectionService directionService() {
+        try {
+            return plugin.getDirectionService();
+        } catch (IllegalStateException notReadyYet) {
+            return null; // service not constructed yet: nothing can be guiding either
+        }
     }
 
     /**

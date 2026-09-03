@@ -24,17 +24,11 @@ public abstract class InvestigationMenuConfig implements DialogConfig {
     @ConfigValue(fieldName = "investigation-title-width", comment = "Width of investigation title in pixels")
     private final int investigationTitleWidth;
 
-    @ConfigValue(fieldName = "investigation-description-width", comment = "Width of investigation description in pixels")
-    private final int investigationDescriptionWidth;
-
     @ConfigValue(fieldName = "investigation-menu-title-minimessage", comment = "The MiniMessage title of the menu. Placeholders: %investigation_title%")
     private final String investigationMenuTitleMiniMessage;
 
     @ConfigValue(fieldName = "investigation-name-minimessage", comment = "Label showing investigation name. Placeholders: %investigation_title%")
     private final String investigationNameMiniMessage;
-
-    @ConfigValue(fieldName = "investigation-description-minimessage", comment = "Label showing investigation description. Placeholders: %investigation_description%")
-    private final String investigationDescriptionMiniMessage;
 
     @ConfigValue(fieldName = "investigation-status-minimessage", comment = "Label showing investigation status. Placeholders: %investigation_status%")
     private final String investigationStatusMiniMessage;
@@ -43,42 +37,35 @@ public abstract class InvestigationMenuConfig implements DialogConfig {
 
     protected InvestigationMenuConfig(
             @Range(from = 1, to = 1024) int investigationTitleWidth,
-            @Range(from = 1, to = 1024) int investigationDescriptionWidth,
             @NotNull String investigationMenuTitleMiniMessage,
             @NotNull String investigationNameMiniMessage,
-            @NotNull String investigationDescriptionMiniMessage,
             @NotNull String investigationStatusMiniMessage,
             @NotNull Map<String, String> placeholders) {
         this.investigationTitleWidth = investigationTitleWidth;
-        this.investigationDescriptionWidth = investigationDescriptionWidth;
         this.investigationMenuTitleMiniMessage = investigationMenuTitleMiniMessage;
         this.investigationNameMiniMessage = investigationNameMiniMessage;
-        this.investigationDescriptionMiniMessage = investigationDescriptionMiniMessage;
         this.investigationStatusMiniMessage = investigationStatusMiniMessage;
         this.placeholders = placeholders;
     }
 
     protected static final int DEFAULT_TITLE_WIDTH = 400;
-    protected static final int DEFAULT_DESCRIPTION_WIDTH = 800;
 
     public @NotNull Component getInvestigationName() {
         return MiniMessageUtil.parseOrPlain(investigationNameMiniMessage, placeholders);
     }
 
-    public @NotNull Component getInvestigationDescription() {
-        return MiniMessageUtil.parseOrPlain(investigationDescriptionMiniMessage, placeholders);
-    }
-
     public @NotNull Component getInvestigationStatus() {
-        return MiniMessageUtil.parseOrPlain(investigationStatusMiniMessage, placeholders);
+        // The status is a configured label with its own colour, so it is inlined before parsing.
+        // Bound as a value it would be literal text and its tags would be shown rather than applied.
+        String status = placeholders.getOrDefault("%investigation_status%", "");
+        String composed = MiniMessageUtil.composeTemplate(
+                investigationStatusMiniMessage, Map.of("%investigation_status%", status));
+
+        return MiniMessageUtil.parseOrPlain(composed, placeholders);
     }
 
     public @Range(from = 1, to = 1024) int getInvestigationTitleWidth() {
         return investigationTitleWidth > 0 ? investigationTitleWidth : DEFAULT_TITLE_WIDTH;
-    }
-
-    public @Range(from = 1, to = 1024) int getInvestigationDescriptionWidth() {
-        return investigationDescriptionWidth > 0 ? investigationDescriptionWidth : DEFAULT_DESCRIPTION_WIDTH;
     }
 
     @Override

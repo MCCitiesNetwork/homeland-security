@@ -10,13 +10,13 @@ import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.record.PoliceRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.PoliceRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -69,7 +69,7 @@ public class PoliceRecordMenu extends HomelandSecurityMenu<PoliceRecordMenuConfi
 
         var investigations = policeRecord.getCompletedInvestigations();
         if (investigations.isEmpty()) {
-            player.sendMessage(Component.text("No completed investigations found for " + playerName).color(NamedTextColor.GRAY));
+            Messages.send(player, MessageKeys.RECORD_NO_COMPLETED_INVESTIGATIONS, Messages.value("player", playerName));
             return;
         }
 

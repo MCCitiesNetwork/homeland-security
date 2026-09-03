@@ -1,0 +1,41 @@
+# Ticks between action bar refreshes. Action bars linger about two seconds, so 20 keeps the bar continuously visible without flicker. Floored to 5.
+actionbar-interval-ticks: 5
+# Ticks between recomputations of which step each detective is on. Floored to 20; screens refresh immediately when opened regardless.
+step-refresh-interval-ticks: 40
+# Whether the step action bar starts switched OFF for everyone. Missing or false keeps the default of showing it; each detective toggles their own with /hs steps on and off.
+actionbar-hidden-by-default: false
+# Action bar line once every step of the followed investigation is done. Placeholders: %investigation_title%. Leave empty to show nothing.
+all-steps-complete-actionbar-minimessage: '<green>Case ready to close <dark_gray>| <gray>Return to the station'
+# Name of the visit-scene step (MiniMessage).
+visit-scene-name-minimessage: '<blue>Visit the Scene'
+# Description of the visit-scene step (MiniMessage).
+visit-scene-description-minimessage: '<gray>Travel to where the body was found and secure the area.'
+# Info body of the visit-scene step menu. Placeholders: common ones plus %location%, %distance%.
+visit-scene-menu-info-minimessage: '<gray>Crime scene: <white>%location%<newline><gray>Distance: <aqua>%distance%<newline><newline><gray>Head to the marked coordinates to begin the investigation.'
+# Action bar line while on the visit-scene step. Placeholders: common ones plus %location%, %distance%.
+visit-scene-actionbar-minimessage: '<blue>Visit the Scene <dark_gray>| <aqua>%distance% <gray>away <dark_gray>| <green> Use <gold><italic>/hs investigation</italic> <green>to check your current investigations'
+# Name of the search-scene step (MiniMessage).
+search-scene-name-minimessage: '<blue>Search for Clues'
+# Description of the search-scene step (MiniMessage).
+search-scene-description-minimessage: '<gray>Click the <red>corpse <gray>to start the brush <gold>minigame!'
+# Info body of the search-scene step menu. Placeholders: common ones plus %location%, %distance%.
+search-scene-menu-info-minimessage: '<gray>Crime scene: <white>%location%<newline><gray>Distance: <aqua>%distance%<newline><newline><gray>Use a brush on the scene to recover clues.'
+# Action bar line while on the search-scene step. Placeholders: common ones plus %location%, %distance%.
+search-scene-actionbar-minimessage: '<blue>Start the minigame! <dark_gray>| <aqua>%distance% <gray>away <dark_gray>| <gray>(Click the <red><shadow:gray>corpse</shadow:gray><gray>)'
+# Name of the analyze-evidence step (MiniMessage).
+analyze-evidence-name-minimessage: '<blue>Analyze Evidence'
+# Description of the analyze-evidence step (MiniMessage).
+analyze-evidence-description-minimessage: '<gray>Take the recovered clues to a scanner and process them.'
+# Info body of the analyze-evidence step menu. Placeholders: common ones plus %location%, %distance% (nearest scanner), %scanner_count%, %clue_count%.
+analyze-evidence-menu-info-minimessage: '<gray>Clues available: <white>%clue_count%<newline><gray>Nearest scanner: <white>%location% <dark_gray>(<aqua>%distance%<dark_gray>)<newline><gray>Scanners available: <white>%scanner_count%<newline><newline><gray>Process every clue to build the case.'
+# Action bar line while on the analyze-evidence step; the location is always the nearest scanner. Placeholders: common ones plus %location%, %distance%, %scanner_count%, %clue_count%.
+analyze-evidence-actionbar-minimessage: '<blue>Analyze Evidence <dark_gray>| <white>%clue_count% <gray>retrieved <dark_gray>| <gray>scanner <aqua>%distance% <gray>away'
+# Name of the solve-case step (MiniMessage).
+solve-case-name-minimessage: '<blue>Solve the case!'
+# Description of the solve-case step (MiniMessage).
+solve-case-description-minimessage: '<gold>Review <gray>the suspects and <green>close <gray>the case.'
+# Info body of the solve-case step menu. Placeholders: the common ones.
+solve-case-menu-info-minimessage: '<gray>Case: <white>%investigation_title%'
+# Action bar line while on the solve-case step. Placeholders: the common ones, plus %location% and
+# %distance%.
+solve-case-actionbar-minimessage: '<blue>Solve the case! <dark_gray>| <yellow>%investigation_title% <gray>suspects'

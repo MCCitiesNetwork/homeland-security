@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.investigation.InvestigationStatusChangeEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
@@ -45,7 +46,7 @@ public class InvestigationStatusListener implements Listener {
             // Transitioning to a status that requires a scene (e.g., reopening a cold case)
             if (!crimeSceneManager.isSceneActive(investigation)) {
                 crimeSceneManager.activateScene(investigation);
-                plugin.getComponentLogger().info(
+                StyledLog.info(plugin.getComponentLogger(),
                         Component.text()
                                 .append(Component.text("Activated scene for investigation ", NamedTextColor.GRAY))
                                 .append(Component.text(investigation.getUniqueIdentifier().toString(), NamedTextColor.YELLOW))
@@ -61,7 +62,7 @@ public class InvestigationStatusListener implements Listener {
             // Transitioning to a status that doesn't require a scene (SOLVED or COLD)
             if (crimeSceneManager.isSceneActive(investigation)) {
                 crimeSceneManager.deactivateScene(investigation);
-                plugin.getComponentLogger().info(
+                StyledLog.info(plugin.getComponentLogger(),
                         Component.text()
                                 .append(Component.text("Deactivated scene for investigation ", NamedTextColor.GRAY))
                                 .append(Component.text(investigation.getUniqueIdentifier().toString(), NamedTextColor.YELLOW))

@@ -48,9 +48,7 @@ public class EntityNPCImp<Type extends Entity> extends NPCImp implements EntityN
             livingEntity.setSilent(true);
 
             if (livingEntity instanceof Tameable) {
-                if (entity instanceof Cat cat) {
-                    cat.setLyingDown(true);
-                }
+                applyRestingPose(livingEntity);
             }
         }
 
@@ -82,6 +80,28 @@ public class EntityNPCImp<Type extends Entity> extends NPCImp implements EntityN
         viewers.remove(player.getUniqueId());
         if (plugin.isEnabled()) {
             player.hideEntity(plugin, entity);
+        }
+    }
+
+    /**
+     * Best-effort resting pose for a pet corpse, per what each species' API actually offers:
+     * cats lie down, sitters (wolf, parrot, camel - the camel's sit is its folded resting
+     * stance) sit, and the rest of the tameables - the horse family and the llamas - have no
+     * resting pose in the API at all and stay standing.
+     * <p>
+     * Species flags only, never the generic entity Pose: most mobs have no client rendering for
+     * poses like sleeping or dying, so setting one would change nothing on screen.
+     */
+    private static void applyRestingPose(@NotNull LivingEntity livingEntity) {
+        switch (livingEntity) {
+            case Cat cat -> {
+                cat.setLyingDown(true);
+                cat.setHeadUp(false);
+            }
+            case Sittable sittable -> sittable.setSitting(true);
+            default -> {
+                // Standing is the best the API offers for this species.
+            }
         }
     }
 

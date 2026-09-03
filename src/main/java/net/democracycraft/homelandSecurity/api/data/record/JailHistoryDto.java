@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 /**
- * DTO for a jail history event (JAILED or RELEASED).
+ * DTO for a jail history event (JAILED, RECAPTURED or RELEASED).
  */
 public interface JailHistoryDto extends Dto {
 	@NotNull UUID changeUuid();
@@ -20,6 +20,11 @@ public interface JailHistoryDto extends Dto {
 	@Nullable String reason();
 	@Nullable String jailRegionIdentifier();
 	@Nullable Long sentenceLengthMs();
+
+	/**
+	 * The note recorded with this event - a readable line such as {@code Surrendered}, not structured
+	 * data. Whatever is here is shown to players as it is, the same as the wanted ledger's note.
+	 */
 	@Nullable String metadata();
 
 	/**
@@ -79,6 +84,22 @@ public interface JailHistoryDto extends Dto {
 		);
 	}
 
+	static @NotNull JailHistoryDto createRecapture(
+			@NotNull UUID criminalUUID,
+			@NotNull String actorIdentifier,
+			@NotNull String reason,
+			@NotNull String jailRegionIdentifier,
+			@Nullable String metadata
+	){
+		return JailHistoryDtoImp.createRecaptureEntry(
+				criminalUUID,
+				actorIdentifier,
+				reason,
+				jailRegionIdentifier,
+				metadata
+		);
+	}
+
 	static @NotNull JailHistoryDto createRelease(
 			@NotNull UUID criminalUUID,
 			@NotNull String actorIdentifier,
@@ -99,7 +120,13 @@ public interface JailHistoryDto extends Dto {
 
 	enum JailHistoryType {
 		RELEASE("RELEASE"),
-		JAIL("JAIL");
+		JAIL("JAIL"),
+		/**
+		 * A fugitive brought back in. Not a new sentence - the {@code JAIL} row they escaped from
+		 * keeps the time owed - but it does answer for the escape, so the charge ledger counts it
+		 * the same way it counts a jailing.
+		 */
+		RECAPTURE("RECAPTURE");
 
 		private final @NotNull String id;
 

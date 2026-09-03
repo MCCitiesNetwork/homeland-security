@@ -1,0 +1,25 @@
+# title of the processing room list menu (MiniMessage format)
+menu-title-minimessage: '<dark_gray>Processing Rooms'
+# One row per processing room, nearest first; picking one starts the compass guide towards it (MiniMessage). Placeholders: %room_name%, %distance% (horizontal blocks from you to the room center, ? when unreachable)
+room-item-button-minimessage: '<white>%room_name% <dark_gray>| <aqua>%distance% <gray>blocks'
+# width of each room row in pixels
+room-item-button-width: 240
+# text for the previous page button (MiniMessage)
+previous-page-button-minimessage: '<dark_aqua>« Previous'
+# width of the previous page button in pixels
+previous-page-button-width: 116
+# text for the next page button (MiniMessage)
+next-page-button-minimessage: '<dark_aqua>Next »'
+# width of the next page button in pixels
+next-page-button-width: 116
+# page information text (MiniMessage). Placeholders: %current_page%, %total_pages%
+page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
+# width of the page info text in pixels
+page-info-width: 160
+# message shown when there are no processing rooms to display (MiniMessage)
+no-rooms-minimessage: '<gray><i>No processing rooms are set up on this server'
+
+# Button that closes this screen
+close-button-minimessage: '<gray>Close'
+# The width of the close button
+close-button-width: 116

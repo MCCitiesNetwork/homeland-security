@@ -48,7 +48,7 @@ public interface WeaponAttackDto extends AttackerAttackDto {
                 location,
                 wasHit,
                 damage,
-                wasLethal, 
+                wasLethal,
                 weaponBytes
         );
     }

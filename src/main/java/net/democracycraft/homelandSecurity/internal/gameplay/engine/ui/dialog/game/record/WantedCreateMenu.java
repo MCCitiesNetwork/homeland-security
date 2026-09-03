@@ -8,11 +8,12 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogInput;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedCreateMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
 import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
-import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -115,9 +116,10 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
                 .action(DialogAction.customClick((response, audience) -> {
                     if (!(audience instanceof Player officer)) return;
 
-                    // Free text typed by an officer: neutralized where it enters the system, so it
-                    // can never be parsed as MiniMessage when shown through a %reason% placeholder.
-                    String reason = MiniMessageUtil.escape(response.getText(REASON_INPUT));
+                    // Free text typed by an officer. It needs no neutralizing here: a placeholder
+                    // binds its value as literal text, so it cannot be parsed as MiniMessage
+                    // wherever it is later shown.
+                    String reason = response.getText(REASON_INPUT);
                     String victimInput = response.getText(VICTIM_INPUT);
                     Float points = response.getFloat(POINTS_INPUT);
 
@@ -186,8 +188,7 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
 
                     plugin.getPlayerRecordManager().saveCriminalRecord(record)
                             .exceptionally(throwable -> {
-                                officer.sendMessage(Component.text("The entry was applied but could not be saved: "
-                                        + throwable.getMessage(), NamedTextColor.RED));
+                                Messages.send(officer, MessageKeys.WANTED_ENTRY_SAVE_FAILED, Messages.value("error", throwable.getMessage()));
                                 return null;
                             });
 

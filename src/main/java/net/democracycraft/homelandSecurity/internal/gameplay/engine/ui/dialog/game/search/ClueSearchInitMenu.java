@@ -6,6 +6,8 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
@@ -13,8 +15,6 @@ import net.democracycraft.homelandSecurity.internal.data.config.minigame.Generat
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.ClueSearchInitMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.clue.CorpseClueMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.MurderClueCaptureMinigame;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -29,6 +29,22 @@ public class ClueSearchInitMenu<CorpseType extends Corpse<?>> extends CorpseClue
         super(clue, config, investigation);
     }
 
+    /**
+     * The way out. Clicking a corpse opens this, and looking at a body must not be a commitment to
+     * searching it.
+     */
+    @DialogButton(id = "close", order = 10)
+    public ActionButton.Builder getCloseButton() {
+        return ActionButton.builder(config.getCloseButton()).width(config.getCloseButtonWidth());
+    }
+
+    @DialogButtonHandler(buttonId = "close")
+    public void handleCloseButtonClick(@NotNull DialogContext context) {
+        if (context.getAudience() instanceof Player player) {
+            player.closeDialog();
+        }
+    }
+
     @DialogButton(id = "start_search", order = 1)
     public ActionButton.Builder getStartSearchButton() {
         return ActionButton.builder(config.getStartSearchButtonLabel())
@@ -39,7 +55,7 @@ public class ClueSearchInitMenu<CorpseType extends Corpse<?>> extends CorpseClue
     @DialogButtonHandler(buttonId = "start_search")
     public void handleStartSearchButtonClick(@NotNull DialogContext context) {
         if(this.investigation.getStatus().equals(InvestigationStatus.SEARCHED)) {
-            context.getAudience().sendMessage(Component.text("This investigation has already been searched!", NamedTextColor.RED));
+            Messages.send(context.getAudience(), MessageKeys.SEARCH_ALREADY_SEARCHED);
             return;
         }
 
@@ -48,7 +64,7 @@ public class ClueSearchInitMenu<CorpseType extends Corpse<?>> extends CorpseClue
 
             // Check if player is already in a minigame
             if (plugin.getMinigameManager().isInMinigame(player)) {
-                player.sendMessage(Component.text("You are already in a minigame!", NamedTextColor.RED));
+                Messages.send(player, MessageKeys.SEARCH_ALREADY_IN_MINIGAME);
                 return;
             }
 

@@ -8,11 +8,15 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AuditEntryMenus;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedEntryMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Read-only detail view of a single wanted level change, opened by clicking a row in
@@ -29,6 +33,9 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
     private final int returnPage;
     /** The history menu's own origin, handed back so the rebuilt history keeps its back target. */
     private final Runnable historyBackAction;
+    /** The change this screen details, for the audit search off it. */
+    private final @Nullable WantedLevelHistoryEntryDto entry;
+    private final @NotNull Player viewer;
 
     public WantedEntryMenu(
             @NotNull WantedEntryMenuConfig config,
@@ -36,7 +43,9 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
             @NotNull CriminalRecord criminalRecord,
             @NotNull String playerName,
             int returnPage,
-            @NotNull Runnable historyBackAction
+            @NotNull Runnable historyBackAction,
+            @Nullable WantedLevelHistoryEntryDto entry,
+            @NotNull Player viewer
     ) {
         super(config);
         this.plugin = plugin;
@@ -44,6 +53,8 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
         this.playerName = playerName;
         this.returnPage = returnPage;
         this.historyBackAction = historyBackAction;
+        this.entry = entry;
+        this.viewer = viewer;
     }
 
     @DialogBody(id = "entry_detail", order = 1)
@@ -53,7 +64,30 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
         );
     }
 
-    @DialogButton(id = "back", order = 1)
+    /**
+     * The audit search off this entry: opens the cases it filed points for. Shown only to the
+     * audit permission, and only when the entry is actually here to audit - the return-null-to-
+     * hide contract for an action that does not apply.
+     */
+    @DialogButton(id = "audit", order = 1)
+    public @Nullable ActionButton.Builder getAuditButton() {
+        if (entry == null || !HomelandSecurityPermission.AUDIT.has(viewer)) {
+            return null;
+        }
+        return ActionButton.builder(config.getAuditButton())
+                .width(config.getAuditButtonWidth());
+    }
+
+    @DialogButtonHandler(buttonId = "audit")
+    public void handleAudit(@NotNull DialogContext context) {
+        if (!(context.getAudience() instanceof Player player)) return;
+        if (entry == null || !HomelandSecurityPermission.AUDIT.has(player)) return;
+
+        AuditEntryMenus.openForWantedEntry(plugin, player, criminalRecord, playerName, entry,
+                () -> WantedLevelHistoryMenu.open(player, plugin, criminalRecord, playerName, returnPage, historyBackAction));
+    }
+
+    @DialogButton(id = "back", order = 2)
     public ActionButton.Builder getBackButton() {
         return ActionButton.builder(config.getBackButton())
                 .width(config.getBackButtonWidth());

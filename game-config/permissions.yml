@@ -1,0 +1,9 @@
+# LuckPerms groups added to a player when they are jailed and removed when their sentence ends, whoever ends it. Leave empty for none.
+jailed-groups:
+- prisoner
+# LuckPerms groups added to a player when they are flagged fugitive and removed when the flag clears - recapture or release. Leave empty for none.
+fugitive-groups:
+- fugitive
+# LuckPerms groups added to a player when their wanted level rises above zero and removed when it returns to zero, however either happens. Leave empty for none.
+wanted-groups:
+- wanted

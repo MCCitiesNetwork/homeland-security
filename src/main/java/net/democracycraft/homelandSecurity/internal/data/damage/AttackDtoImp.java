@@ -9,7 +9,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Immutable base implementation for {@link AttackDto} providing common fields and behavior.
+ * Base implementation for {@link AttackDto} providing common fields and behavior.
+ * <p>
+ * Immutable but for one field: whether this hit was the one the victim died to. Nothing at the
+ * moment of the hit can answer that - the event has not finished resolving, and a totem or a later
+ * handler can still save them - so the death sets it afterwards through {@link #markLethal()}.
  * Subtypes add specific metadata (e.g., weapon, projectile).
  */
 public abstract class AttackDtoImp implements AttackDto {
@@ -20,7 +24,8 @@ public abstract class AttackDtoImp implements AttackDto {
     private final LocationDto location;
     private final boolean wasHit;
     private final double damage;
-    private final boolean wasLethal;
+    /** Set when the victim actually dies, by {@code KillingBlows}, and never at damage time. */
+    private boolean wasLethal;
 
     protected AttackDtoImp(
             @NotNull UUID uniqueIdentifier,
@@ -38,6 +43,17 @@ public abstract class AttackDtoImp implements AttackDto {
         this.wasHit = wasHit;
         this.damage = damage;
         this.wasLethal = wasLethal;
+    }
+
+    /**
+     * Records that this hit is the one the victim died to.
+     * <p>
+     * The one thing about an attack that its own damage event cannot answer, which is why this is a
+     * setter on an otherwise immutable object rather than a constructor argument. Called from the
+     * death and nowhere else - see {@code KillingBlows} for why.
+     */
+    public void markLethal() {
+        this.wasLethal = true;
     }
 
     @Override

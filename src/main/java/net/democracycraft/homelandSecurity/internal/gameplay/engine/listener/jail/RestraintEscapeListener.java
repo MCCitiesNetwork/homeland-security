@@ -1,12 +1,12 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.data.config.game.JailingConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.item.HandCuffsImp;
 import net.democracycraft.homelandSecurity.internal.util.PluginTeleport;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -64,9 +64,7 @@ public class RestraintEscapeListener implements Listener {
         }
 
         event.setCancelled(true);
-        player.sendMessage(Component.text(
-                cuffed ? "You cannot teleport while handcuffed." : "You cannot teleport while being processed.",
-                NamedTextColor.RED));
+        Messages.send(player, cuffed ? MessageKeys.JAIL_NO_TELEPORT_CUFFED : MessageKeys.JAIL_NO_TELEPORT_PROCESSING);
     }
 
     private @Nullable JailingConfig jailingConfig() {

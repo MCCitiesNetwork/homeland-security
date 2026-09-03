@@ -164,6 +164,11 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
     }
 
     @Override
+    public @NotNull Optional<CriminalRecord> getCachedCriminalRecord(@NotNull UUID playerUniqueIdentifier) {
+        return Optional.ofNullable(criminalRecordCache.get(playerUniqueIdentifier));
+    }
+
+    @Override
     public @NotNull CompletableFuture<Optional<CriminalRecord>> findCriminalRecord(@NotNull UUID playerUniqueIdentifier) {
         Objects.requireNonNull(playerUniqueIdentifier, "playerUniqueIdentifier");
 

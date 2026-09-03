@@ -55,6 +55,13 @@ public interface PacketBrushableAdapter extends BrushableAdapter {
 
     boolean isRevealed();
 
+    /**
+     * Discards this adapter's displays and builds an identical replacement at the given location,
+     * snapshotting that block as the new original. Only valid while this adapter is unapplied and
+     * unregistered: the world at the old location is left untouched.
+     */
+    @NotNull PacketBrushableAdapter rebuildAt(@NotNull Location location);
+
     @NotNull
     @Contract("_, _, _, _, _ -> new")
     static PacketBrushableAdapter of(@NotNull Location location, @NotNull ItemStack item, @NotNull ItemStack originalItem, @NotNull BrushableAdapterConfig config, @NotNull HomelandSecurity plugin) {

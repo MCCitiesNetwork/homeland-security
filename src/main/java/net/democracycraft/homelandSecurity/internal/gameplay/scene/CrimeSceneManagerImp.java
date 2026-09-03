@@ -7,6 +7,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeSceneManager;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -77,6 +78,10 @@ public class CrimeSceneManagerImp implements CrimeSceneManager {
         // Check if already active - return existing to avoid duplicates
         CrimeScene<?> existing = byInvestigationId.get(investigationId);
         if (existing != null) {
+            // Heal the investigation's own reference: it can be cleared while the registry still
+            // holds the scene, and the brushing pipeline resolves scenes through that reference -
+            // a registered scene the investigation does not point at is unbrushable.
+            setSceneOnInvestigation(investigation, existing);
             return existing;
         }
 
@@ -163,6 +168,7 @@ public class CrimeSceneManagerImp implements CrimeSceneManager {
         // Check if already active - return existing to avoid duplicates
         Optional<CrimeScene<?>> existing = getScene(investigation);
         if (existing.isPresent()) {
+            setSceneOnInvestigation(investigation, existing.get());
             return existing.get();
         }
 
@@ -305,10 +311,37 @@ public class CrimeSceneManagerImp implements CrimeSceneManager {
             scene.hideCluesDisplay(player);
         }
 
+        // Anybody still walking here is walking to a scene that is about to stop existing - the
+        // body despawns a few lines below. Every player in the world rather than only those inside
+        // the box, because the ones being guided are by definition not there yet; the check is by
+        // destination, so nobody guided elsewhere loses their arrow. Teardown is rare enough that
+        // the sweep costs nothing.
+        if (scene instanceof CrimeSceneImp<?, ?> sceneImp) {
+            World sceneWorld = scene.getCenterLocation().getWorld();
+            if (sceneWorld != null) {
+                for (Player player : sceneWorld.getPlayers()) {
+                    sceneImp.stopGuidanceInto(player);
+                }
+            }
+        }
+
         // The scene is going away: dispose rather than deactivate, so displays of a case nobody
         // ever searched are removed too instead of being left standing in the world.
         if (scene instanceof MurderCrimeScene murderScene) {
             murderScene.disposeBrushables();
+        }
+
+        // The body goes with the scene. Teardown owns everything the crime put into the world, and
+        // the corpse was the one part it did not: a solved case left its victim lying there, because
+        // deactivation hid the borders and the clues around a body that stayed. Only the entity is
+        // removed - the corpse clue is a database row, and a scene that activates again rebuilds it.
+        if (scene.getInvestigation() instanceof MurderInvestigation murderInvestigation) {
+            try {
+                murderInvestigation.getCorpse().destroy();
+            } catch (Exception corpseAlreadyGone) {
+                // A corpse that never spawned, or that an admin already deleted, must not stop the
+                // rest of the teardown from running.
+            }
         }
     }
 

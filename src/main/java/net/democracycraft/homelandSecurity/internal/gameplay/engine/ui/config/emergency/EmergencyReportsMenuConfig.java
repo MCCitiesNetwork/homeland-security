@@ -16,11 +16,17 @@ public class EmergencyReportsMenuConfig implements DialogConfig {
     @ConfigValue(fieldName = "menu-title", comment = "Menu title")
     private final String menuTitle;
 
-    @ConfigValue(fieldName = "body-text", comment = "Body text shown while reports are loading")
+    @ConfigValue(fieldName = "body-text", comment = "Body text above the list. Placeholders: %count%")
     private final String bodyText;
+
+    @ConfigValue(fieldName = "no-reports-text", comment = "Body text shown instead when nothing is waiting")
+    private final String noReportsText;
 
     @ConfigValue(fieldName = "close-button", comment = "Close button text")
     private final String closeButton;
+
+    @ConfigValue(fieldName = "close-button-width", comment = "Width of the close button in pixels")
+    private final int closeButtonWidth;
 
     @ConfigValue(fieldName = "max-tracking-minutes", comment = "Maximum minutes an investigation remains tracked before auto-closing")
     private final int maxTrackingMinutes;
@@ -43,7 +49,9 @@ public class EmergencyReportsMenuConfig implements DialogConfig {
     public EmergencyReportsMenuConfig(
             @NotNull String menuTitle,
             @NotNull String bodyText,
+            @NotNull String noReportsText,
             @NotNull String closeButton,
+            int closeButtonWidth,
             int maxTrackingMinutes,
             int maxOpenInvestigationsPerDetective,
             boolean autoCloseEnabled,
@@ -53,7 +61,9 @@ public class EmergencyReportsMenuConfig implements DialogConfig {
     ) {
         this.menuTitle = menuTitle;
         this.bodyText = bodyText;
+        this.noReportsText = noReportsText;
         this.closeButton = closeButton;
+        this.closeButtonWidth = closeButtonWidth;
         this.maxTrackingMinutes = maxTrackingMinutes;
         this.maxOpenInvestigationsPerDetective = maxOpenInvestigationsPerDetective;
         this.autoCloseEnabled = autoCloseEnabled;
@@ -67,7 +77,9 @@ public class EmergencyReportsMenuConfig implements DialogConfig {
     ){
         this.menuTitle = generatedEmergencyReportsMenuConfig.getMenuTitle();
         this.bodyText = generatedEmergencyReportsMenuConfig.getBodyText();
+        this.noReportsText = generatedEmergencyReportsMenuConfig.getNoReportsText();
         this.closeButton = generatedEmergencyReportsMenuConfig.getCloseButton();
+        this.closeButtonWidth = generatedEmergencyReportsMenuConfig.getCloseButtonWidth();
         this.maxTrackingMinutes = generatedEmergencyReportsMenuConfig.getMaxTrackingMinutes();
         this.maxOpenInvestigationsPerDetective = generatedEmergencyReportsMenuConfig.getMaxOpenInvestigationsPerDetective();
         this.autoCloseEnabled = generatedEmergencyReportsMenuConfig.isAutoCloseEnabled();
@@ -85,12 +97,20 @@ public class EmergencyReportsMenuConfig implements DialogConfig {
         return MiniMessageUtil.parseOrPlain(bodyText, placeholders);
     }
 
+    public Component getNoReportsText() {
+        return MiniMessageUtil.parseOrPlain(noReportsText);
+    }
+
     public Component getInvestigationTooltip(@NotNull Map<String, String> placeholders) {
         return MiniMessageUtil.parseOrPlain(investigationTooltip, placeholders);
     }
 
     public Component getCloseButton() {
         return MiniMessageUtil.parseOrPlain(closeButton);
+    }
+
+    public int getCloseButtonWidth() {
+        return closeButtonWidth > 0 ? Math.min(closeButtonWidth, 1024) : 180;
     }
 
     public int getButtonsWidth() {

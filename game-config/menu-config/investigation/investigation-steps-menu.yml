@@ -1,0 +1,22 @@
+# Title of the steps menu (MiniMessage). Placeholders: %investigation_title%
+menu-title-minimessage: '<dark_gray>Case Steps: <blue>%investigation_title%'
+# One row per step (MiniMessage). Placeholders: %step_number%, %total_steps%, %step_name%, %step_status%
+step-entry-minimessage: '<dark_gray>%step_number%<dark_gray>/<dark_gray>%total_steps% <gray>| <white>%step_name% <dark_gray>| %step_status%'
+# Width of each step row (1-1024)
+step-entry-width: 240
+# What %step_status% reads as for a finished step (MiniMessage).
+status-completed-minimessage: '<green>Done'
+# What %step_status% reads as for the step the detective is on (MiniMessage).
+status-current-minimessage: '<aqua>In Progress'
+# What %step_status% reads as for a step not reached yet (MiniMessage).
+status-pending-minimessage: '<dark_gray>Locked'
+# Button pinning this investigation to the action bar (MiniMessage). Placeholders: %investigation_title%
+track-button-minimessage: '<aqua><b>Track This Case</b>'
+# Width of the track button (1-1024)
+track-button-width: 116
+# Chat reply once the action bar is pinned to this investigation (MiniMessage). Placeholders: %investigation_title%. Leave empty for no reply.
+track-confirmed-minimessage: '<prefix> <gray>Now tracking <white>%investigation_title%<gray> on your action bar.'
+# Back button, returns to the investigation menu (MiniMessage).
+back-button-minimessage: '<gray>« Back'
+# Width of the back button (1-1024)
+back-button-width: 116

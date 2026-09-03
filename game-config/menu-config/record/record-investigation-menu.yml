@@ -1,0 +1,30 @@
+# The MiniMessage title of the menu. Placeholders: %player_name%, %investigation_count%
+menu-title-minimessage: '<dark_gray>Case Archive: <blue>%player_name% <dark_gray>(<blue>%investigation_count%<dark_gray>)'
+# Width of the menu title in pixels
+menu-title-width: 480
+# Label showing the player name. Placeholders: %player_name%
+player-name-minimessage: '<gray>Subject Name: <white>%player_name%'
+# Width of the player name label in pixels
+player-name-width: 250
+# Message shown when there are no investigations
+no-investigations-message-minimessage: '<gray><i>No cases on file for this subject'
+# One investigation row, its name tinted with the status colour. Placeholders: %status_color%, %status% (styled), %title%, %reference% (literal)
+investigation-entry-minimessage: '%status_color%%title%'
+# Width of each investigation entry button in pixels
+investigation-entry-width: 160
+# Page information text. Placeholders: %current_page%, %total_pages%
+page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
+# Width of the page info text in pixels
+page-info-width: 160
+# Text for the previous page button
+previous-page-button-minimessage: '<dark_aqua>« Previous'
+# Width of the previous page button in pixels
+previous-page-button-width: 116
+# Text for the next page button
+next-page-button-minimessage: '<dark_aqua>Next »'
+# Width of the next page button in pixels
+next-page-button-width: 116
+# Text for the back button (returns to parent record menu)
+back-button-minimessage: '<gray>« Back'
+# Width of the back button in pixels
+back-button-width: 116

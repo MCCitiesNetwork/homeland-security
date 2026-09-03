@@ -1,0 +1,53 @@
+# What police work pays, and out of whose treasury.
+#
+# The payer is the government named by the WorldGuard government-account flag on the region the work
+# happened in - the jail a prisoner was taken to, the place a body was found - so each jurisdiction
+# funds its own police. See police-regions-config.yml for the flag name. The two default-*-government
+# keys at the bottom catch the work no region claims; a flagged region always outranks them.
+#
+# Treasury is used when installed: it draws down the government's real treasury account and records
+# what the payout was for in that government's ledger. With only Vault, the money still moves - the
+# government is treated as an ordinary balance - but nothing records why. Bail is unaffected either
+# way, and with neither installed no payout is attempted.
+
+# Master switch. Off means no payout is ever attempted, whatever the amounts below say.
+enabled: true
+
+# Paid to the officer for any arrest, before the wanted-level part.
+arrest-base: 100.0
+# Added per point of the target's wanted level at the moment of the arrest, so bringing in someone
+# dangerous pays more than a drunk.
+arrest-per-wanted-point: 50.0
+# Ceiling on a single arrest payout. 0 or less means no ceiling.
+arrest-maximum: 1000.0
+
+# Paid to each detective on a case that closes as SOLVED, before the per-clue and per-suspect parts.
+solved-case-base: 55.0
+# Added per clue recovered in the case, so a scene worked thoroughly pays more than one glanced at.
+solved-case-per-clue: 5.0
+# Added per suspect named in the case.
+solved-case-per-suspect: 10.0
+# Ceiling on a single detective's payout for one case. 0 or less means no ceiling.
+solved-case-maximum: 100.0
+
+# Who pays when no region names anybody.
+#
+# Both take the same two forms as the region flag: a Treasury account id (a number), or the UUID
+# that owns a government account. Leave either empty for no fallback, which is how payouts behaved
+# before these keys existed - work nobody claims simply pays nobody.
+#
+# These are the last word, never the first: a jail or town wearing the flag still names its own
+# payer, and nested regions still resolve by WorldGuard priority among themselves. A flag naming an
+# account Treasury cannot find stays an error and does not fall through to here - the fallback
+# answers "nobody said who pays", not "the payer named does not work".
+
+# Funds an arrest when the jail the prisoner was booked into names no paying government. Same two
+# forms as the region flag: a Treasury account id (a number), or the UUID owning a government
+# account. Empty means no fallback - an arrest at an unflagged jail pays nobody, which is the
+# behaviour without this key.
+default-arrest-government: ''
+
+# Funds a solved case when the region the body was found in names no paying government - a murder
+# in the wilderness, or in a town that never flagged itself. Same forms as
+# default-arrest-government. Empty means no fallback.
+default-solved-case-government: ''

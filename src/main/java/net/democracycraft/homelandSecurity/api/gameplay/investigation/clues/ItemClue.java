@@ -1,16 +1,14 @@
 package net.democracycraft.homelandSecurity.api.gameplay.investigation.clues;
 
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ItemClueDto;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.ItemClueImp;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,25 +28,29 @@ public interface ItemClue extends OwnedClue<ItemClueDto> {
             byte @NotNull [] bytes,
             @NotNull UUID investigationUniqueIdentifier
     ) {
-        ItemClue itemClue = new ItemClueImp(
+        final Component clueName = Component.text(name);
+        final Component clueDescription = Component.text(description);
+
+        // The name and the extra lore line have to be written before the clue is built:
+        // ItemClue#getItem hands back a clone, so editing the meta of the finished clue would
+        // update a copy and leave the stored item untouched.
+        final ItemStack item = ItemStack.deserializeBytes(bytes);
+        item.editMeta(meta -> {
+            meta.customName(clueName);
+            final List<Component> existingLore = meta.lore();
+            final List<Component> lore = existingLore == null ? new ArrayList<>() : new ArrayList<>(existingLore);
+            lore.add(clueDescription);
+            meta.lore(lore);
+        });
+
+        return new ItemClueImp(
                 clueOwnerUniqueIdentifier,
-                Component.text(name),
-                Component.text(description),
-                bytes,
+                clueName,
+                clueDescription,
+                item.serializeAsBytes(),
                 location,
                 investigationUniqueIdentifier
         );
-
-        ItemMeta meta = itemClue.getItem().getItemMeta();
-        if (meta != null) {
-            meta.customName(itemClue.getKeyedDescribable().getName());
-            List<Component> lore = meta.lore();
-            if (lore != null) {
-                lore.add(itemClue.getKeyedDescribable().getDescription());
-            }
-
-        }
-        return itemClue;
     }
 
     @Contract("_,_,_,_ -> new")
@@ -58,7 +60,6 @@ public interface ItemClue extends OwnedClue<ItemClueDto> {
             byte @NotNull [] bytes,
             @NotNull UUID investigationUniqueIdentifier
     ) {
-        NamespacedKey key = new NamespacedKey(HomelandSecurity.getInstance(), "clue.weapon.victim");
         return getItemClue(victimUniqueIdentifier, location, Text.WEAPON_VICTIM_NAME, Text.WEAPON_VICTIM_DESCRIPTION, bytes, investigationUniqueIdentifier);
     }
 
@@ -68,7 +69,6 @@ public interface ItemClue extends OwnedClue<ItemClueDto> {
                                               @NotNull Location location,
                                               byte @NotNull [] bytes,
                                               @NotNull UUID investigationUniqueIdentifier) {
-        NamespacedKey key = new NamespacedKey(HomelandSecurity.getInstance(), "clue.weapon.attacker");
 
         return getItemClue(
                 attackerUniqueIdentifier,
@@ -85,7 +85,6 @@ public interface ItemClue extends OwnedClue<ItemClueDto> {
                                         @NotNull Location location,
                                         byte @NotNull [] bytes,
                                         @NotNull UUID investigationUniqueIdentifier) {
-        NamespacedKey key = new NamespacedKey(HomelandSecurity.getInstance(), "clue.projectile");
         return getItemClue(
                 shooterUniqueIdentifier,
                 location,

@@ -6,7 +6,8 @@ import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.internal.data.config.game.JailingConfig;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.internal.util.component.ComponentUtil;
-import net.kyori.adventure.text.format.NamedTextColor;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FugitiveStatusDao;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.FugitiveStatusModule;
@@ -44,7 +45,8 @@ public class FugitiveManagerImp implements FugitiveManager {
         // Both structures are touched from the main thread and from DB-completion threads, so they
         // must be concurrent; Bukkit-facing decisions still hop to the main thread at the call sites.
         this.fugitiveStatus = new CopyOnWriteArrayList<>();
-        this.fugitiveStatusModule = new FugitiveStatusModule(this.plugin);
+        this.fugitiveStatusModule = new FugitiveStatusModule(
+                this.plugin.getDatabaseBootstrap().getFugitiveStatusDaoRepository());
         this.lastTimeCheck = new ConcurrentHashMap<>();
     }
 
@@ -176,13 +178,17 @@ public class FugitiveManagerImp implements FugitiveManager {
                         this.cacheFugitive(player, status);
                         this.jailingManager.pauseSentence(player.getUniqueId());
 
-                        // Told here and nowhere else, at the moment the flag actually lands -
-                        // stepping outside only starts the countdown, which is not being marked.
-                        if (!alreadyCached && player.isOnline()) {
-                            ComponentUtil.getPlayerFaceComponent(player).ifPresent(
-                                    headComponent -> player.sendMessage(headComponent
-                                            .color(NamedTextColor.WHITE)
-                                            .append(Component.text(" You have been marked as a fugitive!", NamedTextColor.RED))));
+                        if (!alreadyCached) {
+                            // Charged, grouped and told here and nowhere else, at the moment the
+                            // flag actually lands - stepping outside only starts the countdown,
+                            // which is not being marked.
+                            this.fileEscapeCharge(player);
+                            this.applyFugitiveGroups(player.getUniqueId(), true);
+
+                            if (player.isOnline()) {
+                                Messages.send(player, MessageKeys.JAIL_MARKED_FUGITIVE,
+                                        Messages.markup("face", ComponentUtil.faceSlot(player)));
+                            }
                         }
                     }
                 })
@@ -216,6 +222,107 @@ public class FugitiveManagerImp implements FugitiveManager {
         Player player = this.plugin.getServer().getPlayer(playerUniqueIdentifier);
         if (player != null && player.isOnline()) {
             player.sendActionBar(Component.empty());
+        }
+    }
+
+    /**
+     * Charges the escape itself, once, the moment the flag first lands: in time on the sentence
+     * they ran from, and in wanted levels on their record.
+     * <p>
+     * The time goes on the sentence rather than being carried as wanted levels and converted back
+     * at the next arrest. That round trip is why a recapture used to hand down a <em>new</em>
+     * sentence - and a new sentence takes a second set of belongings off a prisoner whose first set
+     * is still in the property room, which is how somebody walks out having lost everything they
+     * were arrested with. Kept here, the sentence survives the escape and a recapture resumes it.
+     * <p>
+     * The wanted charge is now only a flag: it says they are wanted and what for, and sizes
+     * nothing.
+     */
+    private void fileEscapeCharge(@NotNull Player player) {
+        // Read after pauseSentence: pausing advances the clock, so this is the exact time owed.
+        long remainingMs = this.jailingManager.getRemainingSentenceMs(player.getUniqueId()).orElse(0L);
+        String reason = this.fugitiveWantedReason();
+
+        long penaltyMs = this.escapePenaltyMs(remainingMs);
+        if (penaltyMs > 0L) {
+            this.jailingManager.adjustSentence(player.getUniqueId(), JailingManager.SentenceAdjustment.ADD,
+                            penaltyMs, "system:fugitive", reason)
+                    .exceptionally(ex -> {
+                        StyledLog.error(plugin.getComponentLogger(), "Jail",
+                                "Failed to add the escape penalty to the sentence of " + player.getName() + ": " + ex.getMessage());
+                        return null;
+                    });
+        }
+
+        int levels = this.escapeWantedLevels();
+
+        this.plugin.getPlayerRecordManager()
+                .getOrCreateCriminalRecord(player.getUniqueId())
+                // recordWantedLevelChange fires a synchronous Bukkit event, so main thread; an
+                // uncached record completes this future on a DB thread.
+                .thenAccept(record -> this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
+                    record.recordWantedLevelChange("system:fugitive", reason, null, levels);
+                    this.plugin.getPlayerRecordManager().saveCriminalRecord(record)
+                            .exceptionally(ex -> {
+                                StyledLog.error(plugin.getComponentLogger(), "Jail",
+                                        "Failed to persist the escape wanted charge of " + player.getName() + ": " + ex.getMessage());
+                                return null;
+                            });
+                }))
+                .exceptionally(ex -> {
+                    StyledLog.error(plugin.getComponentLogger(), "Jail",
+                            "Failed to file the escape wanted charge of " + player.getName() + ": " + ex.getMessage());
+                    return null;
+                });
+    }
+
+    /**
+     * What escaping adds to the sentence: the configured multiplier applied to the time still owed,
+     * minus the time itself, since that is already on the row. A multiplier of 1.5 on eight minutes
+     * owed adds four, leaving twelve to serve. Anything at or below 1.0 adds nothing.
+     */
+    private long escapePenaltyMs(long remainingMs) {
+        JailingConfig config = this.jailingConfig();
+        double multiplier = config == null ? 1.0D : config.getFugitiveWantedSentenceMultiplier();
+        if (multiplier <= 1.0D || remainingMs <= 0L) {
+            return 0L;
+        }
+        return Math.round(remainingMs * (multiplier - 1.0D));
+    }
+
+    /**
+     * How wanted an escape makes somebody. A flag, not an amount of time - what it costs them is
+     * already on their sentence.
+     */
+    private int escapeWantedLevels() {
+        JailingConfig config = this.jailingConfig();
+        return config == null ? 1 : config.getFugitiveWantedLevels();
+    }
+
+    private @NotNull String fugitiveWantedReason() {
+        JailingConfig config = this.jailingConfig();
+        return config == null ? "Escaped custody" : config.getFugitiveWantedReason();
+    }
+
+    /**
+     * Adds or removes the configured fugitive permission groups, best effort and offline-capable:
+     * on when the flag first lands, off when it clears - recapture or release.
+     */
+    private void applyFugitiveGroups(@NotNull UUID playerUniqueIdentifier, boolean nowFugitive) {
+        List<String> groups;
+        try {
+            groups = this.plugin.getPermissionsConfig().getFugitiveGroups();
+        } catch (IllegalStateException notLoadedYet) {
+            return;
+        }
+        if (groups.isEmpty()) {
+            return;
+        }
+
+        if (nowFugitive) {
+            this.plugin.getPermissionService().addToGroups(playerUniqueIdentifier, groups);
+        } else {
+            this.plugin.getPermissionService().removeFromGroups(playerUniqueIdentifier, groups);
         }
     }
 
@@ -364,6 +471,10 @@ public class FugitiveManagerImp implements FugitiveManager {
         this.lastTimeCheck.remove(playerUniqueIdentifier);
         // A pending grace countdown makes no sense for someone no longer escapable from anything.
         this.cancelGraceCountdown(playerUniqueIdentifier);
+
+        // Unconditional, like the rest of this clear: removing groups a player never had is a
+        // no-op, and gating on the cache would strand the groups of a fugitive cleared offline.
+        this.applyFugitiveGroups(playerUniqueIdentifier, false);
 
         return fugitiveStatusModule.getOrCreateFugitiveStatus(playerUniqueIdentifier)
                 .thenCompose(status -> fugitiveStatusModule.updateFugitiveStatus(

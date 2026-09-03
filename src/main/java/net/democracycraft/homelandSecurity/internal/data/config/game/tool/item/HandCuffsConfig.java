@@ -65,7 +65,7 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
     @ConfigValue(fieldName = "teleport-distance", comment = "Distance beyond which the cuffed player is teleported to the officer, like a vanilla lead snapping. Always past the taut distance.")
     private final double teleportDistance;
 
-    @ConfigValue(fieldName = "stuck-ticks", comment = "Updates the cuffed player may spend taut without moving before being teleported to the officer. Covers geometry the hop cannot solve.")
+    @ConfigValue(fieldName = "stuck-ticks", comment = "Updates the cuffed player may spend taut without moving before being teleported to the officer. Covers geometry the hop cannot solve. Minimum 10.")
     private final int stuckTicks;
 
     @ConfigValue(fieldName = "particle", comment = "Particle drawn as a line from officer to cuffed player, e.g. crit. Leave empty for no line.")
@@ -94,6 +94,12 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
 
     @ConfigValue(fieldName = "slowness-level", comment = "Slowness level applied while cuffed: 1 is Slowness I. 0 or missing applies none.")
     private final int slownessLevel;
+
+    @ConfigValue(fieldName = "cuffed-attacks-allowed", comment = "Set true to let a cuffed player keep swinging. Missing or false - the default - refuses every attack they make: cuffed hands hit nobody, by hand or by projectile.")
+    private final boolean cuffedAttacksAllowed;
+
+    @ConfigValue(fieldName = "cuffed-attack-blocked-minimessage", comment = "Sent to the cuffed player when their attack is refused. Placeholder: %officer_name%. Blank uses a plain default; a refused hit that says nothing reads as lag.")
+    private final String cuffedAttackBlockedMiniMessage;
 
     @ConfigValue(fieldName = "cuffed-actionbar-minimessage", comment = "Action bar shown to the cuffed player while the cuffs last. Placeholders: %officer_name%, %remaining_time%. Leave empty for none.")
     private final String cuffedActionBarMiniMessage;
@@ -138,6 +144,8 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
             double uncuffSoundVolume,
             double uncuffSoundPitch,
             int slownessLevel,
+            boolean cuffedAttacksAllowed,
+            @Nullable String cuffedAttackBlockedMiniMessage,
             @Nullable String cuffedActionBarMiniMessage,
             @Nullable String escapeSuccessMiniMessage,
             @Nullable String escapeFailMiniMessage,
@@ -174,6 +182,8 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
         this.uncuffSoundVolume = uncuffSoundVolume;
         this.uncuffSoundPitch = uncuffSoundPitch;
         this.slownessLevel = slownessLevel;
+        this.cuffedAttacksAllowed = cuffedAttacksAllowed;
+        this.cuffedAttackBlockedMiniMessage = cuffedAttackBlockedMiniMessage;
         this.cuffedActionBarMiniMessage = cuffedActionBarMiniMessage;
         this.escapeSuccessMiniMessage = escapeSuccessMiniMessage;
         this.escapeFailMiniMessage = escapeFailMiniMessage;
@@ -211,6 +221,8 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
                 config.getUncuffSoundVolume(),
                 config.getUncuffSoundPitch(),
                 config.getSlownessLevel(),
+                config.isCuffedAttacksAllowed(),
+                config.getCuffedAttackBlockedMiniMessage(),
                 config.getCuffedActionBarMiniMessage(),
                 config.getEscapeSuccessMiniMessage(),
                 config.getEscapeFailMiniMessage(),
@@ -363,6 +375,24 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
      */
     public int getSlownessAmplifier() {
         return slownessLevel > 0 ? slownessLevel - 1 : -1;
+    }
+
+    /**
+     * Whether a cuffed player's attacks are refused.
+     * <p>
+     * Configured through its opt-out, so a missing key - which loads as false - blocks. That is
+     * the way round every default-on switch here is written: the loader leaves an absent boolean
+     * at false, so the safe policy has to be the one false spells.
+     */
+    public boolean isCuffedAttackBlocked() {
+        return !cuffedAttacksAllowed;
+    }
+
+    /**
+     * What the cuffed player is told when a swing is refused, or null when the template is blank.
+     */
+    public @Nullable Component getCuffedAttackBlockedMessage(@NotNull Map<String, String> placeholders) {
+        return parseOrNull(cuffedAttackBlockedMiniMessage, placeholders);
     }
 
     /**

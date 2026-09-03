@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.scene;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseAttribution;
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackType;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
@@ -9,7 +11,9 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInve
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.BrushableAdapter;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
+import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameState;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
+import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.MurderClueCaptureMinigame;
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
 import net.democracycraft.homelandSecurity.internal.util.namespace.HomelandSecurityNamespacedKey;
 import net.kyori.adventure.text.Component;
@@ -28,6 +32,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -61,7 +66,13 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         );
 
         // we're gonna resolve the original items for the clues here, this avoids saving an extra column for item clues
-        var attacks = investigation.getFight().getAttacks();
+        //
+        // Only the exchange that killed this victim arms the scene. A fight can have swept up a
+        // quarrel that was merely happening nearby, and dressing the scene from all of it laid a
+        // stranger's sword on the ground as evidence of a murder they had no part in - evidence a
+        // detective then matched against the wrong person.
+        var attacks = CaseAttribution.attacksInvolving(
+                investigation.getFight(), investigation.getVictim().getUniqueIdentifier());
 
         Iterator<ItemStack> meleeWeapons = attacks.stream()
                 .filter(WeaponAttackDto.class::isInstance)
@@ -75,48 +86,52 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
                 .map(ProjectileAttackDto::getItemStack)
                 .iterator();
 
-        // solve original item clue for each attack type
-        var activeMeleeClues = api.getDrivenItemClueManager().getActiveCluesByAttackType(AttackType.MELEE);
-        var activeProjectileClues = api.getDrivenItemClueManager().getActiveCluesByAttackType(AttackType.PROJECTILE);
-
-        var fallbackMeleeItem = activeMeleeClues.stream()
-                .findFirst()
-                .orElseThrow()
-                .createItemStack();
-
-        var fallbackRangedItem = activeProjectileClues.stream()
-                .findFirst()
-                .orElseThrow()
-                .createItemStack();
-
-        this.brushableAdapters = createPacketBrushableAdapters(
+        this.brushableAdapters = new ArrayList<>(createPacketBrushableAdapters(
                 investigation,
                 clueLocations,
                 meleeWeapons,
-                fallbackMeleeItem,
-                rangedWeapons,
-                fallbackRangedItem
-        );
+                rangedWeapons
+        ));
+    }
+
+    /**
+     * The stand-in weapon for a clue of this kind, for a scene that has no real one left to show.
+     * <p>
+     * Narrowing the scene to one killing means running out is now ordinary rather than a sign
+     * something went wrong: a case can have three melee clues and one sword swung, or a victim who
+     * died to a fall inside somebody else's fight and no weapon at all.
+     * <p>
+     * Resolved per clue rather than once per scene. It hands out a fresh stack instead of aliasing
+     * one across every clue that needs it, and a scene that never asks for a projectile no longer
+     * fails to build on a server with no projectile clue type configured - which is what the eager
+     * version did, for every scene, whether or not it had any ranged evidence.
+     */
+    private @NotNull ItemStack fallbackWeapon(@NotNull AttackType attackType) {
+        return api.getDrivenItemClueManager().getActiveCluesByAttackType(attackType).stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "No active " + attackType + " item clue is configured to stand in for a missing weapon."))
+                .createItemStack();
     }
 
     private @NotNull List<PacketBrushableAdapter> createPacketBrushableAdapters(
             @NotNull MurderInvestigation investigation,
             @NotNull Map<ItemClue, Location> clueLocations,
             @NotNull Iterator<ItemStack> meleeWeapons,
-            @NotNull ItemStack fallbackMeleeItem,
-            @NotNull Iterator<ItemStack> rangedWeapons,
-            @NotNull ItemStack fallbackRangedItem
+            @NotNull Iterator<ItemStack> rangedWeapons
     ) {
         return clueLocations.entrySet().stream()
                 .map(entry -> {
                     ItemClue clue = entry.getKey();
                     AttackType attackType = resolveAttackType(clue);
 
+                    // Running out is expected: there are as many clues as the scene was told to
+                    // lay, and only as many weapons as this killing actually used.
                     ItemStack fakeOriginalItem = switch (attackType) {
                         case MELEE ->
-                                meleeWeapons.hasNext() ? meleeWeapons.next() : fallbackMeleeItem; // apply item clue's if we run out (we shouldn't)
+                                meleeWeapons.hasNext() ? meleeWeapons.next() : fallbackWeapon(AttackType.MELEE);
                         case PROJECTILE ->
-                                rangedWeapons.hasNext() ? rangedWeapons.next() : fallbackRangedItem; // apply item clue's if we run out (we shouldn't)
+                                rangedWeapons.hasNext() ? rangedWeapons.next() : fallbackWeapon(AttackType.PROJECTILE);
                         default -> clue.getItem(); // fallback to the clue item itself
                     };
 
@@ -150,7 +165,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         );
 
         if (extractedIdString == null) {
-            api.getComponentLogger().warn(
+            StyledLog.warn(api.getComponentLogger(),
                     Component.text()
                             .append(Component.text("[MurderCrimeScene] ", NamedTextColor.GOLD, TextDecoration.BOLD))
                             .append(Component.text("Clue ", NamedTextColor.GRAY))
@@ -167,7 +182,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         try {
             extractedClueId = UUID.fromString(extractedIdString);
         } catch (IllegalArgumentException e) {
-            api.getComponentLogger().warn(
+            StyledLog.warn(api.getComponentLogger(),
                     Component.text()
                             .append(Component.text("[MurderCrimeScene] ", NamedTextColor.GOLD, TextDecoration.BOLD))
                             .append(Component.text("Clue ", NamedTextColor.GRAY))
@@ -180,7 +195,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
 
         boolean matches = extractedClueId.equals(clue.getUniqueIdentifier());
         if (!matches) {
-            api.getComponentLogger().warn(
+            StyledLog.warn(api.getComponentLogger(),
                     Component.text()
                             .append(Component.text("[MurderCrimeScene] ", NamedTextColor.GOLD, TextDecoration.BOLD))
                             .append(Component.text("Clue UUID mismatch: found ", NamedTextColor.GRAY))
@@ -217,7 +232,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         }
 
         if (attackType == null) {
-            api.getComponentLogger().warn(
+            StyledLog.warn(api.getComponentLogger(),
                     Component.text()
                             .append(Component.text("[MurderCrimeScene] ", NamedTextColor.GOLD, TextDecoration.BOLD))
                             .append(Component.text("Could not resolve attack type for clue ", NamedTextColor.GRAY))
@@ -256,6 +271,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
     @Override
     public void activateBrushables() {
         if (!brushablesActivated) {
+            ensureBrushableLocationsValid();
             for (PacketBrushableAdapter brushableAdapter : brushableAdapters) {
                 // A fresh activation starts every clue unrevealed: the reveal pipeline ignores
                 // revealed adapters, so a flag left over from an aborted run would make the clue
@@ -265,6 +281,84 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
                 brushableAdapter.apply(api, getPlayersInScene().toArray(new Player[0])); // apply to all current players in scene
             }
             brushablesActivated = true;
+        }
+    }
+
+    /**
+     * Re-judges every burial spot against the live world before the brushables are placed, and
+     * scatters replacements for the ones players tampered with since the scene was built - a clue
+     * buried under blocks, its block swapped for a container, or dug out entirely would otherwise
+     * become an unbrushable spot and an unwinnable search. Each spot passes through
+     * {@link #isValidBuriedLocation} exactly as at construction, and a relocated clue gets a fresh
+     * adapter so the snapshot, packet and display all describe the new block.
+     */
+    private void ensureBrushableLocationsValid() {
+        Location center = investigation.getCrimeLocation();
+        int yTolerance = config.getClueGenerationYTolerance();
+
+        Set<String> occupiedBlocks = new HashSet<>();
+        occupiedBlocks.add(blockKey(center.getBlock()));
+
+        List<Integer> invalidIndices = new ArrayList<>();
+        for (int i = 0; i < brushableAdapters.size(); i++) {
+            Block currentBlock = brushableAdapters.get(i).getLocation().getBlock();
+            if (!isValidBuriedLocation(currentBlock, center, yTolerance) || !occupiedBlocks.add(blockKey(currentBlock))) {
+                invalidIndices.add(i);
+            }
+        }
+
+        if (invalidIndices.isEmpty()) {
+            return;
+        }
+
+        List<Location> replacements = getBuriedLocations(
+                center,
+                invalidIndices.size(),
+                config.getClueGenerationRadius(),
+                yTolerance,
+                occupiedBlocks
+        );
+
+        int relocated = Math.min(invalidIndices.size(), replacements.size());
+        for (int i = 0; i < relocated; i++) {
+            int index = invalidIndices.get(i);
+            PacketBrushableAdapter stale = brushableAdapters.get(index);
+            PacketBrushableAdapter fresh = stale.rebuildAt(replacements.get(i));
+            brushableAdapters.set(index, fresh);
+
+            // The rebuilt display starts hidden like every display; viewers already watching the
+            // old one (perpetrators inside the scene) would otherwise lose the clue without a trace.
+            for (Player viewer : getPlayersInScene()) {
+                if (showsCluesTo(viewer)) {
+                    fresh.showDisplay(viewer);
+                }
+            }
+
+            StyledLog.info(api.getComponentLogger(),
+                    Component.text()
+                            .append(Component.text("[MurderCrimeScene] ", NamedTextColor.GOLD, TextDecoration.BOLD))
+                            .append(Component.text("Relocated clue ", NamedTextColor.GRAY))
+                            .append(Component.text(
+                                    fresh.getClue().map(clue -> clue.getUniqueIdentifier().toString()).orElse("<no clue>"),
+                                    NamedTextColor.YELLOW))
+                            .append(Component.text(" from " + formatBlock(stale.getLocation())
+                                    + " to " + formatBlock(fresh.getLocation()), NamedTextColor.GRAY))
+                            .append(Component.text(" - the old spot is no longer a valid burial", NamedTextColor.DARK_GRAY))
+                            .build()
+            );
+        }
+
+        int unplaced = invalidIndices.size() - relocated;
+        if (unplaced > 0) {
+            StyledLog.warn(api.getComponentLogger(),
+                    Component.text()
+                            .append(Component.text("[MurderCrimeScene] ", NamedTextColor.GOLD, TextDecoration.BOLD))
+                            .append(Component.text("No valid replacement spot for ", NamedTextColor.GRAY))
+                            .append(Component.text(unplaced, NamedTextColor.RED))
+                            .append(Component.text(" tampered clue location(s) of investigation ", NamedTextColor.GRAY))
+                            .append(Component.text(investigation.getUniqueIdentifier().toString(), NamedTextColor.YELLOW))
+                            .build()
+            );
         }
     }
 
@@ -315,25 +409,91 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
 
     @Override
     public void managePlayerEntry(@NotNull Player player) {
+        // Reaching a scene ends the guidance that was pointing at it. Both entry paths funnel
+        // through here - walking in (AsyncCrimeSceneListener) and teleporting in
+        // (BukkitCrimeSceneListener) - and only active scenes are registered with the manager, so
+        // this never fires for an inactive one.
+        stopGuidanceInto(player);
+
         Corpse<?> corpse = this.investigation.getCorpse();
 
-        corpse.spawn(player);
+        // Entry shows the body only when the visibility rules agree: a searcher focused on
+        // another case keeps this scene's corpse hidden even while standing inside it.
+        if (api.getPerformanceModeManager().shouldSeeCorpse(player, this)) {
+            corpse.spawn(player);
+        }
 
         this.showBorders(player);
 
-        if (investigation.isPerpetrator(player.getUniqueId())) {
+        if (showsCluesTo(player)) {
             // only show clue displays to perpetrators on entry
             this.showCluesDisplay(player);
         }
+    }
+
+    /**
+     * Whether this player is shown where the scene's clues are buried on sight.
+     * <p>
+     * Only a perpetrator ever was: they watched it happen, so the game let them watch the evidence
+     * of it - their own weapons among the buried items - being left behind. It is off by default
+     * ({@code show-clues-to-perpetrators}) because it also tells a killer exactly which blocks to
+     * dig out before a detective arrives.
+     */
+    private boolean showsCluesTo(@NotNull Player player) {
+        return config.isShowCluesToPerpetrators() && investigation.isPerpetrator(player.getUniqueId());
     }
 
     @Override
     public void managePlayerExit(@NotNull Player player) {
         this.hideBorders(player);
         this.hideCluesDisplay(player);
-        if(getPlayersInScene().isEmpty()){
+
+        // Leaving decides by the exit variant of the visibility rules: the trigger fires just
+        // inside the border, so the position-based check would still read as inside. A focused
+        // searcher keeps their case's body; a performance-mode player loses this one.
+        if (!api.getPerformanceModeManager().shouldSeeCorpseLeaving(player, this)) {
+            investigation.getCorpse().despawn(player);
+        }
+        if(getPlayersInScene().isEmpty() && !isSearchInProgress()){
             this.deactivateBrushables();
         }
+    }
+
+    /**
+     * The scene tape only exists during the search and only for the one searching: it toggles on
+     * with the minigame, follows the searcher out and back in across the scene edge, and dies
+     * with the run - everyone else, detective or not, sees the world bare. Gated here, the one
+     * choke point every show path crosses, so no caller can leak it to bystanders.
+     */
+    @Override
+    public void showBorders(@NotNull Player player) {
+        if (!isSearchPlayer(player)) {
+            return;
+        }
+        super.showBorders(player);
+    }
+
+    /** Whether this player is the one currently running this scene's clue search. */
+    private boolean isSearchPlayer(@NotNull Player player) {
+        return api.getMinigameManager().getMinigameByPlayer(player) instanceof MurderClueCaptureMinigame minigame
+                && minigame.getInvestigation().equals(investigation)
+                && (minigame.getState() == MinigameState.RUNNING || minigame.getState() == MinigameState.PAUSED);
+    }
+
+    /**
+     * Whether this scene's clue-capture minigame is still alive. An empty scene must not tear the
+     * brushables down mid-search: the detective slipping past the border for a moment - a world
+     * hop, a dash across the edge - would restore every block and unregister every adapter while
+     * the timer keeps running, leaving hints glowing over dead blocks and a search that can no
+     * longer be won. Disposal during a search belongs to the minigame's own end paths.
+     */
+    private boolean isSearchInProgress() {
+        return api.getMinigameManager().getAllMinigames().stream()
+                .filter(MurderClueCaptureMinigame.class::isInstance)
+                .map(MurderClueCaptureMinigame.class::cast)
+                .filter(minigame -> minigame.getInvestigation().equals(investigation))
+                .anyMatch(minigame -> minigame.getState() == MinigameState.RUNNING
+                        || minigame.getState() == MinigameState.PAUSED);
     }
 
     /**
@@ -349,27 +509,22 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
             int yTolerance,
             @NotNull Set<String> occupiedBlocks
     ) {
+        // Floors reached by walking out from the death spot, not any floor at the right height.
+        // Picking blind (x,z) columns landed clues behind unbreakable walls - the far side of a
+        // cave wall, a sealed room next door - at the right level but with no way for a detective
+        // to reach them. Propagating from the origin keeps every clue on ground connected to where
+        // the victim died.
+        List<Block> reachableFloors = findReachableFloors(center, radius, yTolerance);
+        Collections.shuffle(reachableFloors, ThreadLocalRandom.current());
+
         List<Location> results = new ArrayList<>();
-        World world = center.getWorld();
-
-        int maxAttempts = amount * 30; // avoid infinite loops
-        int attempts = 0;
-
-        while (results.size() < amount && attempts < maxAttempts) {
-            attempts++;
-
-            int dx = ThreadLocalRandom.current().nextInt(-radius, radius + 1);
-            int dz = ThreadLocalRandom.current().nextInt(-radius, radius + 1);
-            int x = center.getBlockX() + dx;
-            int z = center.getBlockZ() + dz;
-
-            int highestY = world.getHighestBlockYAt(x, z);
-            Block candidateBlock = world.getBlockAt(x, highestY, z);
-
+        for (Block candidateBlock : reachableFloors) {
+            if (results.size() >= amount) {
+                break;
+            }
             if (!isValidBuriedLocation(candidateBlock, center, yTolerance)) {
                 continue;
             }
-
             if (!occupiedBlocks.add(blockKey(candidateBlock))) {
                 continue; // another clue already took this block
             }
@@ -392,8 +547,107 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         return block.getWorld().getUID() + ":" + block.getX() + "," + block.getY() + "," + block.getZ();
     }
 
+    private static @NotNull String formatBlock(@NotNull Location location) {
+        return "(" + location.getBlockX() + ", " + location.getBlockY() + ", " + location.getBlockZ() + ")";
+    }
+
+    /**
+     * The floors a detective can walk to from the death spot, within the scene's radius and Y
+     * band. A flood fill out from the origin through standable space - a cell of air with
+     * headroom over solid ground, stepping up or down one block the way a player moves - so a
+     * clue can only ever land somewhere reachable on foot, never behind a wall it shares a
+     * coordinate with but no path to.
+     * <p>
+     * Traversal runs a little wider vertically than clues may bury, so a corridor that dips and
+     * climbs back still connects; only floors the caller's {@link #isValidBuriedLocation} accepts
+     * become burial spots.
+     *
+     * @return the reachable floor blocks (the solid block under each standable cell)
+     */
+    private @NotNull List<Block> findReachableFloors(@NotNull Location center, int radius, int yTolerance) {
+        World world = center.getWorld();
+        int cx = center.getBlockX();
+        int cy = center.getBlockY();
+        int cz = center.getBlockZ();
+
+        // Traversal band, looser than the burial band so walkable dips and rises still connect.
+        int cellFloor = cy - yTolerance - 2;
+        int cellTop = cy + yTolerance + 2;
+
+        int[] start = findStandableCell(world, cx, cz, center, yTolerance);
+        List<Block> floors = new ArrayList<>();
+        if (start == null) {
+            return floors;
+        }
+
+        Set<Long> visited = new HashSet<>();
+        Deque<int[]> queue = new ArrayDeque<>();
+        queue.add(start);
+        visited.add(cellKey(start[0], start[1], start[2]));
+
+        int[][] horizontal = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+        while (!queue.isEmpty()) {
+            int[] cell = queue.poll();
+            int x = cell[0];
+            int y = cell[1];
+            int z = cell[2];
+
+            floors.add(world.getBlockAt(x, y - 1, z));
+
+            for (int[] dir : horizontal) {
+                int nx = x + dir[0];
+                int nz = z + dir[1];
+                if (Math.abs(nx - cx) > radius || Math.abs(nz - cz) > radius) {
+                    continue;
+                }
+                // Step up one, level, or down one - the moves a walking player has. Take the
+                // highest standable of the three so a column is entered once.
+                for (int ny = y + 1; ny >= y - 1; ny--) {
+                    if (ny < cellFloor || ny > cellTop) {
+                        continue;
+                    }
+                    if (isStandableCell(world, nx, ny, nz)) {
+                        if (visited.add(cellKey(nx, ny, nz))) {
+                            queue.add(new int[]{nx, ny, nz});
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        return floors;
+    }
+
+    /** The standable cell of the origin column: highest one in the band a player could occupy. */
+    private @Nullable int[] findStandableCell(@NotNull World world, int x, int z, @NotNull Location center, int yTolerance) {
+        int top = center.getBlockY() + yTolerance + 1;
+        int bottom = center.getBlockY() - 1;
+        for (int y = top; y >= bottom; y--) {
+            if (isStandableCell(world, x, y, z)) {
+                return new int[]{x, y, z};
+            }
+        }
+        return null;
+    }
+
+    /** Whether a player could stand in this cell: passable here and overhead, solid underfoot. */
+    private boolean isStandableCell(@NotNull World world, int x, int y, int z) {
+        return world.getBlockAt(x, y, z).isPassable()
+                && world.getBlockAt(x, y + 1, z).isPassable()
+                && world.getBlockAt(x, y - 1, z).getType().isSolid();
+    }
+
+    private static long cellKey(int x, int y, int z) {
+        return (((long) x & 0x3FFFFFF) << 38) | (((long) z & 0x3FFFFFF) << 12) | ((long) y & 0xFFF);
+    }
+
     private boolean isValidBuriedLocation(@NotNull Block candidateBlock, @NotNull Location center, int yTolerance) {
-        if (Math.abs(candidateBlock.getY() - center.getBlockY()) > yTolerance) {
+        // Upward only, relative to where the victim stood: -1 is the block under their feet, the
+        // natural ground of the death spot. Anything deeper is a cave or hollow under the scene,
+        // where a buried clue is out of reach for a detective walking the surface.
+        int heightAboveOrigin = candidateBlock.getY() - center.getBlockY();
+        if (heightAboveOrigin < -1 || heightAboveOrigin > yTolerance) {
             return false;
         }
 
@@ -401,10 +655,10 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
             return false;
         }
 
-        // Instance checks, never material lists. isSolid() stays deliberately permissive so slabs
-        // and stairs remain valid burial spots; these three reject what solidity cannot: the
-        // brushable overwrite would erase a container's inventory (and any other block entity),
-        // corrupt an openable, or hijack another scene's - or a natural - archeology block.
+        // Instance checks, never material lists. isSolid() stays deliberately permissive, so these
+        // three reject what solidity cannot: the brushable overwrite would erase a container's
+        // inventory (and any other block entity), corrupt an openable, or hijack another scene's -
+        // or a natural - archeology block.
         BlockData candidateData = candidateBlock.getBlockData();
         if (candidateData instanceof Brushable) {
             return false;
@@ -413,6 +667,14 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
             return false;
         }
         if (candidateBlock.getState() instanceof TileState) {
+            return false;
+        }
+
+        // Everything the shape rules allow but the server owner does not want dug up - a clue
+        // sitting in a slab or an anvil reads as a full block of sand where the build had neither.
+        // Named per server rather than judged here, because which blocks look wrong is a matter of
+        // how the map is built.
+        if (config.isExcludedBurialBlock(candidateBlock.getType())) {
             return false;
         }
 

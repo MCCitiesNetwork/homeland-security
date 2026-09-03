@@ -51,12 +51,12 @@ public class PlayerCorpseDtoImp extends EntityCorpseDtoImp implements PlayerCorp
         final String displayName = playerName != null && !playerName.isBlank() ? playerName : "Unknown Player";
         final String keyNamespace = "homelandsecurity";
         final String keyValue = "corpse_player";
-        
+
         final DescribableDto describable = new DescribableDtoImp(
                 displayName,
                 "A corpse can be used as a clue."
         );
-        
+
         return new KeyedDescribableDtoImp(keyNamespace, keyValue, describable);
     }
 

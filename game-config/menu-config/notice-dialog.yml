@@ -1,0 +1,9 @@
+# Shared wording for a one-off notice: the screen that reports the outcome of an action taken
+# from another dialog. A dialog covers the chat box, so an outcome sent to chat is never seen;
+# these notices are how an outcome reaches the player who is still looking at a menu.
+
+# Label of the button that dismisses a notice
+ok-button: '<gray>OK'
+
+# Width of the dismiss button in pixels
+ok-button-width: 116

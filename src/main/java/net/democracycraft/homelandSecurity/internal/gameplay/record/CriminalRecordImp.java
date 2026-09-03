@@ -125,6 +125,16 @@ public class CriminalRecordImp extends PlayerRecordImp implements CriminalRecord
         return jailHistoryManager.recordJail(actorIdentifier, reason, jailRegionIdentifier, sentenceLengthMs, metadata, player, region);
     }
     @Override
+    public @NotNull JailHistoryDto recordRecapture(
+            @NotNull String actorIdentifier,
+            @NotNull String reason,
+            @NotNull String jailRegionIdentifier,
+            @Nullable String metadata
+    ) {
+        return jailHistoryManager.recordRecapture(actorIdentifier, reason, jailRegionIdentifier, metadata);
+    }
+
+    @Override
     public @NotNull JailHistoryDto  recordRelease(
             @NotNull String actorIdentifier,
             @NotNull String reason,

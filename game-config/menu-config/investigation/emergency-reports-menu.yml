@@ -1,0 +1,31 @@
+# Menu title
+menu-title: '<dark_red><b>Emergency Reports</b></dark_red>'
+
+# Body text above the list. Placeholders: %count%
+body-text: '<gray><i>%count% report(s) awaiting a detective.</i>'
+
+# Body text shown instead when nothing is waiting
+no-reports-text: '<gray><i>No emergency reports are waiting.</i>'
+
+# Close button text
+close-button: '<gray>Close'
+
+# Maximum minutes an investigation remains tracked before auto-closing
+max-tracking-minutes: 120
+
+# Maximum investigations a detective can have open simultaneously
+max-open-investigations-per-detective: 3
+
+# Whether aged investigations are automatically closed from tracking
+auto-close-enabled: true
+
+# Age in minutes after which an investigation is considered stale and auto-closed
+auto-close-age-minutes: 1440
+
+# Tooltip text for investigation buttons on the dialog, placeholders (%investigation-name%)
+investigation-tooltip: '<yellow>Click to access data for Case:</yellow> <white>%investigation-name%</white>'
+
+# The width for the investigation buttons
+investigation-buttons-width: 240
+# Width of the close button in pixels
+close-button-width: 116

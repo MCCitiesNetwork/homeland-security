@@ -39,6 +39,24 @@ public interface JailingManager {
             long sentenceMs
     );
 
+    /**
+     * Jails a player, attaching metadata to the jail record.
+     * <p>
+     * Same single jailing path as the three-argument form, which delegates here. The metadata rides
+     * along on the record rather than being written anywhere else, so a jailing and the context it
+     * happened in cannot come apart - the same arrangement the wanted ledger uses.
+     *
+     * @param metadata a readable, labelled note about this jailing, shown by the history screens as
+     *                 it is - not structured data; null when there is none
+     * @return the result of the jailing operation
+     */
+    @NotNull JailResult jailPlayer(
+            @NotNull JailingEntry entry,
+            @Nullable String reason,
+            long sentenceMs,
+            @Nullable String metadata
+    );
+
     @NotNull FugitiveManager getFugitiveManager();
 
     /**
@@ -112,6 +130,27 @@ public interface JailingManager {
     /**
      * How an amount of time applies to a sentence.
      */
+    /**
+     * Books a fugitive back into the sentence they ran from.
+     * <p>
+     * Not a jailing: the escape already added to the sentence, so being caught resumes it rather
+     * than handing down a new one. Seizes whatever they were carrying at large, files the recapture,
+     * clears the escape charge and the fugitive flag, and starts the clock again.
+     * <p>
+     * Every way of being caught must come through here. A path that only clears the flag leaves the
+     * escape charge outstanding, and the prisoner is arrested for it again as they walk out.
+     *
+     * @param prisoner        the fugitive being brought back in
+     * @param actorIdentifier who caught them, or a {@code system:} identifier when nobody did
+     * @param reason          the reason recorded against the recapture
+     * @return a future completing once the recapture has been recorded
+     */
+    @NotNull CompletableFuture<Void> recaptureFugitive(
+            @NotNull Player prisoner,
+            @NotNull String actorIdentifier,
+            @NotNull String reason
+    );
+
     enum SentenceAdjustment {
         /** Adds the amount to what the player still owes. */
         ADD,
@@ -216,6 +255,20 @@ public interface JailingManager {
      * @return an optional containing the solitary region if one is bound to this jail
      */
     @NotNull Optional<Region> findSolitaryConfinementForJail(@NotNull Region jailRegion);
+
+    /**
+     * Finds the jail a processing room books its prisoners into, through the processing-room-jail
+     * WorldGuard flag.
+     * <p>
+     * An arrest never needs this: the officer picks the jail from a menu. A surrender has nobody to
+     * pick, so the room itself has to say where it sends people. A room with no flag, or one naming
+     * a jail that no longer exists, falls back to any jail with a teleport point - preferring the
+     * room's own world, so turning yourself in does not send you across the server.
+     *
+     * @param processingRoom the room somebody is being booked in at
+     * @return the jail to send them to, or empty when no jail anywhere is usable
+     */
+    @NotNull Optional<Region> findJailForProcessingRoom(@NotNull Region processingRoom);
 
     /**
      * Checks if a player is currently located within any jail region.

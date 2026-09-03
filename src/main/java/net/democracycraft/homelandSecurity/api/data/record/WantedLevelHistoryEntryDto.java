@@ -74,9 +74,13 @@ public interface WantedLevelHistoryEntryDto extends Dto {
     @Nullable UUID investigationUniqueIdentifier();
 
     /**
-     * Gets any additional metadata associated with this change, usually in JSON format.
+     * Gets the note recorded with this change - a readable, labelled line such as
+     * {@code Victim: Steve}, not structured data.
+     * <p>
+     * The history screens render it through {@code %metadata%} exactly as it is stored, so whatever
+     * is here is shown to players verbatim.
      *
-     * @return metadata string, or null if empty
+     * @return the note, or null if the entry has none
      */
     @Nullable String metadata();
 

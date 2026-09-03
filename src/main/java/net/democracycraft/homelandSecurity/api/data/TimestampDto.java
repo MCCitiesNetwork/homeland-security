@@ -29,8 +29,11 @@ public interface TimestampDto extends Dto{
     @Contract("_ -> new")
     static @NonNull TimestampDto of(long epochMilli){
         LocalDateTime ldt = LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMilli), ZoneOffset.UTC);
+        // DateDtoImp is (day, month, year), not (year, month, day). Filled the other way round it
+        // built an impossible date, toEpochMilliUtc caught the exception and returned 0, and every
+        // timestamp read back out of the database came back as the epoch.
         return new TimestampDtoImp(
-                new DateDtoImp(ldt.getYear(), ldt.getMonthValue(), ldt.getDayOfMonth()),
+                new DateDtoImp(ldt.getDayOfMonth(), ldt.getMonthValue(), ldt.getYear()),
                 new TimeDtoImp(ldt.getHour(), ldt.getMinute(), ldt.getSecond())
         );
     }

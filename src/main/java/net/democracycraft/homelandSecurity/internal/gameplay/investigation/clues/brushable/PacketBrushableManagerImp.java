@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class PacketBrushableManagerImp implements PacketBrushableManager {
 
     private final Map<BlockPositionDto, PacketBrushableAdapter> adapters = new ConcurrentHashMap<>();
-    
+
 
     // Register fake state by adapter
     @Override

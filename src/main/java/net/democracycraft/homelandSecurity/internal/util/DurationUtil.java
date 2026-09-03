@@ -1,13 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.util;
 
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
-import java.util.Locale;
-import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Player-facing duration formatting, shared by every surface that shows a time span
@@ -15,62 +10,14 @@ import java.util.regex.Pattern;
  */
 public final class DurationUtil {
 
-    /** Matches one {@code <number><unit>} chunk of a duration, e.g. the {@code 30m} in {@code 1h30m}. */
-    private static final Pattern DURATION_CHUNK = Pattern.compile("(\\d+)([smhd])");
-
     private DurationUtil() {
     }
 
-    /**
-     * Parses a duration written the way it is displayed: {@code 45s}, {@code 90m}, {@code 1h30m},
-     * {@code 2d}, in any order and with or without spaces.
-     * <p>
-     * A unit is required on every number. A bare {@code 30} is rejected rather than guessed at,
-     * because the callers are sentencing commands where reading minutes as hours is the difference
-     * between a slap and an afternoon.
-     *
-     * @param raw the text to parse
-     * @return the duration in milliseconds, or empty when the text is not a duration
-     */
-    public static @NotNull OptionalLong parseMillis(@Nullable String raw) {
-        if (raw == null || raw.isBlank()) {
-            return OptionalLong.empty();
-        }
-
-        String value = raw.trim().toLowerCase(Locale.ROOT).replace(" ", "");
-        Matcher matcher = DURATION_CHUNK.matcher(value);
-
-        long total = 0L;
-        int consumed = 0;
-        while (matcher.find()) {
-            // Anything between chunks means the text is not purely a duration; refuse the whole
-            // thing rather than silently honouring the part that happened to match.
-            if (matcher.start() != consumed) {
-                return OptionalLong.empty();
-            }
-            consumed = matcher.end();
-
-            long amount;
-            try {
-                amount = Long.parseLong(matcher.group(1));
-            } catch (NumberFormatException tooLarge) {
-                return OptionalLong.empty();
-            }
-
-            total += switch (matcher.group(2)) {
-                case "s" -> TimeUnit.SECONDS.toMillis(amount);
-                case "m" -> TimeUnit.MINUTES.toMillis(amount);
-                case "h" -> TimeUnit.HOURS.toMillis(amount);
-                case "d" -> TimeUnit.DAYS.toMillis(amount);
-                default -> 0L;
-            };
-        }
-
-        if (consumed != value.length() || total <= 0) {
-            return OptionalLong.empty();
-        }
-        return OptionalLong.of(total);
-    }
+    // parseMillis lived here and was deleted. Nothing called it: admin commands parse a duration
+    // through Cloud's own DurationParser, the jail dialog takes a number and a unit from two inputs,
+    // and jail-mine-config goes through plugin-infrastructure's DurationParserUtil - which is the
+    // network's shared grammar and the right place for any new duration parsing. What is left here
+    // is format, which nothing else provides.
 
     /**
      * Formats a duration as e.g. {@code 1h 23m 45s}, dropping leading zero units.

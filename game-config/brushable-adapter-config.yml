@@ -1,0 +1,17 @@
+# The red rgb glow color value on brushable objects.
+red-glow-color: 0
+
+# The green rgb glow color value on brushable objects.
+green-glow-color: 180
+
+# The blue rgb glow color value on brushable objects.
+blue-glow-color: 255
+
+# The scale factor for the x axis transformation on brushable displays.
+transform-scale-x: 0.1
+
+# The scale factor for the y axis transformation on brushable displays.
+transform-scale-y: 0.05
+
+# The scale factor for the z axis transformation on brushable displays.
+transform-scale-z: 0.05

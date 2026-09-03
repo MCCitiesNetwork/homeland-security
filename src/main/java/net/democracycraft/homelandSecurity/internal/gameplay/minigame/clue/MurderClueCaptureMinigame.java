@@ -11,14 +11,15 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Item
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import net.democracycraft.homelandSecurity.internal.data.config.minigame.GeneratedMurderClueCaptureMinigameConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.AbstractObjectMinigame;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.democracycraft.homelandSecurity.internal.util.namespace.HomelandSecurityNamespacedKey;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
@@ -137,11 +138,8 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
         placeholders.put("%clue_name%", clueName);
 
         String message = config.getMessageClueCollected();
-        if (message != null) {
-            for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-                message = message.replace(entry.getKey(), entry.getValue());
-            }
-            player.sendMessage(MiniMessage.miniMessage().deserialize(message));
+        if (message != null && !message.isEmpty()) {
+            player.sendMessage(MiniMessageUtil.parseOrPlain(message, placeholders));
         }
 
         // Show announcement in ActionBar with collected count
@@ -181,6 +179,10 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
         // Activate brushables first (places suspicious sand), then send fake block packets
         crimeScene.activateBrushables();
         crimeScene.sendBrushablePackets(player);
+
+        // The search narrows the world to this case: every other scene's corpse hides for the
+        // searcher until the run ends - cleanup() lifts it on every ending, admin cancel included.
+        plugin.getPerformanceModeManager().setCorpseFocus(player, investigation.getUniqueIdentifier());
 
         // Show borders if configured
         if (config.isShowCrimeSceneBorders()) {
@@ -248,7 +250,14 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
 
         crimeScene.deactivateBrushables();
 
-        investigation.setStatus(InvestigationStatus.SEARCHED);
+        // A timed-out search is a failed case, not a step toward solving it: straight to COLD,
+        // never through SEARCHED, so the step chain cannot read the failure as progress.
+        // Only while the search still belongs to the case: a searcher dropped or released while
+        // the clock ran has no claim left to fail, and whoever holds the case now must not watch
+        // it go cold for a run that was never theirs.
+        if (investigation.isDetective(player.getUniqueId())) {
+            plugin.getInvestigationLifecycleService().failSearch(investigation, "clue search timed out");
+        }
     }
 
     /**
@@ -290,6 +299,7 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
     protected void cleanup() {
         super.cleanup();
         crimeScene.hideBorders(player);
+        plugin.getPerformanceModeManager().clearCorpseFocus(player);
     }
 
     @Override
@@ -301,13 +311,17 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
         return placeholders;
     }
 
-    private void sendConfigMessage(String message) {
+    /**
+     * Sends one of the configured minigame lines to the player.
+     * <p>
+     * Through {@link MiniMessageUtil} rather than MiniMessage directly, for two reasons: the
+     * template's {@code <prefix>} resolves, so a minigame line carries the same identity as every
+     * other line the plugin sends, and the placeholder values are bound as literal text instead of
+     * being substituted into the template and parsed as markup.
+     */
+    private void sendConfigMessage(@Nullable String message) {
         if (message == null || message.isEmpty()) return;
 
-        Map<String, String> placeholders = getActionBarPlaceholders();
-        for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-            message = message.replace(entry.getKey(), entry.getValue());
-        }
-        player.sendMessage(MiniMessage.miniMessage().deserialize(message));
+        player.sendMessage(MiniMessageUtil.parseOrPlain(message, getActionBarPlaceholders()));
     }
 }

@@ -3,15 +3,20 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.co
 import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.corpse.HomelandSecurityCorpseInteractEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.ClueSearchInitMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.ClaimCaseConfirmMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.ClaimCaseConfirmMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.search.ClueSearchInitMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseClaim;
+import net.democracycraft.homelandSecurity.internal.service.EmergencyReporting;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -33,25 +38,98 @@ public class CorpseInteractListener implements Listener {
     public void onCorpseInteract(@NotNull HomelandSecurityCorpseInteractEvent event) {
         MurderInvestigation investigation = event.getInvestigation();
         Player player = event.getPlayer();
+
+        // One gesture, and the case's own state decides what it means - which is the whole of the
+        // arc a body goes through: call it in, take it, work it. Nothing here is behind a crouch.
+        // A click used to answer by naming a menu somewhere else to go and open, which is a strange
+        // thing to be told while standing over the body it is about.
+        if (investigation.getStatus() == InvestigationStatus.NOT_REPORTED) {
+            reportBody(investigation, player);
+            return;
+        }
+
+        if (investigation.getStatus().isClaimable()) {
+            offerToClaim(investigation, player);
+            return;
+        }
+
         openClueSearchMenu(investigation, player);
     }
 
     /**
-     * Builds the explanation for why a corpse cannot be searched right now.
+     * Calls the body in, the same act {@code /911} performs on the body a player is looking at.
      * <p>
-     * Only a claimed case can be searched, so an unreported crime and a reported-but-unclaimed one
-     * need different advice: the first has to be called in, the second is waiting for a detective to
-     * take it from the emergency reports menu.
+     * Filed straight away rather than behind a confirmation, unlike claiming: a report costs the
+     * reporter nothing, is what an accidental click on a corpse should most likely have meant, and
+     * an emergency call is not improved by a second screen. What the case does with it -
+     * duplicate, already claimed, closed - is {@code EmergencyManager}'s to answer, and it does.
      */
-    private @NotNull Component notSearchableMessage(@NotNull InvestigationStatus status) {
+    private void reportBody(@NotNull MurderInvestigation investigation, @NotNull Player player) {
+        if (!HomelandSecurityPermission.EMERGENCY_SEND.has(player)) {
+            Messages.send(player, MessageKeys.EMERGENCY_SEND_NO_PERMISSION);
+            return;
+        }
+        EmergencyReporting.submit(api, player, investigation);
+    }
+
+    /**
+     * Asks whether this detective wants the case, and claims it if they say yes.
+     * <p>
+     * Asked rather than done: a crouch is easy to be in already, and claiming is a commitment - it
+     * counts against the workload limit and makes the scene theirs to work.
+     * <p>
+     * Saying yes claims the case and opens the search on the same body, so the crouch is one
+     * gesture rather than a claim followed by a second click on the corpse.
+     * <p>
+     * Nothing is decided here. Whether they may take it at all is {@link CaseClaim}'s to answer,
+     * and it answers on the confirm rather than on the click that opened this, because the case can
+     * be taken by somebody else while the question sits on screen.
+     * <p>
+     * If the screen cannot be built the case is not taken. There is no answer to a question that
+     * was never asked, and claiming on the player's behalf is the one outcome they did not ask for.
+     */
+    private void offerToClaim(@NotNull MurderInvestigation investigation, @NotNull Player player) {
+        if (!HomelandSecurityPermission.DETECTIVE.has(player)) {
+            Messages.send(player, MessageKeys.EMERGENCY_CLAIM_NOT_A_DETECTIVE);
+            return;
+        }
+
+        Map<String, String> placeholders = investigation.getPlaceholders();
+        placeholders.put("%victim_name%", PlainTextComponentSerializer.plainText()
+                .serialize(investigation.getCorpse().getKeyedDescribable().getName()));
+
+        Dialog dialog = DialogFactory.create(new ClaimCaseConfirmMenu(
+                new ClaimCaseConfirmMenuConfig(api.getClaimCaseConfirmMenuConfig(), placeholders),
+                claiming -> CaseClaim.attempt(claiming, api, investigation.getUniqueIdentifier(),
+                        // Start the search.
+                        () -> openClueSearchMenu(investigation, claiming)),
+                Player::closeDialog
+        ));
+
+        if (dialog == null) {
+            Messages.send(player, MessageKeys.EMERGENCY_CLAIM_MENU_FAILED);
+            return;
+        }
+        player.showDialog(dialog);
+    }
+
+    /**
+     * Which explanation this status earns.
+     * <p>
+     * Only a claimed case can be searched, and the advice differs by why: an unclaimed case is
+     * waiting for somebody to take it - which, standing over the body, is a sneak and a right-click
+     * away. {@code NOT_REPORTED} no longer reaches here from a click, since that click now files
+     * the report itself; the branch stays because this method is reached from the claim callback
+     * too, and a status that cannot happen is not a status worth crashing on.
+     */
+    private @NotNull String notSearchableKey(@NotNull InvestigationStatus status) {
         return switch (status) {
-            case NOT_REPORTED -> Component.text("You cannot search this corpse yet. It has not been reported. ", NamedTextColor.RED)
-                    .append(Component.text("You can report it using [/911]", NamedTextColor.AQUA));
-            case REPORTED -> Component.text("No detective has taken this case yet. Claim it from the emergency reports first.", NamedTextColor.RED);
-            case SEARCHED -> Component.text("This investigation has already been searched!", NamedTextColor.RED);
-            case SOLVED -> Component.text("This case has already been solved.", NamedTextColor.RED);
-            case COLD -> Component.text("This case has gone cold.", NamedTextColor.RED);
-            default -> Component.text("You cannot search this corpse right now.", NamedTextColor.RED);
+            case NOT_REPORTED -> MessageKeys.SEARCH_NOT_SEARCHABLE_UNREPORTED;
+            case REPORTED -> MessageKeys.SEARCH_NOT_SEARCHABLE_UNCLAIMED;
+            case SEARCHED -> MessageKeys.SEARCH_NOT_SEARCHABLE_SEARCHED;
+            case SOLVED -> MessageKeys.SEARCH_NOT_SEARCHABLE_SOLVED;
+            case COLD -> MessageKeys.SEARCH_NOT_SEARCHABLE_COLD;
+            default -> MessageKeys.SEARCH_NOT_SEARCHABLE_OTHER;
         };
     }
 
@@ -59,13 +137,21 @@ public class CorpseInteractListener implements Listener {
         Corpse<?> corpse = investigation.getCorpse();
         Component corpseName = corpse.getKeyedDescribable().getName();
 
-        if(HomelandSecurityPermission.DETECTIVE.has(player)){
-            if(!investigation.isDetective(player.getUniqueId())){
-                player.sendMessage(Component.text("You are not the detective for this investigation", NamedTextColor.RED));
-                return;
-            }
-        }else{
-            player.sendMessage(Component.text("You do not have permission to search this corpse", NamedTextColor.RED));
+        if (!HomelandSecurityPermission.DETECTIVE.has(player)) {
+            Messages.send(player, MessageKeys.SEARCH_NO_PERMISSION);
+            return;
+        }
+
+        // The state of the case before this detective's part in it. An unclaimed case is nobody's,
+        // so answering "you are not the detective on this case" was true and useless - what the
+        // detective standing over it needs to hear is that it is there for the taking.
+        if (!investigation.getStatus().isSearchable()) {
+            Messages.send(player, notSearchableKey(investigation.getStatus()));
+            return;
+        }
+
+        if (!investigation.isDetective(player.getUniqueId())) {
+            Messages.send(player, MessageKeys.SEARCH_NOT_DETECTIVE);
             return;
         }
 
@@ -81,22 +167,17 @@ public class CorpseInteractListener implements Listener {
 
             ClueSearchInitMenuConfig menuConfig = new ClueSearchInitMenuConfig(api.getClueSearchInitMenuConfig(), placeholders);
 
-            if(!investigation.getStatus().isSearchable()){
-                player.sendMessage(notSearchableMessage(investigation.getStatus()));
-                return;
-            }
-
             new BukkitRunnable(){
                 @Override
                 public void run() {
                     if(investigation.getStatus().equals(InvestigationStatus.SEARCHED)) {
-                       player.sendMessage(Component.text("This investigation has already been searched!", NamedTextColor.RED));
+                       Messages.send(player, MessageKeys.SEARCH_ALREADY_SEARCHED);
                        return;
                     }
 
                     Dialog menu = DialogFactory.create(new ClueSearchInitMenu<>(corpse, menuConfig, investigation));
                     if (menu == null) {
-                        player.sendMessage(Component.text("Could not open the clue search menu.", NamedTextColor.RED));
+                        Messages.send(player, MessageKeys.SEARCH_MENU_FAILED);
                         return;
                     }
                     player.showDialog(menu);

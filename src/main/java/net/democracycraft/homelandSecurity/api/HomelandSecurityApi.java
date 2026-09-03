@@ -34,7 +34,6 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.in
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedCriminalRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedPoliceRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedInvestigationScannerMainMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedItemClueScannerMenuConfig;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.InvestigationScannerLocations;
 import org.jetbrains.annotations.NotNull;
 
@@ -87,7 +86,6 @@ public interface HomelandSecurityApi {
 
     @NotNull GeneratedClueSearchInitMenuConfig getClueSearchInitMenuConfig();
 
-    @NotNull GeneratedItemClueScannerMenuConfig getItemClueScannerMenuConfig();
 
     @NotNull GeneratedInvestigationScannerMainMenuConfig getInvestigationScannerMainMenuConfig();
 

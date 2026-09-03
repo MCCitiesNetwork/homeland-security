@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.gameplay.record;
 
 import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
 import net.democracycraft.homelandSecurity.internal.data.record.WantedLevelHistoryEntryDtoImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.WantedLevelChangedEvent;
 import org.jetbrains.annotations.NotNull;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -22,6 +24,7 @@ public class WantedLevelManager {
     private int wantedLevel;
     private final List<WantedLevelHistoryEntryDto> wantedLevelHistory;
     private @Nullable PlayerRecordManager playerRecordManager;
+    private @NotNull EventPublisher eventPublisher = EventPublisher.bukkit();
 
     public WantedLevelManager(@NotNull UUID ownerUniqueIdentifier, int initialWantedLevel) {
         this.ownerUniqueIdentifier = ownerUniqueIdentifier;
@@ -30,8 +33,8 @@ public class WantedLevelManager {
     }
 
     public WantedLevelManager(
-            @NotNull UUID ownerUniqueIdentifier, 
-            int initialWantedLevel, 
+            @NotNull UUID ownerUniqueIdentifier,
+            int initialWantedLevel,
             @NotNull Collection<WantedLevelHistoryEntryDto> history
     ) {
         this.ownerUniqueIdentifier = ownerUniqueIdentifier;
@@ -46,6 +49,15 @@ public class WantedLevelManager {
      */
     public void setPlayerRecordManager(@Nullable PlayerRecordManager playerRecordManager) {
         this.playerRecordManager = playerRecordManager;
+    }
+
+    /**
+     * Redirects the announcement. Defaults to Bukkit's own dispatch; a test collects instead.
+     *
+     * @param eventPublisher where a wanted level change is announced
+     */
+    public void setEventPublisher(@NotNull EventPublisher eventPublisher) {
+        this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher");
     }
 
     public int getWantedLevel() {
@@ -81,7 +93,9 @@ public class WantedLevelManager {
      * along on the ledger entry rather than being written anywhere else, so a change and the context
      * it was made in cannot come apart.
      *
-     * @param metadata extra context for the entry, by convention JSON; null when there is none
+     * @param metadata a readable, labelled note about this change ({@code Victim: Steve}). The
+     *                 history screens print it through {@code %metadata%} exactly as it is stored,
+     *                 so this is text somebody reads, not structured data. Null when there is none
      */
     public void recordWantedLevelChange(
             @NotNull String actorIdentifier,
@@ -109,7 +123,7 @@ public class WantedLevelManager {
 
         wantedLevelHistory.add(entry);
 
-        new WantedLevelChangedEvent(entry, ownerUniqueIdentifier).callEvent();
+        eventPublisher.publish(new WantedLevelChangedEvent(entry, ownerUniqueIdentifier));
 
         // Persist to database if manager is available
         if (playerRecordManager != null) {

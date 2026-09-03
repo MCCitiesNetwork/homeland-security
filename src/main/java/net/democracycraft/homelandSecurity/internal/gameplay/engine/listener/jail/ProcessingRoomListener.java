@@ -3,17 +3,18 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.ja
 import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.JailListMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.SurrenderConfirmMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerEnterRegionEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingEntryImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.item.HandCuffsImp;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -87,8 +88,7 @@ public class ProcessingRoomListener implements Listener {
                         if (!custodian.isOnline()) {
                             return;
                         }
-                        custodian.sendMessage(Component.text(quitter.getName()
-                                + " disconnected while in custody. You may sentence them in absentia.", NamedTextColor.YELLOW));
+                        Messages.send(custodian, MessageKeys.PROCESSING_QUIT_IN_CUSTODY, Messages.value("player", quitter.getName()));
                         openJailMenu(custodian, quitter);
                     });
                 })
@@ -203,10 +203,53 @@ public class ProcessingRoomListener implements Listener {
 
                         plugin.getJailProcessingManager().startProcessing(
                                 new JailingEntryImp(officer, suspect, region));
+
+                        // The rights are read once, at the moment custody begins - to the cuffed
+                        // suspect, not the officer, and only on this arrest path: a surrender or
+                        // a plain walk-in has no officer signing a charge sheet.
+                        plugin.getJailNotificationService().notifyProcessingRights(
+                                suspect.getUniqueId(),
+                                plugin.getJailingManager().getOutstandingWantedReasons(record),
+                                officer.getName());
+
                         openJailMenu(officer, suspect);
                     });
                 })
                 .exceptionally(throwable -> null);
+    }
+
+    /**
+     * The cooperative arrival: a wanted player walking into a processing room under their own
+     * power, uncuffed and unescorted, is offered the chance to book themselves in.
+     * <p>
+     * Deliberately the same doorway as {@link #onSuspectArrives}, which handles the other kind of
+     * arrival. The two cannot both fire - that one returns unless the arriver is cuffed, this one
+     * unless they are not - so walking in wearing an officer's handcuffs is still an arrest, and
+     * walking in on your own is still a surrender.
+     * <p>
+     * Silent when it declines. This fires for every player entering every processing room, most of
+     * them officers going to work, and none of them need to be told they are not wanted enough.
+     */
+    @EventHandler
+    public void onSurrenderArrival(@NotNull PlayerEnterRegionEvent event) {
+        var arriving = event.getPlayer();
+        var region = event.getRegion();
+
+        if (!plugin.getPoliceRegionManager().getTypeForRegion(region)
+                .map(type -> type == PoliceFlagType.PROCESSING_ROOM).orElse(false)) {
+            return;
+        }
+        if (HandCuffsImp.isCuffedNow(arriving.getUniqueId())) {
+            return; // brought in, not walked in: that is onSuspectArrives' arrival
+        }
+        if (plugin.getJailProcessingManager().isBeingProcessed(arriving)) {
+            return; // already in custody here
+        }
+        if (!HomelandSecurityPermission.JAIL_SURRENDER.has(arriving)) {
+            return;
+        }
+
+        SurrenderConfirmMenu.open(plugin, arriving, region, true);
     }
 
     @EventHandler
@@ -239,11 +282,12 @@ public class ProcessingRoomListener implements Listener {
                                                 }); // back to main thread
                                     }
                                 }else{
-                                    player.sendMessage(Component.text("This player is not wanted.", NamedTextColor.RED));
+                                    Messages.send(player, MessageKeys.PROCESSING_NOT_WANTED);
                                 }
                             })
                             .exceptionally(ex -> {
-                                player.sendMessage(Component.text("Failed to load the criminal record of " + target.getName() + ".", NamedTextColor.RED));
+                                Messages.send(player, MessageKeys.PROCESSING_RECORD_LOAD_FAILED_FOR,
+                                        Messages.value("player", target.getName()));
                                 return null;
                             });
                 }
@@ -267,7 +311,7 @@ public class ProcessingRoomListener implements Listener {
         if (dialog != null) {
             officer.showDialog(dialog);
         }else{
-            officer.sendMessage(Component.text("Failed to create jail menu."));
+            Messages.send(officer, MessageKeys.PROCESSING_JAIL_MENU_FAILED);
         }
     }
 

@@ -1,24 +1,21 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
-import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FugitiveStatusDao;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FugitiveStatusDaoImpl;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FugitiveStatusDaoRepository;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 public class FugitiveStatusModule {
-    private final @NotNull HomelandSecurity plugin;
-
     private final @NotNull FugitiveStatusDaoRepository repository;
 
-    public FugitiveStatusModule(@NotNull HomelandSecurity plugin) {
-        this.plugin = plugin;
-        this.repository = plugin.getDatabaseBootstrap().getFugitiveStatusDaoRepository();
+    public FugitiveStatusModule(@NotNull FugitiveStatusDaoRepository repository) {
+        this.repository = Objects.requireNonNull(repository, "repository");
     }
 
     public @NotNull CompletableFuture<Void> updateFugitiveStatus(@NotNull FugitiveStatusDao status) {

@@ -1,0 +1,28 @@
+# The MiniMessage title of the menu. Placeholders: %player_name%
+menu-title-minimessage: '<dark_gray>Criminal Record: <red>%player_name%'
+# Width of the menu title in pixels
+menu-title-width: 480
+# Label showing the player name. Placeholders: %player_name%
+player-name-minimessage: '<gray>Subject Identity: <white>%player_name%'
+# Width of the player name label in pixels
+player-name-width: 250
+# Label showing record creation date. Placeholders: %created_at%
+created-at-minimessage: '<gray>Date of Registry: <white>%created_at%'
+# Width of the created at label in pixels
+created-at-width: 320
+# Text for the close button
+close-button-minimessage: '<gray>Close'
+# Width of the close button in pixels
+close-button-width: 116
+# Label showing wanted level. Placeholders: %wanted_level%
+wanted-level-label-minimessage: '<gray>Wanted Status: <yellow>%wanted_level%'
+# Width of the wanted level label in pixels
+wanted-level-label-width: 280
+# Label showing investigation count. Placeholders: %involved_count%
+involved-investigations-label-minimessage: '<gray>Linked Investigations: <blue>%involved_count%'
+# Width of the involved investigations label in pixels
+involved-investigations-label-width: 280
+# Text for the view investigations button
+view-investigations-button-minimessage: '<blue><b>Case History</b>'
+# Width of the view investigations button in pixels
+view-investigations-button-width: 116

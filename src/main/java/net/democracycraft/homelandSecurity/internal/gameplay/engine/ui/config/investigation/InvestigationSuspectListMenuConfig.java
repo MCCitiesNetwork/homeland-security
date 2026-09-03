@@ -73,10 +73,8 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
 
     public InvestigationSuspectListMenuConfig(
             @Range(from = 1, to = 1024) int investigationTitleWidth,
-            @Range(from = 1, to = 1024) int investigationDescriptionWidth,
             @NotNull String investigationMenuTitleMiniMessage,
             @NotNull String investigationNameMiniMessage,
-            @NotNull String investigationDescriptionMiniMessage,
             @NotNull String investigationStatusMiniMessage,
             @NotNull String suspectItemButtonMiniMessage,
             @Range(from = 1, to = 1024) int suspectItemButtonWidth,
@@ -92,9 +90,9 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
             @Range(from = 1, to = 256) int suspectHeadDisplayWidth,
             @Range(from = 1, to = 256) int suspectHeadDisplayHeight,
             @NotNull Map<String, String> placeholders) {
-        super(investigationTitleWidth, investigationDescriptionWidth,
+        super(investigationTitleWidth,
                 investigationMenuTitleMiniMessage, investigationNameMiniMessage,
-                investigationDescriptionMiniMessage, investigationStatusMiniMessage,
+                investigationStatusMiniMessage,
                 placeholders);
         this.suspectItemButtonMiniMessage = suspectItemButtonMiniMessage;
         this.suspectItemButtonWidth = suspectItemButtonWidth;
@@ -114,10 +112,8 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
     public InvestigationSuspectListMenuConfig(@NotNull GeneratedInvestigationSuspectListMenuConfig config, @NotNull Map<String, String> placeholders) {
         super(
                 config.getInvestigationTitleWidth(),
-                config.getInvestigationDescriptionWidth(),
                 config.getInvestigationMenuTitleMiniMessage(),
                 config.getInvestigationNameMiniMessage(),
-                config.getInvestigationDescriptionMiniMessage(),
                 config.getInvestigationStatusMiniMessage(),
                 placeholders
         );

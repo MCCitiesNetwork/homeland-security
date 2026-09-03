@@ -41,6 +41,12 @@ public class JailingConfig {
     @ConfigValue(fieldName = "return-to-jail-on-respawn", comment = "Whether a serving prisoner who dies respawns back at their jail instead of escaping via death")
     private final boolean returnToJailOnRespawn;
 
+    @ConfigValue(fieldName = "confiscate-inventory-on-jail", comment = "Whether jailing takes what the prisoner is carrying, holding it against that jailing until they are freed. Off leaves prisoners their belongings.")
+    private final boolean confiscateInventoryOnJail;
+
+    @ConfigValue(fieldName = "jail-property-stays-in-jail", comment = "Whether what a prisoner mines or drops inside is marked as prison property: only they can pick it back up, and it cannot be put in a container outside the prison or in an ender chest. Off lets prisoners hand their haul to somebody on the outside.")
+    private final boolean jailPropertyStaysInJail;
+
     @ConfigValue(fieldName = "exit-jail-via-command-teleport", comment = "Allow leaving jail through command teleports (/tp, /spawn, ...) while serving")
     private final boolean exitJailViaCommandTeleport;
 
@@ -110,10 +116,27 @@ public class JailingConfig {
     @ConfigValue(fieldName = "fugitive-grace-final-sound", comment = "Sound key played on each of the last 5 seconds of the grace countdown. Leave empty for none.")
     private final String fugitiveGraceFinalSound;
 
+    @ConfigValue(fieldName = "fugitive-wanted-reason", comment = "Reason written on the wanted charge filed the moment a prisoner is flagged fugitive. Leave empty for a plain default.")
+    private final String fugitiveWantedReason;
+
+    @ConfigValue(fieldName = "fugitive-wanted-sentence-multiplier", comment = "Decimal multiplier applied to the sentence a prisoner escapes from: 1.5 adds half again to the time they still owed, 1.0 adds nothing. The extra time goes onto the sentence itself, so a recapture resumes that sentence rather than starting a new one.")
+    private final double fugitiveWantedSentenceMultiplier;
+
+    @ConfigValue(fieldName = "recapture-on-death-reason", comment = "Reason written onto the record when a fugitive is recaptured by dying at large rather than being brought in by an officer. Shown as it is on the jail history screen. Leave empty for a plain default.")
+    private final String recaptureOnDeathReason;
+
+    @ConfigValue(fieldName = "fugitive-wanted-levels", comment = "Wanted levels filed against a prisoner the moment they are flagged fugitive. This only decides how wanted the escape makes them - the time it costs is separate, see fugitive-wanted-sentence-multiplier. Floored to 1.")
+    private final int fugitiveWantedLevels;
+
+    @ConfigValue(fieldName = "forfeit-belongings-on-recapture", comment = "Whether what a recaptured fugitive is carrying is destroyed. Either way it does not go into the cell with them: false drops it where they were caught instead. It is never added to what the property room already holds for them - one jailing holds one set of belongings, and merging two is how a prisoner loses half of what they own.")
+    private final boolean forfeitBelongingsOnRecapture;
+
     public JailingConfig(
             int sentenceTaskIntervalSeconds,
             int sentenceAutosaveIntervalSeconds,
             boolean returnToJailOnRespawn,
+            boolean confiscateInventoryOnJail,
+            boolean jailPropertyStaysInJail,
             boolean exitJailViaCommandTeleport,
             boolean exitJailViaPluginTeleport,
             boolean exitJailViaEnderPearl,
@@ -136,11 +159,18 @@ public class JailingConfig {
             @Nullable String fugitiveGraceSoundFirst,
             @Nullable String fugitiveGraceSoundSecond,
             @Nullable String fugitiveGraceSoundThird,
-            @Nullable String fugitiveGraceFinalSound
+            @Nullable String fugitiveGraceFinalSound,
+            @Nullable String fugitiveWantedReason,
+            double fugitiveWantedSentenceMultiplier,
+            @Nullable String recaptureOnDeathReason,
+            int fugitiveWantedLevels,
+            boolean forfeitBelongingsOnRecapture
     ) {
         this.sentenceTaskIntervalSeconds = sentenceTaskIntervalSeconds;
         this.sentenceAutosaveIntervalSeconds = sentenceAutosaveIntervalSeconds;
         this.returnToJailOnRespawn = returnToJailOnRespawn;
+        this.confiscateInventoryOnJail = confiscateInventoryOnJail;
+        this.jailPropertyStaysInJail = jailPropertyStaysInJail;
         this.exitJailViaCommandTeleport = exitJailViaCommandTeleport;
         this.exitJailViaPluginTeleport = exitJailViaPluginTeleport;
         this.exitJailViaEnderPearl = exitJailViaEnderPearl;
@@ -164,6 +194,11 @@ public class JailingConfig {
         this.fugitiveGraceSoundSecond = fugitiveGraceSoundSecond;
         this.fugitiveGraceSoundThird = fugitiveGraceSoundThird;
         this.fugitiveGraceFinalSound = fugitiveGraceFinalSound;
+        this.fugitiveWantedReason = fugitiveWantedReason;
+        this.fugitiveWantedSentenceMultiplier = fugitiveWantedSentenceMultiplier;
+        this.recaptureOnDeathReason = recaptureOnDeathReason;
+        this.fugitiveWantedLevels = fugitiveWantedLevels;
+        this.forfeitBelongingsOnRecapture = forfeitBelongingsOnRecapture;
     }
 
     public JailingConfig(@NotNull GeneratedJailingConfig generated) {
@@ -171,6 +206,8 @@ public class JailingConfig {
                 generated.getSentenceTaskIntervalSeconds(),
                 generated.getSentenceAutosaveIntervalSeconds(),
                 generated.isReturnToJailOnRespawn(),
+                generated.isConfiscateInventoryOnJail(),
+                generated.isJailPropertyStaysInJail(),
                 generated.isExitJailViaCommandTeleport(),
                 generated.isExitJailViaPluginTeleport(),
                 generated.isExitJailViaEnderPearl(),
@@ -193,8 +230,64 @@ public class JailingConfig {
                 generated.getFugitiveGraceSoundFirst(),
                 generated.getFugitiveGraceSoundSecond(),
                 generated.getFugitiveGraceSoundThird(),
-                generated.getFugitiveGraceFinalSound()
+                generated.getFugitiveGraceFinalSound(),
+                generated.getFugitiveWantedReason(),
+                generated.getFugitiveWantedSentenceMultiplier(),
+                generated.getRecaptureOnDeathReason(),
+                generated.getFugitiveWantedLevels(),
+                generated.isForfeitBelongingsOnRecapture()
         );
+    }
+
+    /**
+     * Reason filed on the wanted charge the moment a prisoner is flagged fugitive. A blank key
+     * falls back to a plain default so the charge is never filed without words.
+     */
+    public @NotNull String getFugitiveWantedReason() {
+        return fugitiveWantedReason == null || fugitiveWantedReason.isBlank()
+                ? "Escaped custody"
+                : fugitiveWantedReason.trim();
+    }
+
+    /**
+     * Multiplier applied to the sentence a prisoner escapes from. The time it adds goes onto that
+     * sentence, which is why a recapture can resume it instead of writing a new one. Floored at
+     * zero.
+     */
+    public double getFugitiveWantedSentenceMultiplier() {
+        return Math.max(0.0D, fugitiveWantedSentenceMultiplier);
+    }
+
+    /**
+     * How wanted an escape makes a prisoner. The escape's cost in time is not read from here - it
+     * is added straight onto the sentence they ran from.
+     *
+     * @return wanted levels filed on escape, never less than one
+     */
+    public @NotNull String getRecaptureOnDeathReason() {
+        return recaptureOnDeathReason == null || recaptureOnDeathReason.isBlank()
+                ? "Recaptured after dying at large"
+                : recaptureOnDeathReason;
+    }
+
+    /**
+     * How wanted an escape makes a prisoner. The escape's cost in time is not read from here - it
+     * is added straight onto the sentence they ran from.
+     *
+     * @return wanted levels filed on escape, never less than one
+     */
+    public int getFugitiveWantedLevels() {
+        return Math.max(1, fugitiveWantedLevels);
+    }
+
+    /**
+     * Whether a recaptured fugitive's haul is destroyed rather than dropped where they were caught.
+     * It never joins what the property room is already holding for them either way.
+     *
+     * @return true to destroy it, false to drop it
+     */
+    public boolean isForfeitBelongingsOnRecapture() {
+        return forfeitBelongingsOnRecapture;
     }
 
     /**
@@ -302,6 +395,24 @@ public class JailingConfig {
 
     public boolean isReturnToJailOnRespawn() {
         return returnToJailOnRespawn;
+    }
+
+    /**
+     * Whether a jailing takes the prisoner's belongings, held against that jailing and handed back
+     * when they are freed. A missing key reads as {@code false}, leaving servers that never asked
+     * for this playing as they did.
+     */
+    public boolean isConfiscateInventoryOnJail() {
+        return confiscateInventoryOnJail;
+    }
+
+    /**
+     * Whether what a prisoner produces or drops inside is marked as the prison's, and so cannot be
+     * picked up by anybody else or stored anywhere the outside can reach. A missing key reads as
+     * {@code false}: nothing is marked that the enforcement side was never asked to police.
+     */
+    public boolean isJailPropertyStaysInJail() {
+        return jailPropertyStaysInJail;
     }
 
     /**

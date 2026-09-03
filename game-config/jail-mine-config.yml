@@ -1,0 +1,18 @@
+# Block types that reduce a prisoner's sentence when mined in a jail mine. Bukkit Material names, e.g. DIAMOND_ORE or IRON_ORE. Matched by index with time-per-block: the first block uses the first time, and so on. BOTH LISTS MUST HAVE THE SAME LENGTH or the whole jail mine system disables itself with a console warning.
+blocks: 
+ - STONE
+ - COAL_ORE
+ - IRON_ORE
+ - GOLD_ORE
+ - DIAMOND_ORE
+# Sentence reduction per mined block, matched by index with the blocks list. Format: <number><unit>, where the unit is s (seconds), m or min (minutes), h or hr (hours), d (days) or w or wk (weeks). Case does not matter. Units can be combined: 1h30m. A unit is required: a bare number (e.g. 30) is refused, because it is the difference between a block worth thirty seconds and one worth thirty hours. Anything unparseable is warned in console and that block awards nothing; the rest of the list keeps working.
+time-per-block: 
+ - 1s
+ - 3s
+ - 8s
+ - 9s
+ - 12s
+# Whether blocks broken inside a jail mine drop their items and experience. False (the default)
+# means the mine pays only in sentence reduction and the ores vanish, so a sentence cannot be
+# turned into a mining trip. Set true to let prisoners keep what they mine.
+drop-items: false

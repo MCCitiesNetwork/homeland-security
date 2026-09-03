@@ -7,14 +7,14 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.step.InvestigationStep;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.step.StepInfo;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.StepDetailMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,12 +25,10 @@ import org.jetbrains.annotations.NotNull;
  * coordinates and the analyze step the nearest scanner, without this class knowing either exists.
  */
 @Dialog
-public class StepDetailMenu extends HomelandSecurityMenu<StepDetailMenuConfig> {
+public class StepDetailMenu extends HomelandSecurityMenu<StepDetailMenuConfig> implements NavigableMenu {
 
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull MurderInvestigation investigation;
-    private final @NotNull InvestigationManager investigationManager;
-    private final @NotNull String victimName;
     private final @NotNull InvestigationStep<MurderInvestigation> step;
 
     /** The screen is personal - built for one detective, like the investigation menu itself. */
@@ -40,16 +38,12 @@ public class StepDetailMenu extends HomelandSecurityMenu<StepDetailMenuConfig> {
             @NotNull StepDetailMenuConfig config,
             @NotNull HomelandSecurity plugin,
             @NotNull MurderInvestigation investigation,
-            @NotNull InvestigationManager investigationManager,
-            @NotNull String victimName,
             @NotNull InvestigationStep<MurderInvestigation> step,
             @NotNull Player detective
     ) {
         super(config);
         this.plugin = plugin;
         this.investigation = investigation;
-        this.investigationManager = investigationManager;
-        this.victimName = victimName;
         this.step = step;
         this.detective = detective;
     }
@@ -62,8 +56,6 @@ public class StepDetailMenu extends HomelandSecurityMenu<StepDetailMenuConfig> {
             @NotNull Player detective,
             @NotNull HomelandSecurity plugin,
             @NotNull MurderInvestigation investigation,
-            @NotNull InvestigationManager investigationManager,
-            @NotNull String victimName,
             @NotNull InvestigationStep<MurderInvestigation> step
     ) {
         StepInfo info = step.getStepInfo(detective, investigation);
@@ -73,12 +65,16 @@ public class StepDetailMenu extends HomelandSecurityMenu<StepDetailMenuConfig> {
                 info.placeholders()
         );
 
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(
-                new StepDetailMenu(config, plugin, investigation, investigationManager, victimName, step, detective));
+        MenuNavigator.open(detective, new StepDetailMenu(config, plugin, investigation, step, detective));
+    }
 
-        if (dialog != null) {
-            detective.showDialog(dialog);
-        }
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new StepDetailMenu(
+                new StepDetailMenuConfig(
+                        plugin.getInvestigationMenuConfigProvider().getStepDetailMenuConfig(),
+                        step.getStepInfo(detective, investigation).placeholders()),
+                plugin, investigation, step, detective);
     }
 
     @DialogBody(id = "step_description", order = 1)
@@ -111,6 +107,7 @@ public class StepDetailMenu extends HomelandSecurityMenu<StepDetailMenuConfig> {
     @DialogButtonHandler(buttonId = "back")
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player detective)) return;
-        InvestigationStepsMenu.open(detective, plugin, investigation, investigationManager, victimName);
+
+        MenuNavigator.back(detective);
     }
 }

@@ -54,7 +54,7 @@ public class InvestigationProgressConfig {
     @ConfigValue(fieldName = "award-all-clues-brushed", comment = "Total progress points for brushing ALL clues (divided by clue count)")
     private final int awardAllCluesBrushed;
 
-    @ConfigValue(fieldName = "award-analyze-evidence", comment = "Total progress points for analyzing ALL evidence with the scanner (divided by scannable clue count)")
+    @ConfigValue(fieldName = "award-analyze-evidence", comment = "Total progress points for analyzing ALL evidence with the scanner, divided by the number of scannable clues - so a case with few clues is worth as much as a crowded one. A little higher than the brushing award because the corpse counts as a clue too.")
     private final int awardAnalyzeEvidence;
 
     // Detective Inactivity
@@ -176,7 +176,15 @@ public class InvestigationProgressConfig {
 
     /**
      * Calculates the progress points for brushing a single clue.
-     * The total points for all clues is divided by the clue count.
+     * <p>
+     * Rounded up, so brushing every clue is worth at least {@code award-all-clues-brushed}. Rounded
+     * down it fell short of it: 100 points across 3 clues paid 33 each, so a detective who brushed
+     * everything the case had sat on 99 and the section gated at 100 never opened. Nothing failed,
+     * so nothing said so.
+     * <p>
+     * The cost of rounding up is that brushing everything can pay a few points over the configured
+     * total - at most one per clue. Paying exactly the total would mean spreading the remainder
+     * across specific clues, and neither award path knows which clue in the order it is holding.
      *
      * @param totalClueCount the total number of clues in the investigation
      * @return the progress points for brushing one clue
@@ -185,7 +193,7 @@ public class InvestigationProgressConfig {
         if (totalClueCount <= 0) {
             return 0;
         }
-        return awardAllCluesBrushed / totalClueCount;
+        return Math.ceilDiv(awardAllCluesBrushed, totalClueCount);
     }
 
     public int getAwardAnalyzeEvidence() {
@@ -194,9 +202,9 @@ public class InvestigationProgressConfig {
 
     /**
      * Splits {@code award-analyze-evidence} across the clues that can be analyzed, mirroring
-     * {@link #calculateClueBrushAward(int)}: analyzing every clue of an investigation is worth the
-     * configured total no matter how many clues it has, so a case with few clues is not worth less
-     * progress than a crowded one.
+     * {@link #calculateClueBrushAward(int)}: analyzing every clue of an investigation is worth at
+     * least the configured total no matter how many clues it has, so a case with few clues is not
+     * worth less progress than a crowded one. Rounded up, for the reason given there.
      *
      * @param scannableClueCount how many clues of the investigation can be scanned
      * @return the progress points for analyzing one clue
@@ -205,7 +213,7 @@ public class InvestigationProgressConfig {
         if (scannableClueCount <= 0) {
             return 0;
         }
-        return awardAnalyzeEvidence / scannableClueCount;
+        return Math.ceilDiv(awardAnalyzeEvidence, scannableClueCount);
     }
 
     // Detective Inactivity Getters

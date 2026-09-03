@@ -1,13 +1,14 @@
 package net.democracycraft.homelandSecurity.internal.service;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.service.EmergencyManager;
 import net.democracycraft.homelandSecurity.api.service.dto.EmergencyReportDto;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -60,7 +61,7 @@ public class EmergencyManagerImp implements EmergencyManager {
         if(status.equals(InvestigationStatus.REPORTED)){
 
             if(player != null){
-                player.sendMessage(Component.text("This investigation has already been reported. Nothing will change", NamedTextColor.RED));
+                Messages.send(player, MessageKeys.INVESTIGATION_ALREADY_REPORTED);
             }
 
             return findReportByInvestigation(investigationId)
@@ -84,15 +85,14 @@ public class EmergencyManagerImp implements EmergencyManager {
         return CompletableFuture.completedFuture(dto);
     }
 
-    @Contract("_ -> new")
     private @NotNull Component rejectionMessage(@NotNull InvestigationStatus status) {
-        return switch (status) {
-            case OPEN -> Component.text("A detective is already investigating this case.", NamedTextColor.RED);
-            case SEARCHED -> Component.text("This investigation has already been searched!", NamedTextColor.RED);
-            case SOLVED -> Component.text("This case has already been solved.", NamedTextColor.RED);
-            case COLD -> Component.text("This case has gone cold and can no longer be reported.", NamedTextColor.RED);
-            default -> Component.text("This investigation cannot be reported right now.", NamedTextColor.RED);
-        };
+        return Messages.of(switch (status) {
+            case OPEN -> MessageKeys.EMERGENCY_REJECT_OPEN;
+            case SEARCHED -> MessageKeys.EMERGENCY_REJECT_SEARCHED;
+            case SOLVED -> MessageKeys.EMERGENCY_REJECT_SOLVED;
+            case COLD -> MessageKeys.EMERGENCY_REJECT_COLD;
+            default -> MessageKeys.EMERGENCY_REJECT_OTHER;
+        });
     }
 
     @Override

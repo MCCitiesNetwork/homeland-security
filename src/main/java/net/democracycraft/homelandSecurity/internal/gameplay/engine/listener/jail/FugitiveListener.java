@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.FugitiveManagerImp;
 import net.kyori.adventure.text.Component;
@@ -41,7 +42,7 @@ public class FugitiveListener implements Listener {
                     .thenRun(() -> plugin.getServer().getScheduler().runTask(plugin,
                             () -> fugitiveManager.removeFugitive(player)))
                     .exceptionally(ex -> {
-                        plugin.getComponentLogger().warn(Component.text()
+                        StyledLog.warn(plugin.getComponentLogger(), Component.text()
                                 .append(Component.text("[Jail] ", NamedTextColor.GOLD))
                                 .append(Component.text("Failed to checkpoint fugitive status for ", NamedTextColor.GRAY))
                                 .append(Component.text(player.getName(), NamedTextColor.YELLOW))

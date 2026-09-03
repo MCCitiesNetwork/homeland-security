@@ -1,11 +1,16 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseAttribution;
+import java.util.function.Supplier;
+import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationLifecycleConfig;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.democracyLib.api.database.MySQLManager;
 import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.LethalAttacks;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ItemClueDto;
@@ -15,6 +20,7 @@ import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.T
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.AttributionRules;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.MurderPerpetrator;
@@ -24,6 +30,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.PlayerCorpseImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity.TameableCorpseImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.perpetrator.MurderPerpetratorImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.SelfDefenceResolver;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.victim.MurderVictimImp;
 import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.*;
@@ -81,6 +88,12 @@ public final class MurderInvestigationPersistenceService implements Investigatio
      */
     private final List<InvestigationSaveModule> modules;
 
+    /**
+     * Read through on every case rather than held: {@code /hs reload} swaps the config instance, and
+     * a rule captured at boot would go on deciding who gets arrested by the old numbers.
+     */
+    private final Supplier<InvestigationLifecycleConfig> lifecycleConfig;
+
     public MurderInvestigationPersistenceService(
             @NotNull MySQLManager mysql,
             @NotNull DatabaseBootstrap databaseBootstrap,
@@ -90,11 +103,12 @@ public final class MurderInvestigationPersistenceService implements Investigatio
         this.databaseBootstrap = databaseBootstrap;
         this.logger = plugin.getLogger();
         this.plugin = plugin;
+        this.lifecycleConfig = plugin::getInvestigationLifecycleConfig;
         this.modules = List.of(
                 new MurderInvestigationModule(),
                 new MurderSubtypeModule(),
                 new FightModule(),
-                new AttacksModule(plugin),
+                new AttacksModule(),
                 new CorpseCluesModule(),
                 new ItemCluesModule(),
                 new DetectivesModule()
@@ -108,7 +122,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
         return executeLoadModulesSequentially(builders, 0)
                 .thenCompose(ignored -> buildDtosFromBuilders(builders))
                 .exceptionally(ex -> {
-                    logger.log(Level.SEVERE, "[HomelandSecurity] Failed to load investigations", ex);
+                    logger.log(Level.SEVERE, "Failed to load investigations", ex);
                     return null;
                 });
     }
@@ -157,11 +171,11 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     dtos.add(builder.build());
                 } catch (Exception e) {
                     logger.log(Level.WARNING,
-                            "[HomelandSecurity] Failed to build investigation DTO for " + entry.getKey(), e);
+                            "Failed to build investigation DTO for " + entry.getKey(), e);
                     failedBuild++;
                 }
             } else {
-                logger.warning("[HomelandSecurity] Incomplete investigation data for " + entry.getKey());
+                StyledLog.warn(plugin.getComponentLogger(), "Investigations", "Incomplete investigation data for " + entry.getKey());
                 failedBuild++;
             }
         }
@@ -245,7 +259,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
 
         Bukkit.getScheduler().runTask(plugin, () -> {
             LoadStats stats = convertAndRegisterInvestigations(dtos, initialFailedCount, playerNames, playerSkins);
-            logger.info(String.format("[HomelandSecurity] Loaded %d investigations (%d failed)",
+            StyledLog.info(plugin.getComponentLogger(), "Investigations", String.format("Loaded %d investigations (%d failed)",
                     stats.loadedCount(), stats.failedCount()));
             future.complete(null);
         });
@@ -287,7 +301,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                 loadedCount++;
             } catch (Exception e) {
                 logger.log(Level.WARNING,
-                        "[HomelandSecurity] Failed to convert DTO to domain for " + dto.uniqueIdentifier(), e);
+                        "Failed to convert DTO to domain for " + dto.uniqueIdentifier(), e);
                 failedCount++;
             }
         }
@@ -316,7 +330,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     .submitReport(investigation);
 
             reportDto.exceptionally(ex -> {
-                StyledLog.error(plugin.getComponentLogger(), "Persistence", "[HomelandSecurity] Failed to submit emergency report for investigation " + investigation.getUniqueIdentifier() + ": " + ex.getMessage());
+                StyledLog.error(plugin.getComponentLogger(), "Persistence", "Failed to submit emergency report for investigation " + investigation.getUniqueIdentifier() + ": " + ex.getMessage());
                 return null;
             });
         }
@@ -342,7 +356,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
         try {
             // Validate corpse type
             if (!(dto.corpse() instanceof EntityCorpseDto entityCorpseDto)) {
-                plugin.getComponentLogger().warn(
+                StyledLog.warn(plugin.getComponentLogger(),
                         Component.text()
                                 .append(Component.text("Unsupported corpse type for investigation ", NamedTextColor.GRAY))
                                 .append(Component.text(dto.uniqueIdentifier().toString(), NamedTextColor.YELLOW))
@@ -352,9 +366,9 @@ public final class MurderInvestigationPersistenceService implements Investigatio
             }
 
             // Resolve crime location
-            Location crimeLocation = resolveLethalLocation(dto);
+            Location crimeLocation = resolveLethalLocation(dto, entityCorpseDto.getEntityUniqueIdentifier());
             if (crimeLocation == null) {
-                plugin.getComponentLogger().warn(
+                StyledLog.warn(plugin.getComponentLogger(),
                         Component.text()
                                 .append(Component.text("Could not resolve crime location for investigation ", NamedTextColor.GRAY))
                                 .append(Component.text(dto.uniqueIdentifier().toString(), NamedTextColor.YELLOW))
@@ -366,7 +380,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
             // Build corpse using pre-loaded Mojang data
             Corpse<? extends EntityCorpseDto> corpse = buildCorpseSync(dto, crimeLocation, playerNames, playerSkins);
             if (corpse == null) {
-                plugin.getComponentLogger().warn(
+                StyledLog.warn(plugin.getComponentLogger(),
                         Component.text()
                                 .append(Component.text("Could not build corpse for investigation ", NamedTextColor.GRAY))
                                 .append(Component.text(dto.uniqueIdentifier().toString(), NamedTextColor.YELLOW))
@@ -380,19 +394,39 @@ public final class MurderInvestigationPersistenceService implements Investigatio
 
             // Build victim
             UUID victimUuid = entityCorpseDto.getEntityUniqueIdentifier();
+            // Worked out again from the attacks, not read back from the stored column.
+            //
+            // Whether a killing was self-defence used to be decided once, when the case opened, and
+            // kept. The rule it was decided by was wrong - it read the first punch of the entire
+            // fight, so in a brawl that opened with two strangers trading blows, two uninvolved
+            // people decided the verdict. Fixing the rule repaired no existing case, because the
+            // wrong answer was already in the database and the reload trusted it.
+            //
+            // The attacks it is derived from are loaded here anyway, so the column is now a cache of
+            // this and not the source of truth. A rule change from here on reaches every case at the
+            // next restart, old ones included.
+            var rule = AttributionRules.from(lifecycleConfig);
+            boolean selfDefence = SelfDefenceResolver.isSelfDefence(dto.fight(), victimUuid, rule);
+
+            // The exchange this death was about, not the whole fight. Suspects were narrowed to the
+            // hits that landed on this victim; the victim's own list was left as every hit in the
+            // brawl, which is the same asymmetry that named bystanders in the first place.
             MurderVictim victim = new MurderVictimImp(
                     victimUuid,
                     crimeLocation,
                     typedCorpse,
                     dto.deathCause(),
-                    List.copyOf(dto.fight().getAttacks())
+                    CaseAttribution.attacksInvolving(dto.fight(), victimUuid)
             );
 
-            // Build perpetrators from involved players (excluding victim)
-            List<MurderPerpetrator> perpetrators = dto.fight().getInvolvedPlayers().stream()
-                    .filter(id -> !id.equals(victimUuid))
-                    .map(id -> (MurderPerpetrator) new MurderPerpetratorImp(
-                            id, crimeLocation, List.copyOf(dto.fight().getAttacks())))
+            // Named the same way the case named them when it opened, off the stored attacks. Built
+            // from the involved players instead, a reload widened the suspect list to everyone who
+            // had so much as taken a hit in that fight - a case gained suspects overnight that no
+            // detective had ever been shown.
+            List<AttackDto> attacksOnVictim = CaseAttribution.attacksOnVictim(dto.fight(), victimUuid, rule);
+            List<MurderPerpetrator> perpetrators = CaseAttribution
+                    .resolvePerpetratorIds(attacksOnVictim, victimUuid, rule).stream()
+                    .map(id -> (MurderPerpetrator) new MurderPerpetratorImp(id, crimeLocation, attacksOnVictim))
                     .toList();
 
             // Build clues (corpse is automatically added by MurderInvestigationImp)
@@ -406,7 +440,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     if (itemClue != null) {
                         clues.add(itemClue);
                     } else {
-                        plugin.getComponentLogger().warn(
+                        StyledLog.warn(plugin.getComponentLogger(),
                                 Component.text()
                                         .append(Component.text("Failed to build item clue from DTO ", NamedTextColor.GRAY))
                                         .append(Component.text(itemDto.getUniqueIdentifier().toString(), NamedTextColor.RED))
@@ -435,7 +469,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     crimeLocation,
                     title,
                     status,
-                    dto.selfDefence(),
+                    selfDefence,
                     clues,
                     corpse,
                     dto.fight(),
@@ -443,7 +477,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
             );
 
         } catch (Exception e) {
-            plugin.getComponentLogger().warn(
+            StyledLog.warn(plugin.getComponentLogger(),
                     Component.text()
                             .append(Component.text("Error converting DTO to domain for ", NamedTextColor.RED))
                             .append(Component.text(dto.uniqueIdentifier().toString(), NamedTextColor.YELLOW))
@@ -458,12 +492,14 @@ public final class MurderInvestigationPersistenceService implements Investigatio
      * Resolves the crime location from the lethal attack or corpse location.
      */
     @Nullable
-    private Location resolveLethalLocation(@NotNull MurderInvestigationDto dto) {
-        // Try to get location from lethal attack
-        for (var attack : dto.fight().getAttacks()) {
-            if (attack.wasLethal()) {
-                return toLocation(attack.getLocation());
-            }
+    private Location resolveLethalLocation(@NotNull MurderInvestigationDto dto, @NotNull UUID victimUniqueIdentifier) {
+        // Scoped to this victim, and the last such hit rather than the first. Reading the first
+        // lethal attack in the whole fight meant that when two people died in one brawl, the second
+        // victim's crime scene was rebuilt on reload at the first victim's body - so the detective
+        // searched a place where nothing had happened.
+        AttackDto lethal = LethalAttacks.lastLethalOn(dto.fight(), victimUniqueIdentifier);
+        if (lethal != null) {
+            return toLocation(lethal.getLocation());
         }
         // Fallback to corpse location
         return toLocation(dto.corpse().location());
@@ -532,7 +568,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     plugin
             );
         } catch (Exception e) {
-            logger.log(Level.WARNING, "[HomelandSecurity] Failed to build player corpse", e);
+            logger.log(Level.WARNING, "Failed to build player corpse", e);
             return null;
         }
     }
@@ -563,7 +599,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
             try {
                 entityType = EntityType.valueOf(tameableDto.getEntityType());
             } catch (IllegalArgumentException e) {
-                logger.warning("[HomelandSecurity] Unknown entity type: " + tameableDto.getEntityType());
+                StyledLog.warn(plugin.getComponentLogger(), "Investigations", "Unknown entity type: " + tameableDto.getEntityType());
                 return null;
             }
 
@@ -580,7 +616,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     plugin
             );
         } catch (Exception e) {
-            logger.log(Level.WARNING, "[HomelandSecurity] Failed to build tameable corpse", e);
+            logger.log(Level.WARNING, "Failed to build tameable corpse", e);
             return null;
         }
     }
@@ -622,8 +658,8 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     Throwable root = unwrapThrowable(ex);
                     if (retryCount < MAX_SAVE_RETRIES && isRetryableDatabaseFailure(root)) {
                         int nextRetry = retryCount + 1;
-                        logger.warning(String.format(
-                                "[HomelandSecurity] Retrying save for investigation %s (%d/%d) after transient DB error: %s",
+                        StyledLog.warn(plugin.getComponentLogger(), "Investigations", String.format(
+                                "Retrying save for investigation %s (%d/%d) after transient DB error: %s",
                                 dto.uniqueIdentifier(),
                                 nextRetry,
                                 MAX_SAVE_RETRIES,
@@ -651,7 +687,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     return true;
                 }
             }
-            
+
             // Check class name as secondary fallback (less reliable but comprehensive)
             String className = current.getClass().getName();
             if (className.contains("CommunicationsException")
@@ -693,7 +729,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                 .thenCompose(ignored -> executeLoadModulesSequentially(builders, moduleIndex + 1))
                 .exceptionally(ex -> {
                     logger.log(Level.SEVERE,
-                            String.format("[HomelandSecurity] Failed to load investigations in module %s",
+                            String.format("Failed to load investigations in module %s",
                                     module.getModuleName()),
                             ex);
                     throw new RuntimeException("Load failed in module: " + module.getModuleName(), ex);
@@ -718,7 +754,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                 .thenCompose(ignored -> executeSaveModulesSequentially(dto, moduleIndex + 1))
                 .exceptionally(ex -> {
                     logger.log(Level.SEVERE,
-                            String.format("[HomelandSecurity] Failed to save investigation %s in module %s",
+                            String.format("Failed to save investigation %s in module %s",
                                     dto.uniqueIdentifier(), module.getModuleName()),
                             ex);
                     throw new RuntimeException("Save failed in module: " + module.getModuleName(), ex);

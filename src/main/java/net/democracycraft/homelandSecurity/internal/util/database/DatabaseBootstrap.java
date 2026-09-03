@@ -33,8 +33,12 @@ public final class DatabaseBootstrap {
     private final @NotNull WantedLevelHistoryDaoRepository wantedLevelHistoryDaoRepository;
     private final @NotNull CaptureHistoryDaoRepository captureHistoryDaoRepository;
     private final @NotNull JailHistoryDaoRepository jailHistoryDaoRepository;
+    private final @NotNull JailInventoryDaoRepository jailInventoryDaoRepository;
 
     private final @NotNull FugitiveStatusDaoRepository fugitiveStatusDaoRepository;
+    private final @NotNull PlayerSettingsDaoRepository playerSettingsDaoRepository;
+    private final @NotNull PlayerKillPairDaoRepository playerKillPairDaoRepository;
+    private final @NotNull PlayerKillTotalDaoRepository playerKillTotalDaoRepository;
     private final @NotNull MySQLManager mysql;
     private final @NotNull HomelandSecurity plugin;
 
@@ -58,7 +62,11 @@ public final class DatabaseBootstrap {
         this.wantedLevelHistoryDaoRepository = new WantedLevelHistoryDaoRepository(mysql);
         this.captureHistoryDaoRepository = new CaptureHistoryDaoRepository(mysql);
         this.jailHistoryDaoRepository = new JailHistoryDaoRepository(mysql);
+        this.jailInventoryDaoRepository = new JailInventoryDaoRepository(mysql);
         this.fugitiveStatusDaoRepository = new FugitiveStatusDaoRepository(mysql);
+        this.playerSettingsDaoRepository = new PlayerSettingsDaoRepository(mysql);
+        this.playerKillPairDaoRepository = new PlayerKillPairDaoRepository(mysql);
+        this.playerKillTotalDaoRepository = new PlayerKillTotalDaoRepository(mysql);
     }
 
     public @NotNull CompletableFuture<Void> loadTables() {
@@ -130,10 +138,26 @@ public final class DatabaseBootstrap {
                     return jailHistoryDaoRepository.createTableIfNotExistsAsync();
                 })
                 .thenCompose(ignored -> {
+                    // Create jail_inventory (holds belongings taken for the length of a jailing)
+                    return jailInventoryDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(ignored -> {
                     // Create fugitive_status (stores fugitive status information)
                     return fugitiveStatusDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenRun(() -> StyledLog.info(plugin.getComponentLogger(), "Database", "All database tables created successfully."))
+                .thenCompose(ignored -> {
+                    // Create player_settings (per-player preferences, one row per player)
+                    return playerSettingsDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(ignored -> {
+                    // Create player_kill_pairs (kill counts of one killer against one victim)
+                    return playerKillPairDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(ignored -> {
+                    // Create player_kill_totals (kill counts of one killer across all victims)
+                    return playerKillTotalDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenRun(() -> StyledLog.debug(plugin.getComponentLogger(), "Database", "All database tables created successfully."))
                 .exceptionally(exception -> {
                     logFailedTableCreation("database tables", exception);
                     throw new RuntimeException("Failed to create database tables", exception);
@@ -141,8 +165,7 @@ public final class DatabaseBootstrap {
     }
 
     private void logFailedTableCreation(@NotNull String tableName, @NotNull Throwable exception) {
-        StyledLog.error(plugin.getComponentLogger(), "Database", "Failed to create " + tableName + " table");
-        exception.printStackTrace();
+        StyledLog.error(plugin.getComponentLogger(), "Database", "Failed to create " + tableName + " table", exception);
     }
 
     public @NotNull AttacksTableDaoRepository getAttacksTableDaoRepository() {
@@ -217,7 +240,23 @@ public final class DatabaseBootstrap {
         return jailHistoryDaoRepository;
     }
 
+    public @NotNull JailInventoryDaoRepository getJailInventoryDaoRepository() {
+        return jailInventoryDaoRepository;
+    }
+
     public @NotNull FugitiveStatusDaoRepository getFugitiveStatusDaoRepository() {
         return fugitiveStatusDaoRepository;
+    }
+
+    public @NotNull PlayerSettingsDaoRepository getPlayerSettingsDaoRepository() {
+        return playerSettingsDaoRepository;
+    }
+
+    public @NotNull PlayerKillPairDaoRepository getPlayerKillPairDaoRepository() {
+        return playerKillPairDaoRepository;
+    }
+
+    public @NotNull PlayerKillTotalDaoRepository getPlayerKillTotalDaoRepository() {
+        return playerKillTotalDaoRepository;
     }
 }

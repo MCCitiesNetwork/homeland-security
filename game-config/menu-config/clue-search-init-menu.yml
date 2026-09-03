@@ -1,0 +1,37 @@
+# The width of the clue title area in the menu
+clue-title-width: 150
+
+# The width of the clue description area in the menu
+clue-description-width: 300
+
+# The MiniMessage title of the clue menu, includes %clue_name% placeholder
+clue-menu-title-minimessage: '<gray>Investigation: <gold>%clue_name%</gold>'
+
+# The MiniMessage name of the clue, includes %clue_name% placeholder
+clue-name-minimessage: '<yellow><b>%clue_name%</b></yellow>'
+
+# The MiniMessage description of the clue, includes %clue_description% placeholder
+clue-description-minimessage: '<white>%clue_description%</white>'
+
+# The MiniMessage formatted owner info section, includes %owner_name% placeholder
+owner-info-mini-message: '<dark_gray>Owned by: <white>%owner_name%</white></dark_gray>'
+
+# The height of the corpse head display in the clue menu
+corpse-head-display-height: 20
+
+# The width of the corpse head display in the clue menu
+corpse-head-display-width: 20
+
+# The label for the start search button
+start-search-button-label: '<aqua><b>Start Search</b>'
+
+# The tooltip for the start search button
+start-search-button-tooltip: '<gray>Click to begin tracking this clue'
+
+# The width of the start search button
+start-search-button-width: 116
+
+# Button that closes this screen without starting the search
+close-button-minimessage: '<gray>Close'
+# The width of the close button
+close-button-width: 116

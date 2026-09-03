@@ -1,0 +1,29 @@
+# Chat lines, so each opens with <prefix> - the shared prefix out of messages.yml.
+# Sent to a prisoner when their sentence is served. Placeholders: %jail_name%, %reason%. Leave empty to disable.
+released-minimessage: '<prefix> <green>Released<gray> from <white>%jail_name%<gray>: <yellow>%reason%'
+# Sent to a prisoner whose escape attempt was blocked. Placeholders: %cause%, %remaining_time%. Leave empty to disable.
+exit-blocked-minimessage: '<prefix> <red>Escape blocked<gray> by <white>%cause%<gray>. <white>%remaining_time%<gray> left to serve.'
+# Sent to a prisoner when they rejoin and their sentence resumes. Placeholders: %remaining_time%, %jail_name%. Leave empty to disable.
+remaining-on-join-minimessage: '<prefix> <gray>Your sentence in <white>%jail_name%<gray> has resumed. <white>%remaining_time%<gray> left to serve.'
+# Sent to a player who left jail through the bypass permission, so accidental bypasses are visible. Placeholders: %cause%. Leave empty to disable.
+exit-bypassed-minimessage: '<prefix> <yellow>You left jail through your bypass permission<gray>, via <white>%cause%<gray>.'
+# Sent to an officer trying to jail a player who is already serving and is not a fugitive. Placeholders: %player_name%. Leave empty to disable.
+already-jailed-minimessage: '<prefix> <white>%player_name%<gray> is already serving a sentence and is not a fugitive.'
+# Shown over the hotbar, not in chat: a prisoner earns this every few seconds and chat would be unusable. One short line, and no <prefix> - the action bar has room for the numbers and little else. Placeholders: %reduced_time%, %remaining_time%, %block%. Leave empty to disable.
+sentence-reduced-minimessage: '<green>-%reduced_time% <gray>off your sentence <dark_gray>| <white>%remaining_time% <gray>left'
+# Sent to a prisoner when somebody pays their bail and they walk free. Placeholders: %payer_name%, %amount%, %jail_name%. Leave empty to disable.
+bail-paid-minimessage: '<prefix> <white>%payer_name%<gray> paid your bail of <green>%amount%<gray>. You walk free from <white>%jail_name%<gray>.'
+# Sent to a prisoner when jailing takes what they were carrying. Placeholders: %item_count%. Leave empty to disable.
+belongings-confiscated-minimessage: '<prefix> <gray>Your belongings <white>(%item_count% stacks)<gray> were logged into the property room until your release.'
+# Shown over the hotbar when somebody tries to pick up an item marked as prison property that is not theirs to take - repeated every tick they stand on it, so it is rate limited and does not go in chat. No <prefix>. Leave empty to disable.
+jail-property-pickup-blocked-minimessage: '<red>Prison property <gray>- evidence tagged to a sentence that is not yours'
+# Sent to a prisoner who tried to put prison property into a container the outside can reach. Chat rather than the action bar: the container screen covers the hotbar, so they read it when they close it. Leave empty to disable.
+jail-property-deposit-blocked-minimessage: '<prefix> <red>Prison property stays in the prison<gray>. It will not go anywhere the outside can reach.'
+# Sent to a freed prisoner when their belongings are handed back. Placeholders: %item_count%. Leave empty to disable.
+belongings-returned-minimessage: '<prefix> <green>Signed out<gray> of the property room: <white>%item_count%<gray> stacks returned.'
+# Sent to a recaptured fugitive when what they were carrying at large is taken off them at the point of capture. It never joins what the property room already holds - see forfeit-belongings-on-recapture in jailing-config.yml for whether it is destroyed or dropped. Placeholders: %item_count%. Leave empty to disable.
+belongings-forfeited-minimessage: '<prefix> <gray>What you were carrying <white>(%item_count% stacks)<gray> was seized at the point of capture. It does not go into the cell with you.'
+# Sent to a freed prisoner whose belongings could not be signed out of the property room, which normally means the database was unreachable. Nothing was lost - the property room still holds them and staff can hand them back. Leave empty to disable.
+belongings-held-minimessage: '<prefix> <yellow>Your belongings could not be signed out of the property room<gray>. Nothing is lost - they are still held, and staff can return them.'
+# Read to a suspect the moment they are brought into a processing room in handcuffs and custody begins - the charge sheet and their rights. Placeholders: %reasons% (their outstanding charges), %officer_name%. Leave empty to disable.
+processing-rights-minimessage: '<prefix> <red>You are being charged with <white>%reasons%</white>.<newline><gray>You have the right to remain silent - anything you say or do can be used against you.<newline><gray>If you wish to dispute this charge, please open a DHS ticket under <aqua>#support</aqua>.<newline><dark_gray>— Officer <white>%officer_name%</white>'

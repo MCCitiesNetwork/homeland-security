@@ -1,0 +1,56 @@
+# Title of the hub (MiniMessage). Placeholders: %wanted_count%
+menu-title-minimessage: '<dark_gray>Most Wanted <dark_gray>(<blue>%wanted_count%<dark_gray>)'
+# Hub button into the online list. Placeholders: %count%
+online-button-minimessage: '<green><b>Online</b> <dark_gray>(<white>%count%<dark_gray>)'
+offline-button-minimessage: '<gray><b>Offline</b> <dark_gray>(<white>%count%<dark_gray>)'
+all-button-minimessage: '<blue><b>All</b> <dark_gray>(<white>%count%<dark_gray>)'
+# Width of a hub button, in pixels (1-1024).
+group-button-width: 116
+# Title of the online list (MiniMessage). Placeholders: %count%
+online-title-minimessage: '<dark_gray>Wanted <dark_gray>- <green>Online <dark_gray>(<white>%count%<dark_gray>)'
+offline-title-minimessage: '<dark_gray>Wanted <dark_gray>- <gray>Offline <dark_gray>(<white>%count%<dark_gray>)'
+all-title-minimessage: '<dark_gray>Wanted <dark_gray>- <blue>All <dark_gray>(<white>%count%<dark_gray>)'
+# Shown on the hub when nobody is wanted
+nothing-minimessage: '<gray><i>Nobody is currently wanted'
+# Back button on a list, and close on the hub
+back-button-minimessage: '<gray>« Back'
+close-button-minimessage: '<gray>Close'
+# Width of the back and close buttons (1-1024)
+close-button-width: 116
+# Line above the list (MiniMessage). Placeholders: %wanted_count%, %current_page%, %total_pages%
+page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
+# Width of the page info line (1-1024)
+page-info-width: 160
+# One row per wanted player; clicking it starts tracking them (MiniMessage). Placeholders:
+# %player_name%, %wanted_level%
+wanted-entry-minimessage: '<white>%player_name% <dark_gray>| <gray>Wanted <red>%wanted_level%'
+# Width of each wanted row (1-1024)
+wanted-entry-width: 240
+# Hover tooltip on a wanted row: what they are still wanted for, then what a click does. This is
+# its first line. Placeholders: %player_name%, %wanted_level%. Blank drops the line.
+charges-header-minimessage: '<white>%player_name% <dark_gray>| <gray>Wanted <red>%wanted_level%'
+# Body line listing what they are answering for (MiniMessage). Same placeholders as the header.
+charges-line-minimessage: '<gray>- <white>%reason%'
+# Tooltip line shown instead of the charge list when nothing is outstanding (MiniMessage).
+charges-empty-minimessage: '<dark_gray><i>No outstanding charges'
+# Tooltip line standing in for the charges past charges-max-lines (MiniMessage). Placeholder:
+# %count%.
+charges-more-minimessage: '<dark_gray><i>... and %count% more'
+# Most charges the tooltip lists before charges-more takes over. 0 or missing uses 8; a tooltip
+# taller than the screen shows nothing useful.
+charges-max-lines: 8
+# Closing line of the tooltip, telling the officer that a click starts a track (MiniMessage).
+# Blank drops the line.
+track-hint-minimessage: '<dark_gray>Click to track'
+cancel-track-hint-minimessage: '<dark_gray>Click to cancel this track'
+offline-hint-minimessage: '<dark_gray><i>Offline - cannot be tracked'
+# Row shown when nobody is wanted (MiniMessage).
+no-wanted-minimessage: '<gray><i>Nobody is currently wanted'
+# Previous page button text (MiniMessage).
+previous-page-button-minimessage: '<dark_aqua>« Previous'
+# Width of the previous page button (1-1024)
+previous-page-button-width: 116
+# Next page button text (MiniMessage).
+next-page-button-minimessage: '<dark_aqua>Next »'
+# Width of the next page button (1-1024)
+next-page-button-width: 116

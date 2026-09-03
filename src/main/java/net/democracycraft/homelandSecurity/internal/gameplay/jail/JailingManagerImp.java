@@ -1,8 +1,11 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.jail;
 
 import net.democracycraft.homelandSecurity.internal.util.PluginTeleport;
+import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
@@ -19,6 +22,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.tool.item.HandCuffs
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDaoImpl;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDaoRepository;
+import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailInventoryDaoRepository;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -29,6 +33,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.sql.PreparedStatement;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,6 +54,13 @@ public class JailingManagerImp implements JailingManager {
 
     private static final String EXPIRY_ACTOR = "system:expiry";
 
+    /**
+     * What a sentence that ran out is released for, however the last of it went: waiting it out in
+     * a cell, or working it off in the mine. The two are the same event to the prisoner - their
+     * time is up - and the same line belongs on the record either way.
+     */
+    private static final String SERVED_REASON = "Sentence served";
+
     /** Fallback timings for the unlikely case the jailing config failed to load. */
     private static final long FALLBACK_TASK_INTERVAL_MS = 1_000L;
     private static final long FALLBACK_AUTOSAVE_INTERVAL_MS = 60_000L;
@@ -65,6 +77,9 @@ public class JailingManagerImp implements JailingManager {
 
     private final @NotNull FugitiveManagerImp fugitiveManager;
 
+    /** Holds what each jailing took off its prisoner, filed under that jailing. */
+    private final @NotNull JailInventoryVault inventoryVault;
+
     /**
      * The active sentence per player: the mutable entity of their latest {@code JAIL} row.
      */
@@ -77,6 +92,7 @@ public class JailingManagerImp implements JailingManager {
             @NotNull PoliceRegionManager policeRegionManager,
             @NotNull RegionService regionService,
             @NotNull JailHistoryDaoRepository jailHistoryDaoRepository,
+            @NotNull JailInventoryDaoRepository jailInventoryDaoRepository,
             @NotNull HomelandSecurity plugin
     ) {
         this.policeRegionManager = Objects.requireNonNull(policeRegionManager, "policeRegionManager");
@@ -86,6 +102,18 @@ public class JailingManagerImp implements JailingManager {
         this.jailHistoryDtos = new CopyOnWriteArrayList<>();
         this.recordManager = plugin.getPlayerRecordManager();
         this.fugitiveManager = new FugitiveManagerImp(this, plugin);
+        this.inventoryVault = new JailInventoryVault(plugin, jailInventoryDaoRepository);
+    }
+
+    /**
+     * The property room holding what jailings have taken off their prisoners.
+     * <p>
+     * Internal on purpose: belongings move on the events the manager already owns - a jailing, a
+     * release - and the only outside caller is the join listener, settling what an offline prisoner
+     * postponed.
+     */
+    public @NotNull JailInventoryVault getInventoryVault() {
+        return inventoryVault;
     }
 
 
@@ -106,7 +134,7 @@ public class JailingManagerImp implements JailingManager {
                             jailHistoryDtos.add(JailHistoryDto.loadEntry(jailHistoryDao));
                         }
                         restoreActiveSentences(jailHistoryDaos);
-                        plugin.getComponentLogger().info(Component.text()
+                        StyledLog.info(plugin.getComponentLogger(), Component.text()
                                 .append(Component.text("[Jail] ", NamedTextColor.GOLD))
                                 .append(Component.text("Preloaded ", NamedTextColor.GRAY))
                                 .append(Component.text(jailHistoryDtos.size(), NamedTextColor.GREEN))
@@ -145,7 +173,7 @@ public class JailingManagerImp implements JailingManager {
                             }
                         }))
                         .exceptionally(ex -> {
-                            plugin.getComponentLogger().warn(jailLog("Failed to resume sentence of online prisoner "
+                            StyledLog.warn(plugin.getComponentLogger(), jailLog("Failed to resume sentence of online prisoner "
                                     + online.getName() + ": " + ex.getMessage(), NamedTextColor.RED));
                             return null;
                         });
@@ -154,24 +182,40 @@ public class JailingManagerImp implements JailingManager {
     }
 
     /**
-     * Rebuilds the active-sentence map from the latest history row per player.
+     * Rebuilds the active-sentence map: for each player, their latest {@code JAIL} row, if no
+     * {@code RELEASE} has closed it and it still owes time.
+     * <p>
+     * Read this way round rather than off the latest row of any type, because a row that is not a
+     * jailing must not be able to hide one that is - a {@code RECAPTURE} is filed against a
+     * sentence that is still running, and taking it as the latest word would free the prisoner it
+     * belongs to at the next restart.
      * <p>
      * Rows persisted as serving restore <em>paused</em>: the downtime between shutdown and now was
      * not served, and the sentence resumes when the player joins.
      */
     private void restoreActiveSentences(@NotNull Collection<JailHistoryDao> jailHistoryDaos) {
-        Map<UUID, JailHistoryDao> latestByPlayer = new HashMap<>();
+        Map<UUID, JailHistoryDao> latestJailByPlayer = new HashMap<>();
+        Map<UUID, Long> lastReleasedAtByPlayer = new HashMap<>();
+
         for (JailHistoryDao dao : jailHistoryDaos) {
-            latestByPlayer.merge(dao.getCriminalUniqueIdentifier(), dao,
-                    (a, b) -> a.getEventAtEpochMs() >= b.getEventAtEpochMs() ? a : b);
+            UUID playerUniqueIdentifier = dao.getCriminalUniqueIdentifier();
+            if (JailHistoryDto.JailHistoryType.JAIL.getId().equals(dao.getEventType())) {
+                latestJailByPlayer.merge(playerUniqueIdentifier, dao,
+                        (a, b) -> a.getEventAtEpochMs() >= b.getEventAtEpochMs() ? a : b);
+            } else if (JailHistoryDto.JailHistoryType.RELEASE.getId().equals(dao.getEventType())) {
+                lastReleasedAtByPlayer.merge(playerUniqueIdentifier, dao.getEventAtEpochMs(), Math::max);
+            }
         }
 
-        for (JailHistoryDao latest : latestByPlayer.values()) {
-            boolean isActiveJail = JailHistoryDto.JailHistoryType.JAIL.getId().equals(latest.getEventType())
+        for (Map.Entry<UUID, JailHistoryDao> jailing : latestJailByPlayer.entrySet()) {
+            JailHistoryDao latest = jailing.getValue();
+            long lastReleasedAt = lastReleasedAtByPlayer.getOrDefault(jailing.getKey(), Long.MIN_VALUE);
+
+            boolean stillOwed = lastReleasedAt < latest.getEventAtEpochMs()
                     && latest.getRemainingMs() != null
                     && latest.getRemainingMs() > 0;
 
-            if (!isActiveJail) {
+            if (!stillOwed) {
                 continue;
             }
 
@@ -231,7 +275,7 @@ public class JailingManagerImp implements JailingManager {
         }
 
         for (UUID playerId : expired) {
-            releaseSentence(playerId, EXPIRY_ACTOR, "Sentence served");
+            releaseSentence(playerId, EXPIRY_ACTOR, SERVED_REASON);
         }
 
         long now = System.currentTimeMillis();
@@ -266,7 +310,7 @@ public class JailingManagerImp implements JailingManager {
         return jailHistoryDaoRepository.saveAsync(row)
                 .<Void>thenApply(ignored -> null)
                 .exceptionally(ex -> {
-                    plugin.getComponentLogger().error(jailLog("Failed to save sentence row for "
+                    StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to save sentence row for "
                             + row.getCriminalUniqueIdentifier() + ": " + ex.getMessage(), NamedTextColor.RED));
                     return null;
                 });
@@ -331,12 +375,18 @@ public class JailingManagerImp implements JailingManager {
         };
         row.setRemainingMs(updated);
 
-        plugin.getComponentLogger().info(jailLog("Sentence of " + playerUniqueIdentifier + " adjusted ("
+        StyledLog.info(plugin.getComponentLogger(), jailLog("Sentence of " + playerUniqueIdentifier + " adjusted ("
                 + adjustment + " " + amountMs + " ms by " + actorIdentifier + ": " + reason + "), "
                 + updated + " ms remaining.", NamedTextColor.GRAY));
 
         if (updated <= 0) {
-            return releaseSentence(playerUniqueIdentifier, actorIdentifier, reason);
+            // The adjustment's reason describes the credit, not the release. A jail-mine credit
+            // names the ore that paid for it, and "released for: DIAMOND_ORE" is nonsense on a
+            // record - the prisoner's time ran out, which is the same thing that happens when a
+            // clock reaches zero on its own. A SET to nothing is the exception: that is somebody
+            // deliberately letting them out early, and why they did it is the whole point of it.
+            String releaseReason = adjustment == SentenceAdjustment.SET ? reason : SERVED_REASON;
+            return releaseSentence(playerUniqueIdentifier, actorIdentifier, releaseReason);
         }
         return saveSentenceRow(row);
     }
@@ -382,10 +432,15 @@ public class JailingManagerImp implements JailingManager {
         // otherwise survive forever. Works offline; the at-large time ledger is preserved.
         this.fugitiveManager.clearFugitive(playerUniqueIdentifier)
                 .exceptionally(ex -> {
-                    plugin.getComponentLogger().error(jailLog("Failed to clear fugitive status of released "
+                    StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to clear fugitive status of released "
                             + playerUniqueIdentifier + ": " + ex.getMessage(), NamedTextColor.RED));
                     return null;
                 });
+
+        applyJailedGroups(playerUniqueIdentifier, false);
+
+        // Whatever the property room holds for them. Offline, it waits for their next login.
+        inventoryVault.release(playerUniqueIdentifier);
 
         CompletableFuture<Void> rowSaved = saveSentenceRow(row);
 
@@ -407,44 +462,172 @@ public class JailingManagerImp implements JailingManager {
 
                     jailHistoryDtos.add(releaseDto);
 
-                    jailHistoryDaoRepository.saveAsync(
-                                    JailHistoryDaoImpl.builder()
-                                            .changeUuid(releaseDto.changeUuid())
-                                            .criminalUniqueIdentifier(releaseDto.criminalUniqueIdentifier())
-                                            .eventType(releaseDto.eventType().getId())
-                                            .eventAtEpochMs(releaseDto.eventAtEpochMs())
-                                            .actorIdentifier(releaseDto.actorIdentifier())
-                                            .reason(releaseDto.reason())
-                                            .jailRegionIdentifier(releaseDto.jailRegionIdentifier())
-                                            .sentenceLengthMs(releaseDto.sentenceLengthMs())
-                                            .metadata(releaseDto.metadata())
-                                            .build())
-                            .exceptionally(ex -> {
-                                plugin.getComponentLogger().error(jailLog("Failed to save release entry for "
-                                        + playerUniqueIdentifier + ": " + ex.getMessage(), NamedTextColor.RED));
-                                return null;
-                            });
+                    saveHistoryRow(releaseDto, "the release of " + playerUniqueIdentifier);
 
-                    // Serving the sentence clears the wanted level, through the single
-                    // wanted-mutation entry point so the change is ledgered and fires the event.
-                    criminalRecord.release(actorIdentifier, reason);
-                    plugin.getPlayerRecordManager().saveCriminalRecord(criminalRecord)
-                            .exceptionally(ex -> {
-                                plugin.getComponentLogger().error(jailLog("Failed to persist wanted-level reset for "
-                                        + playerUniqueIdentifier + ": " + ex.getMessage(), NamedTextColor.RED));
-                                return null;
-                            });
-
+                    // The wanted level is deliberately not touched here: it already cleared the
+                    // moment they were jailed, and anything filed since - like the escape charge
+                    // of a fugitive - stays owed after the sentence ends.
                     plugin.getJailNotificationService().notifyReleased(playerUniqueIdentifier, jailRegionIdentifier, reason);
                     teleportToReleasePoint(Bukkit.getPlayer(playerUniqueIdentifier));
-                    plugin.getComponentLogger().info(jailLog("Released " + playerUniqueIdentifier + " (" + actorIdentifier + ": " + reason + ")", NamedTextColor.GREEN));
+                    StyledLog.info(plugin.getComponentLogger(), jailLog("Released " + playerUniqueIdentifier + " (" + actorIdentifier + ": " + reason + ")", NamedTextColor.GREEN));
                 }))
                 .exceptionally(ex -> {
-                    plugin.getComponentLogger().error(jailLog("Failed to record release of " + playerUniqueIdentifier + ": " + ex.getMessage(), NamedTextColor.RED));
+                    StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to record release of " + playerUniqueIdentifier + ": " + ex.getMessage(), NamedTextColor.RED));
                     return null;
                 });
 
         return rowSaved;
+    }
+
+    /**
+     * Brings a fugitive back into custody without sentencing them again.
+     * <p>
+     * The sentence they escaped is the sentence they go back to serving: its remaining time was
+     * already increased when the escape was charged, so recapture resumes it rather than replacing
+     * it. That is also what keeps the property room honest - one jailing means one set of
+     * belongings, and there is never a second set to reconcile against the first.
+     * <p>
+     * This is the arrest form: an officer brought them in, so it pays out and walks them to the
+     * cell. {@link #recaptureFugitive} is the same booking without either.
+     */
+    private @NotNull JailResult recapture(
+            @NotNull JailingEntry entry,
+            @Nullable String reason,
+            @Nullable String metadata,
+            @NotNull Location teleportLocation,
+            boolean absent
+    ) {
+        Player jailed = entry.processed();
+        Player officer = entry.officer();
+        Region region = entry.region();
+        UUID jailedUniqueIdentifier = jailed.getUniqueId();
+
+        if (!activeSentences.containsKey(jailedUniqueIdentifier)) {
+            // Raced a release between the check above and here: there is no sentence to resume, and
+            // starting one from a recapture would be inventing a sentence nobody handed down.
+            plugin.getJailNotificationService().notifyAlreadyJailed(officer, jailed.getName());
+            return JailResult.alreadyJailed();
+        }
+
+        String recaptureReason = reason != null ? reason : "N/A";
+
+        bookBackIntoSentence(jailed, officer.getUniqueId().toString(), recaptureReason, metadata,
+                officer.getUniqueId(), region, absent)
+                .exceptionally(ex -> {
+                    logRecaptureFailure(jailed, ex);
+                    // The prisoner is already in the cell: the officer must know it did not
+                    // register, so they can retry instead of assuming success.
+                    plugin.getServer().getScheduler().runTask(plugin, () -> {
+                        if (officer.isOnline()) {
+                            Messages.send(officer, MessageKeys.JAIL_SENTENCE_NOT_RECORDED, Messages.value("player", jailed.getName()));
+                        }
+                    });
+                    return null;
+                });
+
+        deliverIntoCustody(jailed, teleportLocation, absent);
+
+        // The officer typed a sentence length and it was not used. Saying so is the difference
+        // between a rule and a bug, from where they are standing.
+        if (!officer.getUniqueId().equals(jailedUniqueIdentifier) && officer.isOnline()) {
+            Messages.send(officer, MessageKeys.JAIL_RECAPTURED_INTO_EXISTING_SENTENCE,
+                    Messages.value("player", jailed.getName()),
+                    Messages.value("remaining", DurationUtil.format(
+                            getRemainingSentenceMs(jailedUniqueIdentifier).orElse(0L))));
+        }
+
+        return JailResult.success(region);
+    }
+
+    @Override
+    public @NotNull CompletableFuture<Void> recaptureFugitive(
+            @NotNull Player prisoner,
+            @NotNull String actorIdentifier,
+            @NotNull String reason
+    ) {
+        return bookBackIntoSentence(prisoner, actorIdentifier, reason, null, null, null, !prisoner.isOnline())
+                .exceptionally(ex -> {
+                    logRecaptureFailure(prisoner, ex);
+                    return null;
+                });
+    }
+
+    /**
+     * The recapture itself, however it happened - cuffed at the gate, or dead in a ditch and
+     * respawned into solitary.
+     * <p>
+     * Every recapture goes through here, because every one of them owes the same four things: the
+     * haul they were carrying at large is seized, the event is filed, the escape charge is answered
+     * for, and the clock they stopped starts again. Leaving any path to do its own subset is how a
+     * fugitive comes back into custody still wanted for having escaped - and is arrested for it
+     * again the moment they walk out of the gate.
+     *
+     * @param absent whether the prisoner is not here to be moved or searched; their next login
+     *               resumes the clock instead
+     */
+    private @NotNull CompletableFuture<Void> bookBackIntoSentence(
+            @NotNull Player prisoner,
+            @NotNull String actorIdentifier,
+            @NotNull String reason,
+            @Nullable String metadata,
+            @Nullable UUID payoutOfficerUniqueIdentifier,
+            @Nullable Region payoutRegion,
+            boolean absent
+    ) {
+        UUID prisonerUniqueIdentifier = prisoner.getUniqueId();
+        JailHistoryDaoImpl sentenceRow = activeSentences.get(prisonerUniqueIdentifier);
+        if (sentenceRow == null) {
+            return CompletableFuture.completedFuture(null); // nothing to be recaptured into
+        }
+
+        String jailRegionIdentifier = sentenceRow.getJailRegionIdentifier() != null
+                ? sentenceRow.getJailRegionIdentifier()
+                : "unknown";
+
+        if (!absent) {
+            // Before anything moves them: what is dropped belongs where they were caught, not in
+            // the cell they are about to be put in.
+            inventoryVault.seizeOnRecapture(prisoner);
+        }
+
+        CompletableFuture<Void> recorded = plugin.getPlayerRecordManager()
+                .getOrCreateCriminalRecord(prisonerUniqueIdentifier)
+                // Both the entry and the wanted clear fire synchronous Bukkit events, so main
+                // thread; an uncached record completes this future on a DB thread.
+                .thenAccept(criminalRecord -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    var dto = criminalRecord.recordRecapture(actorIdentifier, reason, jailRegionIdentifier, metadata);
+                    jailHistoryDtos.add(dto);
+                    saveHistoryRow(dto, "the recapture of " + prisonerUniqueIdentifier);
+
+                    // Read before the clear below takes it to zero: what the capture was worth
+                    // depends on how wanted they were when they were brought in.
+                    if (payoutOfficerUniqueIdentifier != null && payoutRegion != null) {
+                        plugin.getPolicePayouts().forArrest(payoutOfficerUniqueIdentifier,
+                                prisonerUniqueIdentifier, payoutRegion, criminalRecord.getWantedLevel());
+                    }
+
+                    clearWantedOnCustody(criminalRecord, actorIdentifier, reason, prisoner.getName());
+                }));
+
+        // Recapture is the only place fugitive status is cleared.
+        fugitiveManager.clearFugitive(prisoner);
+
+        // The clock only runs for somebody who is here to serve it; a login resumes the rest.
+        if (!absent) {
+            resumeSentence(prisonerUniqueIdentifier);
+        }
+
+        applyJailedGroups(prisonerUniqueIdentifier, true);
+
+        StyledLog.info(plugin.getComponentLogger(), jailLog("Recaptured " + prisonerUniqueIdentifier
+                + " into their existing sentence (" + actorIdentifier + ": " + reason + ")", NamedTextColor.GREEN));
+
+        return recorded;
+    }
+
+    private void logRecaptureFailure(@NotNull Player prisoner, @NotNull Throwable throwable) {
+        StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to record the recapture of "
+                + prisoner.getName() + ": " + throwable.getMessage(), NamedTextColor.RED));
     }
 
     @Override
@@ -474,7 +657,7 @@ public class JailingManagerImp implements JailingManager {
         Location releasePoint = config.getReleaseTeleportLocation();
         if (releasePoint == null) {
             if (warnedAboutMissingReleaseWorld.compareAndSet(false, true)) {
-                plugin.getComponentLogger().warn(jailLog("release-teleport-world is set to '"
+                StyledLog.warn(plugin.getComponentLogger(), jailLog("release-teleport-world is set to '"
                         + config.getReleaseTeleportWorldName() + "' but no such world is loaded, so freed prisoners"
                         + " are being left where they stood. Check jailing-config.yml.", NamedTextColor.YELLOW));
             }
@@ -509,7 +692,7 @@ public class JailingManagerImp implements JailingManager {
         try {
             flushed = plugin.getMySQLManager().executeWithConnection(connection -> {
                 int written = 0;
-                try (java.sql.PreparedStatement statement = connection.prepareStatement(updateStatement)) {
+                try (PreparedStatement statement = connection.prepareStatement(updateStatement)) {
                     for (JailHistoryDaoImpl row : activeSentences.values()) {
                         advance(row);
                         statement.setLong(1, row.getRemainingMs() == null ? 0L : row.getRemainingMs());
@@ -524,12 +707,16 @@ public class JailingManagerImp implements JailingManager {
                 return written;
             });
         } catch (Exception exception) {
-            plugin.getComponentLogger().error(jailLog("Failed to flush jail sentences on shutdown: "
+            StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to flush jail sentences on shutdown: "
                     + exception.getMessage(), NamedTextColor.RED));
             return;
         }
 
-        plugin.getComponentLogger().info(jailLog("Flushed " + flushed + " active sentence(s) on shutdown.", NamedTextColor.GREEN));
+        StyledLog.info(plugin.getComponentLogger(), jailLog("Flushed " + flushed + " active sentence(s) on shutdown.", NamedTextColor.GREEN));
+
+        // Belongings the property room took but could not store live only in memory until this
+        // runs, so it goes down the same thread and the same connection as the sentences.
+        inventoryVault.flushPendingWritesOnShutdown();
     }
 
     @Override
@@ -551,6 +738,16 @@ public class JailingManagerImp implements JailingManager {
             @Nullable String reason,
             long sentenceMs
     ) {
+        return jailPlayer(entry, reason, sentenceMs, null);
+    }
+
+    @Override
+    public @NotNull JailResult jailPlayer(
+            @NotNull JailingEntry entry,
+            @Nullable String reason,
+            long sentenceMs,
+            @Nullable String metadata
+    ) {
         var jailed = entry.processed();
 
         var region = entry.region();
@@ -565,14 +762,15 @@ public class JailingManagerImp implements JailingManager {
         // The dialog slider already floors at 1, but the public API must refuse this too: a
         // zero-length sentence expires on the next tick and zeroes the wanted level.
         if (sentenceMs <= 0) {
-            officer.sendMessage(Component.text("Sentence length must be greater than zero.", NamedTextColor.RED));
+            Messages.send(officer, MessageKeys.JAIL_SENTENCE_TOO_SHORT);
             return JailResult.invalidSentence();
         }
 
         var isFugitive = this.fugitiveManager.isFugitive(jailed);
+        long owedOnExistingSentenceMs = getRemainingSentenceMs(jailed.getUniqueId()).orElse(0L);
 
         // Only fugitives may be jailed while already sentenced (recapture).
-        if (!isFugitive && getRemainingSentenceMs(jailed.getUniqueId()).orElse(0L) > 0L) {
+        if (!isFugitive && owedOnExistingSentenceMs > 0L) {
             plugin.getJailNotificationService().notifyAlreadyJailed(officer, jailed.getName());
             return JailResult.alreadyJailed();
         }
@@ -585,16 +783,24 @@ public class JailingManagerImp implements JailingManager {
             if(solitaryRegion.isPresent()){
                 teleportLocation = solitaryRegion.get().getTeleportFlagLocation();
             }else{
-                officer.sendMessage(Component.text("No solitary confinement available for jail " + region.getIdentifier() + ", cannot jail fugitive " + jailed.getName(), NamedTextColor.RED));
-                officer.sendMessage(Component.text("Contact staff for assistance", NamedTextColor.YELLOW));
+                Messages.send(officer, MessageKeys.JAIL_NO_SOLITARY, Messages.value("jail", region.getIdentifier()),
+                        Messages.value("player", jailed.getName()));
+                Messages.send(officer, MessageKeys.JAIL_CONTACT_STAFF);
                 return JailResult.noRegionsAvailable();
             }
         }
 
         if (teleportLocation.isEmpty()) {
-            officer.sendMessage(Component.text("No teleport location configured for jail " + region.getIdentifier(), NamedTextColor.RED));
-            officer.sendMessage(Component.text("Contact staff for assistance", NamedTextColor.YELLOW));
+            Messages.send(officer, MessageKeys.JAIL_NO_TELEPORT_LOCATION, Messages.value("jail", region.getIdentifier()));
+            Messages.send(officer, MessageKeys.JAIL_CONTACT_STAFF);
             return JailResult.noTeleportLocation();
+        }
+
+        // A fugitive is not sentenced again. The sentence they ran from is still owed, and the
+        // escape already added to it, so being caught picks that sentence back up. The officer's
+        // sentence length is not read here - there is nothing for it to set.
+        if (owedOnExistingSentenceMs > 0L) {
+            return recapture(entry, reason, metadata, teleportLocation.get(), absent);
         }
 
         plugin.getPlayerRecordManager()
@@ -607,7 +813,7 @@ public class JailingManagerImp implements JailingManager {
                             reason != null ? reason : "N/A",
                             region.getIdentifier(),
                             sentenceMs,
-                            null,
+                            metadata,
                             jailed,
                             region
                     );
@@ -615,21 +821,7 @@ public class JailingManagerImp implements JailingManager {
                     jailHistoryDtos.add(dto);
 
                     // The persisted JAIL row is also the active sentence: same entity, one write path.
-                    JailHistoryDaoImpl sentenceRow = JailHistoryDaoImpl
-                            .builder()
-                            .changeUuid(dto.changeUuid())
-                            .eventType(dto.eventType().getId())
-                            .actorIdentifier(dto.actorIdentifier())
-                            .jailRegionIdentifier(dto.jailRegionIdentifier())
-                            .metadata(dto.metadata())
-                            .reason(dto.reason())
-                            .sentenceLengthMs(dto.sentenceLengthMs())
-                            .eventAtEpochMs(dto.eventAtEpochMs())
-                            .criminalUniqueIdentifier(dto.criminalUniqueIdentifier())
-                            .remainingMs(dto.remainingMs())
-                            .checkpointAtEpochMs(dto.checkpointAtEpochMs())
-                            .serving(dto.serving())
-                            .build();
+                    JailHistoryDaoImpl sentenceRow = historyRowOf(dto);
 
                     if (absent) {
                         // Sentenced in absentia: the clock must not run while they are gone. Their
@@ -637,55 +829,149 @@ public class JailingManagerImp implements JailingManager {
                         sentenceRow.setServing(Boolean.FALSE);
                     }
 
-                    // The new row supersedes any previous sentence (recapture overwrites).
                     activeSentences.put(jailed.getUniqueId(), sentenceRow);
 
                     jailHistoryDaoRepository.saveAsync(sentenceRow)
                             .exceptionally(ex -> {
-                                plugin.getComponentLogger().error(jailLog("Failed to save the jail sentence row of "
+                                StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to save the jail sentence row of "
                                         + jailed.getName() + "; keeping it in memory and retrying on autosave. Cause: "
                                         + ex.getMessage(), NamedTextColor.RED));
                                 return null;
                             });
+
+                    // Prisoners serve with nothing on them, and what they were carrying is held
+                    // until this sentence's release hands it back. One prisoner, one set: a
+                    // fugitive is recaptured into the sentence they ran from rather than a new one,
+                    // so this is the only place belongings are ever taken for them. An absent
+                    // prisoner is searched on their next login instead.
+                    inventoryVault.confiscate(dto.changeUuid(), jailed.getUniqueId());
+
+                    // Read before the release below clears it: what the arrest was worth depends
+                    // on how wanted they were when they were brought in, and a moment later that
+                    // is zero for everyone.
+                    plugin.getPolicePayouts().forArrest(
+                            officer.getUniqueId(), jailed.getUniqueId(), region, criminalRecord.getWantedLevel());
+
+                    clearWantedOnCustody(criminalRecord, officer.getUniqueId().toString(),
+                            dto.reason() != null ? dto.reason() : "N/A", jailed.getName());
                 }))
                 .exceptionally(ex -> {
-                    plugin.getComponentLogger().error(jailLog("Failed to record jailing of "
+                    StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to record jailing of "
                             + jailed.getName() + ": " + ex.getMessage(), NamedTextColor.RED));
                     // The player is already teleported: the officer must know the sentence did not
                     // register so they can retry instead of assuming success.
                     plugin.getServer().getScheduler().runTask(plugin, () -> {
                         if (officer.isOnline()) {
-                            officer.sendMessage(Component.text("The sentence could not be recorded for "
-                                    + jailed.getName() + ". Please jail them again.", NamedTextColor.RED));
+                            Messages.send(officer, MessageKeys.JAIL_SENTENCE_NOT_RECORDED, Messages.value("player", jailed.getName()));
                         }
                     });
                     return null;
                 });
 
 
-        plugin.getToolRegistry()
-                .removeEffect(
-                        jailed.getUniqueId(),
-                        HandCuffsImp.class
-                );
-
-        if (!absent) {
-            // The leash dies FIRST, synchronously: the registry removal above is async, and a
-            // still-ticking leash would see the delivered prisoner far from the officer and snap
-            // them right back out of the jail.
-            HandCuffsImp.releaseLeash(jailed.getUniqueId());
-
-            // Through the pass: the prisoner is still flagged processed and cuffed at this instant
-            // (their cleanup is async), and the custody guards would refuse a bare teleport.
-            PluginTeleport.perform(jailed, teleportLocation.get());
-        }
+        deliverIntoCustody(jailed, teleportLocation.get(), absent);
 
         if (isFugitive) {
             // Recapture is the only place fugitive status is cleared.
             fugitiveManager.clearFugitive(jailed);
         }
 
+        // The groups follow the sentence, not the body: an absent prisoner is grouped now too.
+        applyJailedGroups(jailed.getUniqueId(), true);
+
         return JailResult.success(region);
+    }
+
+    /**
+     * The persistable row behind a history entry. One mapping, so a new column is added once rather
+     * than in each of the three places an entry is written.
+     */
+    private static @NotNull JailHistoryDaoImpl historyRowOf(@NotNull JailHistoryDto dto) {
+        return JailHistoryDaoImpl.builder()
+                .changeUuid(dto.changeUuid())
+                .criminalUniqueIdentifier(dto.criminalUniqueIdentifier())
+                .eventType(dto.eventType().getId())
+                .eventAtEpochMs(dto.eventAtEpochMs())
+                .actorIdentifier(dto.actorIdentifier())
+                .reason(dto.reason())
+                .jailRegionIdentifier(dto.jailRegionIdentifier())
+                .sentenceLengthMs(dto.sentenceLengthMs())
+                .metadata(dto.metadata())
+                .remainingMs(dto.remainingMs())
+                .checkpointAtEpochMs(dto.checkpointAtEpochMs())
+                .serving(dto.serving())
+                .build();
+    }
+
+    /** Writes a history entry, best effort; the in-memory list is the copy players read from. */
+    private void saveHistoryRow(@NotNull JailHistoryDto dto, @NotNull String describeEntry) {
+        jailHistoryDaoRepository.saveAsync(historyRowOf(dto))
+                .exceptionally(ex -> {
+                    StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to save " + describeEntry
+                            + ": " + ex.getMessage(), NamedTextColor.RED));
+                    return null;
+                });
+    }
+
+    /**
+     * Answers for everything on the record up to this moment - the same doctrine the charge ledger
+     * reads history by - so the wanted level clears when the cell door shuts, not when the sentence
+     * ends. Through the single wanted-mutation entry point: ledgered, and fires the event.
+     */
+    private void clearWantedOnCustody(
+            @NotNull CriminalRecord criminalRecord,
+            @NotNull String actorIdentifier,
+            @NotNull String reason,
+            @NotNull String prisonerName
+    ) {
+        criminalRecord.release(actorIdentifier, reason);
+        plugin.getPlayerRecordManager().saveCriminalRecord(criminalRecord)
+                .exceptionally(ex -> {
+                    StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to persist the wanted-level reset of "
+                            + prisonerName + ": " + ex.getMessage(), NamedTextColor.RED));
+                    return null;
+                });
+    }
+
+    /**
+     * Hands a prisoner over to the facility: cuffs off, leash cut, and through the gate.
+     * <p>
+     * The leash dies FIRST, synchronously: the registry removal is async, and a still-ticking leash
+     * would see the delivered prisoner far from the officer and snap them right back out of the
+     * jail. The teleport goes through the pass, because the prisoner is still flagged processed and
+     * cuffed at this instant and the custody guards would refuse a bare one.
+     */
+    private void deliverIntoCustody(@NotNull Player jailed, @NotNull Location teleportLocation, boolean absent) {
+        plugin.getToolRegistry().removeEffect(jailed.getUniqueId(), HandCuffsImp.class);
+
+        if (absent) {
+            return; // nothing to move; their next login delivers them
+        }
+
+        HandCuffsImp.releaseLeash(jailed.getUniqueId());
+        PluginTeleport.perform(jailed, teleportLocation);
+    }
+
+    /**
+     * Adds or removes the configured jailed permission groups, best effort and offline-capable:
+     * the groups follow the sentence - on when it starts, off when it ends, whoever ends it.
+     */
+    private void applyJailedGroups(@NotNull UUID playerUniqueIdentifier, boolean nowJailed) {
+        List<String> groups;
+        try {
+            groups = plugin.getPermissionsConfig().getJailedGroups();
+        } catch (IllegalStateException notLoadedYet) {
+            return;
+        }
+        if (groups.isEmpty()) {
+            return;
+        }
+
+        if (nowJailed) {
+            plugin.getPermissionService().addToGroups(playerUniqueIdentifier, groups);
+        } else {
+            plugin.getPermissionService().removeFromGroups(playerUniqueIdentifier, groups);
+        }
     }
 
     @Override
@@ -705,6 +991,38 @@ public class JailingManagerImp implements JailingManager {
         String value = solitaryRegion.getWorldGuardRegion().getFlag(flag);
 
         return jailId.equalsIgnoreCase(value);
+    }
+
+    @Override
+    public @NotNull Optional<Region> findJailForProcessingRoom(@NotNull Region processingRoom) {
+        Objects.requireNonNull(processingRoom, "processingRoom");
+
+        String boundJailId = processingRoom.getWorldGuardRegion()
+                .getFlag(plugin.getPoliceRegionFlagRegister().getProcessingRoomJailFlag());
+
+        if (boundJailId != null && !boundJailId.isBlank()) {
+            Optional<Region> bound = policeRegionManager.getPoliceRegions(PoliceFlagType.JAIL)
+                    .stream()
+                    .filter(jail -> boundJailId.equalsIgnoreCase(jail.getIdentifier()))
+                    .filter(jail -> jail.getTeleportFlagLocation().isPresent())
+                    .findAny();
+            if (bound.isPresent()) {
+                return bound;
+            }
+        }
+
+        // Unflagged room, or a flag naming a jail that has since gone away: fall back to whatever
+        // jail is usable, preferring this room's own world so a surrender does not send somebody
+        // across the server.
+        World world = plugin.getServer().getWorld(processingRoom.getWorldUniqueIdentifier());
+        if (world != null) {
+            Optional<Region> sameWorld = findAvailableJailRegion(PoliceFlagType.JAIL, world);
+            if (sameWorld.isPresent()) {
+                return sameWorld;
+            }
+        }
+
+        return findAvailableJailRegion(PoliceFlagType.JAIL);
     }
 
     @Override

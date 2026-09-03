@@ -51,6 +51,20 @@ public interface PlayerRecordManager {
     @NotNull CompletableFuture<Optional<CriminalRecord>> findCriminalRecord(@NotNull UUID playerUniqueIdentifier);
 
     /**
+     * The criminal record already in memory, without going to the database.
+     * <p>
+     * For the callers that have to answer now and cannot wait on a future - cancelling a teleport
+     * is decided within the event, and a record that arrives a tick later arrives after the player
+     * has already gone. Empty means "not loaded", never "no record": a caller that treats it as an
+     * answer about the player rather than about the cache will be wrong for anyone whose record
+     * has not been touched this session.
+     *
+     * @param playerUniqueIdentifier the player
+     * @return their cached record, or empty when none is loaded
+     */
+    @NotNull Optional<CriminalRecord> getCachedCriminalRecord(@NotNull UUID playerUniqueIdentifier);
+
+    /**
      * Finds every player who currently has a wanted level above zero.
      * <p>
      * Reads the stored records and then re-checks each one against the live in-memory record, so a

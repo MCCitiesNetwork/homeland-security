@@ -1,9 +1,11 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingManagerImp;
 import net.democracycraft.homelandSecurity.internal.util.PluginTeleport;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -36,6 +38,13 @@ public class JailSentenceListener implements Listener {
         Player player = event.getPlayer();
         JailingManager jailingManager = plugin.getJailingManager();
 
+        // Belongings settle independently of the sentence clock: a prisoner sentenced while
+        // offline is searched now, and one freed while offline collects now. Neither waits on the
+        // fugitive restore below, because neither depends on it.
+        if (jailingManager instanceof JailingManagerImp jailingManagerImp) {
+            jailingManagerImp.getInventoryVault().settleOnJoin(player);
+        }
+
         jailingManager.getFugitiveManager()
                 .restoreFugitive(player)
                 .thenAccept(isFugitive -> plugin.getServer().getScheduler().runTask(plugin, () -> {
@@ -63,18 +72,22 @@ public class JailSentenceListener implements Listener {
                             .map(row -> row.getJailRegionIdentifier() != null ? row.getJailRegionIdentifier() : "unknown")
                             .orElse("unknown");
 
-                    // A jailed player who is not a fugitive belongs inside their facility: fugitive
-                    // status is set when and only when they leave the police region, so being jailed
-                    // without it means they either logged out inside - the teleport is a no-op worth
-                    // nothing - or they were sentenced while offline (admin jail, custody disconnect)
-                    // and this is what actually delivers them to the jail they were given.
-                    sendToSentencedFacility(player, jailRegionIdentifier);
+                    // A jailed player who is not a fugitive belongs inside their facility - but one
+                    // who logged out already inside (their cell, solitary, anywhere the fugitive
+                    // rule accepts) stays exactly where they are: re-delivering to the jail's
+                    // teleport point would yank a solitary prisoner back into the general cell.
+                    // Delivery is only for prisoners rejoining outside - sentenced while offline
+                    // (admin jail, custody disconnect) - the same positions that would otherwise
+                    // mark them fugitive.
+                    if (!jailingManager.isInJailRegion(player)) {
+                        sendToSentencedFacility(player, jailRegionIdentifier);
+                    }
 
                     plugin.getJailNotificationService()
                             .notifyRemainingOnJoin(player, remaining.getAsLong(), jailRegionIdentifier);
                 }))
                 .exceptionally(throwable -> {
-                    plugin.getComponentLogger().warn(Component.text()
+                    StyledLog.warn(plugin.getComponentLogger(), Component.text()
                             .append(Component.text("[Jail] ", NamedTextColor.GOLD))
                             .append(Component.text("Failed to restore jail state for ", NamedTextColor.GRAY))
                             .append(Component.text(player.getName(), NamedTextColor.YELLOW))

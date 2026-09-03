@@ -67,7 +67,10 @@ public interface CriminalRecord extends PlayerRecord {
      * @param reason                        the reason for the change, or null
      * @param investigationUniqueIdentifier the related investigation, or null when none
      * @param amount                        the signed amount to apply
-     * @param metadata                      extra context, by convention JSON; null when there is none
+     * @param metadata                      a readable, labelled note about this change - the history
+     *                                      screens print it as it is, so it is text somebody reads
+     *                                      ({@code Victim: Steve}), not structured data; null when
+     *                                      there is none
      */
     void recordWantedLevelChange(@NotNull String actorIdentifier, @Nullable String reason, @Nullable UUID investigationUniqueIdentifier, int amount, @Nullable String metadata);
 
@@ -95,7 +98,8 @@ public interface CriminalRecord extends PlayerRecord {
      * @param reason the reason for jailing
      * @param jailRegionIdentifier the identifier of the jail region
      * @param sentenceLengthMs the length of the sentence in milliseconds
-     * @param metadata any additional metadata in JSON format, or null
+     * @param metadata a readable, labelled note about this jailing, shown as it is by the history
+     *                 screens - not structured data; null when there is none
      * @param player the player being jailed
      * @param region the jail region
      */
@@ -110,13 +114,35 @@ public interface CriminalRecord extends PlayerRecord {
     );
 
     /**
+     * Records a fugitive being brought back into custody.
+     * <p>
+     * Not a jailing: the sentence they escaped from is resumed rather than replaced, so this event
+     * carries no clock of its own. It does mark the moment their escape was answered for, which is
+     * what stops the escape charge outstanding against them for good.
+     *
+     * @param actorIdentifier the identifier of the actor who recaptured them, or their own when
+     *                        they surrendered
+     * @param reason the reason recorded for the recapture
+     * @param jailRegionIdentifier the identifier of the jail region they are held in
+     * @param metadata a readable, labelled note about this recapture, shown as it is by the history
+     *                 screens - not structured data; null when there is none
+     */
+    @NotNull JailHistoryDto recordRecapture(
+            @NotNull String actorIdentifier,
+            @NotNull String reason,
+            @NotNull String jailRegionIdentifier,
+            @Nullable String metadata
+    );
+
+    /**
      * Records a release event from jail, adding it to the history and firing the respective event.
      *
      * @param actorIdentifier the identifier of the actor who released the player
      * @param reason the reason for release
      * @param jailRegionIdentifier the identifier of the jail region
      * @param sentenceLengthMs the length of the served sentence in milliseconds
-     * @param metadata any additional metadata in JSON format, or null
+     * @param metadata a readable, labelled note about this release, shown as it is by the history
+     *                 screens - not structured data; null when there is none
      * @param player the offline player being released
      */
     @NotNull JailHistoryDto  recordRelease(

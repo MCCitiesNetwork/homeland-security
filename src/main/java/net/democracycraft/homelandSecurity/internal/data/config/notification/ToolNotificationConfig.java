@@ -19,7 +19,7 @@ import java.util.Map;
 @Configurable(name = "GeneratedToolNotificationConfig")
 public class ToolNotificationConfig {
 
-    @ConfigValue(fieldName = "cooldown-minimessage", comment = "Sent to a player who tries to use a tool that is still on cooldown. Placeholders: %tool_name% (keeps the tool name formatting) and %remaining_time%. Example: <red>%tool_name% <gray>is on cooldown for <yellow>%remaining_time%</yellow>. Leave empty to disable.")
+    @ConfigValue(fieldName = "cooldown-minimessage", comment = "Chat line, so it opens with <prefix> - the shared prefix out of messages.yml. Sent to a player who tries to use a tool that is still on cooldown. Placeholders: %tool_name% (keeps the tool name formatting) and %remaining_time%. Leave empty to disable.")
     private final String cooldownMiniMessage;
 
     public ToolNotificationConfig(@Nullable String cooldownMiniMessage) {
@@ -33,13 +33,24 @@ public class ToolNotificationConfig {
     /**
      * Message for a player whose tool use was refused because the tool is on cooldown.
      *
-     * @param placeholders placeholder map to resolve
+     * <p>The tool name is composed into the template before either is parsed, so its own colours
+     * survive - the two sides are both plugin-authored config, which is the case
+     * {@link MiniMessageUtil#composeTemplate(String, Map)} exists for. Binding it as a value
+     * instead would have printed the tool's markup at the player as literal text, since a value is
+     * deliberately never parsed. The remaining time is runtime data and stays a value.
+     *
+     * @param toolNameMiniMessage the tool's display name, serialized back to MiniMessage
+     * @param remainingTime       the formatted time left on the cooldown
      * @return the resolved message, or {@code null} if this notification is disabled
      */
-    public @Nullable Component getCooldownNotification(@NotNull Map<String, String> placeholders) {
+    public @Nullable Component getCooldownNotification(
+            @NotNull String toolNameMiniMessage,
+            @NotNull String remainingTime) {
         if (cooldownMiniMessage == null || cooldownMiniMessage.isBlank()) {
             return null;
         }
-        return MiniMessageUtil.parseOrPlain(cooldownMiniMessage, placeholders);
+        String composed = MiniMessageUtil.composeTemplate(
+                cooldownMiniMessage, Map.of("%tool_name%", toolNameMiniMessage));
+        return MiniMessageUtil.parseOrPlain(composed, Map.of("%remaining_time%", remainingTime));
     }
 }

@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.region;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import com.sk89q.worldguard.protection.flags.Flag;
 import com.sk89q.worldguard.protection.flags.StateFlag;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
@@ -86,7 +87,7 @@ public class PoliceRegionManagerImp implements PoliceRegionManager {
             }
         }
 
-        plugin.getComponentLogger().info(
+        StyledLog.info(plugin.getComponentLogger(),
                 Component.text()
                         .append(Component.text("Loaded ", NamedTextColor.GRAY))
                         .append(Component.text(allRegions.size(), NamedTextColor.GREEN, TextDecoration.BOLD))

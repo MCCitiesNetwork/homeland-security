@@ -114,6 +114,10 @@ gradle-app.setting
 # Common working directory
 run/
 runs/
+bin/
 
 # Avoid ignoring Gradle wrapper jar file (.jar files are usually ignored)
 !gradle-wrapper.jar
+
+# Claude Code per-machine settings (shared settings.json IS tracked)
+.claude/settings.local.json

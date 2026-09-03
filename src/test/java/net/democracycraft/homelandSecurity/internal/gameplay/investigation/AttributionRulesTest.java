@@ -1,0 +1,66 @@
+package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
+
+import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationLifecycleConfig;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Turning the two configured numbers into the rule that decides who gets arrested.
+ * <p>
+ * Worth its own test because both readings have a trap in them: the window is written in seconds and
+ * used in milliseconds, and the share has a sentinel that must not swallow a real setting.
+ */
+class AttributionRulesTest {
+
+    @Test
+    @DisplayName("the window is written in seconds and used in milliseconds")
+    void theWindowIsConvertedToMilliseconds() {
+        assertThat(AttributionRules.from(config(30, 0.8D)).windowMs()).isEqualTo(30_000L);
+    }
+
+    @Test
+    @DisplayName("zero is a real setting, not a missing one")
+    void zeroMeansNoBarRatherThanTheDefault() {
+        // A fraction of zero puts the bar at zero, which charges everyone who dealt any damage.
+        // That is a coherent thing for an admin to ask for, and it is what the arithmetic already
+        // spells, so it must not be quietly rewritten into the shipped default.
+        assertThat(AttributionRules.from(config(30, 0.0D)).fairShareFraction()).isZero();
+    }
+
+    @Test
+    void aNegativeShareReadsAsUnset() {
+        assertThat(AttributionRules.from(config(30, -1.0D)).fairShareFraction())
+                .isEqualTo(AttributionRule.DEFAULT.fairShareFraction());
+    }
+
+    @Test
+    void aWindowOfZeroReadsAsUnset() {
+        assertThat(AttributionRules.from(config(0, 0.8D)).windowMs())
+                .isEqualTo(AttributionRule.DEFAULT.windowMs());
+    }
+
+    @Test
+    @DisplayName("a config that has not loaded reads as the shipped defaults, not as charge-everyone")
+    void anAbsentConfigReadsAsTheShippedDefaults() {
+        assertThat(AttributionRules.from((InvestigationLifecycleConfig) null)).isEqualTo(AttributionRule.DEFAULT);
+        assertThat(AttributionRules.from(() -> {
+            throw new IllegalStateException("not initialized yet");
+        })).isEqualTo(AttributionRule.DEFAULT);
+    }
+
+    private static InvestigationLifecycleConfig config(int windowSeconds, double fairShareFraction) {
+        return new InvestigationLifecycleConfig(
+                30,
+                2,
+                1,
+                1,
+                "%case%",
+                30,
+                100,
+                windowSeconds,
+                fairShareFraction,
+                false);
+    }
+}

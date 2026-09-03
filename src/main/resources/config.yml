@@ -7,3 +7,19 @@ mysql:
   password: ""
   useSSL: false
 
+# Text shown in place of a player's name when the account cannot be resolved.
+# Nothing in the plugin ever falls back to showing a raw UUID.
+display:
+  unknown-player-name: "Unknown Player"
+  # Shown where a list of players would otherwise be empty.
+  no-players-text: "none"
+
+# How much of the plugin's own console logging is printed. Each level also prints
+# everything below it, and the value is re-read by /homelandsecurity reload.
+#   none  - nothing, not even failures
+#   error - only failures
+#   warn  - failures and anything that will bite later
+#   info  - normal operation: what was found, loaded and decided (default)
+#   all   - adds the step-by-step tracing used to follow boot and gameplay flow
+logging:
+  level: "info"

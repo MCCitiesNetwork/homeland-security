@@ -9,6 +9,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
@@ -208,7 +209,7 @@ public class JailHistoryMenu extends HomelandSecurityMenu<JailHistoryMenuConfig>
 					.width(config.getJailEventWidth())
 					.action(DialogAction.customClick((response, audience) -> {
 						if (!(audience instanceof Player clicking)) return;
-						openEntryDetail(clicking, eventPlaceholders);
+						openEntryDetail(clicking, entry, eventPlaceholders);
 					}, ClickCallback.Options.builder().build()))
 					.build());
 		}
@@ -216,13 +217,17 @@ public class JailHistoryMenu extends HomelandSecurityMenu<JailHistoryMenuConfig>
 		return buttons;
 	}
 
-	private void openEntryDetail(@NotNull Player viewer, @NotNull Map<String, String> eventPlaceholders) {
+	private void openEntryDetail(
+			@NotNull Player viewer,
+			@NotNull JailHistoryDto entry,
+			@NotNull Map<String, String> eventPlaceholders
+	) {
 		JailEntryMenuConfig entryConfig = new JailEntryMenuConfig(
 				plugin.getJailMenuConfigProvider().getJailEntryMenuConfig(),
 				eventPlaceholders
 		);
 
-		JailEntryMenu entryMenu = new JailEntryMenu(entryConfig, plugin, criminalRecord, playerName, currentPage);
+		JailEntryMenu entryMenu = new JailEntryMenu(entryConfig, plugin, criminalRecord, playerName, currentPage, entry, viewer);
 		io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(entryMenu);
 		if (dialog != null) {
 			viewer.showDialog(dialog);
@@ -233,7 +238,7 @@ public class JailHistoryMenu extends HomelandSecurityMenu<JailHistoryMenuConfig>
 		if (actorIdentifier == null) {
 			return "N/A";
 		}
-		return resolvedActorNames.getOrDefault(actorIdentifier, actorIdentifier);
+		return PlayerNames.displayActor(actorIdentifier, resolvedActorNames.get(actorIdentifier));
 	}
 
 	/**

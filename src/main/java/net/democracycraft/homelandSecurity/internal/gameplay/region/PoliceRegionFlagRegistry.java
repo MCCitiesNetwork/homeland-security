@@ -29,6 +29,8 @@ public class PoliceRegionFlagRegistry {
 
     private StringFlag processingRoomJailFlag;
 
+    private StringFlag governmentAccountFlag;
+
     public PoliceRegionFlagRegistry(@NotNull HomelandSecurity plugin) {
         this.plugin = plugin;
         this.flagRegistry = WorldGuard.getInstance().getFlagRegistry();
@@ -42,6 +44,7 @@ public class PoliceRegionFlagRegistry {
         this.solitaryConfinementFlag = registerOrCreateState(policeRegionsConfig.getFlagName(PoliceFlagType.SOLITARY_CONFINEMENT));
         this.solitaryConfinementJailFlag = registerOrCreateString(policeRegionsConfig.getFlagName(PoliceFlagType.SOLITARY_CONFINEMENT_JAIL));
         this.processingRoomJailFlag = registerOrCreateString(policeRegionsConfig.getFlagName(PoliceFlagType.PROCESSING_ROOM_JAIL));
+        this.governmentAccountFlag = registerOrCreateString(policeRegionsConfig.getGovernmentAccountFlagName());
     }
 
     /**
@@ -51,7 +54,7 @@ public class PoliceRegionFlagRegistry {
         StateFlag flag = new StateFlag(flagName, false);
         try {
             flagRegistry.register(flag);
-            StyledLog.info(plugin.getComponentLogger(), "Regions", "WorldGuard StateFlag '" + flagName + "' successfully registered.");
+            StyledLog.debug(plugin.getComponentLogger(), "Regions", "WorldGuard StateFlag '" + flagName + "' successfully registered.");
             return flag;
         } catch (FlagConflictException e) {
             Flag<?> existing = flagRegistry.get(flagName);
@@ -75,7 +78,7 @@ public class PoliceRegionFlagRegistry {
         StringFlag flag = new StringFlag(flagName);
         try {
             flagRegistry.register(flag);
-            StyledLog.info(plugin.getComponentLogger(), "Regions", "WorldGuard StringFlag '" + flagName + "' successfully registered.");
+            StyledLog.debug(plugin.getComponentLogger(), "Regions", "WorldGuard StringFlag '" + flagName + "' successfully registered.");
             return flag;
         } catch (FlagConflictException e) {
             Flag<?> existing = flagRegistry.get(flagName);
@@ -142,5 +145,9 @@ public class PoliceRegionFlagRegistry {
 
     public @NotNull StringFlag getSolitaryConfinementJailFlag(){
         return solitaryConfinementJailFlag;
+    }
+
+    public @NotNull StringFlag getGovernmentAccountFlag() {
+        return governmentAccountFlag;
     }
 }

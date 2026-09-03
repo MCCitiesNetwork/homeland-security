@@ -1,0 +1,14 @@
+# The MiniMessage description of the object
+description-mini-message: '<gray>Scan clues to solve your case!</gray>'
+
+# The MiniMessage name of the object
+name-mini-message: '<blue>Forensic Scanner</blue>'
+
+# The namespace of the object
+namespace: 'police'
+
+# The key of the object
+key: 'scanner'
+
+# The tool cooldown duration in milliseconds. 0 is no wait between scans.
+cooldown-duration-millis: 0

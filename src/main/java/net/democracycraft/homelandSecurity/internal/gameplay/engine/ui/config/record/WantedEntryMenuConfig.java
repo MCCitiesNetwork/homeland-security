@@ -39,6 +39,12 @@ public class WantedEntryMenuConfig implements DialogConfig {
     @ConfigValue(fieldName = "entry-detail-width", comment = "Width of the detail body in pixels")
     private final int entryDetailWidth;
 
+    @ConfigValue(fieldName = "audit-button-minimessage", comment = "Button that opens the audit search for this entry (its related investigations and their attacks). Only shown to the audit permission.")
+    private final String auditButtonMiniMessage;
+
+    @ConfigValue(fieldName = "audit-button-width", comment = "Width of the audit button in pixels")
+    private final int auditButtonWidth;
+
     @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to the wanted level history)")
     private final String backButtonMiniMessage;
 
@@ -50,12 +56,15 @@ public class WantedEntryMenuConfig implements DialogConfig {
     public WantedEntryMenuConfig(
             @NotNull String menuTitleMiniMessage,
             @NotNull String entryDetailMiniMessage, @Range(from = 1, to = 1024) int entryDetailWidth,
+            @NotNull String auditButtonMiniMessage, @Range(from = 1, to = 1024) int auditButtonWidth,
             @NotNull String backButtonMiniMessage, @Range(from = 1, to = 1024) int backButtonWidth,
             @NotNull Map<String, String> placeholders
     ) {
         this.menuTitleMiniMessage = menuTitleMiniMessage;
         this.entryDetailMiniMessage = entryDetailMiniMessage;
         this.entryDetailWidth = entryDetailWidth;
+        this.auditButtonMiniMessage = auditButtonMiniMessage;
+        this.auditButtonWidth = auditButtonWidth;
         this.backButtonMiniMessage = backButtonMiniMessage;
         this.backButtonWidth = backButtonWidth;
         this.placeholders = placeholders;
@@ -66,6 +75,8 @@ public class WantedEntryMenuConfig implements DialogConfig {
                 config.getMenuTitleMiniMessage(),
                 config.getEntryDetailMiniMessage(),
                 config.getEntryDetailWidth(),
+                config.getAuditButtonMiniMessage(),
+                config.getAuditButtonWidth(),
                 config.getBackButtonMiniMessage(),
                 config.getBackButtonWidth(),
                 placeholders
@@ -83,6 +94,14 @@ public class WantedEntryMenuConfig implements DialogConfig {
 
     public @Range(from = 1, to = 1024) int getEntryDetailWidth() {
         return entryDetailWidth;
+    }
+
+    public @NotNull Component getAuditButton() {
+        return MiniMessageUtil.parseOrPlain(auditButtonMiniMessage, placeholders);
+    }
+
+    public @Range(from = 1, to = 1024) int getAuditButtonWidth() {
+        return auditButtonWidth;
     }
 
     public @NotNull Component getBackButton() {

@@ -1,0 +1,32 @@
+# The title of the attack list menu. Placeholders: %attack_count%
+menu-title-minimessage: '<dark_gray>Attack Log: <blue>%attack_count% <gray>Entries'
+# Width of menu title in pixels
+menu-title-width: 450
+# Label showing page info. Placeholders: %current_page%, %total_pages%
+page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
+# Width of page info label in pixels
+page-info-width: 160
+# Format for each attack entry. Placeholders: %attack_time%, %attack_damage%, %attack_was_lethal%
+attack-entry-minimessage: '<dark_aqua>%attack_time% <gray>| Damage: <red>%attack_damage% <gray>| Lethal: <white>%attack_was_lethal%'
+# Width of attack entry in pixels
+attack-entry-width: 240
+# Height of weapon item display in pixels
+attack-item-height: 20
+# Width of weapon item display in pixels
+attack-item-width: 20
+# Message when no attacks exist
+no-attacks-minimessage: '<gray><i>No criminal evidence found in records'
+# Text for previous page button
+previous-page-button-minimessage: '<dark_aqua>« Previous'
+# Width of previous page button in pixels
+previous-page-button-width: 116
+# Text for next page button
+next-page-button-minimessage: '<dark_aqua>Next »'
+# Width of next page button in pixels
+next-page-button-width: 116
+# Text for the back button
+back-button-minimessage: '<gray>« Back'
+# Width of back button in pixels
+back-button-width: 116
+# Number of attacks to display per page
+items-per-page: 8

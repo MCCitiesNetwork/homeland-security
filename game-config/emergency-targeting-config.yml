@@ -1,0 +1,9 @@
+# Maximum distance (blocks) from player's eye to corpse
+max-distance: 10.0
+
+# Radius (blocks) around corpse location for ray intersection
+corpse-radius: 1.0
+
+# Seconds after respawning that a victim may still report their own death with /911, with no body
+# in view. Zero or missing uses the built-in 120.
+self-report-window-seconds: 120

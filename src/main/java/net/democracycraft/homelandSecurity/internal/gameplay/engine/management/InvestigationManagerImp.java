@@ -104,7 +104,7 @@ public class InvestigationManagerImp implements InvestigationManager {
 
         InvestigationPersistenceService<MurderInvestigationDto> investigationPersistenceService = this.persistence;
         if (investigationPersistenceService == null) {
-            StyledLog.warn(plugin.getComponentLogger(), "Investigations", "[HomelandSecurity] Cannot save investigation - persistence service is null");
+            StyledLog.warn(plugin.getComponentLogger(), "Investigations", "Cannot save investigation - persistence service is null");
             return CompletableFuture.completedFuture(null);
         }
         if (!plugin.isEnabled()) {
@@ -116,12 +116,12 @@ public class InvestigationManagerImp implements InvestigationManager {
                 // Not logged: every progress award, status change and detective assignment saves.
                 return investigationPersistenceService.saveAsync(murder.toDto())
                         .exceptionally(ex -> {
-                            StyledLog.error(plugin.getComponentLogger(), "Investigations", "[HomelandSecurity] Failed to persist investigation " + investigation.getUniqueIdentifier() + ": " + ex);
+                            StyledLog.error(plugin.getComponentLogger(), "Investigations", "Failed to persist investigation " + investigation.getUniqueIdentifier() + ": " + ex);
                             return null;
                         });
             }
         } catch (Throwable t) {
-            StyledLog.error(plugin.getComponentLogger(), "Investigations", "[HomelandSecurity] Persistence threw for investigation " + investigation.getUniqueIdentifier() + ": " + t);
+            StyledLog.error(plugin.getComponentLogger(), "Investigations", "Persistence threw for investigation " + investigation.getUniqueIdentifier() + ": " + t);
         }
 
         return CompletableFuture.completedFuture(null);

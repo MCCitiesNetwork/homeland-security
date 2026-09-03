@@ -1,0 +1,50 @@
+# Width of investigation title in pixels
+investigation-title-width: 220
+
+# The MiniMessage title of the menu. Placeholders: %investigation_title%
+investigation-menu-title-minimessage: '<gray>Case File: <red>Suspect Profiles</red></gray>'
+
+# Label showing investigation name. Placeholders: %investigation_title%
+investigation-name-minimessage: '<gold><b>%investigation_title%</b></gold>'
+
+# Label showing investigation status. Placeholders: %investigation_status%
+investigation-status-minimessage: '<dark_gray>Status: </dark_gray>%investigation_status%'
+
+# Text for suspect item buttons. Placeholders: %suspect_name%
+suspect-item-button-minimessage: '<white>%suspect_name%'
+
+# Width of suspect item buttons in pixels
+suspect-item-button-width: 240
+
+# Label showing suspect role. Placeholders: %suspect_role%
+suspect-role-label-minimessage: '<dark_red>Classification: <gray>%suspect_role%</gray></dark_red>'
+
+# Width of suspect role label in pixels
+suspect-role-label-width: 140
+
+# Text for the next page button
+next-page-button-minimessage: '<dark_aqua>Next »'
+
+# Width of next page button in pixels
+next-page-button-width: 116
+
+# Text for the previous page button
+previous-page-button-minimessage: '<dark_aqua>« Previous'
+
+# Width of previous page button in pixels
+previous-page-button-width: 116
+
+# Text for the back button (returns to investigation detail)
+back-button-minimessage: '<gray>« Back'
+
+# Width of back button in pixels
+back-button-width: 116
+
+# Message shown when there are no suspects
+no-suspects-minimessage: '<gray><i>No persons of interest have been identified'
+
+# Width of suspect head display in pixels
+suspect-head-display-width: 20
+
+# Height of suspect head display in pixels
+suspect-head-display-height: 20

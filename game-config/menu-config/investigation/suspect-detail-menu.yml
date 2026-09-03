@@ -1,0 +1,10 @@
+# Title of the suspect detail menu (MiniMessage). Placeholders: %investigation_title%, %victim_name%, %suspect_name%, %suspect_uuid%, %attack_count%, %total_damage%, %lethal_blow%, %weapon%, %location_at_crime%
+menu-title-minimessage: '<dark_gray>Suspect: <blue>%suspect_name%'
+# Body with everything known about the suspect (MiniMessage, use <newline> for several lines). Same placeholders as the title.
+suspect-detail-minimessage: '<gray>Suspect: <blue>%suspect_name%<newline><gray>Weapon: <white>%weapon%<newline><gray>Attacks: <white>%attack_count% <dark_gray>| <gray>Total Damage: <white>%total_damage%<newline><gray>Lethal Blow: <red>%lethal_blow%<newline><gray>Position at Crime: <white>%location_at_crime%<newline><newline><gray>Case: <white>%investigation_title% <dark_gray>| <gray>Victim: <white>%victim_name%'
+# Width of the detail body (1-1024)
+suspect-detail-width: 460
+# Text of the button returning to the suspect list (MiniMessage). Same placeholders as the title.
+back-button-minimessage: '<gray>« Back'
+# Width of the back button (1-1024)
+back-button-width: 116

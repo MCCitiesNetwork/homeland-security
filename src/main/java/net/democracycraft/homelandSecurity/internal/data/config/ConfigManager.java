@@ -7,9 +7,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -159,7 +161,7 @@ public class ConfigManager {
             }
             // The processor also honors @ConfigValue on interface methods (tool/minigame configs).
             for (Class<?> iface : cls.getInterfaces()) {
-                for (java.lang.reflect.Method method : iface.getMethods()) {
+                for (Method method : iface.getMethods()) {
                     if (method.getAnnotation(ConfigValue.class) != null) {
                         return true;
                     }
@@ -170,10 +172,27 @@ public class ConfigManager {
     }
 
     /**
+     * Whether this field documents blank as one of its settings rather than as an oversight.
+     * <p>
+     * Read off the field's own comment, because that is where the decision is already written: an
+     * optional template says "Leave empty to disable" in the text an operator reads in the file.
+     * Warning about those every boot trains an admin to scroll past the line that also carries the
+     * templates nobody has filled in yet, which is the one the warning exists for.
+     */
+    private static boolean blankIsSupported(@NotNull ConfigInspector.FieldReport field) {
+        String comment = field.comment().toLowerCase(Locale.ROOT);
+
+        return comment.contains("leave empty") || comment.contains("leave blank");
+    }
+
+    /**
      * Inspects every registered config and warns about template gaps: keys that are missing from
      * the file (they load silently as null/0/false) and string keys that are present but blank
      * (blank MiniMessage templates silently disable their surface). One warning line per affected
      * config, so an admin can see at boot which screens and notifications are still unconfigured.
+     * <p>
+     * A template the field itself documents as switchable off is not a gap - see
+     * {@link #blankIsSupported(ConfigInspector.FieldReport)}.
      */
     public void reportTemplateGaps(@NotNull HomelandSecurity plugin) {
         ConfigInspector inspector = new ConfigInspector(plugin);
@@ -189,7 +208,8 @@ public class ConfigManager {
                         for (ConfigInspector.FieldReport field : inspection.fields()) {
                             if (!field.present()) {
                                 missing.add(field.key());
-                            } else if (field.value() instanceof String string && string.isBlank()) {
+                            } else if (field.value() instanceof String string && string.isBlank()
+                                    && !blankIsSupported(field)) {
                                 blank.add(field.key());
                             }
                         }

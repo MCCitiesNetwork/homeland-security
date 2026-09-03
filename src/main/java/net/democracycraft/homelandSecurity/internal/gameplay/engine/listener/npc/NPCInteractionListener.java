@@ -46,7 +46,13 @@ public class NPCInteractionListener implements Listener {
         api.getNPCManager().getNPCsByType(EntityNPC.class).stream()
                 .filter(entityNPC -> entityNPC.getEntity().getUniqueId().equals(clickedEntityId))
                 .findAny()
-                .ifPresent(entityNPC -> new HomelandSecurityNPCInteractEvent(event.getPlayer(), entityNPC).callEvent());
+                .ifPresent(entityNPC -> {
+                    // A corpse is scenery, not a mob: without this cancel, vanilla answers the
+                    // click - a horse or camel corpse mounts the player, a donkey opens its
+                    // chest, food feeds it. Our own interact event still fires below.
+                    event.setCancelled(true);
+                    new HomelandSecurityNPCInteractEvent(event.getPlayer(), entityNPC).callEvent();
+                });
     }
 
     @EventHandler
@@ -67,9 +73,11 @@ public class NPCInteractionListener implements Listener {
      * corpses expose their NPC separately, so both are checked here rather than at each call site.
      */
     private boolean matchesCorpseNPC(@NonNull Corpse<?> corpse, @NonNull NPC npc) {
+        // The peek, never the builder: a corpse whose body was never spawned cannot be the clicked
+        // one, and looking at it must not put a body into the world.
         NPC corpseNPC = switch (corpse) {
-            case PlayerCorpse playerCorpse -> playerCorpse.getNPC();
-            case EntityCorpse<?> entityCorpse -> entityCorpse.getNPC();
+            case PlayerCorpse playerCorpse -> playerCorpse.getSpawnedNPC();
+            case EntityCorpse<?> entityCorpse -> entityCorpse.getSpawnedNPC();
             default -> null;
         };
 

@@ -5,6 +5,9 @@ import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.C
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
+import net.democracycraft.homelandSecurity.api.util.CaseReference;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import net.democracycraft.homelandSecurity.internal.data.investigation.DetectiveDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.investigation.MurderInvestigationDtoImp;
@@ -190,13 +193,21 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
         Map<String, String> placeholders = super.getPlaceholders();
 
         // Murder-specific placeholders
-        placeholders.put("%death_cause%", victim.getDeathCause().name());
-        placeholders.put("%corpse_id%", corpse.getUniqueIdentifier().toString());
+        placeholders.put("%death_cause%", DisplayValues.deathCause(victim.getDeathCause()));
+        placeholders.put("%corpse_id%", CaseReference.of(corpse.getUniqueIdentifier()));
 
-        // Fight data
+        // Fight data, narrowed to this death. A fight can hold quarrels that merely happened near
+        // this one; counting and naming off the whole of it told a detective that people who never
+        // touched the deceased were involved in killing them.
         if (fight != null) {
-            placeholders.put("%fight_id%", fight.getFightUniqueIdentifier().toString());
-            placeholders.put("%attack_count%", String.valueOf(fight.getAttacks().size()));
+            UUID victimId = victim.getUniqueIdentifier();
+            placeholders.put("%fight_id%", CaseReference.of(fight.getFightUniqueIdentifier()));
+            placeholders.put("%attack_count%",
+                    String.valueOf(CaseAttribution.attacksInvolving(fight, victimId).size()));
+            placeholders.put("%fight_start%", DisplayValues.dateTime(fight.getFightStart().toEpochMilliUtc()));
+            placeholders.put("%fight_end%", DisplayValues.dateTime(fight.getFightEnd().toEpochMilliUtc()));
+            placeholders.put("%involved_players%",
+                    PlayerNames.displayNames(CaseAttribution.caseParticipantIds(fight, victimId)));
         }
 
         return placeholders;

@@ -21,6 +21,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.democracycraft.homelandSecurity.api.util.CaseReference;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
+import net.democracycraft.homelandSecurity.api.util.InvestigationTitles;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.Victim;
@@ -80,13 +84,15 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
     public void setStatus(@NotNull InvestigationStatus status) {
         InvestigationStatus oldStatus = this.status;
         this.status = Objects.requireNonNull(status, "status");
-        if(status.equals(InvestigationStatus.SEARCHED)){
-            clearCrimeScene();
-        }
 
-        // Fire event if status actually changed
+        // Only on a real transition: re-setting SEARCHED on an already-searched case must not
+        // clear the scene reference again - no event fires then, so nothing would deactivate the
+        // registered scene, and a live scene the investigation does not point at is unbrushable.
         if (oldStatus != status) {
-         new InvestigationStatusChangeEvent(this, oldStatus, status).callEvent();
+            if (status.equals(InvestigationStatus.SEARCHED)) {
+                clearCrimeScene();
+            }
+            new InvestigationStatusChangeEvent(this, oldStatus, status).callEvent();
         }
 
         onMutate.run();
@@ -203,25 +209,30 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         Map<String, String> placeholders = new HashMap<>();
 
         // Base investigation data
-        placeholders.put("%investigation_id%", getUniqueIdentifier().toString());
-        placeholders.put("%investigation_title%", PlainTextComponentSerializer.plainText().serialize(getTitle()));
-        placeholders.put("%investigation_status%", getStatus().name());
+        placeholders.put("%investigation_id%", CaseReference.of(getUniqueIdentifier()));
+        placeholders.put("%investigation_title%", InvestigationTitles.display(getTitle()));
+        // The styled form: the one screen that renders this key composes it rather than binding
+        // it, so the status keeps the colour its label carries.
+        placeholders.put("%investigation_status%", DisplayValues.statusMarkup(getStatus()));
         placeholders.put("%clue_count%", String.valueOf(getClues().size()));
         placeholders.put("%suspect_count%", String.valueOf(getPerpetrators().size()));
         placeholders.put("%detective_count%", String.valueOf(getDetectives().size()));
-        placeholders.put("%self_defence%", String.valueOf(isSelfDefence()));
+        placeholders.put("%self_defence%", DisplayValues.yesNo(isSelfDefence()));
 
         // Timestamp data
         if (createdAt != null) {
-            placeholders.put("%created_at%", String.valueOf(createdAt.toEpochMilliUtc()));
+            placeholders.put("%created_at%", DisplayValues.since(createdAt.toEpochMilliUtc()));
         }
 
         // Victim info
         getVictim();
-        placeholders.put("%victim_id%", getVictim().getUniqueIdentifier().toString());
+        // The victim is a player, so this names them rather than leaking their account id.
+        placeholders.put("%victim_id%", PlayerNames.displayName(getVictim().getUniqueIdentifier()));
         // Crime location
         Location loc = getCrimeLocation();
-        placeholders.put("%crime_world%", loc.getWorld() != null ? loc.getWorld().getName() : "unknown");
+        String worldName = loc.getWorld() != null ? loc.getWorld().getName() : "unknown";
+        placeholders.put("%crime_location%", worldName + " " + loc.getBlockX() + ", " + loc.getBlockY() + ", " + loc.getBlockZ());
+        placeholders.put("%crime_world%", worldName);
         placeholders.put("%crime_x%", String.valueOf(loc.getBlockX()));
         placeholders.put("%crime_y%", String.valueOf(loc.getBlockY()));
         placeholders.put("%crime_z%", String.valueOf(loc.getBlockZ()));

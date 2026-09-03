@@ -86,6 +86,12 @@ public enum HomelandSecurityPermission {
      */
     JAIL_BAIL_SELF("homelandsecurity.jail.bail.self"),
 
+    /**
+     * Allows turning yourself in at a police processing room, via {@code /hs surrender} or by
+     * walking into one while wanted.
+     */
+    JAIL_SURRENDER("homelandsecurity.jail.surrender"),
+
     // Wanted Permissions
     /**
      * Permission to view wanted players.
@@ -139,6 +145,22 @@ public enum HomelandSecurityPermission {
     INVESTIGATION_OVERRIDE("homelandsecurity.investigation.override"),
 
     /**
+     * Allows seeing, on the case board, the open cases other detectives hold.
+     * <p>
+     * Deliberately narrower than {@link #INVESTIGATION_OVERRIDE}: it shows that a case is being
+     * worked and by whom, never its contents, so a force can see its own load without every
+     * detective reading every case. Override implies it.
+     */
+    INVESTIGATION_ACTIVE_ALL("homelandsecurity.investigation.active.all"),
+
+    /**
+     * Allows seeing every closed case on the board rather than only the ones you worked.
+     * <p>
+     * Without it a detective's history is their own. Override implies it.
+     */
+    INVESTIGATION_CLOSED_ALL("homelandsecurity.investigation.closed.all"),
+
+    /**
      * Allows changing investigation status (solve/close/archive).
      */
     INVESTIGATION_STATUS("homelandsecurity.investigation.status"),
@@ -152,7 +174,14 @@ public enum HomelandSecurityPermission {
     /**
      * Permission to view emergency reports submitted by players.
      */
-    EMERGENCY_REPORT_VIEW("homelandsecurity.emergency.view");
+    EMERGENCY_REPORT_VIEW("homelandsecurity.emergency.view"),
+
+    // Audit Permissions
+    /**
+     * Permission to use the audit search: the buttons on jail and wanted entries that open the
+     * related investigations and their attacks.
+     */
+    AUDIT("homelandsecurity.audit");
 
 
     private final String permission;

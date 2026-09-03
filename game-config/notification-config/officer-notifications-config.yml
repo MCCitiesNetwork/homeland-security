@@ -1,0 +1,20 @@
+# What every officer on duty is told about who is wanted.
+#
+# Broadcasts, so each line reaches everyone holding the officer permission - and reaches them
+# however they have chosen to be told, when PlayerNotifications is installed. That makes them
+# costlier than a message to one person, which is why each can be blanked on its own.
+
+# Broadcast to officers when somebody becomes wanted who was not before. Placeholders: %player%,
+# %wanted_level% and %reason%. Only the step from not-wanted to wanted: a level rising from 2 to 3
+# says nothing an officer did not already know, and a line per charge filed teaches them to ignore
+# the rest. Leave empty to disable.
+player-wanted-minimessage: '<prefix> <red>Wanted<gray>: <white>%player%<gray> is now wanted at level <red>%wanted_level%<gray> for <white>%reason%<gray>.'
+
+# Broadcast to officers when an already-wanted player comes online. Placeholders: %player% and
+# %wanted_level%. Leave empty to disable.
+wanted-player-joined-minimessage: '<prefix> <yellow>Wanted player online<gray>: <white>%player%<gray>, level <red>%wanted_level%<gray>.'
+
+# Broadcast to officers when a wanted player turns themselves in at a processing room.
+# Placeholders: %player%, %wanted_level% and %jail%. Worth telling everyone: the arrest they were
+# working on is over, and whoever was hunting can stop. Leave empty to disable.
+player-surrendered-minimessage: '<prefix> <green>Surrendered<gray>: <white>%player%<gray> turned themselves in at <white>%jail%<gray>, wanted at level <red>%wanted_level%<gray>.'

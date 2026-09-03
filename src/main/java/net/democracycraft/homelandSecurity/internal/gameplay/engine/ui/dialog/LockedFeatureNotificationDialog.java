@@ -8,6 +8,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.dialog.LockedFeatureNotificationDialogConfig;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationSection;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,7 +48,7 @@ public class LockedFeatureNotificationDialog extends HomelandSecurityMenu<Locked
                                 "%required-progress%",
                                 String.valueOf(requiredProgress),
                                 "%section%",
-                                section.name()
+                                DisplayValues.section(section)
                         )
                 )
         );
@@ -55,7 +56,8 @@ public class LockedFeatureNotificationDialog extends HomelandSecurityMenu<Locked
 
     @DialogButton(id = "ok", order = 10)
     public ActionButton.Builder okButton() {
-        return ActionButton.builder(config.getOkButton());
+        return ActionButton.builder(config.getOkButton())
+                .width(config.getOkButtonWidth());
     }
 
     @DialogButtonHandler(buttonId = "ok")

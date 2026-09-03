@@ -48,6 +48,9 @@ public class PacketNPCDisplayListener implements Listener {
                 }).toList();
 
         for (PacketNPC filteredNPC : filteredNPCs) {
+            if (api.getPerformanceModeManager().shouldHideCorpseFrom(player, filteredNPC)) {
+                continue; // performance mode: scene corpses only render from inside the scene
+            }
             filteredNPC.spawn(player);
         }
     }
@@ -92,6 +95,9 @@ public class PacketNPCDisplayListener implements Listener {
             }
             if(toWorldUUID.equals(npcWorldUUID)){
                 // player entered npc world
+                if (api.getPerformanceModeManager().shouldHideCorpseFrom(player, npc)) {
+                    return; // performance mode: scene corpses only render from inside the scene
+                }
                 npc.spawn(player);
             }
         });
@@ -111,7 +117,8 @@ public class PacketNPCDisplayListener implements Listener {
         for (PacketNPC filteredNPC : filteredNPCs) {
             long chunkKey = filteredNPC.getLocation().getChunk().getChunkKey();
 
-            if (player.isChunkSent(chunkKey)){
+            if (player.isChunkSent(chunkKey)
+                    && !api.getPerformanceModeManager().shouldHideCorpseFrom(player, filteredNPC)){
                 filteredNPC.spawn(player);
             }
         }

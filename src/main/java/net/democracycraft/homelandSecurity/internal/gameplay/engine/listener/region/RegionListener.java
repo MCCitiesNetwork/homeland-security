@@ -5,17 +5,19 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.jail.JailMineBlockBreakEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
+import net.democracycraft.homelandSecurity.internal.data.config.game.JailMineConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerEnterRegionEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerExitRegionEvent;
 import net.democracycraft.homelandSecurity.internal.util.component.ComponentUtil;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 import org.jetbrains.annotations.NotNull;
+import java.util.List;
 
 public class RegionListener implements Listener {
 
@@ -41,28 +43,15 @@ public class RegionListener implements Listener {
                         // Only solitary announces itself. Walking into a jail, a processing room or
                         // any other police region is not news to the player standing in it.
                         if (type == PoliceFlagType.SOLITARY_CONFINEMENT) {
-                            ComponentUtil.getPlayerFaceComponent(player)
-                                    .ifPresent(headComponent ->
-                                            player.sendMessage(
-                                                    headComponent.color(NamedTextColor.WHITE)
-                                                            .append(Component.text(" Welcome to solitary confinement!", NamedTextColor.DARK_RED)
-                                                            )
-                                            )
-                                    );
+                            Messages.send(player, MessageKeys.JAIL_SOLITARY_WELCOME,
+                                    Messages.markup("face", ComponentUtil.faceSlot(player)));
                         }
                     });
 
             if(plugin.getJailingManager().getFugitiveManager().isFugitive(player)){
 
-                ComponentUtil.getPlayerFaceComponent(player).ifPresent(
-                        headComponent -> player.sendMessage(
-                                headComponent
-                                        .color(NamedTextColor.WHITE)
-                                        .append(
-                                                Component.text(" You've entered a Jail but your fugitive status has not changed", NamedTextColor.YELLOW)
-                                        )
-                        )
-                );
+                Messages.send(player, MessageKeys.JAIL_FUGITIVE_STILL_WANTED,
+                        Messages.markup("face", ComponentUtil.faceSlot(player)));
 
             }
         }
@@ -91,6 +80,9 @@ public class RegionListener implements Listener {
      * Re-fires jail-mine breaks as {@link JailMineBlockBreakEvent} so consumers (the plugin's own
      * sentence-reduction listener, or external plugins) own the logic. Cancelling the custom event
      * cancels the underlying Bukkit break as well: the block stays, nothing is awarded.
+     * <p>
+     * Unless {@code drop-items} is enabled, the break yields no items and no experience: the mine
+     * pays in time off the sentence, and a stint inside is not a resource run.
      */
     public void onBlockBreakInJailMine(@NotNull Region region, @NotNull Player player, @NotNull BlockBreakEvent event) {
         JailMineBlockBreakEvent mineEvent = new JailMineBlockBreakEvent(player, region, event.getBlock());
@@ -98,6 +90,27 @@ public class RegionListener implements Listener {
 
         if (mineEvent.isCancelled()) {
             event.setCancelled(true);
+            return;
+        }
+
+        // Every break in the mine, not just a prisoner's on a credited block: an unlisted block or
+        // an unjailed digger would otherwise be the way out of the rule.
+        if (!jailMineDropsItems()) {
+            event.setDropItems(false);
+            event.setExpToDrop(0);
+        }
+    }
+
+    /**
+     * Whether jail-mine breaks keep their drops. A config that is missing or not loaded yet keeps
+     * the loot suppressed, matching the shipped default.
+     */
+    private boolean jailMineDropsItems() {
+        try {
+            JailMineConfig config = plugin.getJailMineConfig();
+            return config.isDropItems();
+        } catch (IllegalStateException notLoaded) {
+            return false;
         }
     }
 
@@ -111,7 +124,7 @@ public class RegionListener implements Listener {
         // and coordinates only match within the block's world.
         plugin.getPoliceRegionManager()
                 .getAllPoliceRegions()
-                .getOrDefault(PoliceFlagType.JAIL_MINE, java.util.List.of())
+                .getOrDefault(PoliceFlagType.JAIL_MINE, List.of())
                 .stream()
                 .filter(region -> region.getWorldUniqueIdentifier().equals(block.getWorld().getUID()))
                 .filter(region ->

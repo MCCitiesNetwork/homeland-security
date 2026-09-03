@@ -1,11 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.data.damage;
 
+import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.DamageManager;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.DamageManagerImp;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
@@ -35,6 +37,16 @@ public class FightDtoImp implements FightDto {
      */
     private volatile long lastActivityAtEpochMs = System.currentTimeMillis();
 
+    /**
+     * Where this fight's most recent hit landed, or null while it has seen none.
+     * <p>
+     * Routing needs somewhere to measure from. Participation alone chains fights across the map:
+     * A brawls with B, B walks two thousand blocks and is hit by C, and C's later murder is filed
+     * into A's brawl because C is now "in" it. A fight follows the people in it - each hit only has
+     * to be near the last one - but it no longer teleports.
+     */
+    private volatile LocationDto lastAttackLocation;
+
     public FightDtoImp(
             @NotNull TimestampDto fightStart,
             @NotNull TimestampDto fightEnd,
@@ -51,6 +63,9 @@ public class FightDtoImp implements FightDto {
         }
         this.involvedPlayers = new HashSet<>(Objects.requireNonNull(involvedPlayers, "involvedPlayers"));
         this.fightUniqueIdentifier = Objects.requireNonNull(fightUniqueIdentifier, "fightUniqueIdentifier");
+        this.lastAttackLocation = this.attacks.isEmpty()
+                ? null
+                : this.attacks.get(this.attacks.size() - 1).getLocation();
     }
 
     /**
@@ -68,6 +83,7 @@ public class FightDtoImp implements FightDto {
         this.attacks.add(attackDto);
         this.damageManager.addDamage(attackDto);
         this.lastActivityAtEpochMs = System.currentTimeMillis();
+        this.lastAttackLocation = attackDto.getLocation();
     }
 
     /**
@@ -76,6 +92,14 @@ public class FightDtoImp implements FightDto {
      */
     public long getLastActivityAtEpochMs() {
         return lastActivityAtEpochMs;
+    }
+
+    /**
+     * Where this fight's most recent hit landed, or null while it has seen none. Routing measures
+     * how far away an incoming attack is against this and nothing else.
+     */
+    public @Nullable LocationDto getLastAttackLocation() {
+        return lastAttackLocation;
     }
 
     /**

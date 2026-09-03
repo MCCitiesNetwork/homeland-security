@@ -42,7 +42,7 @@ public class DrivenItemClueManager {
             activeClues.addAll(loaded.values().stream().map(config -> new DrivenItemClueDtoImp(config).toDrivenItemClue()).toList());
 
 
-            StyledLog.info(plugin.getComponentLogger(), "DrivenClues", "Loaded " + loaded.size() + " driven item clues from " + folder.getAbsolutePath());
+            StyledLog.debug(plugin.getComponentLogger(), "DrivenClues", "Loaded " + loaded.size() + " driven item clues from " + folder.getAbsolutePath());
             loadedFuture.complete(null);
         }).exceptionally(ex ->{
             StyledLog.error(plugin.getComponentLogger(), "DrivenClues", "Failed to load driven item clues from " + folder.getAbsolutePath() + ": " + ex.getMessage());

@@ -9,6 +9,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
@@ -87,6 +88,14 @@ public class ProjectileShotListener implements Listener {
 
         if (event.getHitEntity() != null) return;
 
+        // Launches are still cached with this off: a projectile that hits somebody is recorded by
+        // DamageRecordListener, and it reads the weapon, origin, yaw and pitch back out of the shot
+        // it was fired from. Only the miss, and the guess at who it was near, is dropped.
+        if (!areProjectileMissesEnabled()) {
+            shotsByProjectile.remove(projectileId);
+            return;
+        }
+
         UUID victimId = resolveVictimForMiss(meta, projectile.getLocation());
         if (victimId == null) {
             shotsByProjectile.remove(projectileId);
@@ -133,6 +142,14 @@ public class ProjectileShotListener implements Listener {
         shotsByProjectile.remove(projectileId);
     }
 
+    private boolean areProjectileMissesEnabled() {
+        try {
+            return plugin.getInvestigationLifecycleConfig().areProjectileMissesEnabled();
+        } catch (IllegalStateException configNotLoaded) {
+            return true;
+        }
+    }
+
     @Nullable
     ShotMeta getShotMeta(@NotNull UUID projectileId) {
         return shotsByProjectile.get(projectileId);
@@ -142,25 +159,66 @@ public class ProjectileShotListener implements Listener {
         shotsByProjectile.remove(projectileId);
     }
 
+    /**
+     * Who a missed shot is recorded against, or nobody.
+     * <p>
+     * Everything here is bounded by {@link #PROJECTILE_MISS_VICTIM_RADIUS} of where the arrow
+     * actually landed. It used to prefer anyone the shooter was already fighting, checked only for
+     * being in the same world, and consulted the distance afterwards - so a miss could be credited
+     * to a player nowhere near where the arrow came down.
+     * <p>
+     * A miss cannot make anyone a suspect, since blame counts only hits that landed. It can still do
+     * damage: recording one updates the fight's last-attack location, which is the value the
+     * distance rule uses to decide whether a later hit belongs to the same fight. Credited to
+     * somebody far away, a miss drags the fight across the map and undoes that rule.
+     * <p>
+     * Someone the shooter is already fighting is still preferred over a bystander who merely happens
+     * to be standing near the impact - but only among candidates close enough to be plausible.
+     */
     private @Nullable UUID resolveVictimForMiss(@NotNull ShotMeta meta, @NotNull Location impact) {
-        // Prefer an existing fight victim for the attacker.
         UUID attackerId = meta.attackerId();
         if (attackerId != null) {
             for (FightDto fight : fightManager.getFightsByAttacker(attackerId)) {
                 for (AttackDto attackDto : fight.getAttacks()) {
                     UUID victimId = attackDto.getVictimUniqueIdentifier();
-                    if (FightParticipants.isValidId(victimId, impact.getWorld())) {
+                    if (victimId.equals(attackerId)) {
+                        continue; // a miss can never make the shooter their own victim
+                    }
+                    if (isNearImpact(victimId, impact)) {
                         return victimId;
                     }
                 }
             }
         }
 
-        LivingEntity nearest = findNearestValidVictim(impact);
+        LivingEntity nearest = findNearestValidVictim(impact, attackerId);
         return nearest != null ? nearest.getUniqueId() : null;
     }
 
-    private static @Nullable LivingEntity findNearestValidVictim(@NotNull Location location) {
+    /** Whether this participant is a valid target standing close enough to where the shot landed. */
+    private static boolean isNearImpact(@NotNull UUID entityId, @NotNull Location impact) {
+        World world = impact.getWorld();
+        if (world == null) {
+            return false;
+        }
+        Entity entity = world.getEntity(entityId);
+        if (entity == null || !FightParticipants.isValid(entity)) {
+            return false;
+        }
+        if (!entity.getWorld().equals(world)) {
+            return false;
+        }
+        double radiusSquared = PROJECTILE_MISS_VICTIM_RADIUS * PROJECTILE_MISS_VICTIM_RADIUS;
+        return entity.getLocation().distanceSquared(impact) <= radiusSquared;
+    }
+
+    /**
+     * The shooter is excluded from being their own nearest victim on purpose: an ender pearl
+     * lands exactly where its thrower teleports to, so without this every pearl throw filed a
+     * self-directed attack - and its fall damage then read as a murder of oneself. The same
+     * holds for any projectile landing at the shooter's feet.
+     */
+    private static @Nullable LivingEntity findNearestValidVictim(@NotNull Location location, @Nullable UUID excludedShooterId) {
         if (location.getWorld() == null) return null;
 
         double radiusSquared = ProjectileShotListener.PROJECTILE_MISS_VICTIM_RADIUS * ProjectileShotListener.PROJECTILE_MISS_VICTIM_RADIUS;
@@ -170,6 +228,7 @@ public class ProjectileShotListener implements Listener {
         for (Entity entity : location.getWorld().getNearbyEntities(location, ProjectileShotListener.PROJECTILE_MISS_VICTIM_RADIUS, ProjectileShotListener.PROJECTILE_MISS_VICTIM_RADIUS, ProjectileShotListener.PROJECTILE_MISS_VICTIM_RADIUS)) {
             if (!(entity instanceof LivingEntity livingEntity)) continue;
             if (!FightParticipants.isValid(livingEntity)) continue;
+            if (excludedShooterId != null && livingEntity.getUniqueId().equals(excludedShooterId)) continue;
 
             double distanceSquared = entity.getLocation().distanceSquared(location);
             if (distanceSquared <= radiusSquared && distanceSquared < best) {

@@ -23,6 +23,12 @@ public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
     @ConfigValue(fieldName = "start-search-button-width", comment = "The width of the start search button")
     private final int startSearchButtonWidth;
 
+    @ConfigValue(fieldName = "close-button-minimessage", comment = "Button that closes this screen without starting the search")
+    private final String closeButtonMiniMessage;
+
+    @ConfigValue(fieldName = "close-button-width", comment = "The width of the close button")
+    private final int closeButtonWidth;
+
     public ClueSearchInitMenuConfig(
             @NotNull String clueTitle,
             @NotNull String clueDescription,
@@ -51,6 +57,8 @@ public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
         this.startSearchButtonLabel = startSearchButtonLabel;
         this.startSearchButtonTooltip = startSearchButtonTooltip;
         this.startSearchButtonWidth = startSearchButtonWidth;
+        this.closeButtonMiniMessage = "";
+        this.closeButtonWidth = 0;
     }
 
 
@@ -69,6 +77,19 @@ public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
         this.startSearchButtonLabel = config.getStartSearchButtonLabel();
         this.startSearchButtonTooltip = config.getStartSearchButtonTooltip();
         this.startSearchButtonWidth = config.getStartSearchButtonWidth();
+        this.closeButtonMiniMessage = config.getCloseButtonMiniMessage();
+        this.closeButtonWidth = config.getCloseButtonWidth();
+    }
+
+    public @NotNull Component getCloseButton() {
+        // No placeholders: a close label has nothing about the screen to say.
+        return MiniMessageUtil.parseOrPlain(
+                closeButtonMiniMessage == null || closeButtonMiniMessage.isBlank()
+                        ? "<gray>Close" : closeButtonMiniMessage);
+    }
+
+    public int getCloseButtonWidth() {
+        return closeButtonWidth > 0 ? closeButtonWidth : 116;
     }
 
     public @NotNull Component getStartSearchButtonLabel() {

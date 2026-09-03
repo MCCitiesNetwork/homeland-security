@@ -1,0 +1,10 @@
+# Menu title
+title: '<dark_red><b>Restricted Access</b></dark_red>'
+
+# body/help text. placeholders (%current-progress%, %required-progress%, %section%)
+body-text: '<gray>You have not unlocked the <yellow>%section%</yellow> yet. Your current progress is <red>%current-progress%</red> out of <green>%required-progress%</green> required.</gray>'
+
+# OK button text
+ok-button: '<gray>Close'
+# Width of the OK button in pixels
+ok-button-width: 116

@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.api.data.driven;
 
 import net.democracycraft.homelandSecurity.api.data.Dto;
+import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
 import net.democracycraft.homelandSecurity.internal.data.driven.DrivenItemDtoImp;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Contract;
@@ -23,6 +24,14 @@ public interface DrivenItemDto extends Dto {
     @NotNull ItemStack getItemStack();
 
     @Nullable String getNexoIdentifier();
+
+    /**
+     * The name and description authored for the thing this item represents, keyed by
+     * {@code namespace:key}. Distinct from the item's own display name and lore: a clue is
+     * described to a detective as "Blood from the murder victim", while the item in hand is just
+     * "Blood".
+     */
+    @NotNull KeyedDescribable getKeyedDescribable();
 
     @Contract(value = "_,_,_,_,_,_,_ -> new")
     @NotNull static DrivenItemDto of(

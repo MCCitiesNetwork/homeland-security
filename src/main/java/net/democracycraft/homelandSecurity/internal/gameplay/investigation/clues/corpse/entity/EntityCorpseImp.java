@@ -17,9 +17,11 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseDto>
         extends CorpseImp<EntityCorpseDataType>
@@ -29,7 +31,15 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
     private final @NotNull  UUID entityUniqueIdentifier;
     private final @NotNull KeyedDescribable keyedDescribable;
     protected final Class<? extends Entity> entityClass;
-    private final NPC npc;
+
+    /**
+     * Builds the NPC on demand. Creating an NPC is a world act - it registers with the NPC
+     * manager, and entity NPCs spawn a real entity - so a corpse constructed for a case whose
+     * status keeps no scene must never build one. The factory holds the data captured at death
+     * (snapshot, skin, location) and runs only when the scene actually needs the body.
+     */
+    private final @NotNull Supplier<NPC> npcFactory;
+    private @Nullable NPC npc;
 
     public EntityCorpseImp(
             @NotNull UUID investigationUniqueIdentifier,
@@ -38,10 +48,10 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
             @NotNull UUID corpseUniqueIdentifier,
             @NotNull TimestampDto timeOfDeath,
             @NotNull Location location,
-            @NotNull NPC npc
+            @NotNull Supplier<NPC> npcFactory
     ) {
         super(investigationUniqueIdentifier, corpseUniqueIdentifier, entityUniqueIdentifier, timeOfDeath, location);
-        this.npc = npc;
+        this.npcFactory = npcFactory;
         this.entityType = entityType;
         this.entityUniqueIdentifier = entityUniqueIdentifier;
         keyedDescribable = defineKeyedDescribable(Component.text(entityType.name()));
@@ -54,10 +64,10 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
             @NotNull UUID entityUniqueIdentifier,
             @NotNull UUID corpseUniqueIdentifier,
             @NotNull Location corpseLocation,
-            @NotNull NPC npc
+            @NotNull Supplier<NPC> npcFactory
     ) {
         super(investigationUniqueIdentifier,entityUniqueIdentifier ,corpseUniqueIdentifier , corpseLocation);
-        this.npc = npc;
+        this.npcFactory = npcFactory;
         this.entityType = entityType;
         this.entityUniqueIdentifier = entityUniqueIdentifier;
         keyedDescribable = defineKeyedDescribable(Component.text(entityType.name()));
@@ -69,19 +79,43 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
             @NotNull Entity entity,
             UUID corpseUniqueIdentifier,
             @NotNull Location location,
-            @NotNull NPC npc
+            @NotNull Supplier<NPC> npcFactory
     ) {
         super(investigationUniqueIdentifier, entity.getUniqueId(), corpseUniqueIdentifier, location);
-        this.npc = npc;
+        this.npcFactory = npcFactory;
         this.entityType = entity.getType();
         this.entityUniqueIdentifier = entity.getUniqueId();
         keyedDescribable = defineKeyedDescribable(entity.name());
         this.entityClass = entityType.getEntityClass();
     }
 
+    /**
+     * The corpse's NPC, built on first use. Only the spawn path should call this while the NPC is
+     * absent: building it puts the body into the world's bookkeeping. Passive readers use
+     * {@link #getSpawnedNPC()}.
+     */
     @Override
     public @NotNull NPC getNPC() {
+        if (npc == null) {
+            npc = npcFactory.get();
+        }
         return npc;
+    }
+
+    @Override
+    public @Nullable NPC getSpawnedNPC() {
+        return npc;
+    }
+
+    /**
+     * Destroys the NPC if it was ever built, and forgets it so a scene reactivation builds a
+     * fresh one from the factory. A corpse whose body never entered the world is a no-op.
+     */
+    protected final void destroyNPC() {
+        if (npc != null) {
+            npc.destroy();
+            npc = null;
+        }
     }
 
     @Override

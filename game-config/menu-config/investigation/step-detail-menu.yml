@@ -1,0 +1,10 @@
+# Title of the step detail screen (MiniMessage). Placeholders: %step_name%, %step_number%, %total_steps%, %investigation_title%
+menu-title-minimessage: '<gray>Step <blue>%step_number%<gray>/<blue>%total_steps%<gray>: <blue>%step_name%'
+# Width of the step description body (1-1024)
+description-width: 400
+# Width of the step info body (1-1024)
+info-width: 460
+# Back button, returns to the steps menu (MiniMessage).
+back-button-minimessage: '<gray>« Back'
+# Width of the back button (1-1024)
+back-button-width: 116

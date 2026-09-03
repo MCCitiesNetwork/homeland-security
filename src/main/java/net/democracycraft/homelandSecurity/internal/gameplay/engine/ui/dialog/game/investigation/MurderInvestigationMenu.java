@@ -9,7 +9,8 @@ import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
@@ -17,14 +18,17 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.I
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationSection;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.*;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.LockedFeatureNotificationDialog;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.InvestigationCelebration;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -32,7 +36,8 @@ import java.util.Map;
  * Extends InvestigationDetailMenu with murder-specific fields like fight details and death cause.
  */
 @Dialog
-public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigation, MurderInvestigationMenuConfig> {
+public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigation, MurderInvestigationMenuConfig>
+        implements NavigableMenu {
 
 
 
@@ -55,32 +60,55 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
         this.player = player;
     }
 
-    @DialogBody(id = "victim_info", order = 4)
-    public PlainMessageDialogBody getVictimInfo() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getVictimInfo(), config.getVictimInfoWidth());
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        Map<String, String> placeholders = new HashMap<>(investigation.getPlaceholders());
+        placeholders.put("%victim_name%", victimName);
+
+        return new MurderInvestigationMenu(
+                plugin,
+                investigation,
+                new MurderInvestigationMenuConfig(
+                        plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
+                        placeholders
+                ),
+                investigationManager,
+                victimName,
+                player
+        );
     }
 
-    @DialogBody(id = "clue_count", order = 5)
-    public PlainMessageDialogBody getClueCount() {
+    @DialogBody(id = "crime_location", order = 4)
+    public PlainMessageDialogBody getCrimeLocation() {
         return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getClueCount(), config.getClueCountWidth());
+                .plainMessage(config.getCrimeLocation(), config.getCrimeLocationWidth());
     }
 
-    @DialogBody(id = "fight_info", order = 6)
-    public PlainMessageDialogBody getFightInfo() {
+    /**
+     * When the fight happened and who was in it - the only facts the incident screen carried that
+     * the case did not, which is why that screen is gone.
+     */
+    @DialogBody(id = "incident", order = 5)
+    public PlainMessageDialogBody getIncident() {
         return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getFightInfo(), config.getFightInfoWidth());
+                .plainMessage(config.getIncident(), config.getIncidentWidth());
     }
 
-    @DialogBody(id = "death_cause", order = 7)
+    @DialogBody(id = "death_cause", order = 3)
     public PlainMessageDialogBody getDeathCause() {
         return io.papermc.paper.registry.data.dialog.body.DialogBody
                 .plainMessage(config.getDeathCause(), config.getDeathCauseWidth());
     }
 
-    @DialogBody(id = "self_defence", order = 8)
+    /**
+     * Only rendered when self-defence was actually established. A line reading "Self-Defence: No"
+     * answers a question nobody asked and pushed the facts that matter further down.
+     */
+    @DialogBody(id = "self_defence", order = 6)
     public PlainMessageDialogBody getSelfDefence() {
+        if (!investigation.isSelfDefence()) {
+            return null;
+        }
         return io.papermc.paper.registry.data.dialog.body.DialogBody
                 .plainMessage(config.getSelfDefence(), config.getSelfDefenceWidth());
     }
@@ -147,10 +175,7 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
                 5
         );
 
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(clueListMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+        MenuNavigator.open(player, clueListMenu);
     }
 
     @DialogButton(id = "view_suspects", order = 2)
@@ -215,27 +240,24 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
                 5
         );
 
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(suspectListMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+        MenuNavigator.open(player, suspectListMenu);
     }
 
-    @DialogButton(id = "view_fight", order = 3)
-    public ActionButton.Builder getViewFightButton() {
+    @DialogButton(id = "view_attacks", order = 3)
+    public ActionButton.Builder getViewAttacksButton() {
         InvestigationAccessHelper accessHelper = plugin.getInvestigationAccessHelper();
-        Component label = config.getViewFightButton();
+        Component label = config.getViewAttacksButton();
 
         if (!accessHelper.canViewFightDetails(player, investigation)) {
             label = label.decorate(TextDecoration.OBFUSCATED);
         }
 
         return ActionButton.builder(label)
-                .width(config.getViewFightButtonWidth());
+                .width(config.getViewAttacksButtonWidth());
     }
 
-    @DialogButtonHandler(buttonId = "view_fight")
-    public void handleViewFight(@NotNull DialogContext context) {
+    @DialogButtonHandler(buttonId = "view_attacks")
+    public void handleViewAttacks(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player)) return;
 
         // Check progress access
@@ -268,112 +290,14 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
             return;
         }
 
-        FightDto fight = investigation.getFight();
-
-        FightMenuConfig fightConfig = new FightMenuConfig(
-                plugin.getInvestigationMenuConfigProvider().getFightDetailMenuConfig(),
-                fight.getPlaceHolders()
-        );
-
-        FightDetailMenu fightMenu = new FightDetailMenu(
-                plugin,
-                investigation,
-                fight,
-                fightConfig,
-                investigationManager,
-                victimName
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(fightMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+// Straight to the attack log. The incident screen this used to open held four facts,
+        // three of which are now body lines here, and its only other content was this same button.
+        // The log builds its own first page: its paging is its to know, not this screen's.
+        AttackListMenu.open(player, plugin, investigation, investigation.getFight(),
+                investigationManager);
     }
 
-    @DialogButton(id = "view_victim", order = 4)
-    public ActionButton.Builder getViewVictimButton() {
-        InvestigationAccessHelper accessHelper = plugin.getInvestigationAccessHelper();
-        Component label = config.getViewVictimButton();
-
-        if (!accessHelper.canViewVictimDetails(player, investigation)) {
-            label = label.decorate(TextDecoration.OBFUSCATED);
-        }
-
-        return ActionButton.builder(label)
-                .width(config.getViewVictimButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "view_victim")
-    public void handleViewVictim(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player)) return;
-
-        // Check progress access
-        InvestigationAccessHelper accessHelper = plugin.getInvestigationAccessHelper();
-        if (!accessHelper.canViewVictimDetails(player, investigation)) {
-            int required = accessHelper.getRequiredProgress(InvestigationSection.VICTIM_DETAILS);
-            accessHelper.getProgress(player, investigation).thenAccept(current -> {
-                // Show locked feature dialog with an OK that reopens this detail menu
-                plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    LockedFeatureNotificationDialog dialog = new LockedFeatureNotificationDialog(
-                            InvestigationSection.VICTIM_DETAILS,
-                            current,
-                            required,
-                            plugin.getLockedFeatureNotificationDialogConfig(),
-                            p -> {
-                                io.papermc.paper.dialog.Dialog d = DialogFactory.create(this);
-                                if (d != null) {
-                                    p.showDialog(d);
-                                }
-                            }
-                    );
-
-                    io.papermc.paper.dialog.Dialog d = DialogFactory.create(dialog);
-                    if (d != null) {
-                        player.showDialog(d);
-                    }
-                });
-            });
-
-            return;
-        }
-
-        // victimName is already resolved at menu construction time, no need for another MojangService lookup
-        Map<String, String> placeholders = investigation.getPlaceholders();
-        placeholders.put("%victim_name%", victimName);
-        placeholders.put("%crime_location%", formatCrimeLocation());
-
-        VictimDetailMenuConfig victimConfig = new VictimDetailMenuConfig(
-                plugin.getInvestigationMenuConfigProvider().getVictimDetailMenuConfig(),
-                placeholders
-        );
-
-        VictimDetailMenu victimMenu = new VictimDetailMenu(
-                victimConfig,
-                plugin,
-                investigation,
-                investigationManager,
-                victimName
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(victimMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
-    }
-
-    /**
-     * Renders the crime scene coordinates as a single value, since the investigation only exposes
-     * the world and the three axes separately.
-     *
-     * @return the crime location formatted as world x, y, z
-     */
-    private @NotNull String formatCrimeLocation() {
-        Location location = investigation.getCrimeLocation();
-        String worldName = location.getWorld() != null ? location.getWorld().getName() : "unknown";
-        return worldName + " " + location.getBlockX() + ", " + location.getBlockY() + ", " + location.getBlockZ();
-    }
-
-    @DialogButton(id = "view_crime_scene", order = 5)
+    @DialogButton(id = "view_crime_scene", order = 4)
     public ActionButton.Builder getViewCrimeSceneButton() {
         InvestigationAccessHelper accessHelper = plugin.getInvestigationAccessHelper();
         Component label = config.getViewCrimeSceneButton();
@@ -420,8 +344,24 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
             return;
         }
 
-        player.teleport(investigation.getCrimeLocation());
-        player.sendMessage(Component.text("Teleported to crime scene."));
+        // Guidance instead of teleport: the Directions boss bar points the detective at the crime
+        // location and they walk there themselves. Entering an active scene ends the guidance
+        // (MurderCrimeSceneImp.managePlayerEntry stops it); an inactive scene has no entry
+        // detection, so there the guidance ends by Directions' own arrival at the coordinates.
+        // The button label and the chat line still speak of teleporting - both are YAML the owner
+        // rewords, not code.
+        Location crimeLocation = investigation.getCrimeLocation();
+        try {
+            plugin.getDirectionService().startGuidance(player, crimeLocation);
+        } catch (IllegalStateException notReady) {
+            // Direction service not initialized yet; no menu can realistically be open this early,
+            // so the click simply does nothing rather than claiming a guidance that never started.
+            return;
+        }
+
+        // The dialog closes on the click, so the chat line lands where the player can see it -
+        // the same conclusion the other action buttons use.
+        Messages.send(player, MessageKeys.INVESTIGATION_TELEPORTED_TO_SCENE);
     }
 
     /**
@@ -430,8 +370,8 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
      * return-null-to-hide contract from CLAUDE.md, unlike the locked sections which render
      * obfuscated because they exist for everyone.
      */
-    @DialogButton(id = "view_steps", order = 6)
-    public ActionButton.Builder getViewStepsButton() {
+    @DialogButton(id = "view_steps", order = 5)
+    public @Nullable ActionButton.Builder getViewStepsButton() {
         if (!investigation.isDetective(player.getUniqueId())) {
             return null;
         }
@@ -453,8 +393,51 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
         InvestigationStepsMenu.open(player, plugin, investigation, investigationManager, victimName);
     }
 
-    @DialogButton(id = "close_investigation", order = 7)
-    public ActionButton.Builder getCloseInvestigationButton() {
+    /**
+     * Hands the case back to the reports queue.
+     * <p>
+     * Only a detective on an open case sees it: there is nothing to give up otherwise, and the
+     * return-null-to-hide contract keeps a dead button off the screen rather than having it explain
+     * itself into a chat box this dialog is covering.
+     */
+    @DialogButton(id = "drop_investigation", order = 7)
+    public @Nullable ActionButton.Builder getDropInvestigationButton() {
+        if (investigation.getStatus() != InvestigationStatus.OPEN
+                || !investigation.isDetective(player.getUniqueId())) {
+            return null;
+        }
+
+        return ActionButton.builder(config.getDropInvestigationButton())
+                .width(config.getDropInvestigationButtonWidth())
+                .tooltip(config.getDropInvestigationButtonTooltip());
+    }
+
+    @DialogButtonHandler(buttonId = "drop_investigation")
+    public void handleDropInvestigation(@NotNull DialogContext context) {
+        if (!(context.getAudience() instanceof Player)) return;
+
+        // Re-checked on click: the button was built when the dialog was, and the case can have been
+        // taken away, solved or gone cold while it sat on screen.
+        if (investigation.getStatus() != InvestigationStatus.OPEN
+                || !investigation.isDetective(player.getUniqueId())) {
+            return;
+        }
+
+        // The screen goes first: it is about a case that is no longer this detective's, and the
+        // service says so in chat, which a dialog would cover.
+        player.closeDialog();
+
+        plugin.getInvestigationLifecycleService()
+                .releaseToReported(investigation, "you dropped the case");
+    }
+
+    @DialogButton(id = "close_investigation", order = 6)
+    public @Nullable ActionButton.Builder getCloseInvestigationButton() {
+        // A case whose status forbids closing gets no button at all. The refusal used to go to
+        // chat, which the open dialog covers, so the click looked like it did nothing. The status
+        // is already shown on this screen, so the absence is explained where the player is looking.
+        if (investigation.getStatus() != InvestigationStatus.SEARCHED) return null;
+
         InvestigationAccessHelper accessHelper = plugin.getInvestigationAccessHelper();
         Component label = config.getCloseInvestigationButton();
 
@@ -462,8 +445,12 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
             label = label.decorate(TextDecoration.OBFUSCATED);
         }
 
+        // The tooltip is where solving explains itself. It used to say all this in a confirmation
+        // dialog after the click; saying it on hover means a detective reads it before deciding
+        // rather than after, and one click does the thing the button is named for.
         return ActionButton.builder(label)
-                .width(config.getCloseInvestigationButtonWidth());
+                .width(config.getCloseInvestigationButtonWidth())
+                .tooltip(config.getCloseInvestigationButtonTooltip());
     }
 
     @DialogButtonHandler(buttonId = "close_investigation")
@@ -500,25 +487,43 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
         // Only a searched, still-workable case can be solved: a COLD case keeps its detectives and
         // their mirrored progress, so without this it could be revived into SOLVED and hand out
         // wanted levels for an archived investigation.
-        if (investigation.getStatus() != InvestigationStatus.SEARCHED) {
-            player.sendMessage(Component.text("This investigation cannot be closed from its current state: "
-                    + investigation.getStatus().name()).color(NamedTextColor.RED));
-            return;
-        }
+        // Unreachable from the UI now that the button is hidden for these statuses; kept because a
+        // dialog click arrives from the client and must not be trusted to have come from a button
+        // we actually rendered.
+        if (investigation.getStatus() != InvestigationStatus.SEARCHED) return;
 
+        closeCase(player);
+
+        // Solving ends this screen's subject, not the session: return to wherever the case was
+        // opened from - the board rebuilds on the way back, so the case already reads as solved.
+        // A case opened straight from a command is a lone root with nothing underneath, and back
+        // there would just close the dialog - the detective lands on their case board instead.
+        if (MenuNavigator.hasPrevious(player)) {
+            MenuNavigator.back(player);
+        } else {
+            CaseBoardMenu.open(player, plugin);
+        }
+    }
+
+    /**
+     * Marks the case solved. Eligibility - the solve permission and the SEARCHED status - is
+     * checked in the button handler, so reaching here means the detective has already been told
+     * yes. What solving costs is on the button's tooltip, read before the click.
+     */
+    private void closeCase(@NotNull Player closingPlayer) {
         // setStatus persists through onMutate; an extra save here would duplicate the write.
         investigation.setStatus(InvestigationStatus.SOLVED);
         // Fired before the progress rows are deleted: the action bar reports the detective's
         // final progress on the case.
-        InvestigationCelebration.celebrateSolved(plugin, player, investigation, victimName);
+        InvestigationCelebration.celebrateSolved(plugin, closingPlayer, investigation, victimName);
         // A solved case has no live progress to track anymore; without this the sessions stay
         // RUNNING in the database and are restored forever (the admin status command already does it).
         plugin.getInvestigationProgressManager()
                 .deleteAllProgressForInvestigation(investigation.getUniqueIdentifier());
-        player.sendMessage(Component.text("Investigation closed successfully.").color(NamedTextColor.GREEN));
+        Messages.send(closingPlayer, MessageKeys.INVESTIGATION_CLOSED);
     }
 
-    @DialogButton(id = "back", order = 8)
+    @DialogButton(id = "back", order = 7)
     public ActionButton.Builder getBackButton() {
         return ActionButton.builder(config.getBackButton())
                 .width(config.getBackButtonWidth());
@@ -527,18 +532,11 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
     @DialogButtonHandler(buttonId = "back")
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player)) return;
-        var investigationList = new InvestigationListMenu(
-                plugin,
-                investigationManager,
-                new InvestigationListMenuConfig(plugin.getInvestigationMenuConfigProvider().getInvestigationListMenuConfig(), Map.of()),
-                player
-        );
 
-        var dialog = DialogFactory.create(investigationList);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
-        player.closeDialog();
+        // This used to build the investigation list, show it, and then call closeDialog() - which
+        // closed the list it had just opened, so Back from a case dropped the player out of the UI
+        // altogether. The trail knows what to return to and whether anything is there to return to.
+        MenuNavigator.back(player);
     }
 
 }

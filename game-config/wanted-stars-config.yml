@@ -1,0 +1,23 @@
+# How a wanted level reads to somebody who is not looking at a police screen: as stars.
+#
+# Wanted level is an unbounded integer, which is the right shape for sentencing arithmetic and the
+# wrong shape for a scoreboard - nobody reads "wanted level 14" as worse than "wanted level 9" at a
+# glance, and there is no ceiling to compare it against. Stars give it a scale with a top.
+#
+# Published through PlaceholderAPI, which has to be installed for any of this to appear:
+#   %hs_wanted_stars%   the star string built below
+#   %hs_wanted_points%  the raw wanted level, uncapped
+#   %hs_wanted%         yes or no, in the words of display-config.yml
+#
+# The conversion rounds up: at 2 points per star, 1 point is already one star and 3 points is two.
+
+# Whether the star placeholders answer at all. False makes %hs_wanted_stars% empty for everyone, which is the way to hide the display without removing it from a scoreboard config.
+enabled: true
+# Wanted points a full star stands for. Rounds up, so at 2 a player on 1 point already shows one star and 3 points shows two. Zero or less is refused and reads as 2, since dividing by it would earn infinite stars.
+points-per-star: 2
+# Stars at the top of the scale. Any wanted level at or above points-per-star times this shows a full row and goes no higher.
+maximum-stars: 5
+# MiniMessage for one earned star, repeated once per star. Serialized to legacy colour codes on the way out, because that is what scoreboard and tab-list plugins colour by.
+star: '<gold>★</gold>'
+# MiniMessage shown when a player has no stars at all. Leave empty - the default - so an unwanted player's line collapses to nothing; set it to a word like '<gray>Clean' to always show something.
+none: ''

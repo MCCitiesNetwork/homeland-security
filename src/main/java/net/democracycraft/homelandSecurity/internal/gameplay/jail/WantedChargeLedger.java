@@ -78,9 +78,14 @@ public final class WantedChargeLedger {
      * wanted history is still outstanding.
      */
     private static long lastJailedAtEpochMs(@NotNull CriminalRecord record) {
+        // A recapture counts as much as a jailing here: it is the moment a fugitive answered for
+        // the escape, and without it the escape charge would stay outstanding for good - they
+        // would finish the sentence and be arrested for it again at the gate.
         long lastJailedAt = 0L;
         for (JailHistoryDto entry : record.getJailHistory()) {
-            if (entry.eventType() == JailHistoryDto.JailHistoryType.JAIL && entry.eventAtEpochMs() > lastJailedAt) {
+            boolean answersForWhatCameBefore = entry.eventType() == JailHistoryDto.JailHistoryType.JAIL
+                    || entry.eventType() == JailHistoryDto.JailHistoryType.RECAPTURE;
+            if (answersForWhatCameBefore && entry.eventAtEpochMs() > lastJailedAt) {
                 lastJailedAt = entry.eventAtEpochMs();
             }
         }

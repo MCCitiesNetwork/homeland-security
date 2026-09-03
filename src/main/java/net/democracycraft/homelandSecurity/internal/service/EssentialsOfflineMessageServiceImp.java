@@ -48,6 +48,7 @@ public class EssentialsOfflineMessageServiceImp implements OfflineMessageService
         return mailService() != null && essentials() != null;
     }
 
+
     @Override
     public boolean send(@NotNull UUID recipientUniqueIdentifier, @NotNull Component message) {
         Objects.requireNonNull(recipientUniqueIdentifier, "recipientUniqueIdentifier");

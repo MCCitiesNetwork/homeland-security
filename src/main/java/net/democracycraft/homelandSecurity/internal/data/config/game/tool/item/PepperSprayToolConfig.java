@@ -17,9 +17,7 @@ import java.util.List;
 @Configurable(name = "GeneratedPepperSprayToolConfig")
 public class PepperSprayToolConfig extends ItemToolConfig implements PlayerEffectToolConfig, PlayerCooldownToolConfig {
 
-    @ConfigValue(
-            fieldName = "sprayDistance",
-            comment = "The material of the pepper spray item."
+    @ConfigValue(fieldName = "sprayDistance", comment = "The distance/range of the taser prongs in blocks."
     )
     private final double sprayDistance;
 
@@ -45,15 +43,11 @@ public class PepperSprayToolConfig extends ItemToolConfig implements PlayerEffec
     )
     private final int particleCount;
 
-    @ConfigValue(
-            fieldName = "potionEffectTypes",
-            comment = "The potion effect types for the pepper spray"
+    @ConfigValue(fieldName = "potionEffectTypes", comment = "The potion effect types for the pepper spray (comma separated)."
     )
     private final List<String> potionEffectTypes;
 
-    @ConfigValue(
-            fieldName = "effectMultiplier",
-            comment = "The potion effect multiplier for all effects"
+    @ConfigValue(fieldName = "effectMultiplier", comment = "The potion effect multiplier for all effects (the amplifier)."
     )
     private final int effectMultiplier;
 

@@ -1,6 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.minigame;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameState;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.TimedMinigame;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.TitledMinigame;
@@ -428,7 +430,7 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
         state = MinigameState.FORCED_WIN;
         cleanup();
 
-        player.sendMessage(Component.text("🏆 Minigame force-won by an administrator!", NamedTextColor.GOLD));
+        Messages.send(player, MessageKeys.MINIGAME_FORCE_WON);
         onComplete();
     }
 
@@ -441,7 +443,7 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
         state = MinigameState.FORCED_LOSS;
         cleanup();
 
-        player.sendMessage(Component.text("💀 Minigame force-lost by an administrator.", NamedTextColor.RED));
+        Messages.send(player, MessageKeys.MINIGAME_FORCE_LOST);
         onTimeout();
     }
 

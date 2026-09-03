@@ -1,9 +1,12 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.tool.item;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import com.google.common.base.Optional;
 import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.PlayerToolAffectedEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.PlayerToolEffectRemovedEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.item.HandCuffs;
@@ -32,6 +35,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -89,7 +93,8 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
 
     public void cuffPlayer(@NotNull Player actorPlayer, @NotNull Player targetPlayer) {
         long duration = getEffectDurationMillis();
-        actorPlayer.sendMessage(Component.text("Cuffed: " + targetPlayer.getName() + " for " + duration / 1000 + " seconds."));
+        Messages.send(actorPlayer, MessageKeys.JAIL_CUFFED, Messages.value("player", targetPlayer.getName()),
+                Messages.value("seconds", String.valueOf(duration / 1000)));
 
         var cuffSound = config.getCuffSound();
         if (cuffSound != null) {
@@ -103,7 +108,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
                 .thenAccept(ignored -> plugin.getServer().getScheduler().runTask(plugin, () ->
                         new PlayerToolAffectedEvent(actorPlayer, targetPlayer, this, duration).callEvent()))
                 .exceptionally(ex -> {
-                    plugin.getComponentLogger().warn(Component.text(
+                    StyledLog.warn(plugin.getComponentLogger(), Component.text(
                             "[Tools] Failed to register cuff effect for " + targetPlayer.getName() + ": " + ex.getMessage(),
                             NamedTextColor.RED));
                     return null;
@@ -117,7 +122,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
             task.cancel();
         }
 
-        actorPlayer.sendMessage(Component.text("Uncuffed: " + targetPlayer.getName()));
+        Messages.send(actorPlayer, MessageKeys.JAIL_UNCUFFED, Messages.value("player", targetPlayer.getName()));
         playUncuffFeedback(actorPlayer, targetPlayer);
 
         // The registry future completes off-main; the sync event must fire on the main thread.
@@ -130,7 +135,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
                                 actorPlayer
                         ).callEvent()))
                 .exceptionally(ex -> {
-                    plugin.getComponentLogger().warn(Component.text(
+                    StyledLog.warn(plugin.getComponentLogger(), Component.text(
                             "[Tools] Failed to remove cuff effect for " + targetPlayer.getName() + ": " + ex.getMessage(),
                             NamedTextColor.RED));
                     return null;
@@ -161,7 +166,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
                                 null
                         ).callEvent()))
                 .exceptionally(ex -> {
-                    plugin.getComponentLogger().warn(Component.text(
+                    StyledLog.warn(plugin.getComponentLogger(), Component.text(
                             "[Tools] Failed to remove escaped cuff effect for " + escapee.getName() + ": " + ex.getMessage(),
                             NamedTextColor.RED));
                     return null;
@@ -172,7 +177,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
      * The release feedback: the uncuff sound to whoever is around to hear it, and the cuffed
      * action bar cleared instead of lingering until it fades.
      */
-    private void playUncuffFeedback(@org.jetbrains.annotations.Nullable Player actorPlayer, @NotNull Player targetPlayer) {
+    private void playUncuffFeedback(@Nullable Player actorPlayer, @NotNull Player targetPlayer) {
         var uncuffSound = config.getUncuffSound();
         if (uncuffSound != null) {
             var sound = Sound.sound(uncuffSound,
@@ -194,12 +199,21 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
      * removal by class). Without this the registry entry disappears while the task keeps dragging
      * the target — e.g. a freshly jailed prisoner pulled across the map toward the officer.
      * No registry calls happen here, so there is no removal loop.
+     * <p>
+     * The bar goes with the task. An uncuff clears it through {@link #playUncuffFeedback}, but
+     * being jailed removes the effect through the registry instead and never reaches that: the
+     * prisoner arrived in their cell still watching an officer and a countdown that had ended.
      */
     @Override
     public void onEffectRemoved(@NotNull UUID playerUniqueIdentifier) {
         HandcuffTask task = activeTasks.remove(playerUniqueIdentifier);
         if (task != null) {
             task.cancel();
+        }
+
+        Player targetPlayer = plugin.getServer().getPlayer(playerUniqueIdentifier);
+        if (targetPlayer != null && targetPlayer.isOnline()) {
+            targetPlayer.sendActionBar(Component.empty());
         }
     }
 
@@ -221,14 +235,11 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
                 HandCuffs.class
         ).thenAccept(underEffect -> {
             if (underEffect) {
-                // Player is already cuffed
-                if (actorPlayer.isSneaking()) {
-                    // Officer sneaking: Remove cuffs
-                    uncuffPlayer(actorPlayer, targetPlayer);
-                } else {
-                    // Officer standing: Open jail menu
-                    checkForJailing(actorPlayer, targetPlayer);
-                }
+                // Cuffs on, cuffs off - one gesture, no modifier. This used to answer a standing
+                // click with the processing-room list, which only ever started a compass towards a
+                // building and is what /hs processing opens anyway; the suspect was not carried
+                // into it, so nothing about that list knew who was being walked anywhere.
+                uncuffPlayer(actorPlayer, targetPlayer);
             } else {
                 // Player is not cuffed
                 cuffPlayer(actorPlayer, targetPlayer);
@@ -246,58 +257,6 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
         });
     }
 
-    private void checkForJailing(@NotNull Player actorPlayer, @NotNull Player targetPlayer) {
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (HomelandSecurityPermission.JAIL_PLAYER.has(actorPlayer)) { // check if player has permission to jail
-                plugin.getPlayerRecordManager()
-                        .getOrCreateCriminalRecord(targetPlayer.getUniqueId())
-                        .thenAccept(record -> {
-                            if (record.getWantedLevel() > 0) {
-                                plugin.getServer().getScheduler().runTask(plugin, () -> {
-                                    if (isAlreadyJailedNonFugitive(targetPlayer)) {
-                                        plugin.getJailNotificationService().notifyAlreadyJailed(actorPlayer, targetPlayer.getName());
-                                        return;
-                                    }
-                                    processingCycle(actorPlayer, targetPlayer);
-                                });
-                            }
-                        });
-            }
-        });
-    }
-
-    /**
-     * A target already serving a sentence may only be processed again as a fugitive (recapture).
-     */
-    private boolean isAlreadyJailedNonFugitive(@NotNull Player targetPlayer) {
-        try {
-            var jailingManager = plugin.getJailingManager();
-            return jailingManager.getRemainingSentenceMs(targetPlayer.getUniqueId()).orElse(0L) > 0L
-                    && !jailingManager.getFugitiveManager().isFugitive(targetPlayer);
-        } catch (IllegalStateException notReady) {
-            return false;
-        }
-    }
-
-    private void processingCycle(@NotNull Player actorPlayer, @NotNull Player targetPlayer) {
-        List<Region> jailRegions = new ArrayList<>(plugin.getPoliceRegionManager().getPoliceRegions(PoliceFlagType.PROCESSING_ROOM));
-
-        ProcessingRoomListMenuConfig config = new ProcessingRoomListMenuConfig(plugin.getJailMenuConfigProvider().getProcessingRoomListMenuConfig());
-
-        // The list guides the officer: suspects are walked to the room now, so picking one starts
-        // the compass action bar for whoever does the walking; distances sort by their position.
-        ProcessingRoomListMenu menu = new ProcessingRoomListMenu(
-                plugin,
-                actorPlayer,
-                jailRegions,
-                config
-        );
-
-        Dialog dialog = DialogFactory.create(menu);
-        if (dialog != null) {
-            actorPlayer.showDialog(dialog);
-        }
-    }
 
     @Override
     public long getEffectDurationMillis() {
@@ -354,7 +313,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
         public void run() {
             if(startTime + handCuffsImp.getEffectDurationMillis() < System.currentTimeMillis()) {
                 expire();
-                targetPlayer.sendMessage(Component.text("You are no longer handcuffed.", NamedTextColor.GREEN));
+                Messages.send(targetPlayer, MessageKeys.JAIL_NO_LONGER_CUFFED);
                 return; // a canceled task must not apply one more pull below
             }
             if (!actorPlayer.isOnline() || !targetPlayer.isOnline() || actorPlayer.getWorld() != targetPlayer.getWorld()) {
@@ -579,7 +538,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
                                     null
                             ).callEvent()))
                     .exceptionally(ex -> {
-                        plugin.getComponentLogger().warn(Component.text(
+                        StyledLog.warn(plugin.getComponentLogger(), Component.text(
                                 "[Tools] Failed to remove expired cuff effect for " + targetPlayer.getName() + ": " + ex.getMessage(),
                                 NamedTextColor.RED));
                         return null;

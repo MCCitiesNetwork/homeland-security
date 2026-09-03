@@ -49,7 +49,7 @@ public class MagnifiedGlassImp extends ItemToolImp<MagnifiedGlassConfig,PlayerIn
         if(itemInHand.getPersistentDataContainer().has(getNamespaceKey())){
             // start the runnable to check for clues
             runnable = new MagnifiedGlassRunnable(parameter, itemInHand, plugin);
-            runnable.runTaskTimer(plugin, 0L, 10L); 
+            runnable.runTaskTimer(plugin, 0L, 10L);
         }
     }
 

@@ -1,7 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.scene;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.CrimeSceneConfig;
@@ -72,6 +71,34 @@ public abstract class CrimeSceneImp<InvestigationType extends Investigation<?,?>
     @Override
     public boolean isInScene(@NotNull Player player){
         return getPlayersInScene().contains(player);
+    }
+
+    /**
+     * Ends this player's Directions guidance when, and only when, it points into this scene.
+     * <p>
+     * Scoped by destination on purpose: a player merely crossing this scene while guided somewhere
+     * else - a processing room, another case - keeps their guidance.
+     * <p>
+     * Called from both ends of a guidance's life: arriving, where reaching the scene is the whole
+     * point, and teardown, where the scene the arrow points at is about to stop existing. A case
+     * that closes under a detective still walking to it would otherwise leave them steered at a
+     * despawned body.
+     *
+     * @param player the guided player
+     */
+    public void stopGuidanceInto(@NotNull Player player) {
+        try {
+            var directionService = api.getDirectionService();
+            Location guidanceDestination = directionService.getGuidanceDestination(player);
+            if (guidanceDestination != null
+                    && guidanceDestination.getWorld() != null
+                    && guidanceDestination.getWorld().equals(getCenterLocation().getWorld())
+                    && getBoundingBox().contains(guidanceDestination.toVector())) {
+                directionService.stopGuidance(player);
+            }
+        } catch (IllegalStateException notReady) {
+            // Direction service not initialized yet; nothing can have been guiding this early.
+        }
     }
 
 }

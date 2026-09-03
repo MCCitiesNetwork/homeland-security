@@ -4,8 +4,8 @@ import net.democracycraft.homelandSecurity.api.data.damage.AttackType;
 import net.democracycraft.homelandSecurity.api.driven.DrivenItemClue;
 import net.democracycraft.homelandSecurity.api.data.driven.DrivenItemClueDto;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
+import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.ItemClueImp;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.jetbrains.annotations.NotNull;
@@ -57,12 +57,15 @@ public class DrivenItemClueImp extends DrivenItemImp implements DrivenItemClue {
             @NotNull Location location,
             @NotNull UUID investigationUniqueIdentifier
     ) {
-        Component description = this.getLore().isEmpty() ? Component.empty() : this.getLore().getFirst();
+        // The clue reads from its own authored name-mini-message/description-mini-message, not from
+        // the item's display name and first lore line: an item whose lore is empty or written for
+        // flavour would otherwise leave the detective with a blank case file entry.
+        final KeyedDescribable describable = this.dto.getKeyedDescribable();
 
         return new ItemClueImp(
                 clueOwnerUniqueIdentifier,
-                this.getName(),
-                description,
+                describable.getName(),
+                describable.getDescription(),
                 this.createItemStack(),
                 location,
                 investigationUniqueIdentifier,

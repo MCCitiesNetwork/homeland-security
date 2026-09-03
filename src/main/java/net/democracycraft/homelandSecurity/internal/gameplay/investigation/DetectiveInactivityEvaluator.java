@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
@@ -15,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -129,7 +131,7 @@ public final class DetectiveInactivityEvaluator {
         try {
             evaluate(config, now);
         } catch (Exception exception) {
-            plugin.getComponentLogger().warn(Component.text()
+            StyledLog.warn(plugin.getComponentLogger(), Component.text()
                     .append(Component.text("[Inactivity] ", NamedTextColor.GOLD))
                     .append(Component.text("Sweep failed: " + exception.getMessage(), NamedTextColor.RED))
                     .build());
@@ -174,7 +176,7 @@ public final class DetectiveInactivityEvaluator {
                     demote(investigation, thresholdMillis);
                 })
                 .exceptionally(throwable -> {
-                    plugin.getComponentLogger().warn(Component.text()
+                    StyledLog.warn(plugin.getComponentLogger(), Component.text()
                             .append(Component.text("[Inactivity] ", NamedTextColor.GOLD))
                             .append(Component.text("Could not read sessions for investigation ", NamedTextColor.GRAY))
                             .append(Component.text(investigationId.toString(), NamedTextColor.YELLOW))
@@ -219,7 +221,7 @@ public final class DetectiveInactivityEvaluator {
      * grants a fresh clock nor ages the case; startedAt is the floor for sessions that never
      * recorded any activity.
      */
-    private @NotNull java.util.OptionalLong latestActivity(
+    private @NotNull OptionalLong latestActivity(
             @NotNull Collection<InvestigationProgressSessionDto> sessions
     ) {
         return sessions.stream()

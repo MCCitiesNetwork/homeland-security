@@ -1,0 +1,113 @@
+package net.democracycraft.homelandSecurity.internal.service.integration;
+
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Objects;
+import java.util.function.Predicate;
+
+/**
+ * Decides which optional plugin backs each service.
+ * <p>
+ * Only the decision lives here, not the construction: every implementation takes the plugin, so
+ * building one still belongs to the plugin. What was untestable was the choosing - two ordered
+ * fallback chains, six outcomes, and no way to reach any of them without installing or uninstalling
+ * real plugins.
+ * <p>
+ * Takes a predicate over class names rather than probing itself, so a test answers for any
+ * combination of plugins without one being present. Nothing here names an optional type: naming one
+ * is enough to make the JVM load it, which is the thing every guard in this area exists to avoid.
+ */
+public final class IntegrationResolver {
+
+    public static final String TREASURY_API = "net.democracycraft.treasury.api.TreasuryApi";
+    public static final String VAULT_ECONOMY = "net.milkbowl.vault.economy.Economy";
+    public static final String PLAYER_NOTIFICATIONS =
+            "io.github.md5sha256.playernotifications.api.NotificationService";
+    public static final String ESSENTIALS_MAIL = "net.essentialsx.api.v2.services.mail.MailService";
+    public static final String PLACEHOLDER_API = "me.clip.placeholderapi.expansion.PlaceholderExpansion";
+
+    /** Who pays officers and detectives. */
+    public enum PayoutBacking {
+        /** Draws on a government account and records why in its ledger. */
+        TREASURY,
+        /** Moves the money; no record of why. */
+        VAULT,
+        /** Payouts are off. */
+        NONE
+    }
+
+    /** Who charges bail. */
+    public enum EconomyBacking {
+        VAULT,
+        /** Bails are refused. */
+        NONE
+    }
+
+    /** Who reaches a player who is not online. */
+    public enum OfflineMessageBacking {
+        /** A dismissible inbox, delivered over whichever medium the recipient prefers. */
+        PLAYER_NOTIFICATIONS,
+        /** Older and lossier - Essentials stores plain strings. */
+        ESSENTIALS,
+        /** Messages to offline players are dropped. */
+        NONE
+    }
+
+    private final Predicate<String> apiAvailable;
+
+    /**
+     * @param apiAvailable answers whether a class is on the classpath. Probing the API class rather
+     *                     than a plugin name is deliberate: a fork shipping the same API works.
+     */
+    public IntegrationResolver(@NotNull Predicate<String> apiAvailable) {
+        this.apiAvailable = Objects.requireNonNull(apiAvailable, "apiAvailable");
+    }
+
+    /**
+     * Treasury, then Vault, then nothing.
+     * <p>
+     * Treasury is preferred because it is the only one with a government account to draw down and a
+     * ledger to write the reason into. Vault still moves the money; what is lost is the record of
+     * why, not the payout.
+     */
+    public @NotNull PayoutBacking payoutBacking() {
+        if (apiAvailable.test(TREASURY_API)) {
+            return PayoutBacking.TREASURY;
+        }
+        if (apiAvailable.test(VAULT_ECONOMY)) {
+            return PayoutBacking.VAULT;
+        }
+        return PayoutBacking.NONE;
+    }
+
+    /** Vault or nothing. Without it a bail cannot be charged and is refused. */
+    public @NotNull EconomyBacking economyBacking() {
+        return apiAvailable.test(VAULT_ECONOMY) ? EconomyBacking.VAULT : EconomyBacking.NONE;
+    }
+
+    /**
+     * PlayerNotifications, then EssentialsX, then nothing.
+     * <p>
+     * The preference only. Registering with PlayerNotifications can still fail at runtime even when
+     * its API is present, and the caller falls through to EssentialsX when it does - a fact about a
+     * live services manager, which cannot be decided from a classpath.
+     */
+    public @NotNull OfflineMessageBacking preferredOfflineMessageBacking() {
+        if (apiAvailable.test(PLAYER_NOTIFICATIONS)) {
+            return OfflineMessageBacking.PLAYER_NOTIFICATIONS;
+        }
+        return fallbackOfflineMessageBacking();
+    }
+
+    /** What to use when PlayerNotifications is absent, or present but would not register. */
+    public @NotNull OfflineMessageBacking fallbackOfflineMessageBacking() {
+        return apiAvailable.test(ESSENTIALS_MAIL)
+                ? OfflineMessageBacking.ESSENTIALS
+                : OfflineMessageBacking.NONE;
+    }
+
+    /** Whether wanted level can be published as a placeholder. */
+    public boolean shouldRegisterPlaceholders() {
+        return apiAvailable.test(PLACEHOLDER_API);
+    }
+}

@@ -1,6 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
 import io.papermc.paper.registry.data.dialog.ActionButton;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
 import net.democracycraft.democracyLib.api.dialog.Dialog;
@@ -15,10 +17,13 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigat
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.api.gameplay.record.PlayerRecord;
 import net.democracycraft.homelandSecurity.api.gameplay.record.PoliceRecord;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.InvestigationRows;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.CriminalRecordMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.PoliceRecordMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationEntryMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -33,6 +38,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
 
 /**
  * Menu that displays a paginated list of investigations for a record.
@@ -114,6 +120,9 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
 
     @DialogButton(id = "previous_page", order = 1)
     public ActionButton.Builder getPreviousPageButton() {
+        if (currentPage <= 0) {
+            return null; // returning null hides the button
+        }
         return ActionButton.builder(config.getPreviousPageButton())
                 .width(config.getPreviousPageButtonWidth());
     }
@@ -124,13 +133,14 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
 
         if (currentPage > 0) {
             navigateToPage(player, currentPage - 1);
-        } else {
-            player.sendMessage(Component.text("You are on the first page.").color(NamedTextColor.RED));
         }
     }
 
     @DialogButton(id = "next_page", order = 2)
     public ActionButton.Builder getNextPageButton() {
+        if (currentPage >= getTotalPages() - 1) {
+            return null; // returning null hides the button
+        }
         return ActionButton.builder(config.getNextPageButton())
                 .width(config.getNextPageButtonWidth());
     }
@@ -141,8 +151,6 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
 
         if (currentPage < getTotalPages() - 1) {
             navigateToPage(player, currentPage + 1);
-        } else {
-            player.sendMessage(Component.text("You are on the last page.").color(NamedTextColor.RED));
         }
     }
 
@@ -185,13 +193,11 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
         List<ActionButton> buttons = new ArrayList<>();
 
         for (Investigation<?, ?> investigation : pageInvestigations) {
-            String title = PlainTextComponentSerializer.plainText().serialize(investigation.getTitle());
-            String status = investigation.getStatus().name();
-
-            Component buttonLabel = Component.text()
-                    .append(Component.text(title, NamedTextColor.YELLOW))
-                    .append(Component.text(" [" + status + "]", NamedTextColor.GRAY))
-                    .build();
+            // The row is the case name tinted with its status colour - the state at a glance
+            // without spending width on a status word - and the click opens the record's entry
+            // screen for the case, where the door into the full investigation lives.
+            Component buttonLabel = InvestigationRows.label(
+                    config.getInvestigationEntryMiniMessage(), investigation);
 
             Investigation<?, ?> capturedInv = investigation;
 
@@ -200,9 +206,7 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
                             .width(config.getInvestigationEntryWidth())
                             .action(DialogAction.customClick((response, audience) -> {
                                 if (audience instanceof Player player) {
-                                    player.sendMessage(Component.text("Investigation: " + title).color(NamedTextColor.GOLD));
-                                    player.sendMessage(Component.text("Status: " + status).color(NamedTextColor.GRAY));
-                                    player.sendMessage(Component.text("Clues: " + capturedInv.getClues().size()).color(NamedTextColor.GRAY));
+                                    openEntry(player, capturedInv);
                                 }
                             }, ClickCallback.Options.builder().build()))
                             .build()
@@ -210,6 +214,27 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
         }
 
         return buttons;
+    }
+
+    private void openEntry(@NotNull Player player, @NotNull Investigation<?, ?> investigation) {
+        RecordInvestigationEntryMenu entryMenu = new RecordInvestigationEntryMenu(
+                new RecordInvestigationEntryMenuConfig(
+                        plugin.getRecordInvestigationEntryMenuConfig(),
+                        RecordInvestigationEntryMenu.entryPlaceholders(investigation, playerName)),
+                plugin,
+                player,
+                investigation,
+                recordType,
+                record,
+                playerName,
+                investigations,
+                currentPage,
+                itemsPerPage
+        );
+
+        // Starts a fresh trail at the entry, so opening the case from it can push on and the case's
+        // Back returns to the entry.
+        MenuNavigator.openRoot(player, entryMenu);
     }
 
     @DialogButton(id = "back", order = 4)

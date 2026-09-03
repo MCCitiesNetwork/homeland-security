@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation;
 
-import io.papermc.paper.dialog.DialogResponseView;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseAttribution;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
@@ -9,49 +9,41 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.api.util.CaseReference;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
-import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
-import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.AttackListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.FightMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.WeaponAttackMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * Menu that displays a paginated list of attacks from a fight.
  * Shows attack details including damage, weapon used, and timing.
  */
 @Dialog
-public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
-
-    private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("HH:mm:ss");
+public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> implements NavigableMenu {
 
     private final HomelandSecurity plugin;
     private final MurderInvestigation investigation;
     private final FightDto fight;
     private final InvestigationManager investigationManager;
-    private final String victimName;
     private final List<AttackDto> attacks;
     private final int currentPage;
     private final int itemsPerPage;
@@ -62,7 +54,6 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
             @NotNull FightDto fight,
             @NotNull AttackListMenuConfig config,
             @NotNull InvestigationManager investigationManager,
-            @NotNull String victimName,
             int currentPage,
             int itemsPerPage
     ) {
@@ -71,10 +62,58 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
         this.investigation = investigation;
         this.fight = fight;
         this.investigationManager = investigationManager;
-        this.victimName = victimName;
-        this.attacks = new ArrayList<>(fight.getAttacks());
+        // The exchange that killed this victim, not the whole fight. A fight can have swept up a
+        // quarrel that was merely happening nearby, and a log that shows a detective two strangers
+        // trading blows reads as evidence about this death.
+        this.attacks = new ArrayList<>(CaseAttribution.attacksInvolving(
+                fight, investigation.getVictim().getUniqueIdentifier()));
         this.currentPage = currentPage;
         this.itemsPerPage = itemsPerPage;
+    }
+
+    /**
+     * This same list at another page, rebuilt against the fight as it stands now. Paging and coming
+     * back from an attack both route through here.
+     */
+    /**
+     * Opens the attack log at its first page.
+     * <p>
+     * The screen that sends a detective here used to build the config itself, which meant guessing
+     * at paging it does not own: it set the current page to 1 and had no way to work out the total,
+     * so "Page 1 of %total_pages%" was shown until the reader paged and the list rebuilt the
+     * placeholders properly. Only the list knows how many attacks there are and how many fit.
+     */
+    public static void open(
+            @NotNull Player viewer,
+            @NotNull HomelandSecurity plugin,
+            @NotNull MurderInvestigation investigation,
+            @NotNull FightDto fight,
+            @NotNull InvestigationManager investigationManager) {
+        int itemsPerPage = plugin.getInvestigationMenuConfigProvider()
+                .getAttackListMenuConfig().getItemsPerPage();
+
+        AttackListMenu menu = new AttackListMenu(
+                plugin, investigation, fight,
+                new AttackListMenuConfig(
+                        plugin.getInvestigationMenuConfigProvider().getAttackListMenuConfig(),
+                        Map.of()),
+                investigationManager, 0, itemsPerPage);
+
+        MenuNavigator.open(viewer, menu.atPage(0));
+    }
+
+    private @NotNull AttackListMenu atPage(int page) {
+        return new AttackListMenu(
+                plugin, investigation, fight,
+                new AttackListMenuConfig(
+                        plugin.getInvestigationMenuConfigProvider().getAttackListMenuConfig(),
+                        createPlaceholders(page)),
+                investigationManager, page, itemsPerPage);
+    }
+
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return atPage(currentPage);
     }
 
     private int getTotalPages() {
@@ -110,12 +149,14 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
 
         List<ActionButton> buttons = new ArrayList<>();
         for (AttackDto attack : pageAttacks) {
-            Map<String, String> attackPlaceholders = createAttackPlaceholders(attack);
-            Component attackLabel = MiniMessageUtil.parseOrPlain(config.getAttackEntryMiniMessage(), attackPlaceholders);
+            Map<String, String> attackPlaceholders = AttackDetailMenus.attackPlaceholders(attack);
+            Component attackLabel = MiniMessageUtil.parseOrPlain(
+                    MiniMessageUtil.composeTemplate(config.getAttackEntryMiniMessage(), AttackDetailMenus.attackBadges(attack)),
+                    attackPlaceholders);
 
             ActionButton button = ActionButton.builder(attackLabel)
                     .action(DialogAction.customClick(((response, audience) ->
-                                    attackButtonCallback(response, audience, attack)),
+                                    openAttackDetail(audience, attack)),
                                     ClickCallback.Options.builder().build()
                             )
                     )
@@ -130,65 +171,19 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
         return buttons;
     }
 
-    private @NotNull CompletableFuture<Void> attackButtonCallback(
-            @NotNull DialogResponseView response,
-            @NotNull Audience audience,
-            @NotNull AttackDto attackDto
-    ) {
-
-        Map<String, String> placeholders = createAttackPlaceholders(attackDto);
-
-        return CompletableFuture.runAsync(() ->
-                {
-
-                    if(audience instanceof Player player) {
-
-                        if(attackDto instanceof AttackerAttackDto attackerAttackDto){
-
-                            plugin.getMojangService().getName(attackerAttackDto.getAttackerUniqueIdentifier()).thenAccept(
-                                    attackerName -> {
-
-                                        placeholders.put("%attacker_name%", attackerName);
-
-                                        io.papermc.paper.dialog.Dialog attackDialog = buildAttackDialog(attackDto, placeholders);
-
-                                        player.showDialog(attackDialog);
-
-                                    }
-                            );
-                        }
-                    }
-                }
-        );
-
-
-
-    }
-
-    private io.papermc.paper.dialog.Dialog buildAttackDialog(@NotNull AttackDto attackDto, Map<String, String> placeholders) {
-        io.papermc.paper.dialog.Dialog attackDialog;
-
-        switch (attackDto){
-            case WeaponAttackDto weaponAttack -> attackDialog = DialogFactory.create(new WeaponAttackMenu(
-                    plugin,
-                    investigation,
-                    fight,
-                    weaponAttack,
-                    new WeaponAttackMenuConfig(
-                            plugin.getInvestigationMenuConfigProvider().getWeaponAttackMenuConfig(),
-                            placeholders
-                    ),
-                    investigationManager,
-                    victimName,
-                    currentPage
-            ));
-            default -> throw new IllegalStateException("Unexpected value: " + attackDto);
+    private void openAttackDetail(@NotNull Audience audience, @NotNull AttackDto attackDto) {
+        if (audience instanceof Player player) {
+            // Shared with the audit menu, so both open the same attack detail screen.
+            AttackDetailMenus.open(plugin, player, attackDto);
         }
-        return attackDialog;
     }
 
     @DialogButton(id = "previous_page", order = 2)
-    public ActionButton.Builder getPreviousPageButton() {
+    public @Nullable ActionButton.Builder getPreviousPageButton() {
+        // A dialog covers the chat box, so a refusal the player cannot see reads as a dead
+        // button. Render no button at the ends of the list instead.
+        if (currentPage <= 0) return null;
+
         return ActionButton.builder(config.getPreviousPageButton())
                 .width(config.getPreviousPageButtonWidth());
     }
@@ -198,33 +193,14 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
         if (!(context.getAudience() instanceof Player player)) return;
 
         if (currentPage > 0) {
-            Map<String, String> placeholders = createPlaceholders(currentPage - 1);
-            AttackListMenuConfig newConfig = new AttackListMenuConfig(
-                    plugin.getInvestigationMenuConfigProvider().getAttackListMenuConfig(),
-                    placeholders
-            );
-
-            AttackListMenu previousPageMenu = new AttackListMenu(
-                    plugin,
-                    investigation,
-                    fight,
-                    newConfig,
-                    investigationManager,
-                    victimName,
-                    currentPage - 1,
-                    itemsPerPage
-            );
-            io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(previousPageMenu);
-            if (dialog != null) {
-                player.showDialog(dialog);
-            }
-        } else {
-            player.sendMessage(Component.text("You are on the first page.").color(NamedTextColor.RED));
+            MenuNavigator.replace(player, atPage(currentPage - 1));
         }
     }
 
     @DialogButton(id = "next_page", order = 3)
-    public ActionButton.Builder getNextPageButton() {
+    public @Nullable ActionButton.Builder getNextPageButton() {
+        if (currentPage >= getTotalPages() - 1) return null;
+
         return ActionButton.builder(config.getNextPageButton())
                 .width(config.getNextPageButtonWidth());
     }
@@ -234,28 +210,7 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
         if (!(context.getAudience() instanceof Player player)) return;
 
         if (currentPage < getTotalPages() - 1) {
-            Map<String, String> placeholders = createPlaceholders(currentPage + 1);
-            AttackListMenuConfig newConfig = new AttackListMenuConfig(
-                    plugin.getInvestigationMenuConfigProvider().getAttackListMenuConfig(),
-                    placeholders
-            );
-
-            AttackListMenu nextPageMenu = new AttackListMenu(
-                    plugin,
-                    investigation,
-                    fight,
-                    newConfig,
-                    investigationManager,
-                    victimName,
-                    currentPage + 1,
-                    itemsPerPage
-            );
-            io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(nextPageMenu);
-            if (dialog != null) {
-                player.showDialog(dialog);
-            }
-        } else {
-            player.sendMessage(Component.text("You are on the last page.").color(NamedTextColor.RED));
+            MenuNavigator.replace(player, atPage(currentPage + 1));
         }
     }
 
@@ -269,50 +224,16 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> {
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        Map<String, String> placeholders = fight.getPlaceHolders();
-        FightMenuConfig fightConfig = new FightMenuConfig(
-                plugin.getInvestigationMenuConfigProvider().getFightDetailMenuConfig(),
-                placeholders
-        );
-
-        FightDetailMenu fightMenu = new FightDetailMenu(
-                plugin,
-                investigation,
-                fight,
-                fightConfig,
-                investigationManager,
-                victimName
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(fightMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+        MenuNavigator.back(player);
     }
 
     private @NotNull Map<String, String> createPlaceholders(int page) {
         Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%fight_id%", fight.getFightUniqueIdentifier().toString().substring(0, 8));
+        placeholders.put("%fight_id%", CaseReference.of(fight.getFightUniqueIdentifier()));
         placeholders.put("%attack_count%", String.valueOf(attacks.size()));
         placeholders.put("%current_page%", String.valueOf(page + 1));
         placeholders.put("%total_pages%", String.valueOf(getTotalPages()));
         placeholders.put("%investigation_title%", PlainTextComponentSerializer.plainText().serialize(investigation.getTitle()));
-        return placeholders;
-    }
-
-    private @NotNull Map<String, String> createAttackPlaceholders(@NotNull AttackDto attack) {
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%attack_id%", attack.getUniqueIdentifier().toString().substring(0, 8));
-        placeholders.put("%attack_time%", DATE_FORMAT.format(new Date(attack.getTimestamp().toEpochMilliUtc())));
-        placeholders.put("%attack_damage%", String.format("%.1f", attack.getDamage()));
-        placeholders.put("%attack_was_hit%", attack.wasHit() ? "<green>Hit</green>" : "<red>Missed</red>");
-        placeholders.put("%attack_was_lethal%", attack.wasLethal() ? "<dark_red>[LETHAL]</dark_red>" : "<yellow>[NON LETHAL]</yellow>");
-        placeholders.put("%victim_id%", attack.getVictimUniqueIdentifier().toString().substring(0, 8));
-        placeholders.put("%victim_name%", victimName);
-        placeholders.put("%attack_location%", String.format("<color:#914658>X: %.1f, Y: %.1f, Z: %.1f<color:#914658>",
-                attack.getLocation().x(),
-                attack.getLocation().y(),
-                attack.getLocation().z()));
         return placeholders;
     }
 

@@ -1,0 +1,322 @@
+# The plugin's one identity. Every line a player sees carries it, whether it comes from this
+# file or from a game-config template - config templates get the same <prefix> tag, resolved
+# from here, so the prefix is written once and changed in one place.
+prefix: '<blue><b>POLICE</b></blue> <dark_gray>»<reset>'
+
+# Lines more than one command needs. Phrase these once: a detective should not be told
+# "Player not found" by one command and "No such player" by the next.
+common:
+  notification-inbox-title: '<gold>Homeland Security'
+  console-needs-player: '<prefix> <red>From the console this command needs a player: <white><usage>'
+  player-not-found: '<prefix> <red>No account named <white><player><red> has played here.'
+  player-lookup-failed: '<prefix> <red>Could not look up that player: <white><error>'
+  jail-system-loading: '<prefix> <yellow>The jail system is still starting up. Try again in a moment.'
+
+reload:
+  started: '<prefix> <gray>Reloading configuration…'
+  finished: '<prefix> <green>Configuration reloaded.<gray> <white><clues><gray> clues registered.'
+  finished-without-tools: '<prefix> <green>Configuration reloaded.<gray> Tools were left alone - the investigation manager is not ready yet.'
+  jail-history-loaded: '<prefix> <gray>Jail history loaded.'
+  scanner-locations-loaded: '<prefix> <gray>Scanner locations reloaded.'
+  failed: '<prefix> <red>Reload failed. The console has the details.'
+
+bail:
+  pay-failed: '<prefix> <red>The bail could not be paid: <white><error>'
+  header: '<prefix> <gold><b>Bail for <white><prisoner></white></b>'
+  remaining: '<gray>Remaining sentence: <white><remaining>'
+  price: '<gray>Bail: <yellow><amount>'
+  own-bail-no-permission: '<prefix> <red>You do not have permission to pay your own bail.'
+  others-bail-no-permission: '<prefix> <red>You may only pay your own bail.'
+
+sentence:
+  header: '<prefix> <gold><b>Sentence of <white><prisoner></white></b>'
+  status: '<gray>Status: <status>'
+  remaining: '<gray>Remaining: <white><remaining>'
+  jail: '<gray>Jail: <white><jail>'
+  reason: '<gray>Reason: <white><reason>'
+  others-no-permission: '<prefix> <red>Only detectives and staff can read another player''s sentence.'
+  state:
+    serving: '<yellow>Serving'
+    paused: '<gray>Paused'
+    fugitive: '<red><b>Fugitive'
+
+steps:
+  now-following-this: '<prefix> <green>Your action bar now follows this case.'
+  players-only: '<prefix> <red>Only a player has a step action bar.'
+  system-loading: '<prefix> <yellow>The step system is still starting up. Try again in a moment.'
+  action-bar-enabled: '<prefix> <green>Step action bar on.'
+  action-bar-disabled: '<prefix> <yellow>Step action bar off.'
+  now-following: '<prefix> <green>Your action bar now follows <white><title></white>.'
+  not-a-detective: '<prefix> <red>You are not a detective on any case titled <white><title><red>.'
+
+wanted:
+  world-blacklisted: '<prefix> <red>You cannot travel to <white><world><red> while you are wanted.'
+  world-ejected: '<prefix> <red>You cannot be here while wanted.<gray> Moved to <white><world><gray>.'
+  load-failed: '<prefix> <red>Could not load the wanted list.'
+  entry-save-failed: '<prefix> <red>The entry was applied but could not be saved: <white><error>'
+  players-only: '<prefix> <red>The wanted screens are dialogs, so only a player can open them.'
+  records-loading: '<prefix> <yellow>Records are still starting up. Try again in a moment.'
+  list-no-permission: '<prefix> <red>You do not have permission to view the wanted list.'
+  create-no-permission: '<prefix> <red>You do not have permission to create wanted entries.'
+  resolve-failed: '<prefix> <red>Could not resolve <white><player><red>: <white><error>'
+
+investigation:
+  teleported-to-scene: '<prefix> <gray>Teleported to the crime scene.'
+  closed: '<prefix> <green>Case solved.'
+  already-reported: '<prefix> <red>This case has already been reported, so nothing changes.'
+  loading: '<prefix> <yellow>Investigations are still starting up. Try again in a moment.'
+  not-viewable: '<prefix> <red>This case is not in a viewable state: <status>'
+  status-override: '<prefix> <yellow>Overriding the case status check.'
+  unknown-type: '<prefix> <red>Unknown investigation type, so there is nothing to show.'
+  header: '<prefix> <gold><b><title></b>'
+  reference: '<gray>Reference: <aqua><reference>'
+  status: '<gray>Status: <status>'
+  clues: '<gray>Clues: <white><clues>'
+  suspects: '<gray>Suspects: <white><suspects>'
+  victim: '<gray>Victim: <white><victim>'
+  crime-location: '<gray>Crime scene: <white><x>, <y>, <z>'
+  list-empty: '<prefix> <gray>No investigations on record.'
+  list-header: '<prefix> <gold><b>Investigations</b>'
+  list-entry: '<aqua><reference>  <yellow><title> <white>[<status>]'
+  list-total: '<gray><total> investigation(s).'
+  pet-killed: '<prefix> <red>Your pet <white><pet><red> was killed at <white><x>, <y>, <z><red>. Find the body and call <white>/911<red> to report it.'
+
+record:
+  no-completed-investigations: '<prefix> <gray>No closed cases on record for <white><player><gray>.'
+  entry-title: '<gray>Case: <white><title>'
+  entry-status: '<gray>Status: <status>'
+  entry-clues: '<gray>Clues: <white><clues>'
+  console-needs-player: '<prefix> <red>From the console this command needs a player name.'
+  no-permission: '<prefix> <red>You do not have permission to view this record.'
+  police-header: '<prefix> <gold><b>Police record for <white><player></white></b>'
+  criminal-header: '<prefix> <red><b>Criminal record for <white><player></white></b>'
+  created: '<gray>Opened: <white><created>'
+  completed-investigations: '<gray>Cases closed: <yellow><count>'
+  involved-investigations: '<gray>Cases involved in: <yellow><count>'
+  wanted-level: '<gray>Wanted level: <yellow><level>'
+  police-load-failed: '<prefix> <red>Could not load that police record: <white><error>'
+  criminal-load-failed: '<prefix> <red>Could not load that criminal record: <white><error>'
+
+emergency:
+  # Why a case cannot be reported again. One phrasing per status, so the refusal names the reason
+  # rather than saying "no".
+  reject-open: '<prefix> <red>A detective is already investigating this case.'
+  reject-searched: '<prefix> <red>This crime scene has already been searched.'
+  reject-solved: '<prefix> <red>This case has already been solved.'
+  reject-cold: '<prefix> <red>This case has gone cold and can no longer be reported.'
+  reject-other: '<prefix> <red>This case cannot be reported right now.'
+  targeting-unavailable: '<prefix> <red>Emergency targeting is unavailable: <white><error>'
+  submit-players-only: '<prefix> <red>Only a player can submit an emergency report.'
+  send-no-permission: '<prefix> <red>You do not have permission to report a body.'
+  submitted: '<prefix> <green>Emergency reported.<gray> Reference <aqua><reference><gray>.'
+  submit-failed: '<prefix> <red>Could not submit that emergency: <white><error>'
+  no-corpse-targeted: '<prefix> <red>No body in view. Look at the body and try again.'
+  self-report-available: '<prefix> <red>You were killed!<gray> File a police report with <white>/911<gray> within <white><window><gray>, otherwise someone will have to find your body first...'
+  self-report-expired: '<prefix> <red>it has been too long since you respawned to report your own death.<gray> Your body has to be found now.'
+  menu-players-only: '<prefix> <red>Only a player can open the emergency reports menu.'
+  menu-unavailable: '<prefix> <red>The emergency reports menu is unavailable - its config did not load.'
+  list-header: '<prefix> <gold><b>Emergency reports</b> <gray>(<count>)'
+  list-entry: '<aqua><reference>  <gray>case <white><case><gray>, reported by <white><reporter>'
+  report-header: '<prefix> <gold><b>Report <white><reference></white></b>'
+  report-case: '<gray>Case: <white><case>'
+  report-reporter: '<gray>Reported by: <white><reporter>'
+  report-created: '<gray>Reported at: <white><created>'
+  report-not-found: '<prefix> <red>No report matches <white><reference><red>.'
+
+admin:
+  jail:
+    players-only: '<prefix> <red>Only a player can jail - the flow is a dialog. Use <white>/hs admin sentence<red> to change an existing sentence.'
+    target-offline: '<prefix> <red><player> is offline, and a player has to be here to be taken to jail.'
+    use-sentence: '<prefix> <yellow>Use <white>/hs admin sentence <player> set <duration><yellow> to change their current sentence.'
+    no-regions: '<prefix> <red>No jail regions are configured.'
+    menu-failed: '<prefix> <red>The jail menu could not be built.'
+  release:
+    not-serving: '<prefix> <yellow><player> is not serving a sentence.'
+    released: '<prefix> <green>Released <white><player><green>, waiving <white><remaining><green>.'
+    failed: '<prefix> <red>Could not release <white><player><red>: <white><error>'
+  scanner:
+    players-only: '<prefix> <red>Only a player can place a scanner.'
+    look-at-block: '<prefix> <red>Look at a block within 5 blocks to use this.'
+    already-there: '<prefix> <red>There is already a scanner there.'
+    adding: '<prefix> <yellow>Adding scanner…'
+    added: '<prefix> <green>Scanner added at <white><x>, <y>, <z><green>.'
+    add-failed: '<prefix> <red>Could not add that scanner: <white><error>'
+    removing: '<prefix> <yellow>Removing scanner…'
+    removed: '<prefix> <green>Scanner removed at <white><x>, <y>, <z><green>.'
+    none-there: '<prefix> <red>There is no scanner there.'
+    remove-failed: '<prefix> <red>Could not remove that scanner: <white><error>'
+  wanted:
+    amount-negative: '<prefix> <red>The amount must be 0 or higher. Use <white>remove<red> to lower a level.'
+    level-updated: '<prefix> <green>Wanted level for <white><player><green>: <white><from><green> to <white><to><green>.'
+    save-failed: '<prefix> <red>Could not save that wanted level: <white><error>'
+    record-load-failed: '<prefix> <red>Could not load that criminal record: <white><error>'
+  sentence:
+    not-serving: '<prefix> <yellow><player> is not serving a sentence, so there is nothing to adjust. Use <white>/hs admin jail<yellow> to jail them.'
+    adjust-failed: '<prefix> <red>Could not adjust <white><player><red>''s sentence: <white><error>'
+    adjusted: '<prefix> <green><change> the sentence of <white><player><green>: <white><from><green> to <white><to><green>.'
+    ended: '<prefix> <yellow>That ended the sentence - <white><player><yellow> has been released.'
+  minigame:
+    all-paused: '<prefix> <green>Every running minigame is paused.'
+    all-resumed: '<prefix> <green>Every paused minigame is running again.'
+    all-cancelled: '<prefix> <green>Every running minigame is cancelled.'
+    not-running: '<prefix> <red>That minigame is not running.'
+    not-paused: '<prefix> <red>That minigame is not paused.'
+    paused-for: '<prefix> <green>Minigame paused for <white><player><green>.'
+    resumed-for: '<prefix> <green>Minigame resumed for <white><player><green>.'
+    cancelled-for: '<prefix> <green>Minigame cancelled for <white><player><green>.'
+    force-won-for: '<prefix> <green>Minigame force-won for <white><player><green>.'
+    force-lost-for: '<prefix> <green>Minigame force-lost for <white><player><green>.'
+    none-active: '<prefix> <gray>No minigames are running.'
+    list-header: '<prefix> <gold><b>Running minigames</b>'
+    list-entry: '<gray>- <yellow><player> <white>[<state>] <aqua><time>'
+    list-total: '<gray><total> minigame(s).'
+    none-for-that-player: '<prefix> <red>No minigame is running for that player.'
+    none-for-player: '<prefix> <red>No minigame is running for <white><player><red>.'
+  config:
+    not-registered: '<prefix> <red>Configs are not registered yet. Try again in a moment.'
+    unknown: '<prefix> <red>Unknown config <white><config><red>. Tab completion lists them.'
+    inspect-failed: '<prefix> <red>Could not inspect that config: <white><error>'
+    header: '<prefix> <gold><b>Config <yellow><config></yellow></b>'
+    file: '<gray>File: <white><file>'
+    file-missing: '<yellow>The file does not exist yet - it is written with defaults on the next load, so every field below reads as null, 0 or false.'
+    syntax-ok: '<green>Syntax: OK'
+    syntax-failed: '<red>Syntax: FAILED - <error>'
+    no-field-metadata: '<yellow>Field metadata could not be resolved for this config, so these are the raw file keys.'
+    fields-header: '<gold>Fields (<count>):'
+    unknown-keys: '<yellow>Unknown keys (in the file but read by no field): <white><keys>'
+  investigation:
+    status-no-permission: '<prefix> <red>You do not have permission to change a case''s status.'
+    status-updated: '<prefix> <green>Status set to <status><green>.'
+    delete-warning: '<prefix> <red>This permanently deletes <white><title></white> (<status>, <detectives> detective(s), <clues> clue(s)) - scene, clues, corpse, history, everything.'
+    delete-confirm-hint: '<red>Run it again with <white>confirm<red> on the end to go ahead.'
+    deleted: '<prefix> <green>Case deleted - world cleaned and database rows removed.'
+    delete-rows-failed: '<prefix> <red>Case removed from the world, but deleting its database rows failed: <white><error>'
+    progress-updated: '<prefix> <green>Progress <white><from><green> to <white><to><green>.'
+    detective-not-on-case: '<prefix> <red>That player is not a detective on this case.'
+    detective-already-on-case: '<prefix> <yellow>That player is already a detective on this case.'
+    detective-added: '<prefix> <green>Detective added to the case.'
+    detective-removed: '<prefix> <green>Detective removed from the case.'
+    detective-none-left: '<prefix> <yellow>No detectives remain, so the case went back to reported and its report was re-issued.'
+    clues-players-only: '<prefix> <red>Only a player can be handed clue items.'
+    clues-none: '<prefix> <gray>That case has no item clues.'
+    clues-given: '<prefix> <green>Gave you <white><count><green> item clue(s).'
+    search-no-query: '<prefix> <red>Enter a player name or UUID to search.'
+
+emergency-claim:
+  assigned: '<prefix> <green>You are now detective on <white><case></white>. <open>'
+  # Bound into <open> above. Written in full MiniMessage, so the label and what clicking it runs are
+  # yours to change. %case% here is the case reference - it uses the %...% form rather than a <tag>
+  # because it is substituted before this line is parsed, which is what lets it work inside the
+  # click argument. A <tag> there would stay the word.
+  open-link: '<click:run_command:"/hs investigation open %case%"><aqua>[Open the case]</aqua></click>'
+  not-a-detective: '<prefix> <red>You are not a detective.'
+  investigation-unavailable: '<prefix> <red>That investigation is not available.'
+  already-detective: '<prefix> <yellow>You are already a detective on this case.'
+  case-taken: '<prefix> <red>This case is no longer available.'
+  at-limit: '<prefix> <red>You are at your case limit. Close one before taking another.'
+  progress-tracking-failed: '<prefix> <yellow>You are on the case, but your progress could not be tracked.'
+  menu-failed: '<prefix> <red>The claim screen could not be opened.'
+
+jail:
+  target-offline: '<prefix> <red><player> is no longer online.'
+  no-longer-cuffed: '<prefix> <green>You are no longer handcuffed.'
+  cuffed: '<prefix> <green>Cuffed <white><player><green> for <white><seconds><green> seconds.'
+  uncuffed: '<prefix> <green>Uncuffed <white><player><green>.'
+  no-teleport-cuffed: '<prefix> <red>You cannot teleport while handcuffed.'
+  no-teleport-processing: '<prefix> <red>You cannot teleport while being processed.'
+  sentence-too-short: '<prefix> <red>The sentence has to be longer than zero.'
+  recaptured-into-existing-sentence: '<prefix> <white><player><gray> goes back to the sentence they escaped - <white><remaining><gray> still to serve. The length you set was not used: escaping already added to it.'
+  no-solitary: '<prefix> <red>Jail <white><jail><red> has no solitary confinement free, so <white><player><red> cannot be jailed there.'
+  no-teleport-location: '<prefix> <red>Jail <white><jail><red> has no teleport location configured.'
+  contact-staff: '<yellow>Ask staff for help.'
+  # <face> is the player's head, or nothing when their skin could not be resolved - a Bedrock or
+  # pet-owner account still gets the line.
+  marked-fugitive: '<prefix> <face><red>You have been marked as a fugitive.'
+  solitary-welcome: '<prefix> <face><dark_red>Welcome to solitary confinement.'
+  fugitive-still-wanted: '<prefix> <face><yellow>You are inside a jail, but you are still marked a fugitive.'
+  sentence-not-recorded: '<prefix> <red>The sentence for <white><player><red> was not recorded. Jail them again.'
+
+surrender:
+  players-only: '<prefix> <red>Only a player can turn themselves in.'
+  no-permission: '<prefix> <red>You do not have permission to turn yourself in.'
+  disabled: '<prefix> <yellow>Turning yourself in is not available right now.'
+  not-wanted: '<prefix> <yellow>You are not wanted for anything, so there is nothing to answer for.'
+  not-in-processing-room: '<prefix> <red>You have to be inside a police processing room to turn yourself in.'
+  already-serving: '<prefix> <yellow>You are already serving a sentence.'
+  fugitive-refused: '<prefix> <red>You escaped custody. The police will come to you.'
+  no-jail: '<prefix> <red>This station has no jail to book you into.'
+  menu-failed: '<prefix> <red>The surrender screen could not be opened.'
+  failed: '<prefix> <red>Your surrender could not be processed. Try again.'
+
+tool:
+  taser-no-permission: '<prefix> <red>You need officer permissions to use the taser.'
+  players-only: '<prefix> <red>Only a player can be given a tool.'
+  no-permission: '<prefix> <red>You do not have permission to give yourself tools.'
+  not-found: '<prefix> <red>No tool named <white><tool><red>.'
+  not-an-item: '<prefix> <red><tool> is not an item tool, so it cannot be given.'
+
+minigame:
+  force-won: '<prefix> <gold>An administrator force-won your minigame.'
+  force-lost: '<prefix> <red>An administrator force-lost your minigame.'
+
+clue:
+  no-detail-view: '<prefix> <red>That kind of clue has no detail view.'
+
+search:
+  already-searched: '<prefix> <red>This case has already been searched.'
+  already-in-minigame: '<prefix> <red>You are already in a minigame.'
+  not-detective: '<prefix> <red>You are not the detective on this case.'
+  no-permission: '<prefix> <red>You do not have permission to search this body.'
+  menu-failed: '<prefix> <red>The clue search menu could not be opened.'
+  # Why this body cannot be searched right now. One line per status, because the advice differs:
+  # an unreported crime has to be called in, an unclaimed one is waiting for a detective.
+  not-searchable-unreported: '<prefix> <red>This death has not been reported yet.<gray> Report it with <white>/911<gray>.'
+  not-searchable-unclaimed: '<prefix> <red>Nobody has taken this case yet.<gray> Sneak and right-click the body to take it.'
+  not-searchable-searched: '<prefix> <red>This crime scene has already been searched.'
+  not-searchable-solved: '<prefix> <red>This case has already been solved.'
+  not-searchable-cold: '<prefix> <red>This case has gone cold.'
+  not-searchable-other: '<prefix> <red>This body cannot be searched right now.'
+
+scanner:
+  unavailable: '<prefix> <red>The investigation scanner is unavailable right now.'
+  # In chat, because the bench screen closes on the press: the result is read where the detective
+  # already is rather than on another dialog stacked over the one they just used.
+  nothing-carried: '<prefix> <gray>You are not carrying any evidence to analyse.'
+  # One line per case in the batch. <scanned> is what this run logged, <known> what it had already
+  # seen, <refused> what it would not take.
+  result-case-line: '<prefix> <white><case><newline><gray>  Logged <green><scanned></green> for <green>+<points></green> progress<gray>, already known <white><known></white>'
+  refused-case-closed: '<gray>  Refused <white><refused></white><gray>: the case is closed.'
+  refused-not-detective: '<gray>  Refused <white><refused></white><gray>: you are not assigned to that case.'
+  refused-unknown: '<gray>  Refused <white><refused></white><gray>.'
+
+processing:
+  record-load-failed-for: '<prefix> <red>Could not load the criminal record of <white><player><red>.'
+  quit-in-custody: '<prefix> <yellow><player> disconnected while in custody. You may sentence them in absentia.'
+  not-wanted: '<prefix> <red>That player is not wanted.'
+  jail-menu-failed: '<prefix> <red>The jail menu could not be built.'
+  players-only: '<prefix> <red>Only a player can be guided - the guide is an action bar.'
+  guide-off: '<prefix> <yellow>Processing guide cancelled.'
+  guide-not-running: '<prefix> <yellow>No processing guide was running.'
+  no-rooms: '<prefix> <red>No processing rooms are configured.'
+killlimit:
+  pair-reached: '<prefix> <red>You have reached the kill limit against <white><player><red>. You cannot hurt them for <white><remaining><red>.'
+  total-reached: '<prefix> <red>You have reached your kill limit. You cannot hurt anyone for <white><remaining><red>.'
+  pair-blocked: '<prefix> <red>You cannot hurt <white><player><red> yet.<gray> <white><remaining><gray> until you can.'
+  total-blocked: '<prefix> <red>You cannot hurt anyone yet.<gray> <white><remaining><gray> until you can.'
+performance:
+  'on': '<prefix> <green>Performance mode on.<gray> Scene corpses now render only while you are inside the scene.'
+  'off': '<prefix> <yellow>Performance mode off.<gray> Scene corpses render normally.'
+  players-only: '<prefix> <red>Performance mode changes what your client renders, so only a player can toggle it.'
+consent:
+  'on': '<prefix> <green>You have consented to being killed.<gray> Your death will open no case, and nobody will be charged for it.'
+  'off': '<prefix> <yellow>You have withdrawn your consent.<gray> Your death will be investigated as a crime again.'
+  status-on: '<prefix> <gray>You have consented to being killed. Your death opens no case. Use <white>/consent off<gray> to withdraw it.'
+  status-off: '<prefix> <gray>You have not consented to being killed. Your death is investigated as a crime. Use <white>/consent on<gray> to consent.'
+  in-combat: '<prefix> <red>You are in a fight.<gray> Wait until it is over to change this.'
+  players-only: '<prefix> <red>Only a player can consent to their own death.'
+tracking:
+  started: '<prefix> <yellow>Now tracking <white><player></white>. Follow the compass.'
+  stopped: '<prefix> <yellow>Track cancelled.<gray> The compass has been put away.'
+  not-running: '<prefix> <yellow>You are not tracking anyone.'
+  target-offline: '<prefix> <red><white><player></white> is not online to be tracked.'
+  target-lost: '<prefix> <red>Lost the trail of <white><player></white>.'

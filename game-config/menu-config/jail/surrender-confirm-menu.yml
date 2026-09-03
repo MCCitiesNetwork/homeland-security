@@ -1,0 +1,25 @@
+# MiniMessage for the menu title
+menu-title-minimessage: '<gold>Turn yourself in'
+# Opening body line explaining what confirming does. Placeholders: %player_name%, %jail_name%, %wanted_level%, %wanted_reasons%, %sentence%, %arrest_sentence%
+info-line-minimessage: '<gray>You are wanted at level <white>%wanted_level%<gray>.'
+# Body line listing what they are answering for (MiniMessage). Same placeholders as the header.
+charges-line-minimessage: '<gray>Outstanding: <white>%wanted_reasons%'
+# Body line with the sentence a surrender files (MiniMessage). Same placeholders as the title.
+sentence-line-minimessage: '<gray>You will serve <yellow>%sentence%<gray>.'
+# Body line contrasting the surrender sentence with what an arrest would have cost. Only rendered when the surrender is actually shorter, so it never claims a discount that is not there. Leave empty to never show it.
+comparison-line-minimessage: '<dark_gray>Being brought in would have cost you <red>%arrest_sentence%<dark_gray>.'
+# Body line naming the jail they will be taken to (MiniMessage). Same placeholders as the title.
+destination-line-minimessage: '<gray>You will be held at <white>%jail_name%<gray>.'
+# Width of the dialog body lines (1-1024)
+body-width: 250
+# Confirm button text
+confirm-button-minimessage: '<red><b>Turn yourself in</b>'
+# Width of the confirm button (1-1024)
+confirm-button-width: 150
+# Cancel button text
+cancel-button-minimessage: '<gray>Not yet'
+# Width of the cancel button (1-1024)
+cancel-button-width: 150
+# Chat reply to the player once they have been booked in (MiniMessage). Same placeholders as the
+# title. Leave empty for none.
+surrendered-minimessage: '<prefix> <green>You turned yourself in. Your record is settled.'

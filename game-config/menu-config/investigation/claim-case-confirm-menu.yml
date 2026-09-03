@@ -1,0 +1,14 @@
+# Title of the claim-case confirmation
+menu-title-minimessage: '<gray>Claim Case: <gold>%investigation_title%'
+# The question. Placeholders: %investigation_title%, %investigation_id%, %victim_name%, %clue_count%, %suspect_count%
+info-text-minimessage: '<gray>Claim case <white>#%investigation_id%<gray> for <white>%victim_name%<gray>?'
+# Width of the info line in pixels
+info-text-width: 400
+# Button that claims the case
+confirm-button-minimessage: '<green><b>Claim Case</b>'
+# Width of the confirm button in pixels
+confirm-button-width: 116
+# Button that walks away without claiming it
+cancel-button-minimessage: '<gray>Cancel'
+# Width of the cancel button in pixels
+cancel-button-width: 116

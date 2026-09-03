@@ -1,0 +1,22 @@
+# Sound key played to the detective who closes a case as SOLVED, e.g. minecraft:entity.player.levelup. Leave empty to play no sound. A malformed key is warned in console and disables the sound.
+solve-sound: 'minecraft:ui.toast.challenge_complete'
+# Volume of the solve sound. A value of 0 or less, or a missing key, falls back to 1.0.
+solve-sound-volume: 0.7
+# Pitch of the solve sound. A value of 0 or less, or a missing key, falls back to 1.0.
+solve-sound-pitch: 1.0
+# MiniMessage action bar shown to the detective who solved the case. Placeholders: %investigation_title% (plain-text title), %victim_name% (victim player name) and %progress% (that detective's progress). Leave empty to send no action bar.
+solve-actionbar-minimessage: '<gray>Case closed: <blue>%investigation_title% <dark_gray>| <gray>Justice for <white>%victim_name%'
+# How many fireworks to launch at the detective. 0 or less launches none.
+firework-count: 3
+# Colour of each launched firework, one entry per firework and cycled when there are fewer entries than fireworks. Each entry is either a DyeColor name (RED, LIME, LIGHT_BLUE, ...) or a #RRGGBB hex value. Invalid entries are warned in console and skipped; when none survive, every firework is white.
+firework-colors: 
+ - RED
+ - LIGHT_BLUE
+ - WHITE
+# Shape of each launched firework, cycled by index independently of firework-colors. Valid values: BALL, BALL_LARGE, STAR, BURST, CREEPER. Invalid entries are warned in console and skipped; when none survive, every firework is a BALL.
+firework-types: 
+ - STAR
+ - BURST
+ - BALL_LARGE
+# Flight duration of each firework, clamped to the range 0 to 3.
+firework-power: 0

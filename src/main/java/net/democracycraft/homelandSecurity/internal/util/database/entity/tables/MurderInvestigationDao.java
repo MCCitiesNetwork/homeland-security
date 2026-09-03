@@ -29,7 +29,15 @@ public interface MurderInvestigationDao {
     @PrimaryKey
     UUID getInvestigationUniqueIdentifier();
 
-    @Column(name = "is_selfe_defense", type = SqlType.BOOLEAN, nullable = false)
+    /**
+     * Cache, not the source of truth.
+     * <p>
+     * Recomputed from the stored attacks every time a case is loaded, so a change to the
+     * self-defence rule reaches cases that already exist. It was read back verbatim once, which
+     * meant every case decided under a wrong rule kept its wrong answer for good - and the rule was
+     * wrong, so the fix repaired nothing until this became a cache.
+     */
+    @Column(name = "is_self_defence", type = SqlType.BOOLEAN, nullable = false)
     boolean isSelfDefence();
 
     /**

@@ -2,6 +2,8 @@ package net.democracycraft.homelandSecurity.internal.data.config;
 
 import net.democracycraft.democracyLib.api.config.ConfigFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
+import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
@@ -10,7 +12,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.logging.Logger;
 
 /**
  * Utility class for loading plugin configurations in a streamlined manner.
@@ -33,12 +34,12 @@ import java.util.logging.Logger;
 public class ConfigLoader {
 
     private final HomelandSecurity plugin;
-    private final Logger logger;
+    private final ComponentLogger logger;
     private final List<ConfigLoadTask<?>> tasks;
 
     public ConfigLoader(@NotNull HomelandSecurity plugin) {
         this.plugin = plugin;
-        this.logger = plugin.getLogger();
+        this.logger = plugin.getComponentLogger();
         this.tasks = new ArrayList<>();
     }
 
@@ -141,7 +142,7 @@ public class ConfigLoader {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public CompletableFuture<Void> loadAll() {
-        logger.info("Starting config loading...");
+        StyledLog.debug(logger, "Config", "Starting config loading...");
 
         CompletableFuture<?>[] futures = tasks.stream()
                 .map(task -> {
@@ -151,17 +152,17 @@ public class ConfigLoader {
                     return ConfigFactory.loadOrCreateAsync(configFile, (Class) task.generatedClass())
                             .thenAccept(config -> {
                                 ((Consumer) task.onLoad()).accept(config);
-                                logger.info(displayName + " config loaded.");
+                                StyledLog.debug(logger, "Config", displayName + " config loaded.");
                             })
                             .exceptionally(ex -> {
-                                logger.severe("Failed to load " + displayName + " config: " + ((Throwable) ex).getMessage());
+                                StyledLog.error(logger, "Config", "Failed to load " + displayName + " config: " + ((Throwable) ex).getMessage());
                                 return null;
                             });
                 })
                 .toArray(CompletableFuture[]::new);
 
         return CompletableFuture.allOf(futures)
-                .thenRun(() -> logger.info("All configurations loaded successfully."));
+                .thenRun(() -> StyledLog.info(logger, "Config", "All configurations loaded."));
     }
 
     private record ConfigLoadTask<G>(

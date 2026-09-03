@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.data.config.game;
 
 import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.config.Configurable;
+import net.democracycraft.homelandSecurity.internal.gameplay.guide.CompassDisplayConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +22,7 @@ import java.util.Map;
  * when level).
  */
 @Configurable(name = "GeneratedProcessingGuideConfig")
-public class ProcessingGuideConfig {
+public class ProcessingGuideConfig implements CompassDisplayConfig {
 
     private static final int MINIMUM_INTERVAL_TICKS = 2;
     private static final int DEFAULT_INTERVAL_TICKS = 5;
@@ -116,6 +117,6 @@ public class ProcessingGuideConfig {
 
     private static @NotNull String frameOf(@Nullable List<String> frames, @NotNull List<String> fallback, long frameCounter) {
         List<String> source = frames != null && !frames.isEmpty() ? frames : fallback;
-        return source.get((int) Math.floorMod(frameCounter, source.size()));
+        return source.get(Math.floorMod(frameCounter, source.size()));
     }
 }

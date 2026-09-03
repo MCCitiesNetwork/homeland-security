@@ -7,6 +7,7 @@ import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessage
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
 import java.util.Map;
@@ -92,6 +93,13 @@ public class WeaponAttackMenuConfig implements DialogConfig {
 
     protected final Map<String, String> placeholders;
 
+    /**
+     * Plugin-authored markup inlined into every template before it is parsed - the hit and
+     * lethality badges, which carry their own colour. Kept apart from {@link #placeholders}, whose
+     * values are bound as literal text and would otherwise render their tags.
+     */
+    protected Map<String, String> fragments;
+
     public WeaponAttackMenuConfig(
             @NotNull String menuTitleMiniMessage,
             @Range(from = 1, to = 1024) int menuTitleWidth,
@@ -134,12 +142,24 @@ public class WeaponAttackMenuConfig implements DialogConfig {
         this.backButtonMiniMessage = backButtonMiniMessage;
         this.backButtonWidth = backButtonWidth;
         this.placeholders = placeholders;
+        this.fragments = Map.of();
     }
 
     /**
      * Creates a new config instance with resolved placeholders.
      */
     public WeaponAttackMenuConfig(@NotNull GeneratedWeaponAttackMenuConfig generated, @NotNull Map<String, String> placeholders) {
+        this(generated, placeholders, Map.of());
+    }
+
+    /**
+     * Creates a new config instance with resolved placeholders and the markup fragments to inline.
+     */
+    public WeaponAttackMenuConfig(
+            @NotNull GeneratedWeaponAttackMenuConfig generated,
+            @NotNull Map<String, String> placeholders,
+            @NotNull Map<String, String> fragments
+    ) {
         this(
                 generated.getMenuTitleMiniMessage(),
                 generated.getMenuTitleWidth(),
@@ -162,11 +182,19 @@ public class WeaponAttackMenuConfig implements DialogConfig {
                 generated.getBackButtonWidth(),
                 placeholders
         );
+        this.fragments = fragments;
+    }
+
+    /**
+     * Inlines the plugin's own markup fragments, then binds the runtime values as literal text.
+     */
+    private @NotNull Component render(@Nullable String template) {
+        return MiniMessageUtil.parseOrPlain(MiniMessageUtil.composeTemplate(template, fragments), placeholders);
     }
 
     @Override
     public @NotNull Component title() {
-        return MiniMessageUtil.parseOrPlain(menuTitleMiniMessage, placeholders);
+        return render(menuTitleMiniMessage);
     }
 
     public @Range(from = 1, to = 1024) int getMenuTitleWidth() {
@@ -174,7 +202,7 @@ public class WeaponAttackMenuConfig implements DialogConfig {
     }
 
     public @NotNull Component getAttackerInfo() {
-        return MiniMessageUtil.parseOrPlain(attackerInfoMiniMessage, placeholders);
+        return render(attackerInfoMiniMessage);
     }
 
     public @Range(from = 1, to = 1024) int getAttackerInfoWidth() {
@@ -182,7 +210,7 @@ public class WeaponAttackMenuConfig implements DialogConfig {
     }
 
     public @NotNull Component getVictimInfo() {
-        return MiniMessageUtil.parseOrPlain(victimInfoMiniMessage, placeholders);
+        return render(victimInfoMiniMessage);
     }
 
     public @Range(from = 1, to = 1024) int getVictimInfoWidth() {
@@ -190,7 +218,7 @@ public class WeaponAttackMenuConfig implements DialogConfig {
     }
 
     public @NotNull Component getDamageInfo() {
-        return MiniMessageUtil.parseOrPlain(damageInfoMiniMessage, placeholders);
+        return render(damageInfoMiniMessage);
     }
 
     public @Range(from = 1, to = 1024) int getDamageInfoWidth() {
@@ -198,7 +226,7 @@ public class WeaponAttackMenuConfig implements DialogConfig {
     }
 
     public @NotNull Component getTimeInfo() {
-        return MiniMessageUtil.parseOrPlain(timeInfoMiniMessage, placeholders);
+        return render(timeInfoMiniMessage);
     }
 
     public @Range(from = 1, to = 1024) int getTimeInfoWidth() {
@@ -206,7 +234,7 @@ public class WeaponAttackMenuConfig implements DialogConfig {
     }
 
     public @NotNull Component getLocationInfo() {
-        return MiniMessageUtil.parseOrPlain(locationInfoMiniMessage, placeholders);
+        return render(locationInfoMiniMessage);
     }
 
     public @Range(from = 1, to = 1024) int getLocationInfoWidth() {
@@ -214,7 +242,7 @@ public class WeaponAttackMenuConfig implements DialogConfig {
     }
 
     public @NotNull Component getWeaponLabel() {
-        return MiniMessageUtil.parseOrPlain(weaponLabelMiniMessage, placeholders);
+        return render(weaponLabelMiniMessage);
     }
 
     public @Range(from = 1, to = 1024) int getWeaponLabelWidth() {
@@ -230,11 +258,11 @@ public class WeaponAttackMenuConfig implements DialogConfig {
     }
 
     public @NotNull Component getNoWeaponMessage() {
-        return MiniMessageUtil.parseOrPlain(noWeaponMiniMessage, placeholders);
+        return render(noWeaponMiniMessage);
     }
 
     public @NotNull Component getBackButton() {
-        return MiniMessageUtil.parseOrPlain(backButtonMiniMessage, placeholders);
+        return render(backButtonMiniMessage);
     }
 
     public @Range(from = 1, to = 1024) int getBackButtonWidth() {

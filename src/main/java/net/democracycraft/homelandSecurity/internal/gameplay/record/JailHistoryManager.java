@@ -3,6 +3,7 @@ package net.democracycraft.homelandSecurity.internal.gameplay.record;
 import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerJailedEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerReleasedEvent;
 import org.bukkit.OfflinePlayer;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -24,6 +26,7 @@ public class JailHistoryManager {
     private final UUID ownerUniqueIdentifier;
     private final List<JailHistoryDto> jailHistory;
     private @Nullable PlayerRecordManager playerRecordManager;
+    private @NotNull EventPublisher eventPublisher = EventPublisher.bukkit();
 
     public JailHistoryManager(@NotNull UUID ownerUniqueIdentifier) {
         this.ownerUniqueIdentifier = ownerUniqueIdentifier;
@@ -45,6 +48,15 @@ public class JailHistoryManager {
      */
     public void setPlayerRecordManager(@Nullable PlayerRecordManager playerRecordManager) {
         this.playerRecordManager = playerRecordManager;
+    }
+
+    /**
+     * Redirects the announcement. Defaults to Bukkit's own dispatch; a test collects instead.
+     *
+     * @param eventPublisher where a jailing or release is announced
+     */
+    public void setEventPublisher(@NotNull EventPublisher eventPublisher) {
+        this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher");
     }
 
     /**
@@ -71,7 +83,33 @@ public class JailHistoryManager {
         jailHistory.add(entry);
 
         // Fire the event
-        new PlayerJailedEvent(entry, player, region).callEvent();
+        eventPublisher.publish(new PlayerJailedEvent(entry, player, region));
+
+        return entry;
+    }
+
+    /**
+     * Records a recapture and adds it to the history.
+     * <p>
+     * No event is fired: nothing about the player's custody changed that a listener has not already
+     * been told about. They were sentenced when the JAIL event fired, and that sentence is still
+     * the one running.
+     */
+    public @NotNull JailHistoryDto recordRecapture(
+            @NotNull String actorIdentifier,
+            @NotNull String reason,
+            @NotNull String jailRegionIdentifier,
+            @Nullable String metadata
+    ) {
+        JailHistoryDto entry = JailHistoryDto.createRecapture(
+                ownerUniqueIdentifier,
+                actorIdentifier,
+                reason,
+                jailRegionIdentifier,
+                metadata
+        );
+
+        jailHistory.add(entry);
 
         return entry;
     }
@@ -99,7 +137,7 @@ public class JailHistoryManager {
         jailHistory.add(entry);
 
         // Fire the event
-        new PlayerReleasedEvent(entry, player).callEvent();
+        eventPublisher.publish(new PlayerReleasedEvent(entry, player));
 
         return entry;
     }

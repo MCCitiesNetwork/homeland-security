@@ -1,0 +1,28 @@
+# The tracking action bar (MiniMessage). Placeholders: %target_name%, %cardinal_direction%, %current_direction%, %distance%, %vertical_indicator%. Leave empty to disable tracking entirely.
+actionbar-minimessage: '<gray>Tracking </gray><gold>%target_name%</gold> <dark_gray>|</dark_gray> <gray>heading:</gray> <aqua>%cardinal_direction%</aqua> <gray>yours:</gray> <white>%current_direction%</white> <dark_gray>|</dark_gray> <yellow>%distance%</yellow> <red>%vertical_indicator%</red>'
+# Rendered instead while the tracked player sneaks or is potion-invisible. Same placeholders; wrap the details that should break in obfuscated tags. Leave empty to keep the normal bar even then.
+actionbar-broken-minimessage: '<gray>Tracking </gray><gold>%target_name%</gold> <dark_gray>|</dark_gray> <gray>heading:</gray> <aqua><obfuscated>%cardinal_direction%</obfuscated></aqua> <gray>yours:</gray> <white><obfuscated>%current_direction%</obfuscated></white> <dark_gray>|</dark_gray> <yellow><obfuscated>%distance%</obfuscated></yellow> <red><obfuscated>%vertical_indicator%</obfuscated></red>'
+# Ticks between bar updates. A compass has to feel live, so this floors at 2; default 5.
+interval-ticks: 5
+# Ticks between snapshots of the tracked player's position. The needle points at the last snapshot, never the live position. Floored to interval-ticks; default 40.
+target-refresh-ticks: 40
+# Blocks of height difference from which the target counts as above or below and the arrow shows.
+vertical-threshold: 2
+# The eight compass point names, in order N, NE, E, SE, S, SW, W, NW. Missing or wrong-sized lists fall back to the English defaults.
+compass-names:
+  - N
+  - NE
+  - E
+  - SE
+  - S
+  - SW
+  - W
+  - NW
+# Animation frames cycled while the target is above the officer. Plain text.
+up-arrow-frames:
+  - '▲'
+  - '△'
+# Animation frames cycled while the target is below the officer. Plain text.
+down-arrow-frames:
+  - '▼'
+  - '▽'

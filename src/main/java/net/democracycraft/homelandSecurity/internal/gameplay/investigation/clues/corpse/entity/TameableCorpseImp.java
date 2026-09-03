@@ -43,7 +43,7 @@ public class TameableCorpseImp extends EntityCorpseImp<TameableCorpseDto> implem
                 corpseUniqueIdentifier,
                 timeOfDeath,
                 location,
-                new EntityNPCImp(entityType, location, plugin)
+                () -> new EntityNPCImp<>(entityType, location, plugin)
         );
         this.ownerUniqueIdentifier = ownerUniqueIdentifier;
         this.tameableName = tameableName;
@@ -109,12 +109,16 @@ public class TameableCorpseImp extends EntityCorpseImp<TameableCorpseDto> implem
 
     @Override
     public void despawn(@NonNull Player player) {
-        getNPC().despawn(player);
+        var spawned = getSpawnedNPC();
+        if (spawned == null) {
+            return;
+        }
+        spawned.despawn(player);
     }
 
     @Override
     public void destroy() {
-        getNPC().destroy();
+        destroyNPC();
     }
 
     @Override

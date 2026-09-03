@@ -1,0 +1,39 @@
+# Progress required to view basic investigation info (title, status)
+progress-view-basic: 0
+
+# Progress required to view investigation clues
+progress-view-clues: 15
+
+# Progress required to view suspects/perpetrators
+progress-view-suspects: 60
+
+# Progress required to view detailed victim information
+progress-view-victim-details: 30
+
+# Progress required to access crime scene teleport
+progress-view-crime-scene: 90
+
+# Progress required to view fight/attack details (murder investigations)
+progress-view-fight-details: 80
+
+# Progress required to solve/close the case
+progress-solve-case: 100
+
+# Progress points awarded for visiting the crime scene
+award-visit-crime-scene: 15
+
+# Total progress points for brushing ALL clues (divided by clue count)
+award-all-clues-brushed: 40
+
+# Total progress points for analyzing ALL evidence with the scanner, divided by the number of
+# scannable clues - so a case with few clues is worth as much as a crowded one. A little higher
+# than the brushing award because the corpse counts as a clue too.
+award-analyze-evidence: 60
+
+# Hours a detective may hold an OPEN investigation before the case is released back to REPORTED and the detective is dropped. Set to -1 to disable.
+inactive-open-detective-time: 1
+
+# Hours after the detective started the case before a SEARCHED investigation goes COLD, assuming they never gathered enough points to close it. Must be greater than inactive-open-detective-time. Set to -1 to disable.
+inactive-searched-detective-time: 4
+# Minimum seconds between detective inactivity sweeps. The sweep runs off InvestigationManager lookups instead of a scheduled task, so this only throttles how often it may do work.
+inactivity-check-interval-seconds: 1

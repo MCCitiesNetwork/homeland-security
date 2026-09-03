@@ -10,6 +10,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -106,11 +107,107 @@ public class JailNotificationServiceImp extends AbstractNotificationService impl
         if (config == null) {
             return;
         }
-        notify(prisoner.getUniqueId(), config.getSentenceReducedNotification(Map.of(
+        notifyActionBar(prisoner.getUniqueId(), config.getSentenceReducedNotification(Map.of(
                 "%reduced_time%", DurationUtil.format(reducedMs),
                 "%remaining_time%", DurationUtil.format(remainingMs),
                 "%block%", block.name()
         )));
+    }
+
+    @Override
+    public void notifyProcessingRights(@NotNull UUID suspectId, @NotNull List<String> reasons, @NotNull String officerName) {
+        JailNotificationConfig config = config();
+        if (config == null) {
+            return;
+        }
+        notify(suspectId, config.getProcessingRightsNotification(Map.of(
+                "%reasons%", joinReasons(reasons),
+                "%officer_name%", officerName
+        )));
+    }
+
+    /**
+     * The same reading of a charge list the jail confirm dialog shows the officer - its
+     * configured separator and empty-list text - so the suspect and the officer are told the
+     * same story in the same words.
+     */
+    private @NotNull String joinReasons(@NotNull List<String> reasons) {
+        String separator = ", ";
+        String empty = "no outstanding reports";
+        try {
+            var confirmConfig = plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig();
+            String configuredSeparator = confirmConfig.getWantedReasonsSeparator();
+            String configuredEmpty = confirmConfig.getWantedReasonsEmpty();
+            if (configuredSeparator != null && !configuredSeparator.isBlank()) {
+                separator = configuredSeparator;
+            }
+            if (configuredEmpty != null && !configuredEmpty.isBlank()) {
+                empty = configuredEmpty;
+            }
+        } catch (IllegalStateException notLoadedYet) {
+            // The fallbacks read fine while configs are still booting.
+        }
+        return reasons.isEmpty() ? empty : String.join(separator, reasons);
+    }
+
+    @Override
+    public void notifyBelongingsConfiscated(@NotNull Player prisoner, int itemCount) {
+        JailNotificationConfig config = config();
+        if (config == null) {
+            return;
+        }
+        notify(prisoner.getUniqueId(), config.getBelongingsConfiscatedNotification(Map.of(
+                "%item_count%", String.valueOf(itemCount)
+        )));
+    }
+
+    @Override
+    public void notifyBelongingsReturned(@NotNull Player prisoner, int itemCount) {
+        JailNotificationConfig config = config();
+        if (config == null) {
+            return;
+        }
+        notify(prisoner.getUniqueId(), config.getBelongingsReturnedNotification(Map.of(
+                "%item_count%", String.valueOf(itemCount)
+        )));
+    }
+
+    @Override
+    public void notifyBelongingsForfeited(@NotNull Player prisoner, int itemCount) {
+        JailNotificationConfig config = config();
+        if (config == null) {
+            return;
+        }
+        notify(prisoner.getUniqueId(), config.getBelongingsForfeitedNotification(Map.of(
+                "%item_count%", String.valueOf(itemCount)
+        )));
+    }
+
+    @Override
+    public void notifyBelongingsHeld(@NotNull Player prisoner) {
+        JailNotificationConfig config = config();
+        if (config == null) {
+            return;
+        }
+        notify(prisoner.getUniqueId(), config.getBelongingsHeldNotification(Map.of()));
+    }
+
+    @Override
+    public void notifyJailPropertyPickupBlocked(@NotNull Player player) {
+        JailNotificationConfig config = config();
+        if (config == null) {
+            return;
+        }
+        notifyActionBar(player.getUniqueId(), config.getJailPropertyPickupBlockedNotification(Map.of()));
+    }
+
+    @Override
+    public void notifyJailPropertyDepositBlocked(@NotNull Player prisoner) {
+        JailNotificationConfig config = config();
+        if (config == null) {
+            return;
+        }
+        notify(prisoner.getUniqueId(), config.getJailPropertyDepositBlockedNotification(Map.of()));
     }
 
     private @Nullable JailNotificationConfig config() {

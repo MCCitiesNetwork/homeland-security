@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight;
 
+import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
@@ -19,13 +20,26 @@ import java.util.concurrent.TimeUnit;
  * Routing rules:
  * <ul>
  *     <li>The victim of a fight is the first entity that receives damage for that fight.</li>
- *     <li>If a damaged entity is not involved in any existing fight, a new fight is created.</li>
+ *     <li>A hit joins an open fight only if one of the two people is already in it <em>and</em> it
+ *         is happening where that fight is happening.</li>
+ *     <li>If a damaged entity is not involved in any nearby existing fight, a new fight is created.</li>
  * </ul>
+ *
+ * <h2>Why proximity is part of the rule</h2>
+ * Participation alone is transitive, and it does not decay. A brawls with B; B travels across the
+ * map and is hit by C, so C joins A's fight; C then kills D, so D's murder is investigated as part
+ * of A's brawl - and everyone who ever swung in it is a suspect. That is not hypothetical: it put
+ * an hour of unrelated fighting two thousand blocks away into one murder case and got four
+ * bystanders wanted for it. A fight still follows the people in it, because each hit only has to be
+ * near the previous one, but it can no longer jump across the world on a shared name.
  */
 public final class FightRouting {
 
     /** Used while the lifecycle config is not loaded yet; mirrors its own default. */
     private static final long DEFAULT_INACTIVITY_WINDOW_MILLIS = TimeUnit.SECONDS.toMillis(120);
+
+    /** Used while the lifecycle config is not loaded yet; mirrors its own default. */
+    private static final double DEFAULT_MAX_JOIN_DISTANCE_BLOCKS = 100.0D;
 
     private FightRouting() {}
 
@@ -34,11 +48,12 @@ public final class FightRouting {
         Objects.requireNonNull(attackDto, "damageDto");
 
         UUID victimId = attackDto.getVictimUniqueIdentifier();
+        LocationDto where = attackDto.getLocation();
 
-        FightDtoImp fight = findOpenFightForParticipant(fightManager, victimId);
+        FightDtoImp fight = findOpenFightForParticipant(fightManager, victimId, where);
 
         if (fight == null && attackDto instanceof AttackerAttackDto attackerDamageDto) {
-            fight = findOpenFightForParticipant(fightManager, attackerDamageDto.getAttackerUniqueIdentifier());
+            fight = findOpenFightForParticipant(fightManager, attackerDamageDto.getAttackerUniqueIdentifier(), where);
         }
 
         boolean isNewFight = false;
@@ -61,8 +76,9 @@ public final class FightRouting {
 
     public static @NotNull FightDto closeOrCreateFallbackFight(@NotNull FightManager fightManager, @NotNull UUID victimId) {
         // Same selection as routing an attack, so the fight a death closes is the fight the killing
-        // blow was just filed into.
-        FightDtoImp found = liveliest(fightManager, fightManager.getFightsByVictim(victimId));
+        // blow was just filed into. Unbounded by location deliberately: that blow put the fight
+        // wherever the death is, so there is nothing to be far from.
+        FightDtoImp found = liveliest(fightManager, fightManager.getFightsByVictim(victimId), null);
 
         if (found != null) {
             found.setFightEnd(TimestampDto.now());
@@ -76,7 +92,23 @@ public final class FightRouting {
         return fallback;
     }
 
+    /**
+     * The fight this participant is presently in, wherever it is being fought. For asking whether
+     * somebody is in combat at all; routing an attack uses the location-bounded overload.
+     */
     public static @Nullable FightDtoImp findOpenFightForParticipant(@NotNull FightManager fightManager, @NotNull UUID participant) {
+        return findOpenFightForParticipant(fightManager, participant, null);
+    }
+
+    /**
+     * The fight this participant is presently in, provided it is being fought within range of
+     * {@code near}. A null location asks without that restriction.
+     */
+    public static @Nullable FightDtoImp findOpenFightForParticipant(
+            @NotNull FightManager fightManager,
+            @NotNull UUID participant,
+            @Nullable LocationDto near) {
+
         Set<FightDto> candidates = new LinkedHashSet<>(fightManager.getFightsByVictim(participant));
         candidates.addAll(fightManager.getFightsByAttacker(participant));
 
@@ -86,7 +118,7 @@ public final class FightRouting {
             }
         }
 
-        return liveliest(fightManager, candidates);
+        return liveliest(fightManager, candidates, near);
     }
 
     /**
@@ -98,8 +130,14 @@ public final class FightRouting {
      * attack by anyone who was in it - including damage they take from a fall or a mob, which is
      * recorded as a fight too - is then routed into that same stale fight, and the murder that
      * eventually happens is filed under whoever was hit first in it, hours earlier.
+     * <p>
+     * A candidate too far from {@code near} is skipped rather than evicted: it is a live fight
+     * somewhere else, and this attack simply is not part of it.
      */
-    private static @Nullable FightDtoImp liveliest(@NotNull FightManager fightManager, @NotNull Collection<FightDto> candidates) {
+    private static @Nullable FightDtoImp liveliest(
+            @NotNull FightManager fightManager,
+            @NotNull Collection<FightDto> candidates,
+            @Nullable LocationDto near) {
         long now = System.currentTimeMillis();
         long window = inactivityWindowMillis();
 
@@ -117,6 +155,10 @@ public final class FightRouting {
                 continue;
             }
 
+            if (near != null && !isWithinRange(imp, near)) {
+                continue;
+            }
+
             if (lastActivity > liveliestActivity) {
                 liveliest = imp;
                 liveliestActivity = lastActivity;
@@ -124,6 +166,37 @@ public final class FightRouting {
         }
 
         return liveliest;
+    }
+
+    /**
+     * Whether a fight is close enough to an incoming attack to be the same fight.
+     * <p>
+     * Measured from the fight's most recent hit rather than from where it started, so a running
+     * battle stays one fight for as long as it keeps moving in steps: each hit only has to be near
+     * the one before it. A fight that has not landed a hit yet has no place to be far from, and is
+     * always in range.
+     */
+    private static boolean isWithinRange(@NotNull FightDtoImp fight, @NotNull LocationDto near) {
+        LocationDto last = fight.getLastAttackLocation();
+        if (last == null) {
+            return true;
+        }
+
+        // Never the same fight across a world border, whatever the radius is set to.
+        if (!last.world().equals(near.world())) {
+            return false;
+        }
+
+        double maxDistance = maxJoinDistanceBlocks();
+        if (maxDistance <= 0) {
+            return true;
+        }
+
+        double dx = last.x() - near.x();
+        double dy = last.y() - near.y();
+        double dz = last.z() - near.z();
+
+        return (dx * dx) + (dy * dy) + (dz * dz) <= maxDistance * maxDistance;
     }
 
     /**
@@ -149,6 +222,18 @@ public final class FightRouting {
                     HomelandSecurity.getInstance().getInvestigationLifecycleConfig().getFightInactivityTimeoutSeconds());
         } catch (IllegalStateException | NullPointerException notLoadedYet) {
             return DEFAULT_INACTIVITY_WINDOW_MILLIS;
+        }
+    }
+
+    /**
+     * Reads how far a hit may be from a fight and still belong to it, with the same startup-order
+     * fallback as the inactivity window.
+     */
+    private static double maxJoinDistanceBlocks() {
+        try {
+            return HomelandSecurity.getInstance().getInvestigationLifecycleConfig().getFightMaxDistanceBlocks();
+        } catch (IllegalStateException | NullPointerException notLoadedYet) {
+            return DEFAULT_MAX_JOIN_DISTANCE_BLOCKS;
         }
     }
 }

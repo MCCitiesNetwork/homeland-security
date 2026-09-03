@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.jail.JailMineBlockBreakEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
@@ -77,7 +78,7 @@ public class JailMineListener implements Listener {
                     plugin.getJailNotificationService().notifySentenceReduced(miner, creditMs, remainingMs, blockType);
                 }))
                 .exceptionally(throwable -> {
-                    plugin.getComponentLogger().warn(Component.text()
+                    StyledLog.warn(plugin.getComponentLogger(), Component.text()
                             .append(Component.text("[JailMine] ", NamedTextColor.GOLD))
                             .append(Component.text("Failed to credit ", NamedTextColor.GRAY))
                             .append(Component.text(miner.getName(), NamedTextColor.YELLOW))

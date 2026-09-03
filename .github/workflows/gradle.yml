@@ -32,9 +32,22 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    # Build the project
+    # Build the project. ubuntu-latest ships a running Docker daemon, so the Testcontainers
+    # tests that exercise the migrations and the generated DDL against a real MySQL run here.
+    # They skip themselves on a machine without Docker rather than failing.
     - name: Build with Gradle Wrapper
       run: ./gradlew build
+
+    # A red build should be diagnosable without re-running it locally.
+    - name: Upload test report
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-report
+        path: |
+          build/reports/tests/test
+          build/test-results/test
+        retention-days: 5
 
     # Upload the resulting JAR files to GitHub Actions Artifacts
     - name: Upload Build Artifacts

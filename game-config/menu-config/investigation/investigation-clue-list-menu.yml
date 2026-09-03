@@ -1,0 +1,53 @@
+# Width of investigation title in pixels
+investigation-title-width: 220
+
+# The MiniMessage title of the menu. Placeholders: %investigation_title%
+investigation-menu-title-minimessage: '<gray>Investigation clue list: <gold>%investigation_title%</gold>'
+
+# Label showing investigation name. Placeholders: %investigation_title%
+investigation-name-minimessage: '<yellow><b>%investigation_title%</b></yellow>'
+
+# Label showing investigation status. Placeholders: %investigation_status%
+investigation-status-minimessage: '<gray>Current Status: %investigation_status%'
+
+# Text for clue item buttons. Placeholders: %clue_name%, %clue_reveal%
+clue-item-button-minimessage: '<white>%clue_name%  <dark_gray>|</dark_gray>  %clue_reveal%'
+
+# What an item clue reveals, shown on its row. Placeholders: %owner_name%
+clue-reveal-item-minimessage: '<gray>Recovered from <white>%owner_name%'
+
+# What a corpse reveals, shown on its row. Placeholders: %owner_name%
+clue-reveal-corpse-minimessage: '<gray>Identified as <white>%owner_name%'
+
+# Shown on the row of a clue that belongs to nobody
+clue-reveal-unknown-minimessage: '<dark_gray>Owner unknown'
+
+# Width of clue item buttons in pixels
+clue-item-button-width: 240
+
+# Label showing clue type. Placeholders: %clue_type%
+clue-type-label-minimessage: '<dark_gray>Category: <gray>%clue_type%</gray>'
+
+# Width of clue type label in pixels
+clue-type-label-width: 120
+
+# Text for the next page button
+next-page-button-minimessage: '<dark_aqua>Next »'
+
+# Width of next page button in pixels
+next-page-button-width: 116
+
+# Text for the previous page button
+previous-page-button-minimessage: '<dark_aqua>« Previous'
+
+# Width of previous page button in pixels
+previous-page-button-width: 116
+
+# Text for the back button (returns to investigation detail)
+back-button-minimessage: '<gray>« Back'
+
+# Width of back button in pixels
+back-button-width: 116
+
+# Message shown when there are no clues
+no-clues-minimessage: '<gray><i>No evidence has been recovered'

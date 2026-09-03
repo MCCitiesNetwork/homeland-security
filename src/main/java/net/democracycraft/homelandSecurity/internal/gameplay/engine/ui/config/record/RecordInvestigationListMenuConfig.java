@@ -45,6 +45,9 @@ public class RecordInvestigationListMenuConfig implements DialogConfig {
     @ConfigValue(fieldName = "no-investigations-message-minimessage", comment = "Message shown when there are no investigations")
     private final String noInvestigationsMessageMiniMessage;
 
+    @ConfigValue(fieldName = "investigation-entry-minimessage", comment = "One investigation row, its name tinted with the status colour. Placeholders: %status_color%, %status% (styled), %title%, %reference% (literal)")
+    private final String investigationEntryMiniMessage;
+
     @ConfigValue(fieldName = "investigation-entry-width", comment = "Width of each investigation entry button in pixels")
     private final int investigationEntryWidth;
 
@@ -78,6 +81,7 @@ public class RecordInvestigationListMenuConfig implements DialogConfig {
             @NotNull String menuTitleMiniMessage, @Range(from = 1, to = 1024) int menuTitleWidth,
             @NotNull String playerNameMiniMessage, @Range(from = 1, to = 1024) int playerNameWidth,
             @NotNull String noInvestigationsMessageMiniMessage,
+            @NotNull String investigationEntryMiniMessage,
             @Range(from = 1, to = 1024) int investigationEntryWidth,
             @NotNull String pageInfoMiniMessage, @Range(from = 1, to = 1024) int pageInfoWidth,
             @NotNull String previousPageButtonMiniMessage, @Range(from = 1, to = 1024) int previousPageButtonWidth,
@@ -90,6 +94,7 @@ public class RecordInvestigationListMenuConfig implements DialogConfig {
         this.playerNameMiniMessage = playerNameMiniMessage;
         this.playerNameWidth = playerNameWidth;
         this.noInvestigationsMessageMiniMessage = noInvestigationsMessageMiniMessage;
+        this.investigationEntryMiniMessage = investigationEntryMiniMessage;
         this.investigationEntryWidth = investigationEntryWidth;
         this.pageInfoMiniMessage = pageInfoMiniMessage;
         this.pageInfoWidth = pageInfoWidth;
@@ -112,6 +117,7 @@ public class RecordInvestigationListMenuConfig implements DialogConfig {
                 config.getPlayerNameMiniMessage(),
                 config.getPlayerNameWidth(),
                 config.getNoInvestigationsMessageMiniMessage(),
+                config.getInvestigationEntryMiniMessage(),
                 config.getInvestigationEntryWidth(),
                 config.getPageInfoMiniMessage(),
                 config.getPageInfoWidth(),
@@ -183,6 +189,7 @@ public class RecordInvestigationListMenuConfig implements DialogConfig {
     }
 
     // Raw getters
+    public String getInvestigationEntryMiniMessage() { return investigationEntryMiniMessage; }
     public String getMenuTitleMiniMessage() { return menuTitleMiniMessage; }
     public String getPlayerNameMiniMessage() { return playerNameMiniMessage; }
     public String getNoInvestigationsMessageMiniMessage() { return noInvestigationsMessageMiniMessage; }

@@ -434,6 +434,12 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
             for (InvestigationSection section : unlockedSections) {
                 new DetectiveUnlockedSectionEvent(player, investigation, section, newProgress).callEvent();
             }
+
+            // Told once, here, rather than once per event from a listener. The event stays
+            // per-section because that is what a listener wants to react to; a detective does not
+            // want three lines in a row saying the same award opened three things.
+            plugin.getDetectiveNotificationService()
+                    .notifySectionsUnlocked(player.getUniqueId(), investigation, unlockedSections, newProgress);
         });
 
         return newProgress;

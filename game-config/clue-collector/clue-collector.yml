@@ -1,0 +1,14 @@
+# The maximum number of clues that are generated per investigation
+max-item-clues: 4
+
+# Default title for murder investigation includes %player% placeholder
+default-murder-investigation-title-mini-message: '<red>%player% Murder</red>'
+
+# World names where deaths may create investigations. A death in a world not listed creates no
+# case. Leave empty to allow every world.
+investigation-worlds:
+- Reveille
+
+# Set true to stop pet deaths from creating investigations. Off by default: killing an owned
+# tameable opens a case.
+disable-pet-murders: false

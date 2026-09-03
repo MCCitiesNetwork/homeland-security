@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
+import com.minecraftcitiesnetwork.pluginInfrastructure.util.DurationParserUtil;
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.config.Configurable;
 import net.kyori.adventure.text.Component;
@@ -15,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -28,6 +29,9 @@ import java.util.regex.Pattern;
  * <p>
  * Protection is not this plugin's concern: WorldGuard decides who may break inside the mine, and
  * block regeneration is handled server-side.
+ * <p>
+ * {@code drop-items} decides whether the mine also pays in loot. It is independent of the
+ * reduction table: a misconfigured (non-operational) mine still honours it.
  */
 @Configurable(name = "GeneratedJailMineConfig")
 public class JailMineConfig {
@@ -35,13 +39,17 @@ public class JailMineConfig {
     /**
      * Matches a duration entry: an integer followed by an optional unit suffix.
      */
-    private static final Pattern DURATION_PATTERN = Pattern.compile("^(\\d+)([a-zA-Z]?)$");
+    /** A number with no unit at all. Refused, with a warning naming the two likely fixes. */
+    private static final Pattern UNITLESS_NUMBER = Pattern.compile("^\\d+$");
 
     @ConfigValue(fieldName = "blocks", comment = "Block types that reduce a prisoner's sentence when mined in a jail mine. Bukkit Material names, e.g. DIAMOND_ORE or IRON_ORE. Matched by index with time-per-block: the first block uses the first time, and so on. BOTH LISTS MUST HAVE THE SAME LENGTH or the whole jail mine system disables itself with a console warning.")
     private final List<String> blocks;
 
-    @ConfigValue(fieldName = "time-per-block", comment = "Sentence reduction per mined block, matched by index with the blocks list. Format: <number><unit> where the unit is s/S (seconds), m/M (minutes) or h/H (hours) - e.g. 30s, 5m or 1h. A number without a unit (e.g. 30) is a syntax error: it is warned in console and treated as seconds. Any other unit letter invalidates the entry (warned and skipped).")
+    @ConfigValue(fieldName = "time-per-block", comment = "Sentence reduction per mined block, matched by index with the blocks list. Format: <number><unit>, where the unit is s (seconds), m or min (minutes), h or hr (hours), d (days) or w or wk (weeks). Case does not matter. Units can be combined: 1h30m. A unit is required: a bare number (e.g. 30) is refused, because it is the difference between a block worth thirty seconds and one worth thirty hours. Anything unparseable is warned in console and that block awards nothing; the rest of the list keeps working.")
     private final List<String> timePerBlock;
+
+    @ConfigValue(fieldName = "drop-items", comment = "Whether blocks broken inside a jail mine drop their items and experience. False (the default) means the mine pays only in sentence reduction and the ores vanish, so a sentence cannot be turned into a mining trip. Set true to let prisoners keep what they mine.")
+    private final boolean dropItems;
 
     /**
      * Parsed reduction table; empty when the config is not operational.
@@ -56,13 +64,15 @@ public class JailMineConfig {
     public JailMineConfig(
             @Nullable List<String> blocks,
             @Nullable List<String> timePerBlock,
+            boolean dropItems,
             @NotNull ComponentLogger logger
     ) {
         this.blocks = blocks != null ? List.copyOf(blocks) : List.of();
         this.timePerBlock = timePerBlock != null ? List.copyOf(timePerBlock) : List.of();
+        this.dropItems = dropItems;
 
         if (this.blocks.size() != this.timePerBlock.size()) {
-            logger.warn(Component.text()
+            StyledLog.warn(logger, Component.text()
                     .append(Component.text("[JailMine] ", NamedTextColor.GOLD))
                     .append(Component.text("'blocks' has ", NamedTextColor.GRAY))
                     .append(Component.text(this.blocks.size(), NamedTextColor.YELLOW))
@@ -84,7 +94,7 @@ public class JailMineConfig {
 
             Material material = Material.matchMaterial(blockName);
             if (material == null) {
-                logger.warn(Component.text()
+                StyledLog.warn(logger, Component.text()
                         .append(Component.text("[JailMine] ", NamedTextColor.GOLD))
                         .append(Component.text("Unknown block type '", NamedTextColor.GRAY))
                         .append(Component.text(blockName, NamedTextColor.YELLOW))
@@ -106,7 +116,7 @@ public class JailMineConfig {
     }
 
     public JailMineConfig(@NotNull GeneratedJailMineConfig generated, @NotNull ComponentLogger logger) {
-        this(generated.getBlocks(), generated.getTimePerBlock(), logger);
+        this(generated.getBlocks(), generated.getTimePerBlock(), generated.isDropItems(), logger);
     }
 
     /**
@@ -115,6 +125,14 @@ public class JailMineConfig {
      */
     public boolean isOperational() {
         return operational;
+    }
+
+    /**
+     * Whether blocks broken inside a jail mine keep their drops and experience. False by default:
+     * mining there buys time off the sentence, not ores.
+     */
+    public boolean isDropItems() {
+        return dropItems;
     }
 
     /**
@@ -129,41 +147,54 @@ public class JailMineConfig {
     }
 
     /**
-     * Parses a duration entry: {@code <number><unit>} with unit s/S, m/M or h/H.
-     * A missing unit is a syntax error, warned and defaulted to seconds. An unknown unit or a
-     * non-numeric value invalidates the entry.
+     * Parses one {@code time-per-block} entry.
+     * <p>
+     * The grammar is the network's shared one, {@code DurationParserUtil}: {@code <number><unit>}
+     * segments, units {@code s}, {@code m}/{@code min}, {@code h}/{@code hr}, {@code d},
+     * {@code w}/{@code wk}, combinable as {@code 1h30m}, case-insensitive. It replaced a hand-rolled
+     * pattern here that understood only a single {@code s}, {@code m} or {@code h} segment, and that
+     * multiplied without checking for overflow - so a large enough number wrapped around and bought
+     * a prisoner a nonsensical amount of time off their sentence.
+     * <p>
+     * A bare number is refused. The old parser warned and read it as seconds, which meant a config
+     * could stay wrong indefinitely while still working, and nobody had any reason to fix it. The
+     * unit is the whole difference between a block worth thirty seconds and one worth thirty hours,
+     * so it has to be written down.
+     * <p>
+     * A refused entry costs that one block its reduction and nothing else - the block and time lists
+     * are length-checked before any of this runs, so the mine stays operational and the other blocks
+     * keep working. The warning names the fix, because a console line saying only "invalid" leaves
+     * an admin guessing at which of several things is wrong.
+     *
+     * @param raw the configured value
+     * @param logger where a malformed entry is reported
+     * @param entryNumber the entry's position in the list, for the warning
+     * @return the reduction in milliseconds, or empty when the entry is unusable
      */
-    private static @NotNull OptionalLong parseDurationMillis(@Nullable String raw, @NotNull ComponentLogger logger, int entryNumber) {
+    static @NotNull OptionalLong parseDurationMillis(@Nullable String raw, @NotNull ComponentLogger logger, int entryNumber) {
         if (raw == null || raw.isBlank()) {
-            logger.warn(jailMineWarning("Empty time-per-block entry " + entryNumber + " - entry skipped."));
+            StyledLog.warn(logger, jailMineWarning("Empty time-per-block entry " + entryNumber + " - entry skipped."));
             return OptionalLong.empty();
         }
 
-        Matcher matcher = DURATION_PATTERN.matcher(raw.trim());
-        if (!matcher.matches()) {
-            logger.warn(jailMineWarning("Invalid duration '" + raw + "' (entry " + entryNumber
-                    + "). Expected <number><unit> with unit s, m or h (e.g. 30s, 5m, 1h) - entry skipped."));
+        String trimmed = raw.trim();
+
+        if (UNITLESS_NUMBER.matcher(trimmed).matches()) {
+            StyledLog.warn(logger, jailMineWarning("Duration '" + raw + "' (entry " + entryNumber
+                    + ") has no unit, so it is skipped and that block awards nothing. Write '"
+                    + trimmed + "s' for seconds or '" + trimmed + "m' for minutes."));
             return OptionalLong.empty();
         }
 
-        long amount = Long.parseLong(matcher.group(1));
-        String unit = matcher.group(2);
-
-        return switch (unit.toLowerCase()) {
-            case "s" -> OptionalLong.of(TimeUnit.SECONDS.toMillis(amount));
-            case "m" -> OptionalLong.of(TimeUnit.MINUTES.toMillis(amount));
-            case "h" -> OptionalLong.of(TimeUnit.HOURS.toMillis(amount));
-            case "" -> {
-                logger.warn(jailMineWarning("Duration '" + raw + "' (entry " + entryNumber
-                        + ") has no unit - syntax error, defaulting to seconds. Use s, m or h explicitly."));
-                yield OptionalLong.of(TimeUnit.SECONDS.toMillis(amount));
-            }
-            default -> {
-                logger.warn(jailMineWarning("Unknown duration unit '" + unit + "' in '" + raw + "' (entry " + entryNumber
-                        + "). Use s (seconds), m (minutes) or h (hours) - entry skipped."));
-                yield OptionalLong.empty();
-            }
-        };
+        try {
+            return OptionalLong.of(DurationParserUtil.parse(trimmed).toMillis());
+        } catch (IllegalArgumentException invalid) {
+            StyledLog.warn(logger, jailMineWarning("Invalid duration '" + raw + "' (entry " + entryNumber
+                    + "), so it is skipped and that block awards nothing: " + invalid.getMessage()
+                    + ". Expected <number><unit> with unit s, m, h, d or w, optionally combined - "
+                    + "e.g. 30s, 5m, 1h30m."));
+            return OptionalLong.empty();
+        }
     }
 
     private static @NotNull Component jailMineWarning(@NotNull String message) {

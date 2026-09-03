@@ -8,13 +8,10 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
-import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationSuspectListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.SuspectDetailMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -29,39 +26,28 @@ import java.util.UUID;
  * <p>
  * Read-only, and everything it shows arrives pre-bound as config placeholders: the suspect's attacks
  * are summarised by the list before this menu is built, so nothing here has to resolve a name or walk
- * the fight while a screen is on display. Back returns to the page of the list it was opened from,
- * rather than the first one - a detective checking the fourth suspect of page three should not be
- * dropped at the top of the list.
+ * the fight while a screen is on display.
+ * <p>
+ * Back is {@link MenuNavigator}'s problem, which is why this screen holds the suspect and nothing
+ * else. It used to carry the plugin, the case, the manager, the victim's name and the list's page
+ * and page size purely so it could rebuild the list it came from.
  */
 @Dialog
-public class SuspectDetailMenu extends HomelandSecurityMenu<SuspectDetailMenuConfig> {
+public class SuspectDetailMenu extends HomelandSecurityMenu<SuspectDetailMenuConfig> implements NavigableMenu {
 
-    private final @NotNull HomelandSecurity plugin;
-    private final @NotNull MurderInvestigation investigation;
-    private final @NotNull InvestigationManager investigationManager;
-    private final @NotNull String victimName;
     private final @NotNull UUID suspectUniqueIdentifier;
-    private final int listPage;
-    private final int listItemsPerPage;
 
     public SuspectDetailMenu(
-            @NotNull HomelandSecurity plugin,
-            @NotNull MurderInvestigation investigation,
-            @NotNull InvestigationManager investigationManager,
-            @NotNull String victimName,
             @NotNull UUID suspectUniqueIdentifier,
-            int listPage,
-            int listItemsPerPage,
             @NotNull SuspectDetailMenuConfig config
     ) {
         super(config);
-        this.plugin = plugin;
-        this.investigation = investigation;
-        this.investigationManager = investigationManager;
-        this.victimName = victimName;
         this.suspectUniqueIdentifier = suspectUniqueIdentifier;
-        this.listPage = listPage;
-        this.listItemsPerPage = listItemsPerPage;
+    }
+
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new SuspectDetailMenu(suspectUniqueIdentifier, config);
     }
 
     /**
@@ -100,24 +86,6 @@ public class SuspectDetailMenu extends HomelandSecurityMenu<SuspectDetailMenuCon
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        InvestigationSuspectListMenuConfig listConfig = new InvestigationSuspectListMenuConfig(
-                plugin.getInvestigationMenuConfigProvider().getInvestigationSuspectListMenuConfig(),
-                investigation.getPlaceholders()
-        );
-
-        MurderInvestigationSuspectListMenu listMenu = new MurderInvestigationSuspectListMenu(
-                plugin,
-                investigation,
-                listConfig,
-                investigationManager,
-                victimName,
-                listPage,
-                listItemsPerPage
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(listMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+        MenuNavigator.back(player);
     }
 }

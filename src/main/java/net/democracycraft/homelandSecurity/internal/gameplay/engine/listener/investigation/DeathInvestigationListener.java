@@ -1,28 +1,38 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseAttribution;
+import java.util.function.Supplier;
+import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationLifecycleConfig;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
-import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.FightParticipants;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.AttributionRules;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.KillingBlows;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.FightRouting;
+import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Responsible for creating and registering murder investigations when a supported entity dies.
@@ -32,9 +42,40 @@ public class DeathInvestigationListener implements Listener {
     private final FightManager fightManager;
     private final HomelandSecurity plugin;
 
+    /**
+     * Read through on every case rather than held: {@code /hs reload} swaps the config instance, and
+     * a rule captured at boot would go on deciding who gets arrested by the old numbers.
+     */
+    private final Supplier<InvestigationLifecycleConfig> lifecycleConfig;
+
     public DeathInvestigationListener(@NotNull HomelandSecurity plugin) {
         this.fightManager = plugin.getFightManager();
         this.plugin = plugin;
+        this.lifecycleConfig = plugin::getInvestigationLifecycleConfig;
+    }
+
+    /**
+     * Whether this world may produce investigations at all. Config unavailable resolves to
+     * allowed: a booting server must not swallow real deaths because the list was not loaded yet.
+     */
+    private boolean isInvestigationWorld(@NotNull World world) {
+        try {
+            return plugin.getClueCollector().getClueCollectorConfig().isInvestigationWorld(world);
+        } catch (IllegalStateException configNotLoaded) {
+            return true;
+        }
+    }
+
+    /**
+     * Whether pet deaths open new investigations. Same fail-open stance as the world list while
+     * the config is still loading.
+     */
+    private boolean isPetMurdersEnabled() {
+        try {
+            return plugin.getClueCollector().getClueCollectorConfig().isPetMurdersEnabled();
+        } catch (IllegalStateException configNotLoaded) {
+            return true;
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -48,16 +89,71 @@ public class DeathInvestigationListener implements Listener {
             return;
         }
 
+        // Silent too: worlds outside the configured list (lobbies, minigame worlds) produce no
+        // cases at all - checked before any fight bookkeeping so the death leaves no trace here.
+        if (!isInvestigationWorld(victimEntity.getWorld())) {
+            return;
+        }
+
+        // A player who consented to being killed is not a victim: no case, whoever killed them and
+        // however. Checked before the fight is consumed, so their death leaves no trace here - and
+        // read from the victim alone, because consent is theirs to give and nobody else's to need.
+        if (victimEntity instanceof Player victimPlayer
+                && plugin.getKillConsentManager().hasConsented(victimPlayer.getUniqueId())) {
+            return;
+        }
+
+        // A death at your own hand is not a murder: your own arrow, your own TNT, whatever the
+        // method - no case. Self-damage never enters the fight either, so this guard is the
+        // belt over those suspenders: even an attributed suicide leaves no trace here.
+        if (killer != null && killer.getUniqueId().equals(victimEntity.getUniqueId())) {
+            return;
+        }
+
+        // An owner putting down their own pet is their business, not a murder: no case, and
+        // checked before the fight is consumed so the death leaves no trace here either.
+        if (victimEntity instanceof Tameable tameable
+                && killer != null
+                && killer.getUniqueId().equals(tameable.getOwnerUniqueId())) {
+            return;
+        }
+
+        // The pet-murders switch gates creation only: with it off, no new pet case opens, while
+        // the ones that already exist keep loading and running untouched.
+        if (victimEntity instanceof Tameable && !isPetMurdersEnabled()) {
+            return;
+        }
+
         UUID victimId = victimEntity.getUniqueId();
+
+        // Read off the entity now, not from the task that sends the message: by then the pet has
+        // been removed from the world and only what was copied out of it is still true.
+        UUID petOwnerId = victimEntity instanceof Tameable tameable ? tameable.getOwnerUniqueId() : null;
+        Component petName = petOwnerId != null ? victimEntity.name() : null;
 
         FightDto fight = FightRouting.closeOrCreateFallbackFight(fightManager, victimId);
 
-        if (fight.getDamageManager().getDamagesByType(AttackerAttackDto.class).isEmpty()) {
+        // Which hit killed them is settled here, because here is the only place that knows they
+        // died at all. Before the gate below, so a case is judged on a killing blow rather than on
+        // a guess made while the damage was still resolving.
+        var rule = AttributionRules.from(lifecycleConfig);
+
+        // One reading of the clock for both: the moment the case records as the death is the moment
+        // the killing blow is measured against.
+        TimestampDto timeOfDeath = TimestampDto.now();
+        KillingBlows.stamp(fight, victimId, rule, timeOfDeath);
+
+        // A case opens exactly when blame can name somebody for it. Asked as its own question - is
+        // there a player hit anywhere in the fight - it opened murder cases for a player who fell
+        // off a cliff next to somebody else's brawl, and for one punched twenty minutes earlier in a
+        // brawl still going on around them. Asked twice in two different shapes, it opened cases
+        // blame then declined to name anyone for, which can never be solved. So it is asked once,
+        // here, of the rule that will have to answer for it.
+        if (CaseAttribution.resolvePerpetratorIds(fight, victimId, rule).isEmpty()) {
             return;
         }
 
         CompletableFuture<MurderInvestigation> investigationFuture = null;
-        TimestampDto timeOfDeath = TimestampDto.now();
         Location location = victimEntity.getLocation();
 
         try {
@@ -77,7 +173,7 @@ public class DeathInvestigationListener implements Listener {
                 );
             }
         } catch (Exception e) {
-            plugin.getComponentLogger().error(
+            StyledLog.error(plugin.getComponentLogger(),
                     Component.text()
                             .append(Component.text("Failed to create investigation: ", NamedTextColor.RED))
                             .append(Component.text(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName(), NamedTextColor.YELLOW))
@@ -88,7 +184,7 @@ public class DeathInvestigationListener implements Listener {
         }
 
         if (investigationFuture == null) {
-            plugin.getComponentLogger().warn(
+            StyledLog.warn(plugin.getComponentLogger(),
                     Component.text("Investigation future is null!", NamedTextColor.RED)
             );
             return;
@@ -99,7 +195,7 @@ public class DeathInvestigationListener implements Listener {
                     if (investigation == null) {
                         // The stage that refused already said why (evidenceless fight, factory
                         // failure); this line only marks that the death ended without a case.
-                        plugin.getComponentLogger().error(
+                        StyledLog.error(plugin.getComponentLogger(),
                                 Component.text("No investigation was opened for the death of " + victimId
                                         + " - see the error above for the cause.", NamedTextColor.RED)
                         );
@@ -109,11 +205,12 @@ public class DeathInvestigationListener implements Listener {
                     plugin.getServer().getScheduler().runTask(plugin, () -> {
                         var crimeScene = plugin.getCrimeSceneManager().activateScene(investigation);
 
+                        // Every corpse kind, not only players: pet corpses are spawned hidden by
+                        // default and would otherwise stay invisible to everyone already standing
+                        // there until they left and re-entered the scene.
                         Corpse<?> corpse = investigation.getVictim().getCorpse();
-                        if (corpse instanceof PlayerCorpse) {
-                            for (Player player : location.getWorld().getPlayers()) {
-                                corpse.spawn(player);
-                            }
+                        for (Player player : location.getWorld().getPlayers()) {
+                            corpse.spawn(player);
                         }
 
                         // Only the killer's private view of the scene is player-conditional.
@@ -135,10 +232,13 @@ public class DeathInvestigationListener implements Listener {
                                 .info(plugin.getComponentLogger());
 
                         plugin.getInvestigationManager().addInvestigation(investigation, true);
+
+                        offerSelfReport(victimId, investigation.getUniqueIdentifier());
+                        notifyPetOwner(petOwnerId, petName, location);
                     });
                 })
                 .exceptionally(throwable -> {
-                    plugin.getComponentLogger().error(
+                    StyledLog.error(plugin.getComponentLogger(),
                             Component.text()
                                     .append(Component.text("Failed to process investigation async: ", NamedTextColor.RED))
                                     .append(Component.text(throwable.getMessage() != null ? throwable.getMessage() : throwable.getClass().getSimpleName(), NamedTextColor.YELLOW))
@@ -147,5 +247,57 @@ public class DeathInvestigationListener implements Listener {
                     );
                     return null;
                 });
+    }
+
+    /**
+     * Hands the victim their own case, so they can report it from the respawn point instead of
+     * needing somebody to walk past their body.
+     * <p>
+     * Said here rather than on respawn because the case is built asynchronously and a fast respawn
+     * beats it: the line waits in chat, which survives the death screen.
+     */
+    private void offerSelfReport(@NotNull UUID victimId, @NotNull UUID investigationId) {
+        plugin.getOwnDeathTargetResolver().caseOpened(victimId, investigationId);
+
+        Player victim = plugin.getServer().getPlayer(victimId);
+        if (victim == null) {
+            return;
+        }
+
+        long window = TimeUnit.SECONDS.toMillis(
+                plugin.getEmergencyTargetingConfig().getSelfReportWindowSeconds());
+        Messages.send(victim, MessageKeys.EMERGENCY_SELF_REPORT_AVAILABLE,
+                Messages.value("window", DurationUtil.format(window)));
+    }
+
+    /**
+     * Tells a pet's owner that their pet was murdered, and where the body is.
+     * <p>
+     * A pet has no death screen and no respawn, so without this the owner learns nothing: they
+     * come back to an empty spot and a case only the police can see. Said once the case exists, so
+     * the body it points them at is really there to be reported over.
+     * <p>
+     * Nothing is stored for an owner who is offline. The line is a pointer to a scene that will
+     * have been walked over long before they log in, and the case stands without them.
+     *
+     * @param ownerUniqueIdentifier the pet's owner, or null when the victim was not a pet
+     * @param petName               the pet's name as it read in the world
+     * @param location              where it died
+     */
+    private void notifyPetOwner(@Nullable UUID ownerUniqueIdentifier, @Nullable Component petName, @NotNull Location location) {
+        if (ownerUniqueIdentifier == null) {
+            return;
+        }
+
+        Player owner = plugin.getServer().getPlayer(ownerUniqueIdentifier);
+        if (owner == null) {
+            return;
+        }
+
+        Messages.send(owner, MessageKeys.INVESTIGATION_PET_KILLED,
+                Messages.markup("pet", petName != null ? petName : Component.text("pet")),
+                Messages.value("x", String.valueOf(location.getBlockX())),
+                Messages.value("y", String.valueOf(location.getBlockY())),
+                Messages.value("z", String.valueOf(location.getBlockZ())));
     }
 }

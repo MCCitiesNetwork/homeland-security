@@ -1,9 +1,10 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
+import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.InvestigationScannerLocationsDaoImpl;
+import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -11,19 +12,33 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class InvestigationScannerLocations {
 
-    private final HomelandSecurity plugin;
+    /**
+     * Looked up on each use, not resolved once.
+     * <p>
+     * This is built during {@code onEnable} and the database is not started until {@code lateInit},
+     * so there is no bootstrap to hold at construction time. Taking one by value here would throw on
+     * startup; taking the whole plugin was how that was avoided before.
+     */
+    private final Supplier<DatabaseBootstrap> databaseBootstrap;
+
+    private final ComponentLogger logger;
 
     private final CopyOnWriteArrayList<Location> cachedLocations = new CopyOnWriteArrayList<>();
 
     private volatile boolean loaded = false;
 
-    public InvestigationScannerLocations(@NotNull HomelandSecurity plugin) {
-        this.plugin = plugin;
+    public InvestigationScannerLocations(
+            @NotNull Supplier<DatabaseBootstrap> databaseBootstrap,
+            @NotNull ComponentLogger logger
+    ) {
+        this.databaseBootstrap = Objects.requireNonNull(databaseBootstrap, "databaseBootstrap");
+        this.logger = Objects.requireNonNull(logger, "logger");
     }
 
     /**
@@ -51,10 +66,10 @@ public class InvestigationScannerLocations {
                     cachedLocations.clear();
                     cachedLocations.addAll(locations);
                     loaded = true;
-                    StyledLog.info(plugin.getComponentLogger(), "ScannerManager", "Loaded " + cachedLocations.size() + " scanner location(s).");
+                    StyledLog.debug(logger, "ScannerManager", "Loaded " + cachedLocations.size() + " scanner location(s).");
                 })
                 .exceptionally(ex -> {
-                    StyledLog.error(plugin.getComponentLogger(), "ScannerManager", "Failed to load scanner locations.", ex);
+                    StyledLog.error(logger, "ScannerManager", "Failed to load scanner locations.", ex);
                     return null;
                 });
     }
@@ -65,7 +80,7 @@ public class InvestigationScannerLocations {
     public CompletableFuture<Void> reloadAsync() {
         loaded = false;
         cachedLocations.clear();
-        StyledLog.info(plugin.getComponentLogger(), "ScannerManager", "Reloading scanner locations...");
+        StyledLog.debug(logger, "ScannerManager", "Reloading scanner locations...");
         return loadAsync();
     }
 
@@ -86,7 +101,7 @@ public class InvestigationScannerLocations {
 
         var dao = buildDao(freshUuid, location);
 
-        return plugin.getDatabaseBootstrap()
+        return databaseBootstrap.get()
                 .getInvestigationScannerLocationsDaoRepository()
                 .insertAsync(dao)
                 .thenApply(ignored -> {
@@ -94,7 +109,7 @@ public class InvestigationScannerLocations {
                     return freshUuid;
                 })
                 .exceptionally(ex -> {
-                    StyledLog.error(plugin.getComponentLogger(), "ScannerManager", "Failed to register scanner location.", ex);
+                    StyledLog.error(logger, "ScannerManager", "Failed to register scanner location.", ex);
                     throw new RuntimeException(ex);
                 });
     }
@@ -108,7 +123,7 @@ public class InvestigationScannerLocations {
             return CompletableFuture.completedFuture(false);
         }
 
-        return plugin.getDatabaseBootstrap()
+        return databaseBootstrap.get()
                 .getInvestigationScannerLocationsDaoRepository()
                 .findByColumnAsync("world_unique_identifier", location.getWorld().getUID())
                 .thenCompose(daos -> {
@@ -120,7 +135,7 @@ public class InvestigationScannerLocations {
                             )
                             .findFirst();
 
-                    return match.map(investigationScannerLocationsDao -> plugin.getDatabaseBootstrap()
+                    return match.map(investigationScannerLocationsDao -> databaseBootstrap.get()
                             .getInvestigationScannerLocationsDaoRepository()
                             .deleteAsync(investigationScannerLocationsDao)
                             .thenApply(success -> {
@@ -132,14 +147,14 @@ public class InvestigationScannerLocations {
 
                 })
                 .exceptionally(ex -> {
-                    StyledLog.error(plugin.getComponentLogger(), "ScannerManager", "Failed to unregister scanner location.", ex);
+                    StyledLog.error(logger, "ScannerManager", "Failed to unregister scanner location.", ex);
                     return false;
                 });
     }
 
 
     private @NotNull CompletableFuture<List<Location>> fetchFromDatabase() {
-        return plugin.getDatabaseBootstrap()
+        return databaseBootstrap.get()
                 .getInvestigationScannerLocationsDaoRepository()
                 .loadAllAsync()
                 .thenApply(daos ->

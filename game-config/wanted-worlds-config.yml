@@ -1,0 +1,20 @@
+# Worlds a wanted criminal may not travel to.
+#
+# A blacklist, so a world nobody has thought about stays reachable - adding a world to the server
+# does not silently turn it into somewhere the wanted cannot go.
+#
+# Entry is stopped: teleports and portals into a listed world are refused. Somebody found inside one
+# - on joining there, or on becoming wanted while standing in it - is sent to the ejection world
+# below. Moving around inside a listed world is not this rule's business.
+
+# Worlds a wanted criminal may not travel to, by name. Leave empty to let them go anywhere.
+blacklisted-worlds:
+- Wilderness
+
+# How wanted somebody has to be for the blacklist to apply to them. 1 means any wanted level at
+# all.
+minimum-wanted-level: 1
+
+# Where somebody found in a blacklisted world while wanted is sent, by world name. They arrive at
+# its spawn. Leave empty to refuse entry but leave anyone already inside where they are.
+ejection-world: 'Reveille'

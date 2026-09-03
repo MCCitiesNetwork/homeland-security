@@ -40,7 +40,7 @@ public class JailHistoryMenuConfig implements DialogConfig {
 	@ConfigValue(fieldName = "no-jail-history-message-minimessage", comment = "Message shown when there is no jail history")
 	private final String noJailHistoryMessageMiniMessage;
 
-	@ConfigValue(fieldName = "jail-event-minimessage", comment = "Format for jail events. Placeholders: %event_type%, %date%, %actor%, %reason%, %region%, %sentence%, %remaining% (live countdown, or Finished)")
+	@ConfigValue(fieldName = "jail-event-minimessage", comment = "One row in the list: enough to tell the events apart and pick one, no more. Everything else is on the screen the row opens, which is what clicking it is for - a row that already says it all is a row nobody has any reason to click. Placeholders: %event_type%, %date%, %actor%, %reason%, %region%, %sentence%, %remaining% (live countdown, or Finished)")
 	private final String jailEventMiniMessage;
 
 	@ConfigValue(fieldName = "jail-event-width", comment = "Width of each jail event button in pixels")

@@ -30,14 +30,11 @@ public abstract class CorpseClueMenu<CorpseType extends Corpse<?>, CorpseClueMen
     public ItemDialogBody getCorpseHeadDisplay() {
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
         SkinDto corpseSkin;
-        if(clue instanceof PlayerCorpse playerCorpse){
-            NPC npc = playerCorpse.getNPC();
-            if(npc instanceof PacketNPC packetNPC){
-                corpseSkin = packetNPC.getSkin();
-            } else {
-                corpseSkin = null;
-            }
-
+        // The peek, never the builder: reading the skin for a head icon must not put a body into
+        // the world. A corpse whose scene is inactive falls back to the plain head.
+        if(clue instanceof PlayerCorpse playerCorpse
+                && playerCorpse.getSpawnedNPC() instanceof PacketNPC packetNPC){
+            corpseSkin = packetNPC.getSkin();
         } else {
             corpseSkin = null;
         }

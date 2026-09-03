@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ToolRegistry;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.PlayerCooldownTool;
@@ -245,7 +246,7 @@ public class ToolRegistryImp implements ToolRegistry {
         return CompletableFuture.runAsync(() -> {
             Tool<?> registered = findRegisteredTool(effectToolClass);
             if (registered == null) {
-                plugin.getComponentLogger().warn(Component.text()
+                StyledLog.warn(plugin.getComponentLogger(), Component.text()
                         .append(Component.text("[ToolRegistry] ", NamedTextColor.GOLD))
                         .append(Component.text("putEffect: no registered tool of type ", NamedTextColor.GRAY))
                         .append(Component.text(effectToolClass.getSimpleName(), NamedTextColor.YELLOW))

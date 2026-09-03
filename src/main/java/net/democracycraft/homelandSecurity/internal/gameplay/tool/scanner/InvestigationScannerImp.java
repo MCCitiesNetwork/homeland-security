@@ -14,13 +14,13 @@ import net.democracycraft.homelandSecurity.internal.gameplay.tool.LocationToolIm
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Optional;
 
 public class InvestigationScannerImp extends LocationToolImp<InvestigationScannerToolConfig, PlayerInteractEvent> implements InvestigationScanner {
 
-    private final Dialog menu;
 
     private final InvestigationManager investigationManager;
 
@@ -34,14 +34,21 @@ public class InvestigationScannerImp extends LocationToolImp<InvestigationScanne
                 plugin
         );
         this.investigationManager = plugin.getInvestigationManager();
-        this.menu = DialogFactory.create(new InvestigationScannerToolMainMenu(
+    }
+
+    /**
+     * Builds the bench screen for one detective.
+     * <p>
+     * Per use rather than once at startup: the screen lists what the person standing at it is
+     * carrying, and a cached dialog would show everyone the evidence of whoever opened it first.
+     */
+    private @Nullable Dialog buildMenu(@Nullable Player viewer) {
+        return DialogFactory.create(new InvestigationScannerToolMainMenu(
                 this,
                 new InvestigationScannerMainMenuConfig(plugin.getInvestigationScannerMainMenuConfig(), Map.of()),
                 investigationManager,
-                plugin
-                )
-
-        );
+                plugin,
+                viewer));
     }
 
 
@@ -50,21 +57,27 @@ public class InvestigationScannerImp extends LocationToolImp<InvestigationScanne
         return investigationManager.getInvestigationsByClue(clue).stream().findFirst();
     }
 
+    /**
+     * The screen with nobody's evidence on it, for the {@code MenuTool} contract. Anything showing
+     * it to a player wants {@link #activate} instead, which builds one that knows who is looking.
+     */
     @Override
     public @NotNull Dialog getMenu() {
-        if (menu == null) {
+        Dialog built = buildMenu(null);
+        if (built == null) {
             throw new IllegalStateException("InvestigationScanner menu could not be created.");
         }
-        return menu;
+        return built;
     }
 
     @Override
     public void activate(@NotNull Player player, @NotNull PlayerInteractEvent event) {
         // DialogFactory.create is nullable: a failed menu build must not NPE the interact handler.
-        if (menu == null) {
+        Dialog built = buildMenu(player);
+        if (built == null) {
             return;
         }
-        player.showDialog(menu);
+        player.showDialog(built);
     }
 
     @Override

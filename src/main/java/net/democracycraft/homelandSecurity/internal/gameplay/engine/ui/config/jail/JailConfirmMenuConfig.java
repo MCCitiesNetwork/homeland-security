@@ -9,10 +9,20 @@ import org.checkerframework.checker.index.qual.Positive;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
+import java.util.List;
 import java.util.Map;
 
 @Configurable(name = "GeneratedJailConfirmMenuConfig")
 public class JailConfirmMenuConfig implements DialogConfig {
+
+    /** The lowest the jail time slider goes; a zero-length sentence would read as a pardon. */
+    public static final int MINIMUM_TIME_AMOUNT = 1;
+
+    /** Used when {@code time-amount-max} is absent or nonsense. */
+    private static final int DEFAULT_TIME_AMOUNT_MAX = 200;
+
+    /** Used when the configured reason length is missing or not positive. */
+    private static final int DEFAULT_REASON_MAX_LENGTH = 1200;
 
     @ConfigValue(fieldName = "menu-title-minimessage", comment = "MiniMessage for the menu title")
     private final String menuTitleMiniMessage;
@@ -35,7 +45,7 @@ public class JailConfirmMenuConfig implements DialogConfig {
     @ConfigValue(fieldName = "info-text-width")
     private final int infoTextWidth;
 
-    @ConfigValue(fieldName = "jailing-reason-input-max-")
+    @ConfigValue(fieldName = "jailing-reason-input-max-length")
     private final int jailingReasonInputMaxLength;
 
     @ConfigValue(fieldName = "jailing-reason-input-max-lines")
@@ -58,6 +68,9 @@ public class JailConfirmMenuConfig implements DialogConfig {
 
     @ConfigValue(fieldName = "time-amount-input-max-length", comment = "Maximum length for the time amount input")
     private final int timeAmountInputMaxLength;
+
+    @ConfigValue(fieldName = "time-amount-max", comment = "Highest number the jail time slider goes up to, in whichever unit is selected. 0 or missing uses 200. The floor is always 1: a zero-length sentence would expire on the next tick and read as a pardon.")
+    private final int timeAmountMax;
 
     @ConfigValue(fieldName = "time-unit-input-label-minimessage", comment = "MiniMessage for the time unit input label")
     private final String timeUnitInputLabelMiniMessage;
@@ -107,6 +120,7 @@ public class JailConfirmMenuConfig implements DialogConfig {
             @NotNull String timeAmountInputLabelMiniMessage,
             int timeAmountInputWidth,
             int timeAmountInputMaxLength,
+            int timeAmountMax,
             @NotNull String timeUnitInputLabelMiniMessage,
             int timeUnitInputWidth,
             @NotNull String timeUnitSecondsLabelMiniMessage,
@@ -128,6 +142,7 @@ public class JailConfirmMenuConfig implements DialogConfig {
         this.timeAmountInputLabelMiniMessage = timeAmountInputLabelMiniMessage;
         this.timeAmountInputWidth = timeAmountInputWidth;
         this.timeAmountInputMaxLength = timeAmountInputMaxLength;
+        this.timeAmountMax = timeAmountMax;
         this.timeUnitInputLabelMiniMessage = timeUnitInputLabelMiniMessage;
         this.timeUnitInputWidth = timeUnitInputWidth;
         this.timeUnitSecondsLabelMiniMessage = timeUnitSecondsLabelMiniMessage;
@@ -169,6 +184,7 @@ public class JailConfirmMenuConfig implements DialogConfig {
         this.timeAmountInputLabelMiniMessage = config.getTimeAmountInputLabelMiniMessage();
         this.timeAmountInputWidth = config.getTimeAmountInputWidth();
         this.timeAmountInputMaxLength = config.getTimeAmountInputMaxLength();
+        this.timeAmountMax = config.getTimeAmountMax();
 
         // Time unit input
         this.timeUnitInputLabelMiniMessage = config.getTimeUnitInputLabelMiniMessage();
@@ -198,7 +214,7 @@ public class JailConfirmMenuConfig implements DialogConfig {
      */
     public static @NotNull String formatWantedReasons(
             @NotNull GeneratedJailConfirmMenuConfig generated,
-            @NotNull java.util.List<String> reasons
+            @NotNull List<String> reasons
     ) {
         if (reasons.isEmpty()) {
             String empty = generated.getWantedReasonsEmpty();
@@ -227,7 +243,12 @@ public class JailConfirmMenuConfig implements DialogConfig {
         for (Map.Entry<String, String> placeholder : placeholders.entrySet()) {
             resolved = resolved.replace(placeholder.getKey(), placeholder.getValue());
         }
-        return resolved;
+
+        // Cut to the box: %wanted_reasons% grows with the record, and an over-long initial value
+        // is refused by Paper, taking the whole dialog down with it.
+        int maxLength = getJailingReasonInputMaxLength();
+
+        return resolved.length() <= maxLength ? resolved : resolved.substring(0, maxLength);
     }
 
     /**
@@ -280,8 +301,9 @@ public class JailConfirmMenuConfig implements DialogConfig {
         return MiniMessageUtil.parseOrPlain(jailingReasonInputLabelMiniMessage, placeholders);
     }
 
+    /** Never zero: Paper refuses to build an input whose starting value is longer than its maximum. */
     public @Positive int getJailingReasonInputMaxLength() {
-        return jailingReasonInputMaxLength;
+        return jailingReasonInputMaxLength > 0 ? jailingReasonInputMaxLength : DEFAULT_REASON_MAX_LENGTH;
     }
 
     public @Positive int getJailingReasonInputMaxLines(){
@@ -302,6 +324,15 @@ public class JailConfirmMenuConfig implements DialogConfig {
 
     public @Positive int getTimeAmountInputMaxLength() {
         return timeAmountInputMaxLength;
+    }
+
+    /**
+     * The top of the jail time slider, never below the minimum of 1. A missing key loads as 0, so
+     * the default lives here rather than in the file: an absent setting must still produce a
+     * usable slider.
+     */
+    public int getTimeAmountMax() {
+        return timeAmountMax > MINIMUM_TIME_AMOUNT ? timeAmountMax : DEFAULT_TIME_AMOUNT_MAX;
     }
 
     public @NotNull Component getTimeUnitInputLabel() {

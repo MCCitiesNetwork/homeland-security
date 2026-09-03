@@ -13,6 +13,8 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ja
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -80,8 +82,9 @@ public class BailMenu extends HomelandSecurityMenu<BailMenuConfig> {
                     payer.sendMessage(resolveResultMessage(result));
                 }))
                 .exceptionally(throwable -> {
-                    plugin.getServer().getScheduler().runTask(plugin, () -> payer.sendMessage(
-                            Component.text("The bail could not be paid: " + throwable.getMessage(), NamedTextColor.RED)));
+                    plugin.getServer().getScheduler().runTask(plugin, () -> Messages.send(
+                            payer, MessageKeys.BAIL_PAY_FAILED,
+                            Messages.value("error", String.valueOf(throwable.getMessage()))));
                     return null;
                 });
     }

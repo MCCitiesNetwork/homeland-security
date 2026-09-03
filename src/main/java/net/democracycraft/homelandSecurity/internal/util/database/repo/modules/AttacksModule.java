@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
-import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.*;
@@ -25,12 +24,6 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class AttacksModule implements InvestigationSaveModule {
 
-    private final HomelandSecurity plugin;
-
-    public AttacksModule(@NotNull HomelandSecurity plugin) {
-        this.plugin = plugin;
-    }
-
     @Override
     public @NotNull CompletableFuture<Void> saveAsync(
             @NotNull MurderInvestigationDto dto,
@@ -48,7 +41,7 @@ public final class AttacksModule implements InvestigationSaveModule {
                             // Attack already saved, skip insert
                             return CompletableFuture.completedFuture(null);
                         }
-                        AttacksTableDaoImpl entity = toEntity(dto.uniqueIdentifier(), attack);
+                        AttacksTableDaoImpl entity = AttackRowMapper.toEntity(dto.uniqueIdentifier(), attack);
                         return databaseBootstrap.getAttacksTableDaoRepository()
                                 .saveAsync(entity)
                                 .thenApply(ignored -> null);
@@ -74,7 +67,7 @@ public final class AttacksModule implements InvestigationSaveModule {
                         MurderInvestigationDtoBuilder builder = builders.get(investigationId);
                         if (builder != null) {
                             for (AttacksTableDao dao : attacks) {
-                                AttackDto attackDto = fromEntity(dao);
+                                AttackDto attackDto = AttackRowMapper.fromEntity(dao);
                                 builder.addAttack(attackDto);
                             }
                         }
@@ -83,105 +76,6 @@ public final class AttacksModule implements InvestigationSaveModule {
         }
 
         return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
-    }
-
-    private AttacksTableDaoImpl toEntity(@NotNull UUID investigationUuid, @NotNull AttackDto attack) {
-        AttacksTableDaoImpl.Builder builder = AttacksTableDaoImpl.builder()
-                .uniqueIdentifier(attack.getUniqueIdentifier())
-                .investigationUniqueIdentifier(investigationUuid)
-                .damageType(DamageType.fromDto(attack).name())
-                .timestampEpochMs(attack.getTimestamp().toEpochMilliUtc())
-                .victimUniqueIdentifier(attack.getVictimUniqueIdentifier())
-                .world(attack.getLocation().world().toString())
-                .x(attack.getLocation().x())
-                .y(attack.getLocation().y())
-                .z(attack.getLocation().z())
-                .wasHit(attack.wasHit())
-                .damage(attack.getDamage())
-                .wasLethal(attack.wasLethal());
-
-        // Entity attack specific fields
-        if (attack instanceof EntityAttackDto entityAttack) {
-            builder.damagerEntityType(entityAttack.getEntityType());
-        }
-
-        // Attacker attack specific fields
-        if (attack instanceof AttackerAttackDto attackerAttack) {
-            builder.attackerUniqueIdentifier(attackerAttack.getAttackerUniqueIdentifier());
-        }
-
-        // Weapon attack specific fields
-        if (attack instanceof WeaponAttackDto weaponAttack) {
-            builder.weaponBytes(weaponAttack.getWeaponBytes());
-        }
-
-        // Projectile attack specific fields
-        if (attack instanceof ProjectileAttackDto projectileAttack) {
-            builder.projectileBytes(projectileAttack.getProjectileBytes());
-            builder.distance(projectileAttack.distanceFromTarget());
-            builder.yaw(projectileAttack.yawAngleAtShot());
-            builder.pitch(projectileAttack.pitchAngleAtShot());
-        }
-
-        return builder.build();
-    }
-
-    private @NotNull AttackDto fromEntity(@NotNull AttacksTableDao dao) {
-        DamageType damageType = DamageType.fromDb(dao.getDamageType());
-        LocationDto location = LocationDto.of(
-                UUID.fromString(dao.getWorld()),
-                dao.getX(),
-                dao.getY(),
-                dao.getZ()
-        );
-
-        return switch (damageType) {
-            case PROJECTILE -> ProjectileAttackDto.of(
-                    dao.getUniqueIdentifier(),
-                    TimestampDto.of(dao.getTimestampEpochMs()),
-                    dao.getAttackerUniqueIdentifier(),
-                    dao.getVictimUniqueIdentifier(),
-                    location,
-                    dao.wasHit(),
-                    dao.getDamage(),
-                    dao.wasLethal(),
-                    dao.getWeaponBytes() != null ? dao.getWeaponBytes() : new byte[0],
-                    dao.getProjectileBytes() != null ? dao.getProjectileBytes() : new byte[0],
-                    dao.getDistance() != null ? dao.getDistance() : 0.0,
-                    dao.getYaw() != null ? dao.getYaw() : 0.0,
-                    dao.getPitch() != null ? dao.getPitch() : 0.0
-            );
-            case WEAPON -> WeaponAttackDto.of(
-                    dao.getUniqueIdentifier(),
-                    TimestampDto.of(dao.getTimestampEpochMs()),
-                    dao.getAttackerUniqueIdentifier(),
-                    dao.getVictimUniqueIdentifier(),
-                    location,
-                    dao.wasHit(),
-                    dao.getDamage(),
-                    dao.wasLethal(),
-                    dao.getWeaponBytes() != null ? dao.getWeaponBytes() : new byte[0]
-            );
-            case ENTITY -> EntityAttackDto.of(
-                    dao.getUniqueIdentifier(),
-                    TimestampDto.of(dao.getTimestampEpochMs()),
-                    dao.getVictimUniqueIdentifier(),
-                    location,
-                    dao.wasHit(),
-                    dao.getDamage(),
-                    dao.wasLethal(),
-                    dao.getDamagerEntityType() != null ? dao.getDamagerEntityType() : "UNKNOWN"
-            );
-            case ANONYMOUS -> new AnonymousAttackDtoImp(
-                    dao.getUniqueIdentifier(),
-                    TimestampDto.of(dao.getTimestampEpochMs()),
-                    dao.getVictimUniqueIdentifier(),
-                    location,
-                    dao.wasHit(),
-                    dao.getDamage(),
-                    dao.wasLethal()
-            );
-        };
     }
 
     @Override

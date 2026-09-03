@@ -10,14 +10,14 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogInput;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailConfirmMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingEntryImp;
-import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -26,9 +26,8 @@ import java.util.List;
 @Dialog
 public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig> {
 
-    /** Bounds of the sentence slider, matching what the dialog offers. */
-    private static final float MINIMUM_AMOUNT = 1.0f;
-    private static final float MAXIMUM_AMOUNT = 100.0f;
+    /** Bottom of the sentence slider. The top is configured, per jail-confirm-menu.yml. */
+    private static final float MINIMUM_AMOUNT = JailConfirmMenuConfig.MINIMUM_TIME_AMOUNT;
 
     /**
      * The units the dialog offers, largest first, with how many minutes each is worth.
@@ -86,17 +85,16 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
      * <p>
      * A suggestion, not a rule — the officer moves either field freely. Choosing the unit is the
      * whole job, for two reasons. It has to read naturally: six wanted points at ten minutes each is
-     * <em>one hour</em>, not sixty minutes. And it has to fit: the slider stops at
-     * {@value #MAXIMUM_AMOUNT}, so a hundred points at ten minutes each cannot be offered as a
-     * thousand minutes at all, and picking minutes would silently clamp it to a tenth of the
-     * intended sentence.
+     * <em>one hour</em>, not sixty minutes. And it has to fit: the slider stops where
+     * {@code time-amount-max} says, so a sentence past that cannot be offered in minutes at all,
+     * and picking minutes would silently clamp it to a fraction of the intended sentence.
      * <p>
      * So an exact fit in the largest possible unit wins; when nothing lands exactly on the slider,
      * whichever unit gets closest to the intended time does.
      */
     private record SuggestedSentence(float amount, @NotNull String unit) {
 
-        static @NotNull SuggestedSentence of(int totalMinutes) {
+        static @NotNull SuggestedSentence of(int totalMinutes, float maximumAmount) {
             if (totalMinutes <= 0) {
                 return new SuggestedSentence(MINIMUM_AMOUNT, SentenceUnit.HOURS.id);
             }
@@ -107,7 +105,7 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
                     continue;
                 }
                 int value = totalMinutes / unit.minutes;
-                if (value >= MINIMUM_AMOUNT && value <= MAXIMUM_AMOUNT) {
+                if (value >= MINIMUM_AMOUNT && value <= maximumAmount) {
                     return new SuggestedSentence(value, unit.id);
                 }
             }
@@ -120,7 +118,7 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
 
             for (SentenceUnit unit : SentenceUnit.values()) {
                 int value = Math.clamp(Math.round(totalMinutes / (float) unit.minutes),
-                        (int) MINIMUM_AMOUNT, (int) MAXIMUM_AMOUNT);
+                        (int) MINIMUM_AMOUNT, (int) maximumAmount);
                 int error = Math.abs(value * unit.minutes - totalMinutes);
 
                 if (error < smallestError) {
@@ -135,7 +133,12 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
     }
 
     private @NotNull SuggestedSentence suggestedSentence() {
-        return SuggestedSentence.of(wantedLevel * config.getMinutesPerWantedPoint());
+        return SuggestedSentence.of(wantedLevel * config.getMinutesPerWantedPoint(), maximumAmount());
+    }
+
+    /** The top of the slider, read per build so a config reload moves it without a restart. */
+    private float maximumAmount() {
+        return config.getTimeAmountMax();
     }
 
     public @NotNull Component getTitle() {
@@ -174,7 +177,7 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
                         "time_amount",
                         config.getTimeAmountInputLabel(),
                         MINIMUM_AMOUNT,
-                        MAXIMUM_AMOUNT
+                        maximumAmount()
                 ).width(config.getTimeAmountInputWidth())
                 .labelFormat("%s: %s")
                 .initial(suggestedSentence().amount())
@@ -210,7 +213,7 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
                             // Free text typed by the officer: neutralize markup here, at the point
                             // it enters the system, so it can never be parsed as MiniMessage when
                             // it is later shown through a %reason% placeholder.
-                            var reason = MiniMessageUtil.escape(response.getText("jailing_reason"));
+                            var reason = response.getText("jailing_reason");
 
                             var timeAmount = response.getFloat("time_amount");
                             var timeUnit = response.getText("time_unit");
@@ -253,7 +256,7 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
                                 plugin.getJailProcessingManager().stopProcessing(targetPlayer);
                             } else if (!targetPlayer.isOnline()) {
                                 // The only silent failure path in jailPlayer.
-                                player.sendMessage(Component.text(targetPlayer.getName() + " is no longer online.", NamedTextColor.RED));
+                                Messages.send(player, MessageKeys.JAIL_TARGET_OFFLINE, Messages.value("player", targetPlayer.getName()));
                             }
 
                         }

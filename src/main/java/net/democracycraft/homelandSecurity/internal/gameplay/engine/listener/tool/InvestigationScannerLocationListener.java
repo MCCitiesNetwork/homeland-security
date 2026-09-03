@@ -3,11 +3,11 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.to
 import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.scanner.InvestigationScanner;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.InvestigationScannerMainMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.tool.scanner.InvestigationScannerToolMainMenu;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -48,9 +48,7 @@ public class InvestigationScannerLocationListener implements Listener {
         // The scanner tool can be missing when its config failed to load; a click must not throw.
         var scannerTool = plugin.getToolRegistry().getToolsOfType(InvestigationScanner.class).stream().findFirst();
         if (scannerTool.isEmpty()) {
-            player.sendMessage(Component.text(
-                    "The investigation scanner is unavailable right now.",
-                    NamedTextColor.RED));
+            Messages.send(player, MessageKeys.SCANNER_UNAVAILABLE);
             return;
         }
 
@@ -59,7 +57,8 @@ public class InvestigationScannerLocationListener implements Listener {
                         scannerTool.get(),
                         new InvestigationScannerMainMenuConfig(plugin.getInvestigationScannerMainMenuConfig(), Map.of("%player%", player.getName())),
                         plugin.getInvestigationManager(),
-                        plugin
+                        plugin,
+                        player
                 )
         );
 

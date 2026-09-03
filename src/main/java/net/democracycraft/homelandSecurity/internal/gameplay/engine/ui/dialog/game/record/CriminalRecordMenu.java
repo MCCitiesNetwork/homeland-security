@@ -9,6 +9,8 @@ import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.CriminalRecordMenuConfig;
@@ -73,7 +75,7 @@ public class CriminalRecordMenu extends HomelandSecurityMenu<CriminalRecordMenuC
 
         var investigations = criminalRecord.getInvolvedInvestigations();
         if (investigations.isEmpty()) {
-            player.sendMessage(Component.text("No completed investigations found for " + playerName).color(NamedTextColor.GRAY));
+            Messages.send(player, MessageKeys.RECORD_NO_COMPLETED_INVESTIGATIONS, Messages.value("player", playerName));
             return;
         }
 

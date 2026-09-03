@@ -1,0 +1,33 @@
+# Title of the bail dialog (MiniMessage). Placeholders: %player_name%, %payer_name%, %remaining_time%, %amount%, %symbol%, %jail_name%, %reason%
+menu-title-minimessage: '<dark_gray>Post Bail: <blue>%player_name%'
+# Body line naming the prisoner (MiniMessage). Same placeholders as the title.
+prisoner-line-minimessage: '<gray>Prisoner: <white>%player_name% <dark_gray>| <gray>Held at <white>%jail_name%'
+# Body line with the sentence still to serve (MiniMessage). Same placeholders as the title.
+remaining-line-minimessage: '<gray>Time Remaining: <aqua>%remaining_time% <dark_gray>| <gray>Reason: <white>%reason%'
+# Body line with the price (MiniMessage). Same placeholders as the title.
+amount-line-minimessage: '<gray>Bail Amount: <green>%amount%'
+# Width of the dialog body lines (1-1024)
+body-width: 400
+# Pay button text (MiniMessage). Same placeholders as the title.
+pay-button-minimessage: '<aqua><b>Pay %amount%</b>'
+# Width of the pay button (1-1024)
+pay-button-width: 116
+# Cancel button text (MiniMessage). Same placeholders as the title.
+cancel-button-minimessage: '<gray>Cancel'
+# Width of the cancel button (1-1024)
+cancel-button-width: 116
+# Chat reply when the target has no sentence to buy out (MiniMessage). Placeholders: %player_name%, %payer_name%
+not-jailed-minimessage: '<prefix> <white>%player_name%<gray> has no sentence to buy out.'
+# Chat reply when bails are switched off or unpriced (MiniMessage). Placeholders: %player_name%, %payer_name%
+bails-disabled-minimessage: '<prefix> <red>Bail is not available on this server.'
+# Chat reply to the payer once the bail is paid and the prisoner walks (MiniMessage). Same placeholders as the title.
+payment-success-minimessage: '<prefix> <gray>You paid <green>%amount%<gray> to release <white>%player_name%<gray> from <white>%jail_name%<gray>.'
+# Chat reply when the economy accepted the charge and then refused it - distinct from
+# insufficient-funds, which is the payer simply not having enough (MiniMessage). Same placeholders
+# as the title.
+payment-failed-minimessage: '<prefix> <red>Payment declined<gray> - bail for <white>%player_name%<gray> costs <green>%amount%<gray>.'
+# Chat reply when no payment system is connected to charge the bail (MiniMessage). Same placeholders as the title.
+payment-unavailable-minimessage: '<prefix> <red>No economy plugin is connected<gray>, so bail cannot be charged.'
+# Chat reply when the payer does not have enough money for the bail (MiniMessage). Same
+# placeholders as the title.
+insufficient-funds-minimessage: '<prefix> <gray>You cannot afford bail for <white>%player_name%<gray> - it costs <green>%amount%<gray>.'

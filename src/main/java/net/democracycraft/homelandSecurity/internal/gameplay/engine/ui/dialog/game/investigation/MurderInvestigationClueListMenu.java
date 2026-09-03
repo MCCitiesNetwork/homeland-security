@@ -8,25 +8,29 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.OwnedClue;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationClueListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationCorpseClueMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationItemClueMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationMenuConfigProvider;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.MurderInvestigationMenuConfig;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,7 +43,8 @@ import java.util.UUID;
  * Maintains the resolved victim name to properly navigate back to MurderInvestigationDetailMenu.
  */
 @Dialog
-public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInvestigation, InvestigationClueListMenuConfig> {
+public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInvestigation, InvestigationClueListMenuConfig>
+        implements NavigableMenu {
 
     private final HomelandSecurity plugin;
     private final InvestigationManager investigationManager;
@@ -65,6 +70,20 @@ public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInv
         this.itemsPerPage = itemsPerPage;
     }
 
+    /**
+     * This same list at another page, read from the case as it stands now. Paging and coming back
+     * from a clue both route through here, so neither can drift from the other.
+     */
+    private @NotNull MurderInvestigationClueListMenu atPage(int page) {
+        return new MurderInvestigationClueListMenu(
+                plugin, investigation, config, investigationManager, victimName, page, itemsPerPage);
+    }
+
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return atPage(currentPage);
+    }
+
     private int getTotalPages() {
         return Math.max(1, (int) Math.ceil((double) clues.size() / itemsPerPage));
     }
@@ -85,9 +104,43 @@ public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInv
     }
 
     @DialogButton(id = "previous_page", order = 1)
-    public ActionButton.Builder getPreviousPageButton() {
+    public @Nullable ActionButton.Builder getPreviousPageButton() {
+        // A dialog covers the chat box, so a refusal the player cannot see reads as a dead
+        // button. Render no button at the ends of the list instead.
+        if (currentPage <= 0) return null;
+
         return ActionButton.builder(config.getPreviousPageButton())
                 .width(config.getPreviousPageButtonWidth());
+    }
+
+    /**
+     * What a row tells a detective without opening it: who the clue points at.
+     * <p>
+     * The list used to read {@code Blood [ItemClueImp]} - the clue's name and the name of a Java
+     * class - so every row had to be opened to learn anything, and the one fact worth knowing was
+     * the one it left out. The detail screens already phrase this per type; the wording here is the
+     * same, from config, so the two agree.
+     *
+     * @return the configured reveal template for this kind of clue, with %owner_name% still in it
+     */
+    private @NotNull String revealTemplateFor(@NotNull Clue<?> clue) {
+        if (!(clue instanceof OwnedClue<?>)) {
+            return config.getUnknownRevealTemplate();
+        }
+
+        return clue instanceof Corpse<?>
+                ? config.getCorpseRevealTemplate()
+                : config.getItemRevealTemplate();
+    }
+
+    /**
+     * The owner's name, or empty for a clue that has none - the unknown template does not ask for
+     * it, so nothing renders either way.
+     */
+    private @NotNull String ownerNameFor(@NotNull Clue<?> clue) {
+        return clue instanceof OwnedClue<?> ownedClue
+                ? PlayerNames.displayName(ownedClue.getClueOwnerUniqueIdentifier())
+                : "";
     }
 
     @DialogButton(id = "clue_items", order = 3)
@@ -102,15 +155,14 @@ public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInv
             );
         }
 
+        PlainTextComponentSerializer plainText = PlainTextComponentSerializer.plainText();
+
         List<ActionButton> buttons = new ArrayList<>();
         for (Clue<?> clue : pageClues) {
-            Component clueName = clue.getKeyedDescribable().getName();
-            String clueType = clue.getClass().getSimpleName();
-
-            Component buttonLabel = Component.text()
-                    .append(clueName)
-                    .append(Component.text(" [" + clueType + "]", NamedTextColor.GRAY))
-                    .build();
+            Component buttonLabel = config.getClueItemButton(revealTemplateFor(clue), Map.of(
+                    "%clue_name%", plainText.serialize(clue.getKeyedDescribable().getName()),
+                    "%owner_name%", ownerNameFor(clue)
+            ));
 
             UUID clueId = clue.getUniqueIdentifier();
 
@@ -134,8 +186,8 @@ public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInv
 
     /**
      * Opens the detail view matching the concrete type of the clue, with every value of that clue
-     * pre-bound as a config placeholder. The detail menu keeps the current page and the list config
-     * so its Back button lands back on exactly this screen.
+     * pre-bound as a config placeholder. The detail screen is pushed onto the player's trail, so its
+     * Back button returns to this list at this page without being told anything about it.
      *
      * @param viewer the player clicking the clue row
      * @param clue   the clue the row stands for
@@ -154,40 +206,24 @@ public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInv
 
         InvestigationMenuConfigProvider configProvider = plugin.getInvestigationMenuConfigProvider();
 
-        Object detailMenu;
+        NavigableMenu detailMenu;
         if (clue instanceof ItemClue itemClue) {
             detailMenu = new InvestigationItemClueMenu(
                     itemClue,
-                    new InvestigationItemClueMenuConfig(configProvider.getInvestigationItemClueMenuConfig(), cluePlaceholders),
-                    plugin,
-                    investigation,
-                    investigationManager,
-                    config,
-                    victimName,
-                    currentPage,
-                    itemsPerPage
+                    new InvestigationItemClueMenuConfig(configProvider.getInvestigationItemClueMenuConfig(), cluePlaceholders)
             );
         } else if (clue instanceof Corpse<?> corpse) {
             detailMenu = new InvestigationCorpseClueMenu<>(
                     corpse,
                     new InvestigationCorpseClueMenuConfig(configProvider.getInvestigationCorpseClueMenuConfig(), cluePlaceholders),
-                    investigation,
-                    plugin,
-                    investigationManager,
-                    config,
-                    victimName,
-                    currentPage,
-                    itemsPerPage
+                    investigation
             );
         } else {
-            viewer.sendMessage(Component.text("This clue type has no detail view.", NamedTextColor.RED));
+            Messages.send(viewer, MessageKeys.CLUE_NO_DETAIL_VIEW);
             return;
         }
 
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(detailMenu);
-        if (dialog != null) {
-            viewer.showDialog(dialog);
-        }
+        MenuNavigator.open(viewer, detailMenu);
     }
 
     @DialogButtonHandler(buttonId = "previous_page")
@@ -195,26 +231,14 @@ public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInv
         if (!(context.getAudience() instanceof Player player)) return;
 
         if (currentPage > 0) {
-            MurderInvestigationClueListMenu previousPageMenu = new MurderInvestigationClueListMenu(
-                    plugin,
-                    investigation,
-                    config,
-                    investigationManager,
-                    victimName,
-                    currentPage - 1,
-                    itemsPerPage
-            );
-            io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(previousPageMenu);
-            if (dialog != null) {
-                player.showDialog(dialog);
-            }
-        } else {
-            player.sendMessage(Component.text("You are on the first page.").color(NamedTextColor.RED));
+            MenuNavigator.replace(player, atPage(currentPage - 1));
         }
     }
 
     @DialogButton(id = "next_page", order = 2)
-    public ActionButton.Builder getNextPageButton() {
+    public @Nullable ActionButton.Builder getNextPageButton() {
+        if (currentPage >= getTotalPages() - 1) return null;
+
         return ActionButton.builder(config.getNextPageButton())
                 .width(config.getNextPageButtonWidth());
     }
@@ -224,21 +248,7 @@ public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInv
         if (!(context.getAudience() instanceof Player player)) return;
 
         if (currentPage < getTotalPages() - 1) {
-            MurderInvestigationClueListMenu nextPageMenu = new MurderInvestigationClueListMenu(
-                    plugin,
-                    investigation,
-                    config,
-                    investigationManager,
-                    victimName,
-                    currentPage + 1,
-                    itemsPerPage
-            );
-            io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(nextPageMenu);
-            if (dialog != null) {
-                player.showDialog(dialog);
-            }
-        } else {
-            player.sendMessage(Component.text("You are on the last page.").color(NamedTextColor.RED));
+            MenuNavigator.replace(player, atPage(currentPage + 1));
         }
     }
 
@@ -252,24 +262,6 @@ public class MurderInvestigationClueListMenu extends InvestigationMenu<MurderInv
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        Map<String, String> placeholders = investigation.getPlaceholders();
-        placeholders.put("%victim_name%", victimName); // Ensure victim name is included for the detail menu
-        MurderInvestigationMenuConfig detailConfig = new MurderInvestigationMenuConfig(
-                plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
-                placeholders
-        );
-        MurderInvestigationMenu detailMenu = new MurderInvestigationMenu(
-                plugin,
-                investigation,
-                detailConfig,
-                investigationManager,
-                victimName,
-                player
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(detailMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+        MenuNavigator.back(player);
     }
 }

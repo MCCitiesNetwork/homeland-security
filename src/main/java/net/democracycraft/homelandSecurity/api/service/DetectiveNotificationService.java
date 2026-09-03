@@ -1,9 +1,12 @@
 package net.democracycraft.homelandSecurity.api.service;
 
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
+import net.kyori.adventure.text.Component;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationSection;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -58,14 +61,23 @@ public interface DetectiveNotificationService extends NotificationService {
     void broadcastInvestigationAvailable(@NotNull Investigation<?, ?> investigation);
 
     /**
-     * Tells a detective their progress unlocked a new section of an investigation.
+     * Tells a detective which sections of an investigation their progress just unlocked.
      *
-     * @param detectiveId   the detective who unlocked the section
-     * @param investigation the investigation the section belongs to
-     * @param section       the section that was unlocked
-     * @param progress      the detective's progress at the moment of to unlock
+     * <p>Takes the whole batch rather than one section at a time, and is sent once per award. A
+     * single analysis is worth 60 points against thresholds 15 apart, so awarding it used to open
+     * two or three sections at once and say so on two or three consecutive lines - the shape that
+     * made unlocks read as spam rather than as news.
+     *
+     * @param detectiveId   the detective who unlocked them
+     * @param investigation the investigation the sections belong to
+     * @param sections      every section the award unlocked, in threshold order; never empty
+     * @param progress      the detective's progress at the moment of the unlock
      */
-    void notifySectionUnlocked(@NotNull UUID detectiveId, @NotNull Investigation<?, ?> investigation, @NotNull InvestigationSection section, int progress);
+    void notifySectionsUnlocked(
+            @NotNull UUID detectiveId,
+            @NotNull Investigation<?, ?> investigation,
+            @NotNull List<InvestigationSection> sections,
+            int progress);
 
     /**
      * Notifies a detective that they earned investigation progress.
@@ -76,5 +88,27 @@ public interface DetectiveNotificationService extends NotificationService {
      * @param totalProgress the detective's progress after the award
      * @param reason        a player-facing description of what earned the points
      */
+    /**
+     * Tells a detective their current step changed, which is the moment the action bar starts
+     * saying something new.
+     * <p>
+     * The action bar narrates continuously and is easy to miss changing; this is the one line, with
+     * a sound, that makes the change noticeable. Per-award progress is deliberately not announced
+     * this way - the bar already shows it climbing.
+     *
+     * @param detectiveId   the detective whose step moved
+     * @param investigation the case the steps belong to
+     * @param stepKey       the new step's stable key, or null when every step is done; what the
+     *                      config matches on to decide whether this step's line carries a link
+     * @param stepName      the new step's configured name, or null when every step is done
+     * @param previousName  the step they were on, or null on the first resolution
+     */
+    void notifyStepChanged(
+            @NotNull UUID detectiveId,
+            @NotNull Investigation<?, ?> investigation,
+            @Nullable String stepKey,
+            @Nullable Component stepName,
+            @Nullable Component previousName);
+
     void notifyProgressAwarded(@NotNull UUID detectiveId, @NotNull Investigation<?, ?> investigation, int amount, int totalProgress, @NotNull String reason);
 }

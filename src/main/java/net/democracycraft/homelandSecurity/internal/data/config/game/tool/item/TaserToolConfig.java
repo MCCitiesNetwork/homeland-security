@@ -17,19 +17,22 @@ import java.util.List;
 @Configurable(name = "GeneratedTaserToolConfig")
 public class TaserToolConfig extends ItemToolConfig implements PlayerEffectToolConfig, PlayerCooldownToolConfig {
 
+	@ConfigValue(fieldName = "sprayDistance", comment = "The distance/range of the taser prongs in blocks.")
+	private final double sprayDistance;
+
 	@ConfigValue(fieldName = "particle", comment = "Particle displayed when taser is used")
 	private final String particle;
 
-	@ConfigValue(fieldName = "particle-speed", comment = "Taser particle speed")
+	@ConfigValue(fieldName = "particle-speed", comment = "The speed of the particles emitted by the taser.")
 	private final double particleSpeed;
 
-	@ConfigValue(fieldName = "particle-count", comment = "Taser particle count")
+	@ConfigValue(fieldName = "particle-count", comment = "The number of particles emitted by the taser.")
 	private final int particleCount;
 
-	@ConfigValue(fieldName = "potion-effect-types", comment = "Potion effect types applied by taser")
+	@ConfigValue(fieldName = "potion-effect-types", comment = "The potion effect types applied by the taser. Slowness to paralyze, weakness to prevent attacks.")
 	private final List<String> potionEffectTypeIdentifiers;
 
-	@ConfigValue(fieldName = "effect-multiplier", comment = "Potion effect multiplier")
+	@ConfigValue(fieldName = "effect-multiplier", comment = "The potion effect multiplier for all taser effects. Level 4 Slowness practically roots the player.")
 	private final int effectMultiplier;
 
 	private final double effectDurationMillis;
@@ -46,6 +49,7 @@ public class TaserToolConfig extends ItemToolConfig implements PlayerEffectToolC
 			@NotNull String key,
 			@NotNull String particle,
 			@NotNull List<String> potionEffectTypeIdentifiers,
+			double sprayDistance,
 			double effectDurationMillis,
 			long cooldownDurationMillis,
 			double particleSpeed,
@@ -53,6 +57,7 @@ public class TaserToolConfig extends ItemToolConfig implements PlayerEffectToolC
 			int effectMultiplier
 	) {
 		super(nexoIdentifier, itemMaterial, itemNameMiniMessage, itemLoreMiniMessage, enchanted, customModelDataComponentStrings, namespace, key);
+		this.sprayDistance = sprayDistance;
 		this.particle = particle;
 		this.particleSpeed = particleSpeed;
 		this.particleCount = particleCount;
@@ -73,6 +78,7 @@ public class TaserToolConfig extends ItemToolConfig implements PlayerEffectToolC
 				config.getKey(),
 				config.getParticle(),
 				config.getPotionEffectTypeIdentifiers(),
+				config.getSprayDistance(),
 				config.getEffectDurationMillis(),
 				config.getCooldownDurationMillis(),
 				config.getParticleSpeed(),
@@ -89,6 +95,10 @@ public class TaserToolConfig extends ItemToolConfig implements PlayerEffectToolC
 	@Override
 	public long getCooldownDurationMillis() {
 		return cooldownDurationMillis;
+	}
+
+	public double getSprayDistance() {
+		return sprayDistance;
 	}
 
 	public @NotNull Particle getParticle() {

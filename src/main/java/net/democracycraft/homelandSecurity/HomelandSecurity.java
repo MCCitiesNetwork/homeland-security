@@ -1,5 +1,13 @@
 package net.democracycraft.homelandSecurity;
 
+import net.democracycraft.homelandSecurity.api.service.DirectionService;
+import net.democracycraft.homelandSecurity.api.service.PermissionService;
+import net.democracycraft.homelandSecurity.api.service.ProfileService;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
+import net.democracycraft.homelandSecurity.internal.data.config.game.DisplayConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.GeneratedDisplayConfig;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
+import net.democracycraft.homelandSecurity.internal.service.*;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.PacketEventsAPI;
@@ -23,12 +31,41 @@ import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameManager;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionManager;
 import net.democracycraft.homelandSecurity.api.service.EconomyService;
+import net.democracycraft.homelandSecurity.api.service.PayoutService;
 import net.democracycraft.homelandSecurity.api.service.NexoService;
 import net.democracycraft.homelandSecurity.api.service.OfflineMessageService;
 import net.democracycraft.homelandSecurity.api.service.RegionService;
-import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommand;
-import net.democracycraft.homelandSecurity.internal.command.ShortcutCommand;
-import net.democracycraft.homelandSecurity.internal.command.ParentCommand;
+
+import java.util.List;
+import org.incendo.cloud.Command;
+import org.incendo.cloud.execution.ExecutionCoordinator;
+import org.incendo.cloud.paper.PaperCommandManager;
+import org.incendo.cloud.paper.util.sender.PaperSimpleSenderMapper;
+import org.incendo.cloud.paper.util.sender.Source;
+import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
+import net.democracycraft.homelandSecurity.internal.command.ReloadCommand;
+import net.democracycraft.homelandSecurity.internal.command.HelpCommand;
+import net.democracycraft.homelandSecurity.internal.command.ToolCommand;
+import net.democracycraft.homelandSecurity.internal.command.ConsentCommand;
+import net.democracycraft.homelandSecurity.internal.command.PerformanceCommand;
+import net.democracycraft.homelandSecurity.internal.command.ProcessingCommand;
+import net.democracycraft.homelandSecurity.internal.command.TrackCommand;
+import net.democracycraft.homelandSecurity.internal.command.StepsCommand;
+import net.democracycraft.homelandSecurity.internal.command.RecordCommand;
+import net.democracycraft.homelandSecurity.internal.command.WantedCommand;
+import net.democracycraft.homelandSecurity.internal.command.InvestigationCommand;
+import net.democracycraft.homelandSecurity.internal.command.BailCommand;
+import net.democracycraft.homelandSecurity.internal.command.SurrenderCommand;
+import net.democracycraft.homelandSecurity.internal.command.SentenceCommand;
+import net.democracycraft.homelandSecurity.internal.command.EmergencyCommand;
+import net.democracycraft.homelandSecurity.internal.command.admin.InvestigationAdminCommand;
+import net.democracycraft.homelandSecurity.internal.command.admin.MinigameAdminCommand;
+import net.democracycraft.homelandSecurity.internal.command.admin.ConfigAdminCommand;
+import net.democracycraft.homelandSecurity.internal.command.admin.ScannerAdminCommand;
+import net.democracycraft.homelandSecurity.internal.command.admin.WantedAdminCommand;
+import net.democracycraft.homelandSecurity.internal.command.admin.SentenceAdminCommand;
+import net.democracycraft.homelandSecurity.internal.command.admin.JailAdminCommand;
+import net.democracycraft.homelandSecurity.internal.command.admin.ReleaseAdminCommand;
 import net.democracycraft.homelandSecurity.internal.data.config.ConfigFolder;
 import net.democracycraft.homelandSecurity.internal.data.config.ConfigLoader;
 import net.democracycraft.homelandSecurity.internal.data.config.ConfigManager;
@@ -37,12 +74,17 @@ import net.democracycraft.homelandSecurity.internal.data.config.game.scene.Gener
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.GeneratedInvestigationScannerToolConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.InvestigationScannerToolConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.ScannerAnalysisConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.game.tool.block.GeneratedScannerAnalysisConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.*;
 import net.democracycraft.homelandSecurity.api.service.DetectiveStepManager;
+import net.democracycraft.homelandSecurity.api.service.PlayerTrackingManager;
 import net.democracycraft.homelandSecurity.api.service.ProcessingGuideManager;
 import net.democracycraft.homelandSecurity.internal.data.config.game.GeneratedProcessingGuideConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.ProcessingGuideConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.ProcessingGuideManagerImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.KillLimitManager;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.PlayerTrackingManagerImp;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.GeneratedInvestigationLifecycleConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationLifecycleConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.GeneratedInvestigationStepsConfig;
@@ -55,25 +97,30 @@ import net.democracycraft.homelandSecurity.internal.data.config.management.ClueC
 import net.democracycraft.homelandSecurity.internal.data.config.notification.DetectiveNotificationConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.management.GeneratedClueCollectorConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.notification.GeneratedDetectiveNotificationConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.notification.GeneratedOfficerNotificationConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.notification.GeneratedPayoutNotificationConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.notification.OfficerNotificationConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.notification.PayoutNotificationConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.notification.GeneratedJailNotificationConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.notification.GeneratedToolNotificationConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.notification.JailNotificationConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.notification.ToolNotificationConfig;
 import net.democracycraft.homelandSecurity.api.service.ToolNotificationService;
-import net.democracycraft.homelandSecurity.internal.service.ToolNotificationServiceImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail.FugitiveListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail.JailEscapeListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail.JailMineListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail.JailPropertyListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail.JailSentenceListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail.RestraintEscapeListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.tool.CuffedAttackListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.tool.HandcuffEscapeListener;
-import net.democracycraft.homelandSecurity.internal.service.DetectiveNotificationServiceImp;
-import net.democracycraft.homelandSecurity.internal.service.JailNotificationServiceImp;
 import net.democracycraft.homelandSecurity.internal.data.config.region.GeneratedPoliceRegionsConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.region.PoliceRegionsConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.corpse.CorpseInteractListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.DeathInvestigationListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.InvestigationSolvedWantedListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.record.KillLimitListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.record.WantedGroupListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.InvestigationStatusListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.DamageRecordListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.ProjectileShotListener;
@@ -81,19 +128,30 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jai
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.NPCInteractionListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.PacketNPCInteractListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.CelebrationFireworkListener;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.progress.DetectiveSectionUnlockListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.scene.AsyncCrimeSceneListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.tool.BatonDamageListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.tool.InvestigationScannerLocationListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.tool.ToolActivationListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.*;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushableChunkLoadListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushableIntegrityListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushablePacketListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushableProtectionBypassListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.PacketNPCDisplayListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.BrushableRestoreJournal;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.SolvedCasePayoutListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.NewCaseBroadcastListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.record.WantedAlertListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.record.WantedWorldBlacklistListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.progress.DetectiveStepChangeListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuTrailCleanupListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.dialog.GeneratedLockedFeatureNotificationDialogConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.dialog.LockedFeatureNotificationDialogConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.audit.GeneratedAdminSearchMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.audit.GeneratedAuditEntryMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.GeneratedClaimCaseConfirmMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.dialog.NoticeDialogConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.dialog.GeneratedNoticeDialogConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.emergency.EmergencyDetailMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.emergency.GeneratedEmergencyDetailMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.*;
@@ -102,41 +160,39 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.em
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.GeneratedClueSearchInitMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.*;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.*;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedInvestigationScannerAvailableCluesMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedInvestigationScannerMainMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedItemClueScannerMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.InvestigationScannerAvailableCluesMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.PacketBrushableManagerImp;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.GeneratedInvestigationProgressConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationProgressConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.emergency.GeneratedEmergencyTargetingConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.emergency.EmergencyTargetingConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.target.OwnDeathTargetResolver;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationAccessHelper;
 import net.democracycraft.homelandSecurity.internal.data.config.minigame.GeneratedMurderClueCaptureMinigameConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.minigame.MinigameClueListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.minigame.MinigameQuitListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.ClueBrushListener;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeSceneManager;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.BailServiceImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailProcessingManagerImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingManagerImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.SurrenderService;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.MinigameManagerImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.region.PoliceRegionManagerImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.region.PoliceRegionFlagRegistry;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.region.RegionAsyncStatusListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.region.RegionListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.scene.CrimeSceneManagerImp;
-import net.democracycraft.homelandSecurity.internal.service.EmergencyManagerImp;
-import net.democracycraft.homelandSecurity.internal.service.InvestigationLifecycleService;
-import net.democracycraft.homelandSecurity.internal.service.InvestigationProgressManagerImp;
-import net.democracycraft.homelandSecurity.internal.service.EssentialsOfflineMessageServiceImp;
-import net.democracycraft.homelandSecurity.internal.service.MockNexoServiceImp;
-import net.democracycraft.homelandSecurity.internal.service.NexoServiceImp;
-import net.democracycraft.homelandSecurity.internal.service.UnavailableEconomyServiceImp;
-import net.democracycraft.homelandSecurity.internal.service.UnavailableOfflineMessageServiceImp;
-import net.democracycraft.homelandSecurity.internal.service.VaultEconomyServiceImp;
-import net.democracycraft.homelandSecurity.internal.service.RegionServiceImp;
+import net.democracycraft.homelandSecurity.api.service.VictimNotificationService;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.CaseBoardMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.GeneratedCaseBoardMenuConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.notification.VictimNotificationConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.notification.GeneratedVictimNotificationConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.InvestigationSolvedVictimListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ToolBootstrap;
+import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver;
 import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandSecuritySchemaMigrator;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MurderInvestigationPersistenceService;
 import net.democracycraft.homelandSecurity.internal.data.repository.MySqlInvestigationProgressRepository;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigationFactory;
@@ -144,6 +200,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.investigation.Murde
 import net.democracycraft.homelandSecurity.api.service.EmergencyManager;
 import net.democracycraft.homelandSecurity.api.service.InvestigationProgressManager;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.InvestigationScannerLocations;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -156,6 +213,7 @@ import org.jspecify.annotations.NonNull;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
+import java.sql.SQLException;
 import java.util.concurrent.CompletableFuture;
 
 public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi {
@@ -171,6 +229,8 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     private PacketBrushableManager packetBrushableManager;
 
     private BrushableRestoreJournal brushableRestoreJournal;
+
+    private DirectionServiceImp directionService;
 
     private HelpConfig helpConfig;
 
@@ -188,7 +248,6 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     private DemocracyLibApi democracyApi;
 
-    private InvestigationScannerAvailableCluesMenuConfig investigationScannerAvailableCluesMenuConfig;
 
     private DrivenItemClueManager drivenItemClueManager;
 
@@ -209,10 +268,10 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     private MagnifiedGlassConfig magnifiedGlassConfig;
 
     private InvestigationScannerToolConfig investigationScannerToolConfig;
+    private ScannerAnalysisConfig scannerAnalysisConfig;
 
     private GeneratedClueSearchInitMenuConfig clueSearchInitMenuConfig;
 
-    private GeneratedItemClueScannerMenuConfig itemClueScannerMenuConfig;
 
     private GeneratedInvestigationScannerMainMenuConfig investigationScannerMainMenuConfig;
 
@@ -244,6 +303,12 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     private BailConfig bailConfig;
 
+    private SurrenderConfig surrenderConfig;
+
+    private WantedStarsConfig wantedStarsConfig;
+
+    private SurrenderService surrenderService;
+
     private CrimeSceneManager crimeSceneManager;
 
     private JailMenuConfigProvider jailMenuConfigProvider;
@@ -266,8 +331,21 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
      * unrelated feature. {@link #initIntegrations()} swaps in the real backends when they exist.
      */
     private @NotNull EconomyService economyService = new UnavailableEconomyServiceImp();
+    private @NotNull PayoutService payoutService = new UnavailablePayoutServiceImp();
+    private PayingGovernment payingGovernment;
+    private PolicePayouts policePayouts;
+    private PayoutNotificationServiceImp payoutNotificationService;
+    private PayoutNotificationConfig payoutNotificationConfig;
+    private PayoutsConfig payoutsConfig;
+    private WantedWorldsConfig wantedWorldsConfig;
+    private OfficerNotificationConfig officerNotificationConfig;
+    private OfficerNotificationServiceImp officerNotificationService;
 
     private @NotNull OfflineMessageService offlineMessageService = new UnavailableOfflineMessageServiceImp();
+
+    private CaseBoardMenuConfig caseBoardMenuConfig;
+    private VictimNotificationConfig victimNotificationConfig;
+    private VictimNotificationService victimNotificationService;
 
     private EmergencyManager emergencyManager;
 
@@ -275,6 +353,12 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     private EmergencyTargetingConfig emergencyTargetingConfig;
 
+    private OwnDeathTargetResolver ownDeathTargetResolver;
+
+    private NoticeDialogConfig noticeDialogConfig;
+    private GeneratedClaimCaseConfirmMenuConfig claimCaseConfirmMenuConfig;
+    private GeneratedAuditEntryMenuConfig auditEntryMenuConfig;
+    private GeneratedAdminSearchMenuConfig adminSearchMenuConfig;
     private LockedFeatureNotificationDialogConfig lockedFeatureNotificationDialogConfig;
 
     private InvestigationLifecycleConfig investigationLifecycleConfig;
@@ -287,11 +371,14 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     private ProcessingGuideManagerImp processingGuideManager;
 
+    private PlayerTrackingConfig playerTrackingConfig;
+
+    private PlayerTrackingManagerImp playerTrackingManager;
+
     private EmergencyReportsMenuConfig emergencyReportsMenuConfig;
 
     private EmergencyDetailMenuConfig emergencyDetailMenuConfig;
 
-    private HomelandSecurityCommand homelandSecurityCommand;
 
     private PoliceRegionFlagRegistry policeRegionFlagRegistry;
 
@@ -305,6 +392,8 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     private GeneratedRecordInvestigationListMenuConfig recordInvestigationListMenuConfig;
 
+    private GeneratedRecordInvestigationEntryMenuConfig recordInvestigationEntryMenuConfig;
+
     private InvestigationScannerLocations investigationScannerLocationsExtractor;
 
     private InvestigationLifecycleService investigationLifecycleService;
@@ -316,6 +405,18 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     private JailNotificationService jailNotificationService;
 
     private JailingConfig jailingConfig;
+
+    private PermissionsConfig permissionsConfig;
+
+    private PermissionService permissionService;
+
+    private PerformanceModeManager performanceModeManager;
+
+    private KillLimitConfig killLimitConfig;
+
+    private KillLimitManager killLimitManager;
+
+    private KillConsentManager killConsentManager;
 
     private JailNotificationConfig jailNotificationConfig;
 
@@ -363,6 +464,10 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         );
 
         this.npcManager = new NPCManagerImp();
+        this.directionService = new DirectionServiceImp(this);
+        this.permissionService = new PermissionServiceImp(this);
+        this.performanceModeManager = new PerformanceModeManager(this);
+        this.killConsentManager = new KillConsentManager(this);
         this.fightManager = new FightManagerImp();
         this.drivenItemClueManager = new DrivenItemClueManager(this);
         this.crimeSceneManager = new CrimeSceneManagerImp(this);
@@ -377,6 +482,9 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     public CompletableFuture<Void> reloadHomelandSecurity() {
         return reloadHomelandSecurityConfigConfig()
                 .thenRun(() -> getServer().getScheduler().runTask(this, () -> {
+                    // Wording is config like any other, so /hs reload has to pick it up.
+                    Messages.load(this);
+
                     if (policeRegionManager != null) {
                         policeRegionManager.loadAllWorlds();
                     }
@@ -394,21 +502,91 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
      * register with Vault after this runs.
      */
     public void initIntegrations() {
-        if (isApiAvailable("net.milkbowl.vault.economy.Economy")) {
-            this.economyService = new VaultEconomyServiceImp(this);
-            StyledLog.info(getComponentLogger(), "Boot", "Vault detected, bail charges will go through the server economy.");
-        } else {
-            this.economyService = new UnavailableEconomyServiceImp();
-            StyledLog.warn(getComponentLogger(), "Boot", "Vault not detected. Bails cannot be charged and will be refused until Vault and an economy plugin are installed.");
+        // Treasury first: it is the only one with a government account to draw down and a ledger to
+        // write the reason into. Vault can still move the money, so it takes over when Treasury is
+        // absent - what is lost is the record of why, not the payout.
+        IntegrationResolver integrations = new IntegrationResolver(this::isApiAvailable);
+
+        switch (integrations.payoutBacking()) {
+            case TREASURY -> {
+                this.payoutService = new TreasuryPayoutServiceImp(this);
+                StyledLog.info(getComponentLogger(), "Boot", "Treasury detected, police work will be paid out of government accounts and recorded in their ledgers.");
+            }
+            case VAULT -> {
+                this.payoutService = new VaultPayoutServiceImp(this);
+                StyledLog.info(getComponentLogger(), "Boot", "Treasury not detected, falling back to Vault for payouts. The money moves, but no ledger entry records why.");
+            }
+            case NONE -> {
+                this.payoutService = new UnavailablePayoutServiceImp();
+                StyledLog.info(getComponentLogger(), "Boot", "Neither Treasury nor Vault detected. Arrest and case payouts are off.");
+            }
+        }
+        this.payingGovernment = new PayingGovernment(this);
+        this.policePayouts = new PolicePayouts(this);
+        this.payoutNotificationService = new PayoutNotificationServiceImp(this);
+        this.officerNotificationService = new OfficerNotificationServiceImp(this);
+
+        switch (integrations.economyBacking()) {
+            case VAULT -> {
+                this.economyService = new VaultEconomyServiceImp(this);
+                StyledLog.info(getComponentLogger(), "Boot", "Vault detected, bail charges will go through the server economy.");
+            }
+            case NONE -> {
+                this.economyService = new UnavailableEconomyServiceImp();
+                StyledLog.warn(getComponentLogger(), "Boot", "Vault not detected. Bails cannot be charged and will be refused until Vault and an economy plugin are installed.");
+            }
         }
 
-        if (isApiAvailable("net.essentialsx.api.v2.services.mail.MailService")) {
-            this.offlineMessageService = new EssentialsOfflineMessageServiceImp(this);
-            StyledLog.info(getComponentLogger(), "Boot", "EssentialsX detected, notifications for offline players will be left as mail.");
+        // PlayerNotifications first: it keeps a notification in the recipient's inbox until they
+        // dismiss it and delivers over whichever medium they prefer, which includes Essentials mail
+        // if the server has that module. Mailing directly is the older, lossier path - Essentials
+        // stores plain strings - so it is only used when the hub is absent.
+        // Registration can fail even when the API is there, so the preference is resolved first and
+        // the outcome of actually registering decides whether the fallback is taken.
+        OfflineMessageService viaNotifications =
+                integrations.preferredOfflineMessageBacking() == IntegrationResolver.OfflineMessageBacking.PLAYER_NOTIFICATIONS
+                        ? PlayerNotificationsOfflineMessageServiceImp.register(this)
+                        : null;
+
+        if (viaNotifications != null) {
+            this.offlineMessageService = viaNotifications;
+            StyledLog.info(getComponentLogger(), "Boot", "PlayerNotifications detected, notifications for offline players go to their inbox.");
         } else {
-            this.offlineMessageService = new UnavailableOfflineMessageServiceImp();
-            StyledLog.warn(getComponentLogger(), "Boot", "EssentialsX not detected. Notifications for offline players will be dropped instead of mailed.");
+            switch (integrations.fallbackOfflineMessageBacking()) {
+                case ESSENTIALS -> {
+                    this.offlineMessageService = new EssentialsOfflineMessageServiceImp(this);
+                    StyledLog.info(getComponentLogger(), "Boot", "PlayerNotifications not detected, falling back to EssentialsX mail for offline players.");
+                }
+                default -> {
+                    this.offlineMessageService = new UnavailableOfflineMessageServiceImp();
+                    StyledLog.warn(getComponentLogger(), "Boot", "Neither PlayerNotifications nor EssentialsX detected. Notifications for offline players will be dropped.");
+                }
+            }
         }
+
+        if (integrations.shouldRegisterPlaceholders()) {
+            registerPlaceholders();
+            StyledLog.info(getComponentLogger(), "Boot", "PlaceholderAPI detected, wanted level is published as %hs_wanted_stars%, %hs_wanted_points% and %hs_wanted%.");
+        } else {
+            StyledLog.info(getComponentLogger(), "Boot", "PlaceholderAPI not detected. Wanted level is not published to scoreboards or tab lists.");
+        }
+    }
+
+    /**
+     * Registers the wanted-level expansion with PlaceholderAPI.
+     * <p>
+     * A method of its own, and not inlined into the branch that guards it, because the expansion
+     * extends a PlaceholderAPI class: naming it is enough to make the JVM load that class, and a
+     * method body is only resolved when the method is first called. Inlined, that resolution would
+     * happen while {@link #initIntegrations()} is verified - on every server, including the ones
+     * the guard exists for.
+     * <p>
+     * Nothing keeps the expansion: {@code register()} hands it to PlaceholderAPI, {@code persist()}
+     * keeps it across a PlaceholderAPI reload, and it re-reads its config on every resolve, so
+     * {@code /hs reload} needs no re-registration.
+     */
+    private void registerPlaceholders() {
+        new WantedStarsPlaceholders(this).register();
     }
 
     /**
@@ -477,10 +655,33 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         toolBootstrap.reloadTools();
     }
 
+    /**
+     * Feeds the display texts from config.yml to {@link PlayerNames}, which every menu consults
+     * when an account cannot be resolved. Missing keys keep the built-in defaults, so a config
+     * file written before these keys existed still loads.
+     */
+    private void applyDisplayConfig(@NotNull FileConfiguration fileConfiguration) {
+        PlayerNames.configure(
+                fileConfiguration.getString("display.unknown-player-name"),
+                fileConfiguration.getString("display.no-players-text")
+        );
+    }
+
+    /**
+     * Applies the console logging verbosity. Runs from both the boot path and the reload path, and
+     * as early as possible in each, so the level is in force before anything is logged under it.
+     */
+    private void applyLoggingConfig(@NotNull FileConfiguration fileConfiguration) {
+        StyledLog.configure(getComponentLogger(), fileConfiguration.getString("logging.level"));
+    }
+
     private @NotNull CompletableFuture<Void> reloadHomelandSecurityConfigConfig() {
         if (configManager == null) {
             configManager = registerConfigs();
         }
+        reloadConfig();
+        applyLoggingConfig(getConfig());
+        applyDisplayConfig(getConfig());
         return configManager.reloadAll()
                 .thenRun(() -> {
                     // After loading all configs, initialize the driven item clue manager
@@ -507,6 +708,20 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         "ClueCollector"
                 )
                 .registerTransform(
+                        ConfigFolder.GAME_CONFIGS, "display-config.yml",
+                        GeneratedDisplayConfig.class,
+                        DisplayConfig::new,
+                        config -> DisplayValues.configure(
+                                config.statusLabels(),
+                                config.statusColors(),
+                                config.deathCauseLabels(),
+                                config.getYesText(),
+                                config.getNoText(),
+                                config.getDateFormat()
+                        ),
+                        "Display"
+                )
+                .registerTransform(
                         ConfigFolder.GAME_CONFIGS, "brushable-adapter-config.yml",
                         GeneratedBrushableAdapterConfig.class,
                         BrushableAdapterConfig::new,
@@ -523,7 +738,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 .registerTransform(
                         ConfigFolder.GAME_CONFIGS, "murder-crime-scene-config.yml",
                         GeneratedMurderCrimeSceneConfig.class,
-                        MurderCrimeSceneConfig::new,
+                        generated -> new MurderCrimeSceneConfig(generated, getComponentLogger()),
                         config -> this.murderCrimeSceneConfig = config,
                         "MurderCrimeScene"
                 )
@@ -549,6 +764,20 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         "DetectiveNotifications"
                 )
                 .registerTransform(
+                        ConfigFolder.INVESTIGATION_MENUS, "case-board-menu.yml",
+                        GeneratedCaseBoardMenuConfig.class,
+                        CaseBoardMenuConfig::new,
+                        config -> this.caseBoardMenuConfig = config,
+                        "CaseBoard"
+                )
+                .registerTransform(
+                        ConfigFolder.NOTIFICATION_CONFIGS, "victim-notifications-config.yml",
+                        GeneratedVictimNotificationConfig.class,
+                        VictimNotificationConfig::new,
+                        config -> this.victimNotificationConfig = config,
+                        "VictimNotifications"
+                )
+                .registerTransform(
                         ConfigFolder.NOTIFICATION_CONFIGS, "jail-notifications-config.yml",
                         GeneratedJailNotificationConfig.class,
                         JailNotificationConfig::new,
@@ -570,6 +799,48 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         "Jailing"
                 )
                 .registerTransform(
+                        ConfigFolder.NOTIFICATION_CONFIGS, "officer-notifications-config.yml",
+                        GeneratedOfficerNotificationConfig.class,
+                        OfficerNotificationConfig::new,
+                        config -> this.officerNotificationConfig = config,
+                        "OfficerNotifications"
+                )
+                .registerTransform(
+                        ConfigFolder.NOTIFICATION_CONFIGS, "payout-notifications-config.yml",
+                        GeneratedPayoutNotificationConfig.class,
+                        PayoutNotificationConfig::new,
+                        config -> this.payoutNotificationConfig = config,
+                        "PayoutNotifications"
+                )
+                .registerTransform(
+                        ConfigFolder.GAME_CONFIGS, "wanted-worlds-config.yml",
+                        GeneratedWantedWorldsConfig.class,
+                        WantedWorldsConfig::new,
+                        config -> this.wantedWorldsConfig = config,
+                        "WantedWorlds"
+                )
+                .registerTransform(
+                        ConfigFolder.GAME_CONFIGS, "payouts-config.yml",
+                        GeneratedPayoutsConfig.class,
+                        PayoutsConfig::new,
+                        config -> this.payoutsConfig = config,
+                        "Payouts"
+                )
+                .registerTransform(
+                        ConfigFolder.GAME_CONFIGS, "permissions.yml",
+                        GeneratedPermissionsConfig.class,
+                        PermissionsConfig::new,
+                        config -> this.permissionsConfig = config,
+                        "Permissions"
+                )
+                .registerTransform(
+                        ConfigFolder.GAME_CONFIGS, "kill-limit-config.yml",
+                        GeneratedKillLimitConfig.class,
+                        KillLimitConfig::new,
+                        config -> this.killLimitConfig = config,
+                        "KillLimit"
+                )
+                .registerTransform(
                         ConfigFolder.GAME_CONFIGS, "jail-mine-config.yml",
                         GeneratedJailMineConfig.class,
                         generated -> new JailMineConfig(generated, getComponentLogger()),
@@ -584,11 +855,32 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         "Bail"
                 )
                 .registerTransform(
+                        ConfigFolder.GAME_CONFIGS, "surrender-config.yml",
+                        GeneratedSurrenderConfig.class,
+                        generated -> new SurrenderConfig(generated, getComponentLogger()),
+                        config -> this.surrenderConfig = config,
+                        "Surrender"
+                )
+                .registerTransform(
+                        ConfigFolder.GAME_CONFIGS, "wanted-stars-config.yml",
+                        GeneratedWantedStarsConfig.class,
+                        generated -> new WantedStarsConfig(generated, getComponentLogger()),
+                        config -> this.wantedStarsConfig = config,
+                        "WantedStars"
+                )
+                .registerTransform(
                         ConfigFolder.GAME_CONFIGS, "processing-guide-config.yml",
                         GeneratedProcessingGuideConfig.class,
                         ProcessingGuideConfig::new,
                         config -> this.processingGuideConfig = config,
                         "ProcessingGuide"
+                )
+                .registerTransform(
+                        ConfigFolder.GAME_CONFIGS, "player-tracking-config.yml",
+                        GeneratedPlayerTrackingConfig.class,
+                        PlayerTrackingConfig::new,
+                        config -> this.playerTrackingConfig = config,
+                        "PlayerTracking"
                 )
                 .registerTransform(
                         ConfigFolder.GAME_CONFIGS, "investigation-steps-config.yml",
@@ -612,12 +904,6 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 )
 
                 // Investigation Menu Configs
-                .register(
-                        ConfigFolder.INVESTIGATION_MENUS, "investigation-list-menu.yml",
-                        GeneratedInvestigationListMenuConfig.class,
-                        investigationMenuConfigProvider::setInvestigationListMenuConfig,
-                        "InvestigationListMenu"
-                )
                 .register(
                         ConfigFolder.INVESTIGATION_MENUS, "weapon-attack-menu.yml",
                         GeneratedWeaponAttackMenuConfig.class,
@@ -674,22 +960,10 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         "StepDetailMenu"
                 )
                 .register(
-                        ConfigFolder.INVESTIGATION_MENUS, "victim-detail-menu.yml",
-                        GeneratedVictimDetailMenuConfig.class,
-                        investigationMenuConfigProvider::setVictimDetailMenuConfig,
-                        "VictimDetailMenu"
-                )
-                .register(
                         ConfigFolder.INVESTIGATION_MENUS, "murder-investigation-detail-menu.yml",
                         GeneratedMurderInvestigationMenuConfig.class,
                         investigationMenuConfigProvider::setMurderInvestigationDetailMenuConfig,
                         "MurderInvestigationDetailMenu"
-                )
-                .register(
-                        ConfigFolder.INVESTIGATION_MENUS, "fight-detail-menu.yml",
-                        GeneratedFightMenuConfig.class,
-                        investigationMenuConfigProvider::setFightDetailMenuConfig,
-                        "FightDetailMenu"
                 )
                 .register(
                         ConfigFolder.INVESTIGATION_MENUS, "attack-list-menu.yml",
@@ -735,6 +1009,13 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         "InvestigationScanner"
                 )
                 .registerTransform(
+                        ConfigFolder.TOOL_CONFIGS, "scanner-analysis-config.yml",
+                        GeneratedScannerAnalysisConfig.class,
+                        ScannerAnalysisConfig::new,
+                        config -> this.scannerAnalysisConfig = config,
+                        "ScannerAnalysis"
+                )
+                .registerTransform(
                         ConfigFolder.TOOL_CONFIGS, "pepperspray-config.yml",
                         GeneratedPepperSprayToolConfig.class,
                         PepperSprayToolConfig::new,
@@ -748,19 +1029,6 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         GeneratedClueSearchInitMenuConfig.class,
                         config -> this.clueSearchInitMenuConfig = config,
                         "ClueSearchInitMenu"
-                )
-                .register(
-                        ConfigFolder.MENU_CONFIGS, "item-clue-scanner-menu.yml",
-                        GeneratedItemClueScannerMenuConfig.class,
-                        config -> this.itemClueScannerMenuConfig = config,
-                        "ItemClueScannerMenu"
-                )
-                .registerTransform(
-                        ConfigFolder.MENU_CONFIGS, "investigation-scanner-available-clues-menu.yml",
-                        GeneratedInvestigationScannerAvailableCluesMenuConfig.class,
-                        InvestigationScannerAvailableCluesMenuConfig::new,
-                        config -> this.investigationScannerAvailableCluesMenuConfig = config,
-                        "InvestigationScannerAvailableCluesMenu"
                 )
                 .register(
                         ConfigFolder.MENU_CONFIGS, "investigation-scanner-main-menu.yml",
@@ -786,6 +1054,10 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         GeneratedRecordInvestigationListMenuConfig.class,
                         config -> this.recordInvestigationListMenuConfig = config,
                         "RecordInvestigationMenu")
+                .register(ConfigFolder.RECORD_MENUS, "record-investigation-entry-menu.yml",
+                        GeneratedRecordInvestigationEntryMenuConfig.class,
+                        config -> this.recordInvestigationEntryMenuConfig = config,
+                        "RecordInvestigationEntryMenu")
                 .register(
                         ConfigFolder.RECORD_MENUS, "wanted-level-history-menu.yml",
                         GeneratedWantedLevelHistoryMenuConfig.class,
@@ -860,6 +1132,12 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         jailMenuConfigProvider::setBailMenuConfig,
                         "BailMenu"
                 )
+                .register(
+                        ConfigFolder.JAIL_MENUS, "surrender-confirm-menu.yml",
+                        GeneratedSurrenderConfirmMenuConfig.class,
+                        jailMenuConfigProvider::setSurrenderConfirmMenuConfig,
+                        "SurrenderConfirmMenu"
+                )
 
                 // Emergency Configs
                 .registerTransform(
@@ -888,6 +1166,31 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 )
 
                 // Dialog Configs
+                .register(
+                        ConfigFolder.INVESTIGATION_MENUS, "claim-case-confirm-menu.yml",
+                        GeneratedClaimCaseConfirmMenuConfig.class,
+                        config -> this.claimCaseConfirmMenuConfig = config,
+                        "ClaimCaseConfirmMenu"
+                )
+                .register(
+                        ConfigFolder.INVESTIGATION_MENUS, "audit-entry-menu.yml",
+                        GeneratedAuditEntryMenuConfig.class,
+                        config -> this.auditEntryMenuConfig = config,
+                        "AuditEntryMenu"
+                )
+                .register(
+                        ConfigFolder.INVESTIGATION_MENUS, "admin-search-menu.yml",
+                        GeneratedAdminSearchMenuConfig.class,
+                        config -> this.adminSearchMenuConfig = config,
+                        "AdminSearchMenu"
+                )
+                .registerTransform(
+                        ConfigFolder.MENU_CONFIGS, "notice-dialog.yml",
+                        GeneratedNoticeDialogConfig.class,
+                        NoticeDialogConfig::new,
+                        config -> this.noticeDialogConfig = config,
+                        "NoticeDialog"
+                )
                 .registerTransform(
                         ConfigFolder.INVESTIGATION_MENUS, "locked-feature-notification-dialog.yml",
                         GeneratedLockedFeatureNotificationDialogConfig.class,
@@ -910,67 +1213,99 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
 
     /**
-     * Points a top-level command at a subcommand of {@code /homelandsecurity}.
-     *
-     * @param commandName the command declared in plugin.yml
-     * @param usage       the usage line shown when the shortcut is given arguments it does not take
-     * @param subcommand  the subcommand path to run
+     * Builds the Cloud command manager and registers every command with it.
+     * <p>
+     * Cloud sits on Paper's Brigadier, so a command declared here gets native parsing, completion
+     * and error messages, and the declaration is the single source of all three. The layer this
+     * replaced described each command twice - once in {@code execute} to run it and once in
+     * {@code getCompletions} to suggest for it - and the two could disagree, offering an argument
+     * the executor would then reject.
+     * <p>
+     * Realty registers the same way, so a command reads the same across both plugins.
      */
-    private void registerShortcut(@NonNull String commandName, @NonNull String usage, @NonNull String @NonNull ... subcommand) {
-        var command = getCommand(commandName);
-        if (command != null) {
-            command.setExecutor(new ShortcutCommand(homelandSecurityCommand, usage, subcommand));
-        }
-    }
+    private void registerCommands() {
+        PaperCommandManager<Source> manager = PaperCommandManager
+                .builder(PaperSimpleSenderMapper.simpleSenderMapper())
+                .executionCoordinator(ExecutionCoordinator.simpleCoordinator())
+                .buildOnEnable(this);
+        manager.brigadierManager().setNativeNumberSuggestions(true);
 
-    /**
-     * Points a top-level command at a subcommand that takes arguments of its own, passing through
-     * whatever the player types along with its completions.
-     *
-     * @param commandName the command declared in plugin.yml
-     * @param subcommand  the subcommand path to run
-     */
-    private void registerForwardingShortcut(@NonNull String commandName, @NonNull String @NonNull ... subcommand) {
-        var command = getCommand(commandName);
-        if (command != null) {
-            ShortcutCommand shortcut = new ShortcutCommand(homelandSecurityCommand, "/" + commandName, true, subcommand);
-            command.setExecutor(shortcut);
-            command.setTabCompleter(shortcut);
-        }
-    }
+        Command.Builder<Source> root = manager.commandBuilder("homelandsecurity", "hs");
 
-    private void registerCommands(ParentCommand @NonNull ... executors){
-        for(ParentCommand parentCommand : executors){
-            var command = getCommand(parentCommand.getName());
-            if(command != null){
-                command.setExecutor(parentCommand);
+        // Held rather than built inline: its shortcuts must come from the same instance, which owns
+        // the lazily built corpse-target resolver.
+        EmergencyCommand emergency = new EmergencyCommand(this);
+        WantedCommand wanted = new WantedCommand(this);
+        ConsentCommand consent = new ConsentCommand(this);
+
+        List<HomelandSecurityCommandBean> beans = List.of(
+                new HelpCommand(this, manager),
+                new ReloadCommand(this),
+                new ToolCommand(this),
+                new ProcessingCommand(this),
+                new TrackCommand(this),
+                new PerformanceCommand(this),
+                consent,
+                new StepsCommand(this),
+                new RecordCommand(this),
+                wanted,
+                new InvestigationCommand(this),
+                new BailCommand(this),
+                new SurrenderCommand(this),
+                new SentenceCommand(this),
+                emergency,
+
+                new InvestigationAdminCommand(this),
+                new MinigameAdminCommand(this),
+                new ConfigAdminCommand(this),
+                new ScannerAdminCommand(this),
+                new WantedAdminCommand(this),
+                new SentenceAdminCommand(this),
+                new JailAdminCommand(this),
+                new ReleaseAdminCommand(this)
+        );
+
+        for (HomelandSecurityCommandBean bean : beans) {
+            for (Command<? extends Source> command : bean.commands(root)) {
+                manager.command(command);
             }
+        }
+
+        // /911, /cases and /wanted are top-level names, so they are built from their own roots
+        // rather than the /hs one. They run the very handlers the subcommands do.
+        for (Command<? extends Source> shortcut : emergency.shortcutCommands(manager)) {
+            manager.command(shortcut);
+        }
+        for (Command<? extends Source> shortcut : wanted.shortcutCommands(manager)) {
+            manager.command(shortcut);
+        }
+        for (Command<? extends Source> shortcut : consent.shortcutCommands(manager)) {
+            manager.command(shortcut);
         }
     }
 
     @Override
     public void onEnable() {
+        applyLoggingConfig(getConfig());
+
         democracyApi = DemocracyLibApi.instance(this, true);
 
-        this.investigationScannerLocationsExtractor = new InvestigationScannerLocations(this);
+        Messages.load(this);
+
+        this.investigationScannerLocationsExtractor = new InvestigationScannerLocations(
+                this::getDatabaseBootstrap, getComponentLogger());
 
         initNexoService();
         initIntegrations();
 
         // Create the command executor instance and keep a reference so we can
         // initialize its modules later once configs are loaded.
-        homelandSecurityCommand = new HomelandSecurityCommand(this);
-        registerCommands(homelandSecurityCommand);
-
-
-        // Shortcuts for subcommands used often enough to deserve their own name. They run the very
-        // same subcommand rather than a copy of it, so they cannot drift from it.
-        registerShortcut("911", "/911 (look at the corpse)", "emergency", "submit");
-        registerShortcut("cases", "/cases", "emergency", "menu");
-        // Forwards arguments: /wanted is the list, /wanted create <player> opens the create dialog.
-        registerForwardingShortcut("wanted", "wanted");
+        // Registers the parent command and its shortcuts together, since Paper hands out the
+        // registrar once.
+        registerCommands();
 
         FileConfiguration fileConfiguration = getConfig();
+        applyDisplayConfig(fileConfiguration);
         boolean dbEnabled = fileConfiguration.getBoolean("mysql.enabled", true);
 
         if (!dbEnabled) {
@@ -980,11 +1315,24 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             return;
         }
 
-        mojangService = democracyApi.getMojangService(this);
+        // Every profile lookup in the plugin goes through this one seam: the profile service
+        // resolves Java accounts through Mojang and Bedrock (Floodgate) accounts through the
+        // Geyser Global API, behind the same MojangService surface and cache.
+        boolean floodgateAvailable = isApiAvailable("org.geysermc.floodgate.api.FloodgateApi")
+                && getServer().getPluginManager().getPlugin("floodgate") != null;
+        mojangService = new ProfileServiceImp(
+                democracyApi.getMojangService(this), this, floodgateAvailable);
+        if (floodgateAvailable) {
+            StyledLog.info(getComponentLogger(), "Boot", "Floodgate detected, Bedrock profiles resolve through its API.");
+        }
         StyledLog.info(getComponentLogger(), "Boot", "HomelandSecurity plugin enabled!");
 
         // Register listeners that don't depend on configs immediately
         ProjectileShotListener projectileShotListener = new ProjectileShotListener(fightManager, this);
+
+        // Only touches its own map while handling events, so it belongs in the early batch: a death
+        // it misses is a death its victim cannot report.
+        ownDeathTargetResolver = new OwnDeathTargetResolver(this);
 
         // Listeners that consult throwing plugin getters (regions, jail, brush awards) register in
         // the late batch instead, once the components they need exist.
@@ -994,12 +1342,20 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 new BatonDamageListener(this),
                 new NPCInteractionListener(this),
                 new CorpseInteractListener(this),
+                ownDeathTargetResolver,
                 new MinigameClueListener(this),
-                new DetectiveSectionUnlockListener(this),
+                new DetectiveStepChangeListener(this),
+                new SolvedCasePayoutListener(this),
+                new WantedWorldBlacklistListener(this),
+                new WantedAlertListener(this),
+                new NewCaseBroadcastListener(this),
                 new CelebrationFireworkListener(),
                 new BrushableProtectionBypassListener(this),
                 new BrushableChunkLoadListener(this),
-                new PacketNPCDisplayListener(this)
+                new BrushableIntegrityListener(this),
+                new PacketNPCDisplayListener(this),
+                new MenuTrailCleanupListener(),
+                directionService
         );
 
         lateInit(dbEnabled);
@@ -1024,12 +1380,12 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 regionService = new RegionServiceImp();
 
                 // reload configs -> startDatabase (which loads investigations) -> extract scanner locations -> reload tools -> register DeathInvestigationListener
-                StyledLog.info(getComponentLogger(), "Boot", "[onEnable] Starting initialization chain...");
+                StyledLog.debug(getComponentLogger(), "Boot", "Starting initialization chain...");
 
                 // load all configs so they're ready when investigations are loaded
                 reloadHomelandSecurity()
                         .thenCompose(ignored -> {
-                            StyledLog.info(getComponentLogger(), "Boot", "[onEnable] Configs loaded, starting database...");
+                            StyledLog.debug(getComponentLogger(), "Boot", "Configs loaded, starting database...");
                             policeRegionManager = new PoliceRegionManagerImp(regionService, policeRegionsConfig, HomelandSecurity.this);
 
                             HomelandSecurity.this.getServer().getScheduler().runTask(HomelandSecurity.this, () ->{
@@ -1038,33 +1394,33 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
                             investigationAccessHelper = new InvestigationAccessHelper(HomelandSecurity.this);
 
-                            if (homelandSecurityCommand != null) {
-                                try {
-                                    homelandSecurityCommand.loadModules();
-                                    StyledLog.info(getComponentLogger(), "Boot", "Command modules loaded after config initialization.");
-                                } catch (Exception e) {
-                                    StyledLog.error(getComponentLogger(), "Boot", "Failed to load command modules: " + e.getMessage());
-                                }
-                            } else {
-                                StyledLog.warn(getComponentLogger(), "Boot", "HomelandSecurity command executor reference missing; command modules not loaded at this time.");
-                            }
 
                             return startDatabase(dbEnabled);
                         })
                         .thenCompose(ignored -> {
-                            StyledLog.info(getComponentLogger(), "Boot", "[onEnable] Database ready, activating crime scenes for open investigations...");
+                            StyledLog.debug(getComponentLogger(), "Boot", "Database ready, activating crime scenes for open investigations...");
 
                             jailingManager = new JailingManagerImp(
                                     policeRegionManager,
                                     regionService,
                                     databaseBootstrap.getJailHistoryDaoRepository(),
+                                    databaseBootstrap.getJailInventoryDaoRepository(),
                                     HomelandSecurity.this
                             );
                             jailingManager.load();
 
+                            // Same persistence model as sentences: rows plus elapsed time
+                            // reconstruct the exact counters, so it loads beside them.
+                            killLimitManager = new KillLimitManager(HomelandSecurity.this);
+                            killLimitManager.load();
+
                             // Prices sentences off the jailing manager, so it is built right after it.
                             bailService = new BailServiceImp(HomelandSecurity.this);
                             logBailReadiness();
+
+                            // Same reason: a surrender is priced from the jailing manager's rates
+                            // and books through its jailPlayer.
+                            surrenderService = new SurrenderService(HomelandSecurity.this);
 
                             jailProcessingManager = new JailProcessingManagerImp(HomelandSecurity.this);
 
@@ -1080,6 +1436,9 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                             processingGuideManager = new ProcessingGuideManagerImp(HomelandSecurity.this);
                             processingGuideManager.start();
 
+                            playerTrackingManager = new PlayerTrackingManagerImp(HomelandSecurity.this);
+                            playerTrackingManager.start();
+
                             CompletableFuture<Void> scenesActivated = new CompletableFuture<>();
 
                             activateCrimeScenes(scenesActivated);
@@ -1087,24 +1446,23 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                             return scenesActivated;
                         })
                         .thenCompose(ignored -> {
-                            StyledLog.info(getComponentLogger(), "Boot", "[onEnable] Restoring detective progress sessions...");
+                            StyledLog.debug(getComponentLogger(), "Boot", "Restoring detective progress sessions...");
                             return restoreProgressSessions();
                         })
                         .thenCompose(ignored -> {
-                            StyledLog.info(getComponentLogger(), "Boot", "[onEnable] Loading scanner locations...");
+                            StyledLog.debug(getComponentLogger(), "Boot", "Loading scanner locations...");
                             return investigationScannerLocationsExtractor.loadAsync();
                         })
-                        .thenAccept(_ -> StyledLog.info(getComponentLogger(), "Boot", "[onEnable] InvestigationScanner locations loaded: " + investigationScannerLocationsExtractor.getLocations().size() + " locations found."))
+                        .thenAccept(_ -> StyledLog.debug(getComponentLogger(), "Boot", "Scanner locations loaded: " + investigationScannerLocationsExtractor.getLocations().size() + " locations found."))
                         .thenRun(() -> getServer().getScheduler().runTask(HomelandSecurity.this, () -> {
-                            StyledLog.info(getComponentLogger(), "Boot", "[onEnable] Initializing tools...");
+                            StyledLog.debug(getComponentLogger(), "Boot", "Initializing tools...");
                             reloadTools();
-                            StyledLog.info(getComponentLogger(), "Boot", "[onEnable] Tools initialized.");
+                            StyledLog.debug(getComponentLogger(), "Boot", "Tools initialized.");
                         }))
                         .thenRun(() -> registerListeners())
                         .thenRun(() -> armInactivityEvaluator())
                         .exceptionally(throwable -> {
-                            StyledLog.error(getComponentLogger(), "Boot", "Failed during initialization: " + throwable.getMessage());
-                            throwable.printStackTrace();
+                            StyledLog.error(getComponentLogger(), "Boot", "Failed during initialization: " + throwable.getMessage(), throwable);
                             // Still try to register the listener even if something failed
                             getServer().getScheduler().runTask(HomelandSecurity.this, () -> {
                                 StyledLog.warn(getComponentLogger(), "Boot", "Attempting to initialize despite errors...");
@@ -1137,20 +1495,28 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
     private void registerListeners() {
         getServer().getScheduler().runTask(HomelandSecurity.this, () -> {
-            StyledLog.info(getComponentLogger(), "Boot", "Initialization complete, registering listeners...");
+            StyledLog.debug(getComponentLogger(), "Boot", "Initialization complete, registering listeners...");
             registerListeners(
                     new DeathInvestigationListener(HomelandSecurity.this),
                     new InvestigationStatusListener(HomelandSecurity.this),
                     new InvestigationSolvedWantedListener(HomelandSecurity.this),
+                    new WantedGroupListener(HomelandSecurity.this),
+                    new KillLimitListener(HomelandSecurity.this),
+                    new MinigameQuitListener(HomelandSecurity.this),
+                    performanceModeManager,
+                    killConsentManager,
+                    new InvestigationSolvedVictimListener(HomelandSecurity.this),
                     new ToolActivationListener(HomelandSecurity.this),
                     new InvestigationScannerLocationListener(HomelandSecurity.this),
                     new JailSentenceListener(HomelandSecurity.this),
                     new RestraintEscapeListener(HomelandSecurity.this),
                     new HandcuffEscapeListener(HomelandSecurity.this),
+                    new CuffedAttackListener(HomelandSecurity.this),
                     detectiveStepManager,
                     new JailEscapeListener(HomelandSecurity.this),
                     new FugitiveListener(HomelandSecurity.this),
                     new JailMineListener(HomelandSecurity.this),
+                    new JailPropertyListener(HomelandSecurity.this),
                     new ClueBrushListener(HomelandSecurity.this),
                     new RegionListener(HomelandSecurity.this),
                     new ProcessingRoomListener(HomelandSecurity.this)
@@ -1186,23 +1552,18 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 .map(investigation -> investigationProgressManager
                         .restoreSessionsForInvestigation(investigation.getUniqueIdentifier())
                         .exceptionally(throwable -> {
-                            getComponentLogger().warn(Component.text()
-                                    .append(Component.text("[onEnable] ", NamedTextColor.GOLD))
-                                    .append(Component.text("Failed to restore progress sessions for investigation ", NamedTextColor.GRAY))
-                                    .append(Component.text(investigation.getUniqueIdentifier().toString(), NamedTextColor.YELLOW))
-                                    .append(Component.text(": " + throwable.getMessage(), NamedTextColor.RED))
-                                    .build());
+                            StyledLog.entry("Progress", "Failed to restore progress sessions for an investigation")
+                                    .field("case", investigation.getUniqueIdentifier())
+                                    .field("cause", throwable.getMessage())
+                                    .warn(getComponentLogger());
                             return null;
                         }))
                 .toArray(CompletableFuture[]::new);
 
         return CompletableFuture.allOf(restores)
-                .thenRun(() -> getComponentLogger().info(Component.text()
-                        .append(Component.text("[onEnable] ", NamedTextColor.GOLD))
-                        .append(Component.text("Progress sessions restored for ", NamedTextColor.GRAY))
-                        .append(Component.text(investigations.size(), NamedTextColor.GREEN))
-                        .append(Component.text(" investigation(s).", NamedTextColor.GRAY))
-                        .build()));
+                .thenRun(() -> StyledLog.entry("Progress", "Progress sessions restored")
+                        .field("cases", investigations.size())
+                        .debug(getComponentLogger()));
     }
 
     /**
@@ -1218,29 +1579,22 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
         try {
             if (getInvestigationProgressConfig().hasConflictingInactivityPeriods()) {
-                getComponentLogger().warn(Component.text()
-                        .append(Component.text("[onEnable] ", NamedTextColor.GOLD))
-                        .append(Component.text("inactive-searched-detective-time (", NamedTextColor.GRAY))
-                        .append(Component.text(getInvestigationProgressConfig().getInactiveSearchedDetectiveTime() + "h", NamedTextColor.YELLOW))
-                        .append(Component.text(") is not greater than inactive-open-detective-time (", NamedTextColor.GRAY))
-                        .append(Component.text(getInvestigationProgressConfig().getInactiveOpenDetectiveTime() + "h", NamedTextColor.YELLOW))
-                        .append(Component.text("). Both periods are measured from the moment the detective started the case, so"
-                                + " searched investigations will go cold as soon as they are searched.", NamedTextColor.GRAY))
-                        .build());
+                StyledLog.entry("Investigations",
+                                "inactive-searched-detective-time is not greater than inactive-open-detective-time."
+                                        + " Both periods are measured from the moment the detective started the case, so"
+                                        + " searched investigations will go cold as soon as they are searched.")
+                        .field("searched", getInvestigationProgressConfig().getInactiveSearchedDetectiveTime() + "h")
+                        .field("open", getInvestigationProgressConfig().getInactiveOpenDetectiveTime() + "h")
+                        .warn(getComponentLogger());
             }
         } catch (IllegalStateException notLoaded) {
-            getComponentLogger().warn(Component.text()
-                    .append(Component.text("[onEnable] ", NamedTextColor.GOLD))
-                    .append(Component.text("Investigation progress config unavailable; inactivity sweep stays idle.", NamedTextColor.GRAY))
-                    .build());
+            StyledLog.warn(getComponentLogger(), "Investigations",
+                    "Investigation progress config unavailable; inactivity sweep stays idle.");
             return;
         }
 
         managerImp.getInactivityEvaluator().arm();
-        getComponentLogger().info(Component.text()
-                .append(Component.text("[onEnable] ", NamedTextColor.GOLD))
-                .append(Component.text("Detective inactivity sweep armed.", NamedTextColor.GREEN))
-                .build());
+        StyledLog.debug(getComponentLogger(), "Investigations", "Detective inactivity sweep armed.");
     }
 
     private void activateCrimeScenes(@NotNull CompletableFuture<Void> scenesActivated) {
@@ -1254,11 +1608,13 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         crimeSceneManager.activateScene(investigation);
                         activated++;
                     }
+                    // No else branch: corpse NPCs are built lazily by the first scene spawn, so a
+                    // case whose status keeps no scene never puts a body into the world at all.
                 }
-                StyledLog.info(getComponentLogger(), "Boot", "[onEnable] Activated " + activated + " crime scene(s) for investigations that require one.");
+                StyledLog.debug(getComponentLogger(), "Boot", "Activated " + activated + " crime scene(s) for investigations that require one.");
                 scenesActivated.complete(null);
             } catch (Exception e) {
-                StyledLog.error(getComponentLogger(), "Boot", "[onEnable] Failed to activate crime scenes: " + e.getMessage());
+                StyledLog.error(getComponentLogger(), "Boot", "Failed to activate crime scenes: " + e.getMessage());
                 scenesActivated.completeExceptionally(e);
             }
         });
@@ -1311,6 +1667,33 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         entry.info(getComponentLogger());
     }
 
+    /**
+     * Brings the schema up to date before anything reads or writes a table.
+     * <p>
+     * Blocking on purpose, and placed after {@code setupDatabase} - which creates the schema - and
+     * before {@link DatabaseBootstrap}, which creates the tables. {@code CREATE TABLE IF NOT EXISTS}
+     * does nothing to a table that already exists, so this is the only place a change to an existing
+     * table can be applied.
+     * <p>
+     * A failure here stops the boot. A plugin running against a schema it was not built for writes
+     * wrong data quietly, which is worse than not starting.
+     */
+    private void migrateSchema() {
+        try {
+            new HomelandSecuritySchemaMigrator().migrate(
+                    getConfig().getString("mysql.host", "localhost"),
+                    getConfig().getInt("mysql.port", 3306),
+                    getConfig().getString("mysql.database", "homeland_security"),
+                    getConfig().getString("mysql.user", "root"),
+                    getConfig().getString("mysql.password", ""),
+                    getConfig().getBoolean("mysql.useSSL", false),
+                    getLogger());
+        } catch (SQLException e) {
+            StyledLog.error(getComponentLogger(), "Boot", "Schema migration failed", e);
+            throw new IllegalStateException("Schema migration failed", e);
+        }
+    }
+
     private CompletableFuture<Void> startDatabase(boolean dbEnabled) {
          if (!dbEnabled) {
              StyledLog.warn(getComponentLogger(), "Boot", "MySQL is disabled via config (mysql.enabled=false). Persistence is disabled. the plugin might not work properly");
@@ -1320,6 +1703,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
 
         mySQLManager = MySQLManager.fromConfig(this);
         mySQLManager.setupDatabase();
+        migrateSchema();
         databaseBootstrap = new DatabaseBootstrap(this);
 
         MurderInvestigationPersistenceService persistenceService = new MurderInvestigationPersistenceService(
@@ -1337,14 +1721,14 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 databaseBootstrap.getCaptureHistoryDaoRepository(),
                 this
         );
-        StyledLog.info(getComponentLogger(), "Boot", "InvestigationManager created with persistence support.");
+        StyledLog.debug(getComponentLogger(), "Boot", "InvestigationManager created with persistence support.");
 
         // Wire up InvestigationProgress persistence repository
         try {
             var progressRepo = new MySqlInvestigationProgressRepository(mySQLManager, databaseBootstrap);
             if (investigationProgressManager instanceof InvestigationProgressManagerImp imp) {
                 imp.setProgressRepository(progressRepo);
-                StyledLog.info(getComponentLogger(), "Boot", "InvestigationProgressManager configured with MySQL persistence.");
+                StyledLog.debug(getComponentLogger(), "Boot", "InvestigationProgressManager configured with MySQL persistence.");
             }
         } catch (Exception ex) {
             StyledLog.warn(getComponentLogger(), "Boot", "Failed to configure InvestigationProgress persistence: " + ex.getMessage());
@@ -1358,7 +1742,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 })
                 .thenAccept(_ -> logInvestigationLoadSummary(System.currentTimeMillis() - loadStartedAt[0]))
                 .exceptionally(throwable -> {
-                    StyledLog.error(getComponentLogger(), "Boot", "[startDatabase] Failed to initialize database", throwable);
+                    StyledLog.error(getComponentLogger(), "Boot", "Failed to initialize database", throwable);
                     throw new RuntimeException("Database initialization failed", throwable);
                 });
     }
@@ -1373,6 +1757,12 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             minigameManager.cancelAll();
         }
 
+        // Directions cleans its own sessions when it disables, but this plugin disabling first
+        // must not leave its guidances pointing at nothing.
+        if (directionService != null) {
+            directionService.stopAll();
+        }
+
         // Clean up crime scenes
         if (crimeSceneManager != null) {
             crimeSceneManager.cleanupAll();
@@ -1385,7 +1775,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             try {
                 jailingManager.saveAllSentencesOnShutdown();
             } catch (Exception exception) {
-                getComponentLogger().error(Component.text(
+                StyledLog.error(getComponentLogger(), Component.text(
                         "Failed to flush jail sentences on shutdown: " + exception.getMessage(), NamedTextColor.RED));
             }
         }
@@ -1480,6 +1870,17 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         return mojangService;
     }
 
+    /**
+     * The same instance {@link #getMojangService()} returns, under its own name: profile
+     * resolution covering Java and Bedrock accounts alike.
+     */
+    public @NotNull ProfileService getProfileService() {
+        if (!(mojangService instanceof ProfileService profileService)) {
+            throw new IllegalStateException("ProfileService is not initialized yet.");
+        }
+        return profileService;
+    }
+
     @Override
     public @NotNull ClueCollector getClueCollector() {
         if (clueCollector == null) {
@@ -1514,6 +1915,13 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             throw new IllegalStateException("DrivenItemClueManager is not initialized yet.");
         }
         return drivenItemClueManager;
+    }
+
+    public @NotNull DirectionService getDirectionService() {
+        if (directionService == null) {
+            throw new IllegalStateException("DirectionService is not initialized yet.");
+        }
+        return directionService;
     }
 
     public @NotNull PacketBrushableManager getPacketBrushableManager() {
@@ -1645,14 +2053,6 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     }
 
     @Override
-    public @NotNull GeneratedItemClueScannerMenuConfig getItemClueScannerMenuConfig() {
-        if (itemClueScannerMenuConfig == null) {
-            throw new IllegalStateException("ItemClueScannerMenuConfig is not initialized yet.");
-        }
-        return itemClueScannerMenuConfig;
-    }
-
-    @Override
     public @NotNull GeneratedInvestigationScannerMainMenuConfig getInvestigationScannerMainMenuConfig() {
         if (investigationScannerMainMenuConfig == null) {
             throw new IllegalStateException("InvestigationScannerMainMenuConfig is not initialized yet.");
@@ -1725,6 +2125,18 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     }
 
     /**
+     * Gets the resolver that tracks which death a player may report as its victim.
+     *
+     * @return the own-death target resolver
+     */
+    public @NotNull OwnDeathTargetResolver getOwnDeathTargetResolver() {
+        if (ownDeathTargetResolver == null) {
+            throw new IllegalStateException("OwnDeathTargetResolver is not initialized yet.");
+        }
+        return ownDeathTargetResolver;
+    }
+
+    /**
      * Gets the emergency targeting configuration.
      *
      * @return the emergency targeting config
@@ -1780,6 +2192,42 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     }
 
     /**
+     * Gets the surrender configuration: whether turning yourself in is on offer, and what it costs.
+     *
+     * @return the surrender config
+     */
+    public @NotNull SurrenderConfig getSurrenderConfig() {
+        if (surrenderConfig == null) {
+            throw new IllegalStateException("SurrenderConfig is not initialized yet.");
+        }
+        return surrenderConfig;
+    }
+
+    /**
+     * Gets the wanted-star configuration: how a wanted level converts to stars, and how one reads.
+     *
+     * @return the wanted stars config
+     */
+    public @NotNull WantedStarsConfig getWantedStarsConfig() {
+        if (wantedStarsConfig == null) {
+            throw new IllegalStateException("WantedStarsConfig is not initialized yet.");
+        }
+        return wantedStarsConfig;
+    }
+
+    /**
+     * Gets the service that prices a surrender and books the surrendering player in.
+     *
+     * @return the surrender service
+     */
+    public @NotNull SurrenderService getSurrenderService() {
+        if (surrenderService == null) {
+            throw new IllegalStateException("SurrenderService is not initialized yet.");
+        }
+        return surrenderService;
+    }
+
+    /**
      * Gets the processing-room guide configuration.
      *
      * @return the guide config
@@ -1801,6 +2249,30 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             throw new IllegalStateException("ProcessingGuideManager is not initialized yet.");
         }
         return processingGuideManager;
+    }
+
+    /**
+     * Gets the tracking compass texts and cadences.
+     *
+     * @return the tracking config
+     */
+    public @NotNull PlayerTrackingConfig getPlayerTrackingConfig() {
+        if (playerTrackingConfig == null) {
+            throw new IllegalStateException("PlayerTrackingConfig is not initialized yet.");
+        }
+        return playerTrackingConfig;
+    }
+
+    /**
+     * Gets the manager steering officers towards tracked wanted players.
+     *
+     * @return the tracking manager
+     */
+    public @NotNull PlayerTrackingManager getPlayerTrackingManager() {
+        if (playerTrackingManager == null) {
+            throw new IllegalStateException("PlayerTrackingManager is not initialized yet.");
+        }
+        return playerTrackingManager;
     }
 
     /**
@@ -1879,13 +2351,6 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         return crimeSceneManager;
     }
 
-    public @NotNull InvestigationScannerAvailableCluesMenuConfig getInvestigationScannerAvailableCluesMenuConfig() {
-        if(investigationScannerAvailableCluesMenuConfig == null){
-          throw new IllegalStateException("InvestigationScannerAvailableCluesMenuConfig is not initialized yet.");
-        }
-        return investigationScannerAvailableCluesMenuConfig;
-    }
-
     @Override
     public @NotNull NexoService getNexoService() {
         if(nexoService == null){
@@ -1939,6 +2404,27 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
      *
      * @return the detective notification config
      */
+    public @NotNull CaseBoardMenuConfig getCaseBoardMenuConfig() {
+        if (caseBoardMenuConfig == null) {
+            throw new IllegalStateException("CaseBoardMenuConfig is not initialized yet.");
+        }
+        return caseBoardMenuConfig;
+    }
+
+    public @NotNull VictimNotificationConfig getVictimNotificationConfig() {
+        if (victimNotificationConfig == null) {
+            throw new IllegalStateException("VictimNotificationConfig is not initialized yet.");
+        }
+        return victimNotificationConfig;
+    }
+
+    public @NotNull VictimNotificationService getVictimNotificationService() {
+        if (victimNotificationService == null) {
+            victimNotificationService = new VictimNotificationServiceImp(this);
+        }
+        return victimNotificationService;
+    }
+
     public @NotNull DetectiveNotificationConfig getDetectiveNotificationConfig() {
         if (detectiveNotificationConfig == null) {
             throw new IllegalStateException("DetectiveNotificationConfig is not initialized yet.");
@@ -1968,6 +2454,148 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             throw new IllegalStateException("JailingConfig is not initialized yet.");
         }
         return jailingConfig;
+    }
+
+    /**
+     * Gets the permission-group lists applied on the jailing and fugitive transitions.
+     *
+     * @return the permissions config
+     */
+    /**
+     * Pays police work out of a government treasury. Never null; without Treasury every payout is
+     * {@code UNAVAILABLE} rather than a silent success.
+     */
+    public @NotNull PayoutService getPayoutService() {
+        return payoutService;
+    }
+
+    /** Turns police work into a payout: what it is worth, who funds it, what the ledger says. */
+    public @NotNull PolicePayouts getPolicePayouts() {
+        if (policePayouts == null) {
+            throw new IllegalStateException("PolicePayouts is not initialized yet.");
+        }
+        return policePayouts;
+    }
+
+    /** Resolves which government funds police work at a given place. */
+    public @NotNull PayingGovernment getPayingGovernment() {
+        if (payingGovernment == null) {
+            throw new IllegalStateException("PayingGovernment is not initialized yet.");
+        }
+        return payingGovernment;
+    }
+
+    /** Delivers payout lines, with the offline mailbox fallback. */
+    public @NotNull PayoutNotificationServiceImp getPayoutNotificationService() {
+        if (payoutNotificationService == null) {
+            throw new IllegalStateException("PayoutNotificationService is not initialized yet.");
+        }
+        return payoutNotificationService;
+    }
+
+    public @NotNull PayoutNotificationConfig getPayoutNotificationConfig() {
+        if (payoutNotificationConfig == null) {
+            throw new IllegalStateException("PayoutNotificationConfig is not initialized yet.");
+        }
+        return payoutNotificationConfig;
+    }
+
+    /** Broadcasts to officers on duty about who is wanted. */
+    public @NotNull OfficerNotificationServiceImp getOfficerNotificationService() {
+        if (officerNotificationService == null) {
+            throw new IllegalStateException("OfficerNotificationService is not initialized yet.");
+        }
+        return officerNotificationService;
+    }
+
+    public @NotNull OfficerNotificationConfig getOfficerNotificationConfig() {
+        if (officerNotificationConfig == null) {
+            throw new IllegalStateException("OfficerNotificationConfig is not initialized yet.");
+        }
+        return officerNotificationConfig;
+    }
+
+    public @NotNull WantedWorldsConfig getWantedWorldsConfig() {
+        if (wantedWorldsConfig == null) {
+            throw new IllegalStateException("WantedWorldsConfig is not initialized yet.");
+        }
+        return wantedWorldsConfig;
+    }
+
+    public @NotNull PayoutsConfig getPayoutsConfig() {
+        if (payoutsConfig == null) {
+            throw new IllegalStateException("PayoutsConfig is not initialized yet.");
+        }
+        return payoutsConfig;
+    }
+
+    public @NotNull PermissionsConfig getPermissionsConfig() {
+        if (permissionsConfig == null) {
+            throw new IllegalStateException("PermissionsConfig is not initialized yet.");
+        }
+        return permissionsConfig;
+    }
+
+    /**
+     * The LuckPerms bridge for permission and group changes on players, online or offline.
+     * Always constructed; without LuckPerms every call is a quiet no-op, warned once.
+     *
+     * @return the permission service
+     */
+    public @NotNull PermissionService getPermissionService() {
+        if (permissionService == null) {
+            throw new IllegalStateException("PermissionService is not initialized yet.");
+        }
+        return permissionService;
+    }
+
+    /**
+     * The per-player performance mode: scene corpses render only inside their scene while it is
+     * on. Constructed with the plugin, so always present.
+     *
+     * @return the performance mode manager
+     */
+    public @NotNull PerformanceModeManager getPerformanceModeManager() {
+        if (performanceModeManager == null) {
+            throw new IllegalStateException("PerformanceModeManager is not initialized yet.");
+        }
+        return performanceModeManager;
+    }
+
+    /**
+     * Gets the kill limit caps and decay periods.
+     *
+     * @return the kill limit config
+     */
+    public @NotNull KillLimitConfig getKillLimitConfig() {
+        if (killLimitConfig == null) {
+            throw new IllegalStateException("KillLimitConfig is not initialized yet.");
+        }
+        return killLimitConfig;
+    }
+
+    /**
+     * Gets the kill limit counters: who may still hurt whom, and for how long the blocks hold.
+     *
+     * @return the kill limit manager
+     */
+    public @NotNull KillLimitManager getKillLimitManager() {
+        if (killLimitManager == null) {
+            throw new IllegalStateException("KillLimitManager is not initialized yet.");
+        }
+        return killLimitManager;
+    }
+
+    /**
+     * Who has consented to being killed, so their death opens no case.
+     *
+     * @return the kill consent manager
+     */
+    public @NotNull KillConsentManager getKillConsentManager() {
+        if (killConsentManager == null) {
+            throw new IllegalStateException("KillConsentManager is not initialized yet.");
+        }
+        return killConsentManager;
     }
 
     /**
@@ -2028,6 +2656,44 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             throw new IllegalStateException("ToolNotificationConfig is not initialized yet.");
         }
         return toolNotificationConfig;
+    }
+
+    /**
+     * @return the claim-case confirmation config, shown before a detective takes a case
+     */
+    public @NotNull GeneratedClaimCaseConfirmMenuConfig getClaimCaseConfirmMenuConfig() {
+        if (claimCaseConfirmMenuConfig == null) {
+            throw new IllegalStateException("ClaimCaseConfirmMenuConfig is not initialized yet.");
+        }
+        return claimCaseConfirmMenuConfig;
+    }
+
+    public @NotNull GeneratedAuditEntryMenuConfig getAuditEntryMenuConfig() {
+        if (auditEntryMenuConfig == null) {
+            throw new IllegalStateException("AuditEntryMenuConfig is not initialized yet.");
+        }
+        return auditEntryMenuConfig;
+    }
+
+    public @NotNull GeneratedAdminSearchMenuConfig getAdminSearchMenuConfig() {
+        if (adminSearchMenuConfig == null) {
+            throw new IllegalStateException("AdminSearchMenuConfig is not initialized yet.");
+        }
+        return adminSearchMenuConfig;
+    }
+
+    public @NotNull ScannerAnalysisConfig getScannerAnalysisConfig() {
+        if (scannerAnalysisConfig == null) {
+            throw new IllegalStateException("ScannerAnalysisConfig is not initialized yet.");
+        }
+        return scannerAnalysisConfig;
+    }
+
+    public @NotNull NoticeDialogConfig getNoticeDialogConfig() {
+        if (noticeDialogConfig == null) {
+            throw new IllegalStateException("NoticeDialogConfig is not initialized yet.");
+        }
+        return noticeDialogConfig;
     }
 
     /**
@@ -2139,6 +2805,14 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         }
 
         return recordInvestigationListMenuConfig;
+    }
+
+    public @NotNull GeneratedRecordInvestigationEntryMenuConfig getRecordInvestigationEntryMenuConfig(){
+        if(recordInvestigationEntryMenuConfig == null){
+            throw new IllegalStateException("RecordInvestigationEntryMenuConfig is not initialized yet.");
+        }
+
+        return recordInvestigationEntryMenuConfig;
     }
 
     public @NotNull EmergencyDetailMenuConfig getEmergencyDetailMenuConfig(){

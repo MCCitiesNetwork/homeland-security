@@ -10,7 +10,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
@@ -20,18 +20,19 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInve
 import net.democracycraft.homelandSecurity.api.gameplay.roles.Attacker;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationSuspectListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.MurderInvestigationMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.SuspectDetailMenuConfig;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,7 +46,8 @@ import java.util.UUID;
  * Maintains the resolved victim name to properly navigate back to MurderInvestigationDetailMenu.
  */
 @Dialog
-public class MurderInvestigationSuspectListMenu extends InvestigationMenu<MurderInvestigation, InvestigationSuspectListMenuConfig> {
+public class MurderInvestigationSuspectListMenu extends InvestigationMenu<MurderInvestigation, InvestigationSuspectListMenuConfig>
+        implements NavigableMenu {
 
     private final HomelandSecurity plugin;
     private final InvestigationManager investigationManager;
@@ -190,21 +192,7 @@ public class MurderInvestigationSuspectListMenu extends InvestigationMenu<Murder
                 placeholders
         );
 
-        SuspectDetailMenu detailMenu = new SuspectDetailMenu(
-                plugin,
-                investigation,
-                investigationManager,
-                victimName,
-                suspectId,
-                currentPage,
-                itemsPerPage,
-                detailConfig
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(detailMenu);
-        if (dialog != null) {
-            viewer.showDialog(dialog);
-        }
+        MenuNavigator.open(viewer, new SuspectDetailMenu(suspectId, detailConfig));
     }
 
     /**
@@ -230,39 +218,40 @@ public class MurderInvestigationSuspectListMenu extends InvestigationMenu<Murder
 
     /**
      * Resolves a display name without blocking: the live name when online, the server's cached
-     * profile name otherwise, and the raw identifier as a last resort.
+     * profile name otherwise, and the configured unknown-player text as a last resort.
      */
     private @NotNull String resolveSuspectName(@NotNull UUID suspectUuid) {
-        Player online = Bukkit.getPlayer(suspectUuid);
-        if (online != null) {
-            return online.getName();
-        }
-        String cachedName = Bukkit.getOfflinePlayer(suspectUuid).getName();
-        return cachedName != null ? cachedName : suspectUuid.toString();
+        return PlayerNames.displayName(suspectUuid);
     }
 
     /**
-     * Rebuilds this menu at the given page; dialogs have no in-place refresh.
+     * This same list at another page, read from the case as it stands now - suspects are added to a
+     * case while it is being worked.
+     */
+    private @NotNull MurderInvestigationSuspectListMenu atPage(int page) {
+        return new MurderInvestigationSuspectListMenu(
+                plugin, investigation, config, investigationManager, victimName, page, itemsPerPage);
+    }
+
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return atPage(currentPage);
+    }
+
+    /**
+     * Swaps this list for another page of it. Dialogs have no in-place refresh, but paging is the
+     * same screen, so it replaces rather than deepening the trail.
      */
     private void showPage(@NotNull Player viewer, int page) {
-        MurderInvestigationSuspectListMenu menu = new MurderInvestigationSuspectListMenu(
-                plugin,
-                investigation,
-                config,
-                investigationManager,
-                victimName,
-                page,
-                itemsPerPage
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
-        if (dialog != null) {
-            viewer.showDialog(dialog);
-        }
+        MenuNavigator.replace(viewer, atPage(page));
     }
 
     @DialogButton(id = "previous_page", order = 1)
-    public ActionButton.Builder getPreviousPageButton() {
+    public @Nullable ActionButton.Builder getPreviousPageButton() {
+        // A dialog covers the chat box, so a refusal the player cannot see reads as a dead
+        // button. Render no button at the ends of the list instead.
+        if (currentPage <= 0) return null;
+
         return ActionButton.builder(config.getPreviousPageButton())
                 .width(config.getPreviousPageButtonWidth());
     }
@@ -273,13 +262,13 @@ public class MurderInvestigationSuspectListMenu extends InvestigationMenu<Murder
 
         if (currentPage > 0) {
             showPage(player, currentPage - 1);
-        } else {
-            player.sendMessage(Component.text("You are on the first page.").color(NamedTextColor.RED));
         }
     }
 
     @DialogButton(id = "next_page", order = 2)
-    public ActionButton.Builder getNextPageButton() {
+    public @Nullable ActionButton.Builder getNextPageButton() {
+        if (currentPage >= getTotalPages() - 1) return null;
+
         return ActionButton.builder(config.getNextPageButton())
                 .width(config.getNextPageButtonWidth());
     }
@@ -290,8 +279,6 @@ public class MurderInvestigationSuspectListMenu extends InvestigationMenu<Murder
 
         if (currentPage < getTotalPages() - 1) {
             showPage(player, currentPage + 1);
-        } else {
-            player.sendMessage(Component.text("You are on the last page.").color(NamedTextColor.RED));
         }
     }
 
@@ -305,24 +292,6 @@ public class MurderInvestigationSuspectListMenu extends InvestigationMenu<Murder
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        Map<String, String> placeholders = investigation.getPlaceholders();
-        placeholders.put("%victim_name%", victimName);
-        MurderInvestigationMenuConfig detailConfig = new MurderInvestigationMenuConfig(
-                plugin.getInvestigationMenuConfigProvider().getMurderInvestigationDetailMenuConfig(),
-                placeholders
-        );
-        MurderInvestigationMenu detailMenu = new MurderInvestigationMenu(
-                plugin,
-                investigation,
-                detailConfig,
-                investigationManager,
-                victimName,
-                player
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(detailMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+        MenuNavigator.back(player);
     }
 }

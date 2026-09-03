@@ -1,11 +1,14 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.investigation.InvestigationStatusChangeEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
+import net.democracycraft.homelandSecurity.api.util.InvestigationTitles;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.event.EventHandler;
@@ -26,6 +29,9 @@ import java.util.UUID;
  * <p>
  * Awarded once per case per perpetrator: re-solving a reopened investigation is deduplicated
  * against the record's wanted history by investigation UUID.
+ * <p>
+ * A murder the fight data reads as self-defence awards nothing: the survivor is not wanted for the
+ * death of the player who attacked them first.
  */
 public class InvestigationSolvedWantedListener implements Listener {
 
@@ -44,20 +50,35 @@ public class InvestigationSolvedWantedListener implements Listener {
             return;
         }
 
+        Investigation<?, ?> investigation = event.getInvestigation();
+
+        // Killing the person who started the fight is still worth a case - somebody died and the
+        // police still have to work out who and why - but it is not a crime the killer is wanted
+        // for. Solving one used to hand the survivor a wanted level for defending themselves.
+        if (investigation instanceof MurderInvestigation murderInvestigation
+                && murderInvestigation.isSelfDefence()) {
+            return;
+        }
+
         int award = wantedAwardPerSolvedCase();
         if (award <= 0) {
             return;
         }
 
-        Investigation<?, ?> investigation = event.getInvestigation();
         UUID investigationId = investigation.getUniqueIdentifier();
 
+        // The case names itself - "Murder of Steve" - so the point reads as the crime it was given
+        // for rather than as the process that filed it. Resolved now, because the reason is stored
+        // and the case may be gone by the time anyone reads the record.
+        String reason = wantedAwardReason(InvestigationTitles.display(investigation.getTitle()));
+
         for (Perpetrator perpetrator : investigation.getPerpetrators()) {
-            awardWantedLevel(perpetrator.getUniqueIdentifier(), investigationId, award);
+            awardWantedLevel(perpetrator.getUniqueIdentifier(), investigationId, award, reason);
         }
     }
 
-    private void awardWantedLevel(@NotNull UUID perpetratorId, @NotNull UUID investigationId, int award) {
+    private void awardWantedLevel(
+            @NotNull UUID perpetratorId, @NotNull UUID investigationId, int award, @NotNull String reason) {
         PlayerRecordManager recordManager;
         try {
             recordManager = plugin.getPlayerRecordManager();
@@ -75,16 +96,16 @@ public class InvestigationSolvedWantedListener implements Listener {
                         return;
                     }
 
-                    record.recordWantedLevelChange(SOLVED_ACTOR, "Perpetrator in solved investigation", investigationId, award);
+                    record.recordWantedLevelChange(SOLVED_ACTOR, reason, investigationId, award);
 
                     recordManager.saveCriminalRecord(record)
                             .exceptionally(ex -> {
-                                plugin.getComponentLogger().error(wantedLog("Failed to persist wanted award for "
+                                StyledLog.error(plugin.getComponentLogger(), wantedLog("Failed to persist wanted award for "
                                         + perpetratorId + ": " + ex.getMessage(), NamedTextColor.RED));
                                 return null;
                             });
 
-                    plugin.getComponentLogger().info(Component.text()
+                    StyledLog.info(plugin.getComponentLogger(), Component.text()
                             .append(Component.text("[Wanted] ", NamedTextColor.GOLD))
                             .append(Component.text("Awarded ", NamedTextColor.GRAY))
                             .append(Component.text(award, NamedTextColor.YELLOW))
@@ -95,10 +116,18 @@ public class InvestigationSolvedWantedListener implements Listener {
                             .build());
                 }))
                 .exceptionally(ex -> {
-                    plugin.getComponentLogger().error(wantedLog("Failed to load criminal record of perpetrator "
+                    StyledLog.error(plugin.getComponentLogger(), wantedLog("Failed to load criminal record of perpetrator "
                             + perpetratorId + ": " + ex.getMessage(), NamedTextColor.RED));
                     return null;
                 });
+    }
+
+    private @NotNull String wantedAwardReason(@NotNull String caseName) {
+        try {
+            return plugin.getInvestigationLifecycleConfig().getWantedAwardReason(caseName);
+        } catch (IllegalStateException notLoaded) {
+            return caseName;
+        }
     }
 
     private int wantedAwardPerSolvedCase() {

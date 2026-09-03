@@ -80,7 +80,7 @@ public class InvestigationStepsConfig {
     private final String solveCaseDescriptionMiniMessage;
     @ConfigValue(fieldName = "solve-case-menu-info-minimessage", comment = "Info body of the solve-case step menu. Placeholders: the common ones.")
     private final String solveCaseMenuInfoMiniMessage;
-    @ConfigValue(fieldName = "solve-case-actionbar-minimessage", comment = "Action bar line while on the solve-case step. Placeholders: the common ones.")
+    @ConfigValue(fieldName = "solve-case-actionbar-minimessage", comment = "Action bar line while on the solve-case step. Placeholders: the common ones, plus %location% and %distance%.")
     private final String solveCaseActionBarMiniMessage;
 
     /**

@@ -17,6 +17,7 @@ public class UnavailableOfflineMessageServiceImp implements OfflineMessageServic
         return false;
     }
 
+
     @Override
     public boolean send(@NotNull UUID recipientUniqueIdentifier, @NotNull Component message) {
         return false;

@@ -1,0 +1,21 @@
+# What an officer or detective is told about being paid, and about not being.
+# Chat lines, so each opens with <prefix> - the shared prefix out of messages.yml.
+# %amount% is written by the server's own economy, so it reads in whatever currency everything else
+# does. Leave any line empty to keep that outcome to the console.
+
+# Sent to the officer when an arrest is paid for. Placeholders: %amount% (formatted by the
+# server's economy), %player% (who was arrested) and %wanted_level%. Leave empty to disable.
+arrest-paid-minimessage: '<prefix> <gray>Paid <green>%amount%<gray> for bringing in <white>%player%<gray>.'
+# Sent to each detective when a solved case is paid for. Placeholders: %amount%,
+# %investigation_...%. Leave empty to disable.
+solved-case-paid-minimessage: '<prefix> <gray>Paid <green>%amount%<gray> for solving <white>%investigation_title%<gray>.'
+
+# Why a payout did not arrive: the paying government could not afford it. Placeholders: %amount%
+# and %work% (what was done, phrased to sit inside a sentence: 'arresting Steve', 'solving Kaito
+# Murder'). Leave empty to disable.
+not-paid-insufficient-funds-minimessage: '<prefix> <yellow>You were not paid for %work%<gray>: the government cannot afford <white>%amount%<gray>.'
+not-paid-no-government-minimessage: '<prefix> <yellow>You were not paid for %work%<gray>: no government funds police work there.'
+not-paid-refused-minimessage: '<prefix> <yellow>You were not paid for %work%<gray>: the payment was refused.'
+# Sent when no economy is connected at all. Placeholders: %amount%, %work%. Off by default: a
+# server with no economy is a fact about the server, not news after every arrest.
+not-paid-unavailable-minimessage: ''

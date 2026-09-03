@@ -21,15 +21,19 @@ public class LockedFeatureNotificationDialogConfig implements DialogConfig {
     @ConfigValue(fieldName = "ok-button", comment = "OK button text ")
     private final String okButton;
 
+    @ConfigValue(fieldName = "ok-button-width", comment = "Width of the OK button in pixels")
+    private final int okButtonWidth;
+
     public LockedFeatureNotificationDialogConfig(
             @NotNull String title,
             @NotNull String bodyText,
-            @NotNull String footer,
-            @NotNull String okButton
+            @NotNull String okButton,
+            int okButtonWidth
     ) {
         this.title = title;
-        this.bodyText = footer;
+        this.bodyText = bodyText;
         this.okButton = okButton;
+        this.okButtonWidth = okButtonWidth;
     }
 
     public LockedFeatureNotificationDialogConfig(
@@ -38,6 +42,7 @@ public class LockedFeatureNotificationDialogConfig implements DialogConfig {
         this.title = generatedLockedFeatureNotificationDialogConfig.getTitle();
         this.bodyText = generatedLockedFeatureNotificationDialogConfig.getBodyText();
         this.okButton = generatedLockedFeatureNotificationDialogConfig.getOkButton();
+        this.okButtonWidth = generatedLockedFeatureNotificationDialogConfig.getOkButtonWidth();
     }
 
     @Override
@@ -47,6 +52,10 @@ public class LockedFeatureNotificationDialogConfig implements DialogConfig {
 
     public Component getOkButton() {
         return MiniMessageUtil.parseOrPlain(okButton);
+    }
+
+    public int getOkButtonWidth() {
+        return okButtonWidth > 0 ? Math.min(okButtonWidth, 1024) : 180;
     }
 
     public Component getBodyText(@NotNull Map<String, String> placeholders) {

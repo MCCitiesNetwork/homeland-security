@@ -52,7 +52,7 @@ public class DamageRecordListener implements Listener {
         TimestampDto timestamp = TimestampDto.now();
         LocationDto location = LocationDto.of(victimEntity.getLocation());
         UUID victimId = victimEntity.getUniqueId();
-        boolean lethal = victimEntity.getHealth() - event.getFinalDamage() <= 0.0;
+        boolean lethal = false; // not knowable here; the death stamps it - see KillingBlows
 
 
 
@@ -84,7 +84,7 @@ public class DamageRecordListener implements Listener {
                                         @NotNull Projectile projectile) {
         boolean hit = !event.isCancelled() && event.getFinalDamage() > 0.0;
         if (!hit) return;
-        boolean lethal = victimEntity.getHealth() - event.getFinalDamage() <= 0.0;
+        boolean lethal = false; // not knowable here; the death stamps it - see KillingBlows
 
         TimestampDto timestamp = TimestampDto.now();
         LocationDto location = LocationDto.of(victimEntity.getLocation());
@@ -111,6 +111,12 @@ public class DamageRecordListener implements Listener {
 
         UUID attackerId = attackerUniqueIdFromProjectileSource(projectile.getShooter());
         if (attackerId != null && !FightParticipants.isValidId(attackerId, victimEntity.getWorld())) {
+            return;
+        }
+
+        // Hitting yourself with your own projectile is not an attack: it never enters the fight,
+        // so a suicide leaves no attacker to build a case around.
+        if (attackerId != null && attackerId.equals(victimId)) {
             return;
         }
 
@@ -175,10 +181,15 @@ public class DamageRecordListener implements Listener {
         TimestampDto timestamp = TimestampDto.now();
         LocationDto location = LocationDto.of(victimEntity.getLocation());
         UUID victimId = victimEntity.getUniqueId();
-        boolean lethal = victimEntity.getHealth() - event.getFinalDamage() <= 0.0;
+        boolean lethal = false; // not knowable here; the death stamps it - see KillingBlows
 
         if (damager instanceof LivingEntity attacker) {
             UUID attackerId = attacker.getUniqueId();
+
+            // Self-damage is not an attack, whatever shape it takes.
+            if (attackerId.equals(victimId)) {
+                return null;
+            }
 
             ItemStack inHand = attacker.getEquipment() == null ? null : attacker.getEquipment().getItemInMainHand();
             byte[] rawBytes = serializeOrEmpty(inHand);

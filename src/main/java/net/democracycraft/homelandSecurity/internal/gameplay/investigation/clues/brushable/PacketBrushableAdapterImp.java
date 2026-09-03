@@ -133,6 +133,15 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
     }
 
     @Override
+    public @NotNull PacketBrushableAdapter rebuildAt(@NotNull Location newLocation) {
+        // Display-only disposal - never restore(): apply has not run, and writing the stale
+        // snapshot would stomp whatever the player built at the old spot.
+        itemDisplay.remove();
+        animator.remove();
+        return new PacketBrushableAdapterImp(newLocation, brushItem, originalItem, config, clue, investigation, plugin);
+    }
+
+    @Override
     public boolean isHidden() {
         return !revealed;
     }

@@ -5,6 +5,8 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.democracycraft.democracyLib.api.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
+import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
@@ -74,10 +76,10 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
 
     @DialogBody(id = "page_info", order = 1)
     public io.papermc.paper.registry.data.dialog.body.DialogBody getPageInfoButton() {
-        return  io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getPageInfo(Map.of(
+        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getPageInfo(Map.of(
                 "%current_page%", String.valueOf(currentPage + 1),
                 "%total_pages%", String.valueOf(getTotalPages())
-        )));
+        )), config.getPageInfoWidth());
     }
 
     @DialogButton(id = "jail_items", order = 2)
@@ -114,6 +116,7 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
     public ActionButton.Builder getPrevPageButton() {
         if (currentPage <= 0) return null;
         return ActionButton.builder(config.getPreviousPageButton(Map.of()))
+                .width(config.getPreviousPageButtonWidth())
                 .action(DialogAction.customClick((response, audience) -> {
                     if (audience instanceof Player player) {
                         JailListMenu newMenu = new JailListMenu(plugin, targetPlayer, jailRegions, config, currentPage - 1, itemsPerPage);
@@ -127,6 +130,7 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
     public ActionButton.Builder getNextPageButton() {
         if (currentPage >= getTotalPages() - 1) return null;
         return ActionButton.builder(config.getNextPageButton(Map.of()))
+                .width(config.getNextPageButtonWidth())
                 .action(DialogAction.customClick((response, audience) -> {
                     if (audience instanceof Player player) {
                         JailListMenu newMenu = new JailListMenu(plugin, targetPlayer, jailRegions, config, currentPage + 1, itemsPerPage);
@@ -189,6 +193,23 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
 
         if (dialog != null) {
             officer.showDialog(dialog);
+        }
+    }
+
+    /**
+     * The way out. A screen a player can open must be one they can leave without knowing that
+     * escape works, and every list here is something an officer may open to look at and think
+     * better of.
+     */
+    @DialogButton(id = "close", order = 10)
+    public @NotNull ActionButton.Builder closeButton() {
+        return ActionButton.builder(config.closeButtonText()).width(config.closeButtonWidth());
+    }
+
+    @DialogButtonHandler(buttonId = "close")
+    public void handleClose(@NotNull DialogContext context) {
+        if (context.getAudience() instanceof Player player) {
+            player.closeDialog();
         }
     }
 }

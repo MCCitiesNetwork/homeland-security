@@ -35,16 +35,12 @@ import java.util.Map;
     @ConfigValue(fieldName = "menu-title-width", comment = "Width of the menu title in pixels")
     private final int menuTitleWidth;
 
-    @ConfigValue(fieldName = "player-name-minimessage", comment = "Label showing the player name. Placeholders: %player_name%")
-    private final String playerNameMiniMessage;
 
-    @ConfigValue(fieldName = "player-name-width", comment = "Width of the player name label in pixels")
-    private final int playerNameWidth;
 
-    @ConfigValue(fieldName = "no-history-message-minimessage", comment = "Message shown when there is no capture history")
+    @ConfigValue(fieldName = "no-history-message-minimessage", comment = "Shown in place of the list when this player has no wanted level history at all.")
     private final String noHistoryMessageMiniMessage;
 
-    @ConfigValue(fieldName = "history-entry-minimessage", comment = "Format for history entries. Placeholders: %wanted_level%, %previous_wanted_level%, %date%, %officer%, %reason%, %investigation%, %metadata% (the note recorded with the change, already labelled, e.g. Victim: Steve)")
+    @ConfigValue(fieldName = "history-entry-minimessage", comment = "One outstanding award: what it was for and what it is worth, which is what tells two of them apart. When it was filed, who filed it and the case behind it are on the screen the row opens - the row's job is to be picked, not to be read instead. Placeholders: %reason%, %points%, %date%, %wanted_level%, %previous_wanted_level%, %officer%, %investigation%, %metadata% (the note recorded with the change, already labelled, e.g. Victim: Steve)")
     private final String historyEntryMiniMessage;
 
     @ConfigValue(fieldName = "history-entry-width", comment = "Width of each history entry button in pixels")
@@ -74,23 +70,30 @@ import java.util.Map;
     @ConfigValue(fieldName = "back-button-width", comment = "Width of the back button in pixels")
     private final int backButtonWidth;
 
+    @ConfigValue(fieldName = "track-button-minimessage", comment = "Text for the tracking toggle, shown only to police officers. Placeholders: %player_name%")
+    private final String trackButtonMiniMessage;
+
+    @ConfigValue(fieldName = "cancel-track-button-minimessage", comment = "Text of the same button while you are already following this player, where the click calls the hunt off rather than starting one. Placeholders: %player_name%. Blank falls back to the track text.")
+    private final String cancelTrackButtonMiniMessage;
+
+    @ConfigValue(fieldName = "track-button-width", comment = "Width of the track button in pixels")
+    private final int trackButtonWidth;
+
     protected final Map<String, String> placeholders;
 
     public WantedLevelHistoryMenuConfig(
             @NotNull String menuTitleMiniMessage, @Range(from = 1, to = 1024) int menuTitleWidth,
-            @NotNull String playerNameMiniMessage, @Range(from = 1, to = 1024) int playerNameWidth,
             @NotNull String noHistoryMessageMiniMessage,
             @NotNull String historyEntryMiniMessage, @Range(from = 1, to = 1024) int historyEntryWidth,
             @NotNull String pageInfoMiniMessage, @Range(from = 1, to = 1024) int pageInfoWidth,
             @NotNull String previousPageButtonMiniMessage, @Range(from = 1, to = 1024) int previousPageButtonWidth,
             @NotNull String nextPageButtonMiniMessage, @Range(from = 1, to = 1024) int nextPageButtonWidth,
             @NotNull String backButtonMiniMessage, @Range(from = 1, to = 1024) int backButtonWidth,
+            @NotNull String trackButtonMiniMessage, @NotNull String cancelTrackButtonMiniMessage, @Range(from = 1, to = 1024) int trackButtonWidth,
             @NotNull Map<String, String> placeholders
     ) {
         this.menuTitleMiniMessage = menuTitleMiniMessage;
         this.menuTitleWidth = menuTitleWidth;
-        this.playerNameMiniMessage = playerNameMiniMessage;
-        this.playerNameWidth = playerNameWidth;
         this.noHistoryMessageMiniMessage = noHistoryMessageMiniMessage;
         this.historyEntryMiniMessage = historyEntryMiniMessage;
         this.historyEntryWidth = historyEntryWidth;
@@ -102,6 +105,9 @@ import java.util.Map;
         this.nextPageButtonWidth = nextPageButtonWidth;
         this.backButtonMiniMessage = backButtonMiniMessage;
         this.backButtonWidth = backButtonWidth;
+        this.trackButtonMiniMessage = trackButtonMiniMessage;
+        this.cancelTrackButtonMiniMessage = cancelTrackButtonMiniMessage;
+        this.trackButtonWidth = trackButtonWidth;
         this.placeholders = placeholders;
     }
 
@@ -109,8 +115,6 @@ import java.util.Map;
         this(
                 config.getMenuTitleMiniMessage(),
                 config.getMenuTitleWidth(),
-                config.getPlayerNameMiniMessage(),
-                config.getPlayerNameWidth(),
                 config.getNoHistoryMessageMiniMessage(),
                 config.getHistoryEntryMiniMessage(),
                 config.getHistoryEntryWidth(),
@@ -122,6 +126,9 @@ import java.util.Map;
                 config.getNextPageButtonWidth(),
                 config.getBackButtonMiniMessage(),
                 config.getBackButtonWidth(),
+                config.getTrackButtonMiniMessage(),
+                config.getCancelTrackButtonMiniMessage(),
+                config.getTrackButtonWidth(),
                 placeholders
         );
     }
@@ -135,13 +142,7 @@ import java.util.Map;
         return menuTitleWidth;
     }
 
-    public @NotNull Component getPlayerName() {
-        return MiniMessageUtil.parseOrPlain(playerNameMiniMessage, placeholders);
-    }
 
-    public @Range(from = 1, to = 1024) int getPlayerNameWidth() {
-        return playerNameWidth;
-    }
 
     public @NotNull Component getNoHistoryMessage() {
         return MiniMessageUtil.parseOrPlain(noHistoryMessageMiniMessage, placeholders);
@@ -198,14 +199,33 @@ import java.util.Map;
         return backButtonWidth;
     }
 
+    public @NotNull Component getTrackButton() {
+        return MiniMessageUtil.parseOrPlain(trackButtonMiniMessage, placeholders);
+    }
+
+    /**
+     * The button's text while this officer is already following this player, where the click means
+     * cancel. Falls back to the track text when blank, so the button never goes wordless.
+     */
+    public @NotNull Component getCancelTrackButton() {
+        if (cancelTrackButtonMiniMessage == null || cancelTrackButtonMiniMessage.isBlank()) {
+            return getTrackButton();
+        }
+        return MiniMessageUtil.parseOrPlain(cancelTrackButtonMiniMessage, placeholders);
+    }
+
+    public @Range(from = 1, to = 1024) int getTrackButtonWidth() {
+        return trackButtonWidth;
+    }
+
     // Getters for raw values
     public String getMenuTitleMiniMessage() { return menuTitleMiniMessage; }
-    public String getPlayerNameMiniMessage() { return playerNameMiniMessage; }
     public String getNoHistoryMessageMiniMessage() { return noHistoryMessageMiniMessage; }
     public String getHistoryEntryMiniMessage() { return historyEntryMiniMessage; }
     public String getPageInfoMiniMessage() { return pageInfoMiniMessage; }
     public String getPreviousPageButtonMiniMessage() { return previousPageButtonMiniMessage; }
     public String getNextPageButtonMiniMessage() { return nextPageButtonMiniMessage; }
     public String getBackButtonMiniMessage() { return backButtonMiniMessage; }
+    public String getTrackButtonMiniMessage() { return trackButtonMiniMessage; }
 
 }

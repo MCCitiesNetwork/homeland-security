@@ -1,0 +1,14 @@
+# The MiniMessage title of the menu. Placeholders: %player_name%, %event_type%, %date%
+menu-title-minimessage: '<dark_gray>Jail Event: <blue>%event_type% <dark_gray>- <blue>%player_name% <dark_gray>(<white>%date%<dark_gray>)'
+# Body showing the full event data. Placeholders: %player_name%, %event_type%, %date%, %actor%, %reason%, %region%, %sentence%, %remaining% (live countdown, or Finished)
+entry-detail-minimessage: '<gray>Event: <blue>%event_type%<newline><gray>Date: <white>%date%<newline><gray>Officer: <white>%actor%<newline><gray>Region: <white>%region%<newline><gray>Sentence: <white>%sentence%<newline><gray>Remaining: <aqua>%remaining%<newline><gray>Reason: <white>%reason%'
+# Width of the detail body in pixels
+entry-detail-width: 460
+# Button that opens the audit search for this jailing (the cases it answered for, back to the previous jailing, and their attacks). Only shown to the audit permission.
+audit-button-minimessage: '<gold>Audit Charges'
+# Width of the audit button in pixels
+audit-button-width: 150
+# Text for the back button (returns to the jail history)
+back-button-minimessage: '<gray>« Back'
+# Width of the back button in pixels
+back-button-width: 116

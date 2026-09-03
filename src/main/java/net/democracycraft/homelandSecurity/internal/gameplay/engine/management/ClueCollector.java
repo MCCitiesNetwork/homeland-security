@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseAttribution;
 import io.papermc.paper.entity.CollarColorable;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
@@ -69,7 +70,7 @@ public final class ClueCollector {
         EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath);
         clues.add(corpse);
 
-        List<EvidenceItem> evidenceItems = collectEvidenceFromFight(fight);
+        List<EvidenceItem> evidenceItems = collectEvidenceFromFight(fight, victim.getUniqueId());
 
         return addItemEvidenceClues(
                 clues,
@@ -107,7 +108,7 @@ public final class ClueCollector {
         EntityCorpse<?> corpse = createCorpse(investigationUniqueIdentifier, victim, atCrimeLocation, timeOfDeath);
         clues.add(corpse);
 
-        List<EvidenceItem> evidenceItems = collectEvidenceFromFight(fight);
+        List<EvidenceItem> evidenceItems = collectEvidenceFromFight(fight, victim.getUniqueId());
 
         return addItemEvidenceClues(
                 clues,
@@ -156,9 +157,20 @@ public final class ClueCollector {
         return bytes != null && bytes.length > 0;
     }
 
-    private @NotNull List<EvidenceItem> collectEvidenceFromFight(@NonNull FightDto fight) {
+    /**
+     * The items that become clues at the scene: the ones swung in the exchange this death was about.
+     * <p>
+     * Read off the whole fight, a stranger's sword from a separate scuffle nearby was laid out at
+     * the victim's crime scene and tagged with an attacker the case does not name. The crime scene
+     * itself was narrowed to this exchange and the clues were not, which is why weapons had to fall
+     * back to a generic item so often.
+     *
+     * @param fight the fight the death happened in
+     * @param victimUniqueIdentifier whose death this evidence belongs to
+     */
+    private @NotNull List<EvidenceItem> collectEvidenceFromFight(@NonNull FightDto fight, @NotNull UUID victimUniqueIdentifier) {
         List<EvidenceItem> evidence = new ArrayList<>();
-        for (AttackDto attack : fight.getAttacks()) {
+        for (AttackDto attack : CaseAttribution.attacksInvolving(fight, victimUniqueIdentifier)) {
             if (attack instanceof ProjectileAttackDto pad) {
                 if (hasBytes(pad.getWeaponBytes())) {
                     evidence.add(new EvidenceItem(pad.getAttackerUniqueIdentifier(), pad.getWeaponBytes(), AttackType.PROJECTILE));
@@ -197,7 +209,7 @@ public final class ClueCollector {
                 processEvidenceClues(clues, investigationUniqueIdentifier, clueLocation, evidenceItems, plugin);
                 completionFuture.complete(null);
             } catch (Exception e) {
-                plugin.getComponentLogger().error(
+                StyledLog.error(plugin.getComponentLogger(),
                         Component.text()
                                 .append(Component.text("Error processing evidence clues: ", NamedTextColor.RED))
                                 .append(Component.text(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName(), NamedTextColor.YELLOW))
@@ -237,7 +249,7 @@ public final class ClueCollector {
             }
 
             if (materialName == null || materialName.isEmpty()) {
-                plugin.getComponentLogger().warn(
+                StyledLog.warn(plugin.getComponentLogger(),
                         Component.text("Could not parse material name from evidence bytes", NamedTextColor.RED)
                 );
                 continue;
@@ -245,7 +257,7 @@ public final class ClueCollector {
 
             Material material = resolveMaterial(materialName);
             if (material == null) {
-                plugin.getComponentLogger().warn(
+                StyledLog.warn(plugin.getComponentLogger(),
                         Component.text()
                                 .append(Component.text("Could not match material: ", NamedTextColor.GRAY))
                                 .append(Component.text(materialName, NamedTextColor.RED))
@@ -285,7 +297,7 @@ public final class ClueCollector {
             }
 
             if(matchingClues.isEmpty()) {
-                plugin.getComponentLogger().warn(
+                StyledLog.warn(plugin.getComponentLogger(),
                         Component.text()
                                 .append(Component.text("No matching driven clues for material ", NamedTextColor.GRAY))
                                 .append(Component.text(material.name().toLowerCase(), NamedTextColor.RED))

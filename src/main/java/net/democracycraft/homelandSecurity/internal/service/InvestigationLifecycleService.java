@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.service;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
@@ -7,6 +8,8 @@ import org.bukkit.entity.Player;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.police.PoliceRole;
 import net.democracycraft.homelandSecurity.api.service.InvestigationProgressManager;
 import net.democracycraft.homelandSecurity.api.service.dto.InvestigationProgressSessionDto;
+import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameState;
+import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.MurderClueCaptureMinigame;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.police.DetectiveRoleImp;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -135,6 +138,18 @@ public final class InvestigationLifecycleService {
 
         UUID investigationId = investigation.getUniqueIdentifier();
 
+        // A case going back to the pool takes its running search with it. A dropped detective's
+        // minigame would otherwise keep ticking headless: its eventual timeout landed on whoever
+        // claimed the case next - a fresh claim gone COLD seconds later for a search its new
+        // detective never ran - and its teardown could stomp the blocks of their own search.
+        plugin.getMinigameManager().getAllMinigames().stream()
+                .filter(MurderClueCaptureMinigame.class::isInstance)
+                .map(MurderClueCaptureMinigame.class::cast)
+                .filter(minigame -> minigame.getInvestigation().equals(investigation))
+                .filter(minigame -> minigame.getState() == MinigameState.RUNNING
+                        || minigame.getState() == MinigameState.PAUSED)
+                .forEach(MurderClueCaptureMinigame::cancel);
+
         List<UUID> droppedDetectives = investigation.getDetectives().stream()
                 .map(PoliceRole::getUniqueIdentifier)
                 .toList();
@@ -150,7 +165,7 @@ public final class InvestigationLifecycleService {
             plugin.getDetectiveNotificationService().notifyDroppedForInactivity(detectiveId, investigation, reason);
         }
 
-        plugin.getComponentLogger().info(lifecycleLog("Investigation " + investigationId
+        StyledLog.info(plugin.getComponentLogger(), lifecycleLog("Investigation " + investigationId
                 + " released back to REPORTED (" + reason + "), dropped " + droppedDetectives.size() + " detective(s).", NamedTextColor.GRAY));
 
         return closeSessions(investigationId, InvestigationProgressManager.SessionStatus.TIMED_OUT)
@@ -158,7 +173,7 @@ public final class InvestigationLifecycleService {
                         .reissueReport(investigationId, investigation.getVictim().getUniqueIdentifier()))
                 .thenAccept(ignored -> plugin.getDetectiveNotificationService().broadcastInvestigationAvailable(investigation))
                 .exceptionally(throwable -> {
-                    plugin.getComponentLogger().error(lifecycleLog("Failed to release investigation " + investigationId + " back to REPORTED: " + throwable.getMessage(), NamedTextColor.RED));
+                    StyledLog.error(plugin.getComponentLogger(), lifecycleLog("Failed to release investigation " + investigationId + " back to REPORTED: " + throwable.getMessage(), NamedTextColor.RED));
                     return null;
                 });
     }
@@ -184,6 +199,38 @@ public final class InvestigationLifecycleService {
             return CompletableFuture.completedFuture(null);
         }
 
+        return closeAsCold(investigation, reason);
+    }
+
+    /**
+     * Closes an open investigation whose scene search was lost: {@code OPEN -> COLD}, without
+     * pausing at {@code SEARCHED}. SEARCHED reads as progress - it completes the search step and
+     * unlocks the evidence work - and a failed search is not progress: the case dies where it
+     * stands.
+     *
+     * @param investigation the investigation whose search failed
+     * @param reason        human-readable reason, used for logging
+     * @return a future completing once the progress has been discarded
+     */
+    public @NotNull CompletableFuture<Void> failSearch(
+            @NotNull Investigation<?, ?> investigation,
+            @NotNull String reason
+    ) {
+        Objects.requireNonNull(investigation, "investigation");
+        Objects.requireNonNull(reason, "reason");
+
+        if (investigation.getStatus() != InvestigationStatus.OPEN) {
+            return CompletableFuture.completedFuture(null);
+        }
+
+        return closeAsCold(investigation, reason);
+    }
+
+    /** The one transition to COLD: set the status, notify, log, and discard the tracked progress. */
+    private @NotNull CompletableFuture<Void> closeAsCold(
+            @NotNull Investigation<?, ?> investigation,
+            @NotNull String reason
+    ) {
         UUID investigationId = investigation.getUniqueIdentifier();
 
         List<UUID> detectivesOnCase = investigation.getDetectives().stream()
@@ -197,12 +244,12 @@ public final class InvestigationLifecycleService {
             plugin.getDetectiveNotificationService().notifyInvestigationWentCold(detectiveId, investigation, reason);
         }
 
-        plugin.getComponentLogger().info(lifecycleLog("Investigation " + investigationId + " went COLD (" + reason + ").", NamedTextColor.GRAY));
+        StyledLog.info(plugin.getComponentLogger(), lifecycleLog("Investigation " + investigationId + " went COLD (" + reason + ").", NamedTextColor.GRAY));
 
         return plugin.getInvestigationProgressManager()
                 .deleteAllProgressForInvestigation(investigationId)
                 .exceptionally(throwable -> {
-                    plugin.getComponentLogger().error(lifecycleLog("Failed to discard progress for cold investigation " + investigationId + ": " + throwable.getMessage(), NamedTextColor.RED));
+                    StyledLog.error(plugin.getComponentLogger(), lifecycleLog("Failed to discard progress for cold investigation " + investigationId + ": " + throwable.getMessage(), NamedTextColor.RED));
                     return null;
                 });
     }
@@ -233,7 +280,7 @@ public final class InvestigationLifecycleService {
                         }
                         closures.add(progressManager.closeSession(session.sessionId(), finalStatus)
                                 .exceptionally(throwable -> {
-                                    plugin.getComponentLogger().warn(lifecycleLog("Failed to close progress session " + session.sessionId() + ": " + throwable.getMessage(), NamedTextColor.GRAY));
+                                    StyledLog.warn(plugin.getComponentLogger(), lifecycleLog("Failed to close progress session " + session.sessionId() + ": " + throwable.getMessage(), NamedTextColor.GRAY));
                                     return null;
                                 }));
                     }

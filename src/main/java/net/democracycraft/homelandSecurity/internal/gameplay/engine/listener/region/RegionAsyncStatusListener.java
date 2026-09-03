@@ -5,7 +5,6 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.movement.AbstractMovementListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerEnterRegionEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerExitRegionEvent;
-import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -30,8 +29,7 @@ public class RegionAsyncStatusListener extends AbstractMovementListener {
             @Nullable Vector oldPosition,
             @NotNull Vector newPosition
     ) {
-        if (!plugin.isPoliceRegionManagerReady()){
-            StyledLog.warn(plugin.getComponentLogger(), "Debug-Region", "Police region manager not ready");
+        if (!plugin.isPoliceRegionManagerReady()) {
             return;
         }
 
@@ -95,7 +93,7 @@ public class RegionAsyncStatusListener extends AbstractMovementListener {
             public void run() {
                 var player = plugin.getServer().getPlayer(playerId);
                 if (player == null) {
-                    StyledLog.warn(plugin.getComponentLogger(), "Debug-Region", "null player");
+                    // Left between the move and this tick; there is no one to fire the event for.
                     return;
                 }
 

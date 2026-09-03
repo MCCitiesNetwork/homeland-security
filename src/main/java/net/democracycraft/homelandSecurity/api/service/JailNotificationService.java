@@ -5,6 +5,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -71,7 +72,10 @@ public interface JailNotificationService extends NotificationService {
     void notifyAlreadyJailed(@NotNull Player officer, @NotNull String targetName);
 
     /**
-     * Tells a prisoner that mining a jail-mine block reduced their sentence.
+     * Tells a prisoner that mining a jail-mine block reduced their sentence, over the hotbar
+     * rather than in chat: it is earned once per block mined, and a chat line per block would
+     * leave a prisoner unable to read anything else. Nothing is sent to an offline prisoner - an
+     * action bar cannot wait for them.
      *
      * @param prisoner    the mining prisoner
      * @param reducedMs   the reduction earned, resolved into {@code %reduced_time%}
@@ -79,4 +83,66 @@ public interface JailNotificationService extends NotificationService {
      * @param block       the mined block type, resolved into {@code %block%}
      */
     void notifySentenceReduced(@NotNull Player prisoner, long reducedMs, long remainingMs, @NotNull Material block);
+
+    /**
+     * Tells a prisoner that jailing has taken what they were carrying.
+     *
+     * @param prisoner  the searched prisoner
+     * @param itemCount how many stacks were taken, resolved into {@code %item_count%}
+     */
+    void notifyBelongingsConfiscated(@NotNull Player prisoner, int itemCount);
+
+    /**
+     * Tells somebody the item they are standing on belongs to a prison sentence that is not
+     * theirs, so a refused pickup does not read as a broken item.
+     *
+     * @param player the player refused the pickup
+     */
+    void notifyJailPropertyPickupBlocked(@NotNull Player player);
+
+    /**
+     * Tells a prisoner that prison property cannot go into a container the outside can reach.
+     *
+     * @param prisoner the prisoner refused the deposit
+     */
+    void notifyJailPropertyDepositBlocked(@NotNull Player prisoner);
+
+    /**
+     * Tells a freed prisoner their belongings are back in their hands.
+     *
+     * @param prisoner  the freed prisoner
+     * @param itemCount how many stacks were handed back, resolved into {@code %item_count%}
+     */
+    void notifyBelongingsReturned(@NotNull Player prisoner, int itemCount);
+
+    /**
+     * Tells a recaptured fugitive that what they were carrying has been taken off them at the point
+     * of capture, so an inventory that empties on the way to the cell is not a bug they report.
+     *
+     * @param prisoner  the recaptured fugitive
+     * @param itemCount how many stacks were taken, resolved into {@code %item_count%}
+     */
+    void notifyBelongingsForfeited(@NotNull Player prisoner, int itemCount);
+
+    /**
+     * Tells a freed prisoner their belongings could not be handed back and are still held.
+     * <p>
+     * The alternative is releasing them empty-handed with no explanation, which reads exactly like
+     * the items being destroyed.
+     *
+     * @param prisoner the freed prisoner
+     */
+    void notifyBelongingsHeld(@NotNull Player prisoner);
+
+    /**
+     * Reads a suspect the charge sheet the moment processing custody begins: what they are
+     * wanted for, their rights, and the officer signing it. Only for the cuffed arrival - a
+     * surrender has no officer to sign.
+     *
+     * @param suspectId   the suspect being processed
+     * @param reasons     their outstanding wanted reasons, oldest first; joined into
+     *                    {@code %reasons%} the same way the jail confirm dialog reads them
+     * @param officerName resolved into {@code %officer_name%}
+     */
+    void notifyProcessingRights(@NotNull UUID suspectId, @NotNull List<String> reasons, @NotNull String officerName);
 }

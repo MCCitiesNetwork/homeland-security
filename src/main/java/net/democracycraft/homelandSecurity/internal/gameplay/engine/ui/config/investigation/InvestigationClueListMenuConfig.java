@@ -6,8 +6,10 @@ import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessage
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -32,11 +34,20 @@ import java.util.Map;
 @Configurable(name = "GeneratedInvestigationClueListMenuConfig")
 public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
 
-    @ConfigValue(fieldName = "clue-item-button-minimessage", comment = "Text for clue item buttons. Placeholders: %clue_name%")
+    @ConfigValue(fieldName = "clue-item-button-minimessage", comment = "Text for clue item buttons. Placeholders: %clue_name%, %clue_reveal%")
     private final String clueItemButtonMiniMessage;
 
     @ConfigValue(fieldName = "clue-item-button-width", comment = "Width of clue item buttons in pixels")
     private final int clueItemButtonWidth;
+
+    @ConfigValue(fieldName = "clue-reveal-item-minimessage", comment = "What an item clue reveals, shown on its row. Placeholders: %owner_name%")
+    private final String clueRevealItemMiniMessage;
+
+    @ConfigValue(fieldName = "clue-reveal-corpse-minimessage", comment = "What a corpse reveals, shown on its row. Placeholders: %owner_name%")
+    private final String clueRevealCorpseMiniMessage;
+
+    @ConfigValue(fieldName = "clue-reveal-unknown-minimessage", comment = "Shown on the row of a clue that belongs to nobody")
+    private final String clueRevealUnknownMiniMessage;
 
     @ConfigValue(fieldName = "clue-type-label-minimessage", comment = "Label showing clue type. Placeholders: %clue_type%")
     private final String clueTypeLabelMiniMessage;
@@ -67,13 +78,14 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
 
     public InvestigationClueListMenuConfig(
             @Range(from = 1, to = 1024) int investigationTitleWidth,
-            @Range(from = 1, to = 1024) int investigationDescriptionWidth,
             @NotNull String investigationMenuTitleMiniMessage,
             @NotNull String investigationNameMiniMessage,
-            @NotNull String investigationDescriptionMiniMessage,
             @NotNull String investigationStatusMiniMessage,
             @NotNull String clueItemButtonMiniMessage,
             @Range(from = 1, to = 1024) int clueItemButtonWidth,
+            @NotNull String clueRevealItemMiniMessage,
+            @NotNull String clueRevealCorpseMiniMessage,
+            @NotNull String clueRevealUnknownMiniMessage,
             @NotNull String clueTypeLabelMiniMessage,
             @Range(from = 1, to = 1024) int clueTypeLabelWidth,
             @NotNull String nextPageButtonMiniMessage,
@@ -84,12 +96,15 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
             @Range(from = 1, to = 1024) int backButtonWidth,
             @NotNull String noCluesMiniMessage,
             @NotNull Map<String, String> placeholders) {
-        super(investigationTitleWidth, investigationDescriptionWidth,
+        super(investigationTitleWidth,
                 investigationMenuTitleMiniMessage, investigationNameMiniMessage,
-                investigationDescriptionMiniMessage, investigationStatusMiniMessage,
+                investigationStatusMiniMessage,
                 placeholders);
         this.clueItemButtonMiniMessage = clueItemButtonMiniMessage;
         this.clueItemButtonWidth = clueItemButtonWidth;
+        this.clueRevealItemMiniMessage = clueRevealItemMiniMessage;
+        this.clueRevealCorpseMiniMessage = clueRevealCorpseMiniMessage;
+        this.clueRevealUnknownMiniMessage = clueRevealUnknownMiniMessage;
         this.clueTypeLabelMiniMessage = clueTypeLabelMiniMessage;
         this.clueTypeLabelWidth = clueTypeLabelWidth;
         this.nextPageButtonMiniMessage = nextPageButtonMiniMessage;
@@ -104,15 +119,16 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
     public InvestigationClueListMenuConfig(@NotNull GeneratedInvestigationClueListMenuConfig config, @NotNull Map<String, String> placeholders) {
         super(
                 config.getInvestigationTitleWidth(),
-                config.getInvestigationDescriptionWidth(),
                 config.getInvestigationMenuTitleMiniMessage(),
                 config.getInvestigationNameMiniMessage(),
-                config.getInvestigationDescriptionMiniMessage(),
                 config.getInvestigationStatusMiniMessage(),
                 placeholders
         );
         this.clueItemButtonMiniMessage = config.getClueItemButtonMiniMessage();
         this.clueItemButtonWidth = config.getClueItemButtonWidth();
+        this.clueRevealItemMiniMessage = config.getClueRevealItemMiniMessage();
+        this.clueRevealCorpseMiniMessage = config.getClueRevealCorpseMiniMessage();
+        this.clueRevealUnknownMiniMessage = config.getClueRevealUnknownMiniMessage();
         this.clueTypeLabelMiniMessage = config.getClueTypeLabelMiniMessage();
         this.clueTypeLabelWidth = config.getClueTypeLabelWidth();
         this.nextPageButtonMiniMessage = config.getNextPageButtonMiniMessage();
@@ -124,11 +140,48 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
         this.noCluesMiniMessage = config.getNoCluesMiniMessage();
     }
 
+    private static final String DEFAULT_ITEM_REVEAL = "<gray>Recovered from <white>%owner_name%";
+    private static final String DEFAULT_CORPSE_REVEAL = "<gray>Identified as <white>%owner_name%";
+    private static final String DEFAULT_UNKNOWN_REVEAL = "<dark_gray>Owner unknown";
+
     private static final int DEFAULT_BUTTON_WIDTH = 150;
     private static final int DEFAULT_ITEM_WIDTH = 250;
 
-    public @NotNull Component getClueItemButton() {
-        return MiniMessageUtil.parseOrPlain(clueItemButtonMiniMessage, placeholders);
+    /**
+     * The label for one clue's row. The row's own values - its name and what it reveals - arrive
+     * here rather than being baked into the menu's shared placeholders, the way the owner line on
+     * the detail screens works.
+     */
+    public @NotNull Component getClueItemButton(@NotNull String revealTemplate, @NotNull Map<String, String> rowPlaceholders) {
+        Map<String, String> merged = new HashMap<>(placeholders);
+        merged.putAll(rowPlaceholders);
+
+        // The reveal is another configured template, so it is inlined before parsing and keeps its
+        // colours. The name and the owner are runtime values and stay literal.
+        String composed = MiniMessageUtil.composeTemplate(
+                clueItemButtonMiniMessage, Map.of("%clue_reveal%", revealTemplate));
+
+        return MiniMessageUtil.parseOrPlain(composed, merged);
+    }
+
+    /**
+     * The reveal templates are handed back unparsed: the row substitutes one into
+     * {@code %clue_reveal%} and parses the whole label once, so the reveal keeps its own colours.
+     */
+    public @NotNull String getItemRevealTemplate() {
+        return orDefault(clueRevealItemMiniMessage, DEFAULT_ITEM_REVEAL);
+    }
+
+    public @NotNull String getCorpseRevealTemplate() {
+        return orDefault(clueRevealCorpseMiniMessage, DEFAULT_CORPSE_REVEAL);
+    }
+
+    public @NotNull String getUnknownRevealTemplate() {
+        return orDefault(clueRevealUnknownMiniMessage, DEFAULT_UNKNOWN_REVEAL);
+    }
+
+    private static @NotNull String orDefault(@Nullable String configured, @NotNull String fallback) {
+        return configured == null || configured.isBlank() ? fallback : configured;
     }
 
     public @Range(from = 1, to = 1024) int getClueItemButtonWidth() {

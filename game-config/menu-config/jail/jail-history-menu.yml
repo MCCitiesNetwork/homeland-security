@@ -1,0 +1,33 @@
+# The MiniMessage title of the menu. Placeholders: %player_name%
+menu-title-minimessage: '<dark_gray>Jail History: <blue>%player_name%'
+# Width of the menu title in pixels
+menu-title-width: 480
+# Label showing the player name. Placeholders: %player_name%
+player-name-minimessage: '<gray>Subject Name: <white>%player_name%'
+# Width of the player name label in pixels
+player-name-width: 250
+# Message shown when there is no jail history
+no-jail-history-message-minimessage: '<gray><i>No jail events on file for this subject'
+# One row in the list: enough to tell the events apart and pick one, no more. Everything else is
+# on the screen the row opens, which is what clicking it is for - a row that already says it all
+# is a row nobody has any reason to click. Placeholders: %event_type%, %date%, %actor%, %reason%,
+# %region%, %sentence%, %remaining% (live countdown, or Finished)
+jail-event-minimessage: '<blue>%event_type% <dark_gray>| <white>%date%'
+# Width of each jail event button in pixels
+jail-event-width: 240
+# Page information text. Placeholders: %current_page%, %total_pages%
+page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
+# Width of the page info text in pixels
+page-info-width: 160
+# Text for the previous page button
+previous-page-button-minimessage: '<dark_aqua>« Previous'
+# Width of the previous page button in pixels
+previous-page-button-width: 116
+# Text for the next page button
+next-page-button-minimessage: '<dark_aqua>Next »'
+# Width of the next page button in pixels
+next-page-button-width: 116
+# Text for the back button (returns to criminal record)
+back-button-minimessage: '<gray>« Back'
+# Width of the back button in pixels
+back-button-width: 116

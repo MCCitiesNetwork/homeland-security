@@ -96,6 +96,19 @@ public class JailMenuConfigProvider {
         return jailEntryMenuConfig;
     }
 
+    private @Nullable GeneratedSurrenderConfirmMenuConfig surrenderConfirmMenuConfig;
+
+    public void setSurrenderConfirmMenuConfig(@NotNull GeneratedSurrenderConfirmMenuConfig surrenderConfirmMenuConfig) {
+        this.surrenderConfirmMenuConfig = surrenderConfirmMenuConfig;
+    }
+
+    public @NotNull GeneratedSurrenderConfirmMenuConfig getSurrenderConfirmMenuConfig() {
+        if (surrenderConfirmMenuConfig == null) {
+            throw new IllegalStateException("SurrenderConfirmMenuConfig is not loaded yet.");
+        }
+        return surrenderConfirmMenuConfig;
+    }
+
     public void setJailHistoryMenuConfig(@NotNull GeneratedJailHistoryMenuConfig jailHistoryMenuConfig) {
         this.jailHistoryMenuConfig = jailHistoryMenuConfig;
     }
@@ -115,6 +128,7 @@ public class JailMenuConfigProvider {
                 jailSentenceMenuConfig != null &&
                 jailHistoryMenuConfig != null &&
                 jailEntryMenuConfig != null &&
-                bailMenuConfig != null;
+                bailMenuConfig != null &&
+                surrenderConfirmMenuConfig != null;
     }
 }

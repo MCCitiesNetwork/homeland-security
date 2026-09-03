@@ -8,51 +8,33 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
-import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.AttackListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.WeaponAttackMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Map;
 
 @Dialog
-public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfig> {
+public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfig> implements NavigableMenu {
 
-    private final HomelandSecurity plugin;
-    private final MurderInvestigation investigation;
-    private final FightDto fight;
     private final WeaponAttackDto attack;
-    private final InvestigationManager investigationManager;
-    private final String victimName;
-    private final int sourcePage;
 
     public WeaponAttackMenu(
-            @NotNull HomelandSecurity plugin,
-            @NotNull MurderInvestigation investigation,
-            @NotNull FightDto fight,
             @NotNull WeaponAttackDto attack,
-            @NotNull WeaponAttackMenuConfig config,
-            @NotNull InvestigationManager investigationManager,
-            @NotNull String victimName,
-            int sourcePage) {
+            @NotNull WeaponAttackMenuConfig config) {
         super(config);
-        this.plugin = plugin;
-        this.investigation = investigation;
-        this.fight = fight;
         this.attack = attack;
-        this.investigationManager = investigationManager;
-        this.victimName = victimName;
-        this.sourcePage = sourcePage;
+    }
+
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new WeaponAttackMenu(attack, config);
     }
 
     @DialogBody(id = "attacker_info", order = 1)
@@ -99,7 +81,7 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
     @DialogBody(id = "weapon_item_display", order = 7)
     public @Nullable ItemDialogBody getWeaponItemDisplay() {
         ItemStack weaponStack = attack.getItemStack();
-        
+
         if (weaponStack.getType() == Material.AIR) {
             return null;
         }
@@ -140,33 +122,7 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
     public void handleBack(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
 
-        // Reconstruct the placeholders for the list menu. The page size must come from the same
-        // config the list was built with, or back lands on a page slicing different attacks.
-        int itemsPerPage = plugin.getInvestigationMenuConfigProvider().getAttackListMenuConfig().getItemsPerPage();
-        int totalPages = Math.max(1, (int) Math.ceil((double) fight.getAttacks().size() / itemsPerPage));
-        
-        Map<String, String> placeholders = fight.getPlaceholders(sourcePage,totalPages);
-        
-        AttackListMenuConfig listConfig = new AttackListMenuConfig(
-                plugin.getInvestigationMenuConfigProvider().getAttackListMenuConfig(),
-                placeholders
-        );
-
-        AttackListMenu listMenu = new AttackListMenu(
-                plugin,
-                investigation,
-                fight,
-                listConfig,
-                investigationManager,
-                victimName,
-                sourcePage,
-                itemsPerPage
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(listMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+        MenuNavigator.back(player);
     }
 
 }

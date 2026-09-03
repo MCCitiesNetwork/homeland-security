@@ -31,7 +31,7 @@ public class JailProcessingManagerImp implements JailProcessingManager {
     }
 
     @Override
-    public @NotNull java.util.Optional<JailingEntry> getProcessingEntry(@NotNull UUID processedUniqueIdentifier) {
+    public @NotNull Optional<JailingEntry> getProcessingEntry(@NotNull UUID processedUniqueIdentifier) {
         return Optional.ofNullable(jailingEntries.get(processedUniqueIdentifier));
     }
 

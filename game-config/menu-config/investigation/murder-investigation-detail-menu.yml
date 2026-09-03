@@ -1,0 +1,88 @@
+# Width of investigation title in pixels
+investigation-title-width: 250
+
+# The MiniMessage title of the menu. Placeholders: %investigation_title%
+investigation-menu-title-minimessage: '<gray>Murder Report: <gold>%investigation_title%</gold>'
+
+# Label showing investigation name. Placeholders: %investigation_title%
+investigation-name-minimessage: '<gray>Case <white>#%investigation_id% <dark_gray>| <gray>Victim: <white>%victim_name%'
+
+# Label showing investigation status. Placeholders: %investigation_status%
+investigation-status-minimessage: '<gray>Status: %investigation_status%'
+
+# Text for the view clues button. Placeholders: %clue_count%
+view-clues-button-minimessage: '<blue><b>Evidence</b> <dark_gray>(%clue_count%)'
+
+# Width of view clues button in pixels
+view-clues-button-width: 116
+
+# Text for the view suspects button. Placeholders: %suspect_count%
+view-suspects-button-minimessage: '<blue><b>Suspects</b> <dark_gray>(%suspect_count%)'
+
+# Width of view suspects button in pixels
+view-suspects-button-width: 116
+
+# Text for the view crime scene button
+view-crime-scene-button-minimessage: '<blue><b>Crime Scene</b>'
+
+# Width of view crime scene button in pixels
+view-crime-scene-button-width: 116
+
+# Text for the close investigation button
+close-investigation-button-minimessage: '<green><b>Solve Case</b>'
+
+# Width of close investigation button in pixels
+close-investigation-button-width: 116
+
+# Hover text on the solve button. Solving no longer asks for confirmation, so this is where it
+# explains itself - say what it does and that it cannot be undone, before the click rather than
+# after. Placeholders: %victim_name%, %investigation_id%, %suspect_count%, %clue_count%
+close-investigation-button-tooltip-minimessage: '<gray>Close the case into <white>%victim_name%<gray>.<newline><gray>Files wanted levels against the suspects and clears every detective''s progress.<newline><red>This cannot be undone.'
+
+# Text for the button that hands the case back to the reports queue. Shown only to a detective on an open case.
+drop-investigation-button-minimessage: '<red>Drop Case'
+
+# Width of the drop case button in pixels
+drop-investigation-button-width: 116
+
+# Hover text on the drop button. Say what dropping costs, since it does not ask first.
+# Placeholders: %victim_name%, %investigation_id%, %clue_count%, %suspect_count%
+drop-investigation-button-tooltip-minimessage: '<gray>Hand the case back so another detective can take it.<newline><gray>Your progress on it is lost.'
+
+# Text for the back button (returns to investigation list)
+back-button-minimessage: '<gray>« Back'
+
+# Width of back button in pixels
+back-button-width: 116
+
+# Text for the button opening the attack log. Placeholders: %attack_count%
+view-attacks-button-minimessage: '<blue><b>Attacks</b> <dark_gray>(%attack_count%)'
+
+# Width of the attack log button in pixels
+view-attacks-button-width: 116
+
+# Label showing death cause. Placeholders: %death_cause%
+death-cause-minimessage: '<gray>Cause of Death: <red>%death_cause%'
+
+# Width of death cause label in pixels
+death-cause-width: 220
+
+# Label showing if it was self defence. Placeholders: %self_defence%
+self-defence-minimessage: '<gray>Self-defence: <white>%self_defence%'
+
+# Width of self defence label in pixels
+self-defence-width: 180
+
+# Text for the my-steps button, shown only to the case's own detectives.
+view-steps-button-minimessage: '<blue><b>My Steps</b>'
+
+# Width of the my-steps button, in pixels.
+view-steps-button-width: 116
+# Where the crime happened. Placeholders: %crime_location%
+crime-location-minimessage: '<gray>Location: <white>%crime_location%'
+# Width of the crime location label in pixels
+crime-location-width: 300
+# When the fight happened and who was in it. Placeholders: %fight_start%, %fight_end%, %involved_players%, %attack_count%
+incident-minimessage: '<gray>Incident: <white>%fight_start% <dark_gray>| <gray>Involved: <white>%involved_players%'
+# Width of the incident label in pixels
+incident-width: 460

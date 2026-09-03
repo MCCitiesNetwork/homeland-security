@@ -11,7 +11,6 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Map;
 
 /**
  * Config-driven implementation of {@link ToolNotificationService}.
@@ -37,13 +36,11 @@ public class ToolNotificationServiceImp extends AbstractNotificationService impl
         }
 
         // Serialized back to MiniMessage so the tool name keeps its configured formatting when
-        // substituted into the template before parsing.
+        // composed into the template before parsing.
         String toolName = MiniMessage.miniMessage().serialize(tool.getKeyedDescribable().getName());
 
-        notify(player.getUniqueId(), config.getCooldownNotification(Map.of(
-                "%tool_name%", toolName,
-                "%remaining_time%", DurationUtil.format(remainingMs)
-        )));
+        notify(player.getUniqueId(),
+                config.getCooldownNotification(toolName, DurationUtil.format(remainingMs)));
     }
 
     private @Nullable ToolNotificationConfig config() {

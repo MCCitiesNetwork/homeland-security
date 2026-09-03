@@ -67,10 +67,10 @@ public class BailMenuConfig implements DialogConfig {
     @ConfigValue(fieldName = "payment-success-minimessage", comment = "Chat reply to the payer once the bail is paid and the prisoner walks (MiniMessage). Same placeholders as the title.")
     private final String paymentSuccessMiniMessage;
 
-    @ConfigValue(fieldName = "insufficient-funds-minimessage", comment = "Chat reply when the payer cannot afford the bail (MiniMessage). Same placeholders as the title.")
+    @ConfigValue(fieldName = "insufficient-funds-minimessage", comment = "Chat reply when the payer does not have enough money for the bail (MiniMessage). Same placeholders as the title.")
     private final String insufficientFundsMiniMessage;
 
-    @ConfigValue(fieldName = "payment-failed-minimessage", comment = "Chat reply when the economy took the charge but refused it (MiniMessage). Same placeholders as the title.")
+    @ConfigValue(fieldName = "payment-failed-minimessage", comment = "Chat reply when the economy accepted the charge and then refused it - distinct from insufficient-funds, which is the payer simply not having enough (MiniMessage). Same placeholders as the title.")
     private final String paymentFailedMiniMessage;
 
     @ConfigValue(fieldName = "payment-unavailable-minimessage", comment = "Chat reply when no payment system is connected to charge the bail (MiniMessage). Same placeholders as the title.")

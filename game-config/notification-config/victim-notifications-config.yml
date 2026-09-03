@@ -1,0 +1,8 @@
+# Chat lines, so each opens with <prefix> - the shared prefix out of messages.yml.
+# Sent to the victim of a solved case, once, when it is closed. Placeholders: %investigation_...%,
+# %perpetrators% (the names of everyone held responsible, comma separated) and %perpetrator_count%.
+# Leave empty to disable, e.g. if naming the culprit to the victim is not wanted in roleplay.
+case-solved-minimessage: '<prefix> <gray>The case into your death has been <green>solved<gray>. Held responsible: <white>%perpetrators%'
+# Sent instead when the case was closed with nobody held responsible. Placeholders: %investigation_...%.
+# Leave empty to disable.
+case-solved-no-perpetrator-minimessage: '<prefix> <gray>The case into your death has been <green>closed<gray>, with nobody named.'

@@ -10,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -128,7 +129,7 @@ public final class ConfigInspector {
                 // The processor also honors @ConfigValue on interface METHODS (tool and minigame
                 // config interfaces); getMethods() covers super-interfaces transitively.
                 for (Class<?> iface : cls.getInterfaces()) {
-                    for (java.lang.reflect.Method method : iface.getMethods()) {
+                    for (Method method : iface.getMethods()) {
                         ConfigValue configValue = method.getAnnotation(ConfigValue.class);
                         if (configValue == null) {
                             continue;

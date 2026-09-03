@@ -1,16 +1,29 @@
 package net.democracycraft.homelandSecurity.internal.service;
 
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationSection;
 import net.democracycraft.homelandSecurity.api.service.DetectiveNotificationService;
+import net.democracycraft.homelandSecurity.api.util.CaseReference;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.data.config.notification.DetectiveNotificationConfig;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
+import net.kyori.adventure.key.InvalidKeyException;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Config-driven implementation of {@link DetectiveNotificationService}.
@@ -77,17 +90,103 @@ public class DetectiveNotificationServiceImp extends AbstractNotificationService
     }
 
     @Override
-    public void notifySectionUnlocked(@NotNull UUID detectiveId, @NotNull Investigation<?, ?> investigation, @NotNull InvestigationSection section, int progress) {
+    public void notifySectionsUnlocked(
+            @NotNull UUID detectiveId,
+            @NotNull Investigation<?, ?> investigation,
+            @NotNull List<InvestigationSection> sections,
+            int progress) {
+        DetectiveNotificationConfig config = config();
+        if (config == null || sections.isEmpty()) {
+            return;
+        }
+
+        Map<String, String> placeholders = investigation.getPlaceholders();
+        // Names as a detective would say them. The enum spells them BASIC_INFO and VICTIM_DETAILS,
+        // which reads as a debug dump rather than as something that happened in the case.
+        placeholders.put("%sections%", sections.stream()
+                .map(DisplayValues::section)
+                .collect(Collectors.joining(", ")));
+        placeholders.put("%section_count%", String.valueOf(sections.size()));
+        placeholders.put("%progress%", String.valueOf(progress));
+
+        notify(detectiveId, config.getSectionUnlockedNotification(placeholders));
+    }
+
+    @Override
+    public void notifyStepChanged(
+            @NotNull UUID detectiveId,
+            @NotNull Investigation<?, ?> investigation,
+            @Nullable String stepKey,
+            @Nullable Component stepName,
+            @Nullable Component previousName) {
         DetectiveNotificationConfig config = config();
         if (config == null) {
             return;
         }
 
+        PlainTextComponentSerializer plainText = PlainTextComponentSerializer.plainText();
         Map<String, String> placeholders = investigation.getPlaceholders();
-        placeholders.put("%section%", section.name());
-        placeholders.put("%progress%", String.valueOf(progress));
+        placeholders.put("%step%", stepName == null ? "" : plainText.serialize(stepName));
+        placeholders.put("%previous_step%", previousName == null ? "" : plainText.serialize(previousName));
 
-        notify(detectiveId, config.getSectionUnlockedNotification(placeholders));
+        // No step left means the case is worked through, which reads differently from moving on.
+        Component message = stepName == null
+                ? config.getAllStepsCompleteNotification(placeholders)
+                : config.getStepChangedNotification(placeholders, openCaseLink(config, stepKey));
+
+        notify(detectiveId, message);
+
+        if (message != null) {
+            playStepChangedSound(detectiveId, config);
+        }
+    }
+
+    /**
+     * The link template for this step, or null when this step does not carry one.
+     * <p>
+     * Only the steps the config names, because most steps are not finished on the case screen -
+     * visiting the scene and brushing it are done out in the world, where a link to a menu is one
+     * more thing to dismiss. Solving is the step you complete from the screen the link opens.
+     * <p>
+     * The template itself is left alone: what the link says and what clicking it runs are written
+     * in MiniMessage in the config, not assembled here.
+     */
+    private @Nullable String openCaseLink(
+            @NotNull DetectiveNotificationConfig config,
+            @Nullable String stepKey) {
+        return config.linksToCaseOn(stepKey) ? config.getOpenCaseLinkMiniMessage() : null;
+    }
+
+    /**
+     * The sound is the point: a line in chat scrolls, but a note makes a detective look up at the
+     * bar that just changed.
+     */
+    private void playStepChangedSound(@NotNull UUID detectiveId, @NotNull DetectiveNotificationConfig config) {
+        String soundKey = config.getStepChangedSound();
+        if (soundKey == null) {
+            return;
+        }
+
+        Player detective = plugin.getServer().getPlayer(detectiveId);
+        if (detective == null) {
+            return;
+        }
+
+        Key key;
+        try {
+            key = Key.key(soundKey);
+        } catch (InvalidKeyException malformed) {
+            // Matches how the celebration config treats a bad key: warn once, carry on silently.
+            StyledLog.warn(plugin.getComponentLogger(), Component.text(
+                    "step-changed-sound is not a valid sound key, so no sound plays: " + soundKey));
+            return;
+        }
+
+        detective.playSound(Sound.sound(
+                key,
+                Sound.Source.PLAYER,
+                config.getStepChangedSoundVolume(),
+                config.getStepChangedSoundPitch()));
     }
 
     @Override
