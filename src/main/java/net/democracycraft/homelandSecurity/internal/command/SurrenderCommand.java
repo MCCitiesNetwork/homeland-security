@@ -50,8 +50,8 @@ public record SurrenderCommand(@NotNull HomelandSecurity plugin) implements Home
     private void execute(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
 
-        if (!(sender instanceof Player player)) {
-            Messages.send(sender, MessageKeys.SURRENDER_PLAYERS_ONLY);
+        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.SURRENDER_PLAYERS_ONLY);
+        if (player == null) {
             return;
         }
 

@@ -215,7 +215,7 @@ public record MinigameAdminCommand(@NotNull HomelandSecurity plugin) implements 
     }
 
     private @NotNull SuggestionProvider<Source> minigameTargets(boolean acceptsAll) {
-        return SuggestionProvider.blockingStrings((context, input) -> {
+        return SuggestionProvider.blockingStrings((_, input) -> {
             String partial = input.peekString().toLowerCase(Locale.ROOT);
 
             List<String> options = new ArrayList<>();

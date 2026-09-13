@@ -5,6 +5,7 @@ import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serial;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -12,6 +13,9 @@ import java.util.UUID;
  * Immutable DTO implementation for base clues.
  */
 public abstract class ClueDtoImp implements ClueDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final UUID uniqueIdentifier;
     private final KeyedDescribableDto keyedDescribable;

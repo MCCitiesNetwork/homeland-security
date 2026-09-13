@@ -11,7 +11,7 @@ import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
-import net.democracycraft.homelandSecurity.internal.data.config.minigame.GeneratedMurderClueCaptureMinigameConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.minigame.MurderClueCaptureMinigameConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.ClueSearchInitMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.clue.CorpseClueMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.MurderClueCaptureMinigame;
@@ -69,7 +69,7 @@ public class ClueSearchInitMenu<CorpseType extends Corpse<?>> extends CorpseClue
             }
 
             // Get minigame config
-            GeneratedMurderClueCaptureMinigameConfig minigameConfig = plugin.getMurderClueCaptureMinigameConfig();
+            MurderClueCaptureMinigameConfig minigameConfig = plugin.getMurderClueCaptureMinigameConfig();
 
             // Create and start the minigame
             MurderClueCaptureMinigame minigame = new MurderClueCaptureMinigame(

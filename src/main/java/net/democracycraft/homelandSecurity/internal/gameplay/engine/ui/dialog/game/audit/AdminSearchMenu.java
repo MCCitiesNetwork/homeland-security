@@ -9,6 +9,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminInvestigationSearch;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminSearchResolution;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminSearches;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.audit.AdminSearchMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
@@ -28,25 +29,36 @@ public class AdminSearchMenu extends HomelandSecurityMenu<AdminSearchMenuConfig>
 
     private static final String PLAYER_INPUT = "player";
     private static final String TYPE_INPUT = "type";
+    private static final String RESOLUTION_INPUT = "resolution";
 
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull AdminInvestigationSearch initialType;
+    private final @NotNull AdminSearchResolution initialResolution;
 
     public AdminSearchMenu(
             @NotNull AdminSearchMenuConfig config,
             @NotNull HomelandSecurity plugin,
-            @NotNull AdminInvestigationSearch initialType
+            @NotNull AdminInvestigationSearch initialType,
+            @NotNull AdminSearchResolution initialResolution
     ) {
         super(config);
         this.plugin = plugin;
         this.initialType = initialType;
+        this.initialResolution = initialResolution;
     }
 
-    /** Opens the input screen with the given type pre-selected. */
-    public static void open(@NotNull HomelandSecurity plugin, @NotNull Player viewer, @NotNull AdminInvestigationSearch initialType) {
-        Map<String, String> placeholders = Map.of("%type%", initialType.id(), "%query%", "");
+    /** Opens the input screen with the given type and resolution pre-selected. */
+    public static void open(
+            @NotNull HomelandSecurity plugin,
+            @NotNull Player viewer,
+            @NotNull AdminInvestigationSearch initialType,
+            @NotNull AdminSearchResolution initialResolution
+    ) {
+        Map<String, String> placeholders = Map.of(
+                "%type%", initialType.id(), "%resolution%", initialResolution.id(), "%query%", "");
         AdminSearchMenu menu = new AdminSearchMenu(
-                new AdminSearchMenuConfig(plugin.getAdminSearchMenuConfig(), placeholders), plugin, initialType);
+                new AdminSearchMenuConfig(plugin.getAdminSearchMenuConfig(), placeholders),
+                plugin, initialType, initialResolution);
 
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
         if (dialog != null) {
@@ -88,6 +100,24 @@ public class AdminSearchMenu extends HomelandSecurityMenu<AdminSearchMenuConfig>
         );
     }
 
+    @net.democracycraft.democracyLib.api.dialog.DialogInput(id = RESOLUTION_INPUT, order = 3)
+    public DialogInput getResolutionInput() {
+        return DialogInput.singleOption(
+                RESOLUTION_INPUT,
+                config.getResolutionInputWidth(),
+                List.of(
+                        SingleOptionDialogInput.OptionEntry.create(
+                                AdminSearchResolution.DEFAULT.id(), config.getResolutionDefaultLabel(),
+                                initialResolution == AdminSearchResolution.DEFAULT),
+                        SingleOptionDialogInput.OptionEntry.create(
+                                AdminSearchResolution.SELF_DEFENCE.id(), config.getResolutionSelfDefenceLabel(),
+                                initialResolution == AdminSearchResolution.SELF_DEFENCE)
+                ),
+                config.getResolutionInputLabel(),
+                true
+        );
+    }
+
     @DialogButton(id = "search", order = 1)
     public ActionButton.Builder getSearchButton() {
         return ActionButton.builder(config.getSearchButton())
@@ -99,8 +129,10 @@ public class AdminSearchMenu extends HomelandSecurityMenu<AdminSearchMenuConfig>
                     String typeId = response.getText(TYPE_INPUT);
                     AdminInvestigationSearch type = AdminInvestigationSearch.fromId(typeId == null ? "" : typeId)
                             .orElse(initialType);
+                    String resolutionId = response.getText(RESOLUTION_INPUT);
+                    AdminSearchResolution resolution = AdminSearchResolution.fromId(resolutionId == null ? "" : resolutionId);
 
-                    AdminSearches.run(plugin, admin, type, query == null ? "" : query.trim());
+                    AdminSearches.run(plugin, admin, type, resolution, query == null ? "" : query.trim());
                 }, ClickCallback.Options.builder().build()));
     }
 }

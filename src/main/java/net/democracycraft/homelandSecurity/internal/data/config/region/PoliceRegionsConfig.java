@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.region;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import org.jetbrains.annotations.NotNull;
 
@@ -11,62 +11,30 @@ import org.jetbrains.annotations.NotNull;
  * Each police region type has a flag name and expected value that determines
  * whether a WorldGuard region is considered that type of police region.
  */
-@Configurable(name = "GeneratedPoliceRegionsConfig")
-public class PoliceRegionsConfig {
-
-    // Processing Room
-    @ConfigValue(fieldName = "processing-room-flag", comment = "WorldGuard flag name for processing room regions")
-    private final String processingRoomFlag;
-
-    // Solitary Confinement
-    @ConfigValue(fieldName = "solitary-confinement-flag", comment = "WorldGuard flag name for solitary confinement regions")
-    private final String solitaryConfinementFlag;
-
-    @ConfigValue(fieldName = "solitary-confinement-jail-flag", comment = "WorldGuard flag name for solitary confinement regions and getting their main region")
-    private final String solitaryConfinementJailFlag;
-
-    @ConfigValue(fieldName = "processing-room-jail-flag", comment = "WorldGuard flag name for solitary confinement regions and getting their main region")
-    private final String processingRoomJailFlag;
-
-    // Jail
-    @ConfigValue(fieldName = "jail-flag", comment = "WorldGuard flag name for jail regions")
-    private final String jailFlag;
-
-    @ConfigValue(fieldName = "jail-mine", comment = "WorldGuard flag name for jail mine regions")
-    private final String jailMineFlag;
-
-    @ConfigValue(fieldName = "government-account-flag", comment = "WorldGuard flag naming the government whose treasury pays for police work in a region. Set it on a town or a jail; regions without it fund nothing. Its value is either a Treasury account id (a number) or the UUID that owns a government account - use the account id for a government that is not a real account, since it has no owner UUID to be found by. Nested regions resolve by WorldGuard priority, highest first, so a prison inside a town pays its own police by outranking it. Example: /rg flag <region> police-government-account 42")
-    private final String governmentAccountFlag;
-
-
-    public PoliceRegionsConfig(
-            @NotNull String processingRoomFlag,
-            @NotNull String solitaryConfinementFlag,
-            @NotNull String solitaryConfinementJailFlag,
-            @NotNull String processingRoomJailFlag,
-            @NotNull String jailFlag,
-            @NotNull String jailMineFlag,
-            @NotNull String governmentAccountFlag
-    ) {
-        this.processingRoomFlag = processingRoomFlag;
-        this.solitaryConfinementFlag = solitaryConfinementFlag;
-        this.solitaryConfinementJailFlag = solitaryConfinementJailFlag;
-        this.processingRoomJailFlag = processingRoomJailFlag;
-        this.jailFlag = jailFlag;
-        this.jailMineFlag = jailMineFlag;
-        this.governmentAccountFlag = governmentAccountFlag;
+@ConfigSerializable
+public record PoliceRegionsConfig(
+        // Processing Room
+        @Setting("processing-room-flag") String processingRoomFlag,
+        // Solitary Confinement
+        @Setting("solitary-confinement-flag") String solitaryConfinementFlag,
+        @Setting("solitary-confinement-jail-flag") String solitaryConfinementJailFlag,
+        @Setting("processing-room-jail-flag") String processingRoomJailFlag,
+        // Jail
+        @Setting("jail-flag") String jailFlag,
+        @Setting("jail-mine") String jailMineFlag,
+        @Setting("government-account-flag") String governmentAccountFlag,
+        @Setting("murder-cases-flag") String murderCasesFlag
+) {
+    /**
+     * The flag that switches murder cases off inside a region, for arenas and event areas.
+     * <p>
+     * Not a {@link PoliceFlagType} either, for the same reason as the government account flag: an
+     * arena is not a police facility, and matching it as one would give it police handling.
+     */
+    public @NotNull String getMurderCasesFlagName() {
+        return murderCasesFlag;
     }
-    public PoliceRegionsConfig(@NotNull GeneratedPoliceRegionsConfig generated) {
-        this(
-                generated.getProcessingRoomFlag(),
-                generated.getSolitaryConfinementFlag(),
-                generated.getSolitaryConfinementJailFlag(),
-                generated.getProcessingRoomJailFlag(),
-                generated.getJailFlag(),
-                generated.getJailMineFlag(),
-                generated.getGovernmentAccountFlag()
-        );
-    }
+
     /**
      * The flag naming the government that pays for police work in a region.
      * <p>

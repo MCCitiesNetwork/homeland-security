@@ -87,7 +87,7 @@ public class BatonToolImp extends ItemToolImp<BatonToolConfig, EntityDamageByEnt
         int effectTicks = Math.max(1, (int) Math.round(durationMillis / 50.0D));
         int stackLimit = config.getMaxStackLimit();
 
-        BatonStackState state = stackStates.computeIfAbsent(targetId, ignored -> new BatonStackState());
+        BatonStackState state = stackStates.computeIfAbsent(targetId, _ -> new BatonStackState());
 
         if (state.expiryTask != null) {
             state.expiryTask.cancel();

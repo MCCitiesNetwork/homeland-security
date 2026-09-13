@@ -72,10 +72,6 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> i
     }
 
     /**
-     * This same list at another page, rebuilt against the fight as it stands now. Paging and coming
-     * back from an attack both route through here.
-     */
-    /**
      * Opens the attack log at its first page.
      * <p>
      * The screen that sends a detective here used to build the config itself, which meant guessing
@@ -90,7 +86,7 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> i
             @NotNull FightDto fight,
             @NotNull InvestigationManager investigationManager) {
         int itemsPerPage = plugin.getInvestigationMenuConfigProvider()
-                .getAttackListMenuConfig().getItemsPerPage();
+                .getAttackListMenuConfig().itemsPerPage();
 
         AttackListMenu menu = new AttackListMenu(
                 plugin, investigation, fight,
@@ -102,6 +98,10 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> i
         MenuNavigator.open(viewer, menu.atPage(0));
     }
 
+    /**
+     * This same list at another page, rebuilt against the fight as it stands now. Paging and coming
+     * back from an attack both route through here.
+     */
     private @NotNull AttackListMenu atPage(int page) {
         return new AttackListMenu(
                 plugin, investigation, fight,
@@ -155,7 +155,7 @@ public class AttackListMenu extends HomelandSecurityMenu<AttackListMenuConfig> i
                     attackPlaceholders);
 
             ActionButton button = ActionButton.builder(attackLabel)
-                    .action(DialogAction.customClick(((response, audience) ->
+                    .action(DialogAction.customClick(((_, audience) ->
                                     openAttackDetail(audience, attack)),
                                     ClickCallback.Options.builder().build()
                             )

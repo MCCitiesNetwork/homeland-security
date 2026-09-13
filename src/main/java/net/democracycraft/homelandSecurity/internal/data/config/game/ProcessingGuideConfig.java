@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import net.democracycraft.homelandSecurity.internal.gameplay.guide.CompassDisplayConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -21,8 +21,15 @@ import java.util.Map;
  * {@code %vertical_indicator%} (an animated arrow when the room is clearly above or below, empty
  * when level).
  */
-@Configurable(name = "GeneratedProcessingGuideConfig")
-public class ProcessingGuideConfig implements CompassDisplayConfig {
+@ConfigSerializable
+public record ProcessingGuideConfig(
+        @Setting("actionbar-minimessage") String actionBarMiniMessage,
+        @Setting("interval-ticks") int intervalTicks,
+        @Setting("vertical-threshold") double verticalThreshold,
+        @Setting("compass-names") List<String> compassNames,
+        @Setting("up-arrow-frames") List<String> upArrowFrames,
+        @Setting("down-arrow-frames") List<String> downArrowFrames
+) implements CompassDisplayConfig {
 
     private static final int MINIMUM_INTERVAL_TICKS = 2;
     private static final int DEFAULT_INTERVAL_TICKS = 5;
@@ -34,51 +41,6 @@ public class ProcessingGuideConfig implements CompassDisplayConfig {
 
     private static final List<String> DEFAULT_UP_FRAMES = List.of("^", "^^");
     private static final List<String> DEFAULT_DOWN_FRAMES = List.of("v", "vv");
-
-    @ConfigValue(fieldName = "actionbar-minimessage", comment = "The guide action bar (MiniMessage). Placeholders: %processing_room%, %cardinal_direction%, %current_direction%, %distance%, %vertical_indicator%. Leave empty to disable the guide entirely.")
-    private final String actionBarMiniMessage;
-
-    @ConfigValue(fieldName = "interval-ticks", comment = "Ticks between guide updates. A compass has to feel live, so this floors at 2; default 5.")
-    private final int intervalTicks;
-
-    @ConfigValue(fieldName = "vertical-threshold", comment = "Blocks of height difference from which the room counts as above or below and the arrow shows.")
-    private final double verticalThreshold;
-
-    @ConfigValue(fieldName = "compass-names", comment = "The eight compass point names, in order N, NE, E, SE, S, SW, W, NW. Missing or wrong-sized lists fall back to the English defaults.")
-    private final List<String> compassNames;
-
-    @ConfigValue(fieldName = "up-arrow-frames", comment = "Animation frames cycled while the room is above the officer. Plain text.")
-    private final List<String> upArrowFrames;
-
-    @ConfigValue(fieldName = "down-arrow-frames", comment = "Animation frames cycled while the room is below the officer. Plain text.")
-    private final List<String> downArrowFrames;
-
-    public ProcessingGuideConfig(
-            @Nullable String actionBarMiniMessage,
-            int intervalTicks,
-            double verticalThreshold,
-            @Nullable List<String> compassNames,
-            @Nullable List<String> upArrowFrames,
-            @Nullable List<String> downArrowFrames
-    ) {
-        this.actionBarMiniMessage = actionBarMiniMessage;
-        this.intervalTicks = intervalTicks;
-        this.verticalThreshold = verticalThreshold;
-        this.compassNames = compassNames;
-        this.upArrowFrames = upArrowFrames;
-        this.downArrowFrames = downArrowFrames;
-    }
-
-    public ProcessingGuideConfig(@NotNull GeneratedProcessingGuideConfig generated) {
-        this(
-                generated.getActionBarMiniMessage(),
-                generated.getIntervalTicks(),
-                generated.getVerticalThreshold(),
-                generated.getCompassNames(),
-                generated.getUpArrowFrames(),
-                generated.getDownArrowFrames()
-        );
-    }
 
     /**
      * The rendered guide line, or null when the template is blank (guide disabled).

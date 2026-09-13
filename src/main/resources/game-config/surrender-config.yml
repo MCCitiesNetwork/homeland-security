@@ -1,0 +1,20 @@
+# Turning yourself in: a wanted player walking into a processing room and booking themselves in,
+# with no officer involved.
+#
+# The sentence is derived, never typed. There is nobody at the other end of the dialog to move a
+# slider, so it is the arrest length - the jail time of every outstanding charge, added up the same
+# way the officer's jail dialog suggests it - scaled by sentence-multiplier below.
+#
+# That multiplier is the mirror of fugitive-wanted-sentence-multiplier in jailing-config.yml: the
+# same lever pointing the other way. Running files more time, walking in files less.
+
+# Whether a wanted player may turn themselves in at a processing room. A missing key reads as false, which disables surrenders.
+enabled: true
+# Decimal multiplier applied to the sentence an arrest would have filed - the jail time of every outstanding charge, added up. 1.0 is the same sentence an officer would give, 0.5 is half of it. Zero or less is refused and reads as 1.0, since a free surrender is an instant pardon.
+sentence-multiplier: 1.0
+# Shortest sentence a surrender may produce, so a low wanted level or a steep discount cannot round down to nothing. Floored at 1: a zero-length sentence expires on the next tick and wipes the wanted level.
+minimum-sentence-minutes: 5
+# Whether a fugitive - somebody who escaped a sentence they are still serving - may turn themselves in. Their surrender is a recapture: it clears the fugitive flag and, like any recapture, puts them in solitary confinement.
+allow-fugitives: true
+# Reason written onto the jail record of a surrender. Plain text, NOT MiniMessage: it is stored, then shown through a %reason% placeholder. Placeholders: %player%, %jail%, %wanted_level%, %wanted_reasons% (every reason filed since their last jailing).
+reason: 'Turned themselves in at wanted level %wanted_level%: reasons: %wanted_reasons%'

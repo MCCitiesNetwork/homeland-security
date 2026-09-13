@@ -30,7 +30,7 @@ public final class CorpseTargetResolver {
     }
 
     public CorpseTargetResolver(@NotNull HomelandSecurity plugin, @NotNull EmergencyTargetingConfig config) {
-        this(plugin, config.getMaxDistance(), config.getCorpseRadius());
+        this(plugin, config.maxDistance(), config.getCorpseRadius());
     }
 
     public CorpseTargetResolver(

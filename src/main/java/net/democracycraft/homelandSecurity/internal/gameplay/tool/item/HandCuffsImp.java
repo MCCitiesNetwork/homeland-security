@@ -2,8 +2,6 @@ package net.democracycraft.homelandSecurity.internal.gameplay.tool.item;
 
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import com.google.common.base.Optional;
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
@@ -11,12 +9,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.Playe
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.tool.PlayerToolEffectRemovedEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.item.HandCuffs;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.HandCuffsConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.ProcessingRoomListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.ProcessingRoomListMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ItemToolImp;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.PluginTeleport;
 import net.kyori.adventure.sound.Sound;
@@ -37,8 +30,6 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -105,7 +96,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
         }
         // The registry future completes off-main; the sync event must fire on the main thread.
         plugin.getToolRegistry().putEffect(targetPlayer.getUniqueId(), this, duration)
-                .thenAccept(ignored -> plugin.getServer().getScheduler().runTask(plugin, () ->
+                .thenAccept(_ -> plugin.getServer().getScheduler().runTask(plugin, () ->
                         new PlayerToolAffectedEvent(actorPlayer, targetPlayer, this, duration).callEvent()))
                 .exceptionally(ex -> {
                     StyledLog.warn(plugin.getComponentLogger(), Component.text(
@@ -127,7 +118,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
 
         // The registry future completes off-main; the sync event must fire on the main thread.
         plugin.getToolRegistry().removeEffect(targetPlayer.getUniqueId(), this)
-                .thenAccept(ignored -> Bukkit.getScheduler().runTask(plugin, () ->
+                .thenAccept(_ -> Bukkit.getScheduler().runTask(plugin, () ->
                         new PlayerToolEffectRemovedEvent(
                                 targetPlayer,
                                 this,
@@ -158,7 +149,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
         playUncuffFeedback(null, escapee);
 
         plugin.getToolRegistry().removeEffect(escapee.getUniqueId(), this)
-                .thenAccept(ignored -> Bukkit.getScheduler().runTask(plugin, () ->
+                .thenAccept(_ -> Bukkit.getScheduler().runTask(plugin, () ->
                         new PlayerToolEffectRemovedEvent(
                                 escapee,
                                 this,
@@ -530,7 +521,7 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
             handCuffsImp.playUncuffFeedback(null, targetPlayer);
             var plugin = handCuffsImp.plugin;
             plugin.getToolRegistry().removeEffect(targetPlayer.getUniqueId(), handCuffsImp)
-                    .thenAccept(ignored -> Bukkit.getScheduler().runTask(plugin, () ->
+                    .thenAccept(_ -> Bukkit.getScheduler().runTask(plugin, () ->
                             new PlayerToolEffectRemovedEvent(
                                     targetPlayer,
                                     handCuffsImp,

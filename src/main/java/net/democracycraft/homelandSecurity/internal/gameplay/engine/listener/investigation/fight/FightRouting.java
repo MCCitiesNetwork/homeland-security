@@ -43,9 +43,16 @@ public final class FightRouting {
 
     private FightRouting() {}
 
-    public static void recordDamage(@NotNull FightManager fightManager, @NotNull AttackDto attackDto) {
+    /**
+     * @param firstExchanges told when this attack is the first blow between its two players
+     */
+    public static void recordDamage(
+            @NotNull FightManager fightManager,
+            @NotNull AttackDto attackDto,
+            @NotNull FirstExchangeObserver firstExchanges) {
         Objects.requireNonNull(fightManager, "fightManager");
         Objects.requireNonNull(attackDto, "damageDto");
+        Objects.requireNonNull(firstExchanges, "firstExchanges");
 
         UUID victimId = attackDto.getVictimUniqueIdentifier();
         LocationDto where = attackDto.getLocation();
@@ -56,22 +63,36 @@ public final class FightRouting {
             fight = findOpenFightForParticipant(fightManager, attackerDamageDto.getAttackerUniqueIdentifier(), where);
         }
 
-        boolean isNewFight = false;
         if (fight == null) {
             fight = FightDtoImp.start(attackDto.getTimestamp(), UUID.randomUUID());
-            isNewFight = true;
         }
+
+        UUID attackerId = attackDto instanceof AttackerAttackDto attackerDamageDto
+                ? attackerDamageDto.getAttackerUniqueIdentifier()
+                : null;
+
+        // Checked against the fight as it stood before this attack: this is the hit or shot that
+        // makes the pair's exchange, not one already counted by it. A miss counts too - firing on
+        // somebody starts something with them whether or not it connects, the same reasoning
+        // SelfDefenceResolver applies to who struck first.
+        boolean firstExchange = attackerId != null
+                && !attackerId.equals(victimId)
+                && !fight.hasExchanged(attackerId, victimId);
 
         // Add attack before adding to manager so victimId is indexed correctly
         fight.addAttack(attackDto);
         fight.addInvolvedPlayer(victimId);
 
-        if (attackDto instanceof AttackerAttackDto attackerDamageDto) {
-            fight.addInvolvedPlayer(attackerDamageDto.getAttackerUniqueIdentifier());
+        if (attackerId != null) {
+            fight.addInvolvedPlayer(attackerId);
         }
 
         // Always add/update the fight in the manager (this will re-index)
         fightManager.addFight(fight);
+
+        if (firstExchange) {
+            firstExchanges.onFirstExchange(attackerId, victimId, attackDto, fight);
+        }
     }
 
     public static @NotNull FightDto closeOrCreateFallbackFight(@NotNull FightManager fightManager, @NotNull UUID victimId) {
@@ -219,7 +240,7 @@ public final class FightRouting {
     private static long inactivityWindowMillis() {
         try {
             return TimeUnit.SECONDS.toMillis(
-                    HomelandSecurity.getInstance().getInvestigationLifecycleConfig().getFightInactivityTimeoutSeconds());
+                    HomelandSecurity.getInstance().getInvestigationLifecycleConfig().fightInactivityTimeoutSeconds());
         } catch (IllegalStateException | NullPointerException notLoadedYet) {
             return DEFAULT_INACTIVITY_WINDOW_MILLIS;
         }
@@ -231,7 +252,7 @@ public final class FightRouting {
      */
     private static double maxJoinDistanceBlocks() {
         try {
-            return HomelandSecurity.getInstance().getInvestigationLifecycleConfig().getFightMaxDistanceBlocks();
+            return HomelandSecurity.getInstance().getInvestigationLifecycleConfig().fightMaxDistanceBlocks();
         } catch (IllegalStateException | NullPointerException notLoadedYet) {
             return DEFAULT_MAX_JOIN_DISTANCE_BLOCKS;
         }

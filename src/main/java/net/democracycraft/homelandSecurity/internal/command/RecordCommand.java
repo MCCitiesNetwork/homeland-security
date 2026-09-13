@@ -21,14 +21,12 @@ import org.incendo.cloud.description.Description;
 import org.incendo.cloud.parser.standard.StringParser;
 import org.incendo.cloud.paper.util.sender.Source;
 import org.incendo.cloud.permission.Permission;
-import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -81,7 +79,8 @@ public record RecordCommand(@NotNull HomelandSecurity plugin) implements Homelan
                 .literal(kind.literal)
                 // A name, not an online player: the resolver behind it accepts UUIDs and accounts
                 // that have never joined this server, which no Bukkit player parser would match.
-                .optional(TARGET, StringParser.stringParser(), targetSuggestions(kind))
+                // Names are offered only to senders who may read somebody else's record.
+                .optional(TARGET, StringParser.stringParser(), CommandPlayers.onlineNamesFor(kind.other))
                 .commandDescription(Description.of("Views a " + kind.literal + " record"))
                 // Which of the two permissions applies depends on whose record was asked for, and
                 // that is only known once the optional argument has parsed - so the node carries
@@ -91,24 +90,6 @@ public record RecordCommand(@NotNull HomelandSecurity plugin) implements Homelan
                         Permission.permission(kind.other.getPermission())))
                 .handler(context -> execute(context, kind))
                 .build();
-    }
-
-    /**
-     * Online names, but only for senders who may read someone else's record: a completion list is
-     * a disclosure like any other.
-     */
-    private @NotNull SuggestionProvider<Source> targetSuggestions(@NotNull Kind kind) {
-        return SuggestionProvider.blockingStrings((context, input) -> {
-            if (!kind.other.has(context.sender().source())) {
-                return List.of();
-            }
-
-            String prefix = input.peekString().toLowerCase(Locale.ROOT);
-            return Bukkit.getOnlinePlayers().stream()
-                    .map(Player::getName)
-                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
-                    .toList();
-        });
     }
 
     private void execute(@NotNull CommandContext<Source> context, @NotNull Kind kind) {

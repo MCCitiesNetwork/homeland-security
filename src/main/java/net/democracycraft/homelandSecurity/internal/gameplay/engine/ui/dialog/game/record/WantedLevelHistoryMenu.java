@@ -17,6 +17,8 @@ import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
+import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.CriminalRecordMenuConfig;
@@ -29,17 +31,15 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Menu that displays a paginated list of wanted level history entries, newest first.
@@ -87,37 +87,16 @@ public class WantedLevelHistoryMenu extends HomelandSecurityMenu<WantedLevelHist
     }
 
     /**
-     * The points a player is still carrying, newest first.
+     * The charges a player is still carrying, newest first.
      * <p>
      * The screen used to list every wanted-level change ever recorded, which answers a different
      * question: a reader wants to know what this player is wanted for now, not that they were
-     * fined last March and released in April. Anything before the most recent clearing of their
-     * level is spent, and the reductions themselves are not something anyone is wanted for.
-     * <p>
-     * Partial reductions are the ragged edge. A release zeroes the level and is a clean line to cut
-     * at, but an admin taking a point off leaves no way to say which award it came from - so the
-     * awards listed can add up to more than the level they carry. The alternative, attributing
-     * reductions to particular awards, would be inventing a fact the ledger never recorded.
+     * fined last March and released in April. Which charges are still outstanding is the charge
+     * ledger's to say - the same list the next sentence is added up from - so every row here still
+     * costs time, and a charge removed by name is gone from both.
      */
-    private static @NotNull List<WantedLevelHistoryEntryDto> outstanding(
-            @NotNull Collection<WantedLevelHistoryEntryDto> all) {
-        List<WantedLevelHistoryEntryDto> oldestFirst = new ArrayList<>(all);
-        oldestFirst.sort(Comparator.comparingLong(WantedLevelHistoryEntryDto::changedAtEpochMs));
-
-        int lastCleared = -1;
-        for (int i = 0; i < oldestFirst.size(); i++) {
-            if (oldestFirst.get(i).newWantedLevel() == 0) {
-                lastCleared = i;
-            }
-        }
-
-        List<WantedLevelHistoryEntryDto> live = new ArrayList<>();
-        for (WantedLevelHistoryEntryDto entry : oldestFirst.subList(lastCleared + 1, oldestFirst.size())) {
-            if (entry.newWantedLevel() > entry.previousWantedLevel()) {
-                live.add(entry);
-            }
-        }
-
+    private static @NotNull List<WantedLevelHistoryEntryDto> outstanding(@NotNull CriminalRecord record) {
+        List<WantedLevelHistoryEntryDto> live = new ArrayList<>(WantedChargeLedger.outstandingEntries(record));
         live.sort(Comparator.comparingLong(WantedLevelHistoryEntryDto::changedAtEpochMs).reversed());
         return live;
     }
@@ -155,7 +134,7 @@ public class WantedLevelHistoryMenu extends HomelandSecurityMenu<WantedLevelHist
             int page,
             @NotNull Runnable backAction
     ) {
-        List<WantedLevelHistoryEntryDto> history = outstanding(criminalRecord.getWantedLevelHistory());
+        List<WantedLevelHistoryEntryDto> history = outstanding(criminalRecord);
 
         int totalPages = Math.max(1, (int) Math.ceil((double) history.size() / ITEMS_PER_PAGE));
         int clampedPage = Math.clamp(page, 0, totalPages - 1);
@@ -185,7 +164,7 @@ public class WantedLevelHistoryMenu extends HomelandSecurityMenu<WantedLevelHist
                     .exceptionally(_ -> null)); // unresolved actors fall back to the local profile cache
         }
 
-        CompletableFuture.allOf(nameLookups.toArray(new CompletableFuture[0]))
+        CompletableFuture.allOf(nameLookups.toArray(new CompletableFuture<?>[0]))
                 .thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
                     if (!viewer.isOnline()) {
                         return;
@@ -245,6 +224,9 @@ public class WantedLevelHistoryMenu extends HomelandSecurityMenu<WantedLevelHist
             );
         }
 
+        int minutesPerUntimedPoint = WantedChargeLedger.minutesPerUntimedPoint(
+                () -> plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig());
+
         List<ActionButton> buttons = new ArrayList<>();
         for (WantedLevelHistoryEntryDto entry : entries) {
             Map<String, String> entryPlaceholders = new HashMap<>();
@@ -254,6 +236,8 @@ public class WantedLevelHistoryMenu extends HomelandSecurityMenu<WantedLevelHist
             entryPlaceholders.put("%date%", DisplayValues.since(entry.changedAtEpochMs()));
             entryPlaceholders.put("%points%",
                     String.valueOf(entry.newWantedLevel() - entry.previousWantedLevel()));
+            entryPlaceholders.put("%sentence%", DurationUtil.format(TimeUnit.MINUTES.toMillis(
+                    WantedChargeLedger.sentenceMinutesOf(entry, minutesPerUntimedPoint))));
             entryPlaceholders.put("%officer%", displayActor(entry.actorIdentifier()));
             entryPlaceholders.put("%reason%", entry.reason() != null && !entry.reason().isBlank()
                     ? entry.reason()
@@ -421,7 +405,7 @@ public class WantedLevelHistoryMenu extends HomelandSecurityMenu<WantedLevelHist
 
     @DialogButtonHandler(buttonId = "back")
     public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
+        if (!(context.getAudience() instanceof Player)) return;
         backAction.run();
     }
 

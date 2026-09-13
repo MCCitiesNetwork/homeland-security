@@ -1,12 +1,9 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game.tool.block;
 
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.data.config.KeyedDescribableConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerCooldownToolConfig;
-import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerEffectToolConfig;
 import org.jetbrains.annotations.NotNull;
 
-@Configurable(name = "GeneratedInvestigationScannerToolConfig")
 public class InvestigationScannerToolConfig extends KeyedDescribableConfig implements PlayerCooldownToolConfig {
     // the scanner has no effect, but we use the effect duration of
     // PlayerEffectToolConfig to store scan cooldowns in the same tool registry map
@@ -24,14 +21,14 @@ public class InvestigationScannerToolConfig extends KeyedDescribableConfig imple
     }
 
     public InvestigationScannerToolConfig(
-            @NotNull GeneratedInvestigationScannerToolConfig config
+            @NotNull InvestigationScannerToolSettings settings
     ) {
         this(
-                config.getDescriptionMiniMessage(),
-                config.getNameMiniMessage(),
-                config.getNamespace(),
-                config.getKey(),
-                config.getCooldownDurationMillis()
+                settings.descriptionMiniMessage(),
+                settings.nameMiniMessage(),
+                settings.namespace(),
+                settings.key(),
+                settings.cooldownDurationMillis()
         );
     }
 

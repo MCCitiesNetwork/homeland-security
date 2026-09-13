@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.key.Key;
@@ -41,7 +39,6 @@ import java.util.regex.Pattern;
  * missing) the celebration falls back to white {@link FireworkEffect.Type#BALL} fireworks rather
  * than failing.
  */
-@Configurable(name = "GeneratedInvestigationCelebrationConfig")
 public class InvestigationCelebrationConfig {
 
     /** Lowest flight duration a firework may be given. */
@@ -58,28 +55,18 @@ public class InvestigationCelebrationConfig {
 
     private static final String LOG_PREFIX = "InvestigationCelebration";
 
-    @ConfigValue(fieldName = "solve-sound", comment = "Sound key played to the detective who closes a case as SOLVED, e.g. minecraft:entity.player.levelup. Leave empty to play no sound. A malformed key is warned in console and disables the sound.")
-    private final String solveSound;
-
-    @ConfigValue(fieldName = "solve-sound-volume", comment = "Volume of the solve sound. A value of 0 or less, or a missing key, falls back to 1.0.")
     private final double solveSoundVolume;
 
-    @ConfigValue(fieldName = "solve-sound-pitch", comment = "Pitch of the solve sound. A value of 0 or less, or a missing key, falls back to 1.0.")
     private final double solveSoundPitch;
 
-    @ConfigValue(fieldName = "solve-actionbar-minimessage", comment = "MiniMessage action bar shown to the detective who solved the case. Placeholders: %investigation_title% (plain-text title), %victim_name% (victim player name) and %progress% (that detective's progress). Leave empty to send no action bar.")
     private final String solveActionBarMiniMessage;
 
-    @ConfigValue(fieldName = "firework-count", comment = "How many fireworks to launch at the detective. 0 or less launches none.")
     private final int fireworkCount;
 
-    @ConfigValue(fieldName = "firework-colors", comment = "Colour of each launched firework, one entry per firework and cycled when there are fewer entries than fireworks. Each entry is either a DyeColor name (RED, LIME, LIGHT_BLUE, ...) or a #RRGGBB hex value. Invalid entries are warned in console and skipped; when none survive, every firework is white.")
     private final List<String> fireworkColors;
 
-    @ConfigValue(fieldName = "firework-types", comment = "Shape of each launched firework, cycled by index independently of firework-colors. Valid values: BALL, BALL_LARGE, STAR, BURST, CREEPER. Invalid entries are warned in console and skipped; when none survive, every firework is a BALL.")
     private final List<String> fireworkTypes;
 
-    @ConfigValue(fieldName = "firework-power", comment = "Flight duration of each firework, clamped to the range 0 to 3.")
     private final int fireworkPower;
 
     /**
@@ -108,7 +95,6 @@ public class InvestigationCelebrationConfig {
             int fireworkPower,
             @NotNull ComponentLogger logger
     ) {
-        this.solveSound = solveSound;
         this.solveSoundVolume = solveSoundVolume;
         this.solveSoundPitch = solveSoundPitch;
         this.solveActionBarMiniMessage = solveActionBarMiniMessage;
@@ -124,7 +110,7 @@ public class InvestigationCelebrationConfig {
         // A key that is not a YAML list reads back as null, exactly like a missing one, and the
         // fallbacks would then quietly turn every firework white. Say so instead: the usual cause is
         // a dash written without the space that makes it a list entry.
-        if (getFireworkCount() > 0) {
+        if (fireworkCount > 0) {
             warnAboutUnreadableList(fireworkColors, "firework-colors", "every firework will be white", logger);
             warnAboutUnreadableList(fireworkTypes, "firework-types", "every firework will be a BALL", logger);
         }
@@ -148,16 +134,16 @@ public class InvestigationCelebrationConfig {
                 + ". Each entry needs a dash followed by a space, like: - RED");
     }
 
-    public InvestigationCelebrationConfig(@NotNull GeneratedInvestigationCelebrationConfig generated, @NotNull ComponentLogger logger) {
+    public InvestigationCelebrationConfig(@NotNull InvestigationCelebrationSettings settings, @NotNull ComponentLogger logger) {
         this(
-                generated.getSolveSound(),
-                generated.getSolveSoundVolume(),
-                generated.getSolveSoundPitch(),
-                generated.getSolveActionBarMiniMessage(),
-                generated.getFireworkCount(),
-                generated.getFireworkColors(),
-                generated.getFireworkTypes(),
-                generated.getFireworkPower(),
+                settings.solveSound(),
+                settings.solveSoundVolume(),
+                settings.solveSoundPitch(),
+                settings.solveActionBarMiniMessage(),
+                settings.fireworkCount(),
+                settings.fireworkColors(),
+                settings.fireworkTypes(),
+                settings.fireworkPower(),
                 logger
         );
     }

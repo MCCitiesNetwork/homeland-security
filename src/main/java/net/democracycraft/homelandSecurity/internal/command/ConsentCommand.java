@@ -4,15 +4,14 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.CombatState;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.CommandManager;
 import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.description.Description;
+import org.incendo.cloud.parser.standard.StringParser;
 import org.incendo.cloud.paper.util.sender.Source;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -22,13 +21,21 @@ import java.util.Objects;
  * treated as a crime.
  * <p>
  * With consent on, dying opens no case: no scene, no clues, no search, and nobody charged for it.
- * It is the player's own choice about their own death, so there is no permission on it and no
- * target argument - consenting on somebody else's behalf is the one thing consent cannot mean.
+ * It is the player's own choice about their own death, so {@code on} and {@code off} take no target
+ * argument and no permission gates them - consenting on somebody else's behalf is the one thing
+ * consent cannot mean.
  *
  * <h2>Three forms, not a toggle</h2>
  * Bare {@code /consent} reports the current state and changes nothing; {@code on} and {@code off}
  * set it. A bare toggle would be shorter, but a mistyped or repeated command would silently flip a
  * player into having consented, and finding that out costs them a case they wanted opened.
+ *
+ * <h2>Checking somebody else</h2>
+ * The status form alone takes an optional online player name, open to everyone: deciding whether
+ * killing somebody opens a case is exactly the thing worth knowing before a fight starts, and
+ * unlike a police or criminal record, there is nothing about it worth gating. Lookup is online-only
+ * - this answers "is it safe to fight them right now", not a historical record - so an offline name
+ * reads as not found rather than falling back to the profile cache.
  *
  * <h2>Not while fighting</h2>
  * Both {@code on} and {@code off} are refused mid-fight, and for opposite reasons: turning it on
@@ -37,6 +44,8 @@ import java.util.Objects;
  * state it is judged by.
  */
 public final class ConsentCommand implements HomelandSecurityCommandBean {
+
+    private static final String TARGET = "player";
 
     private final @NotNull HomelandSecurity plugin;
 
@@ -50,7 +59,8 @@ public final class ConsentCommand implements HomelandSecurityCommandBean {
 
         return List.of(
                 consent
-                        .commandDescription(Description.of("Show whether you have consented to being killed"))
+                        .optional(TARGET, StringParser.stringParser(), CommandPlayers.onlineNames())
+                        .commandDescription(Description.of("Show whether you or another online player have consented to being killed"))
                         .handler(this::status)
                         .build(),
                 consent.literal("on")
@@ -73,7 +83,8 @@ public final class ConsentCommand implements HomelandSecurityCommandBean {
 
         return List.of(
                 consent
-                        .commandDescription(Description.of("Show whether you have consented to being killed"))
+                        .optional(TARGET, StringParser.stringParser(), CommandPlayers.onlineNames())
+                        .commandDescription(Description.of("Show whether you or another online player have consented to being killed"))
                         .handler(this::status)
                         .build(),
                 consent.literal("on")
@@ -88,18 +99,30 @@ public final class ConsentCommand implements HomelandSecurityCommandBean {
     }
 
     private void status(@NotNull CommandContext<Source> context) {
-        Player player = player(context);
+        Player player = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.CONSENT_PLAYERS_ONLY);
         if (player == null) {
             return;
         }
 
-        Messages.send(player, plugin.getKillConsentManager().hasConsented(player.getUniqueId())
-                ? MessageKeys.CONSENT_STATUS_ON
-                : MessageKeys.CONSENT_STATUS_OFF);
+        String targetName = context.<String>optional(TARGET).orElse(null);
+        Player target = targetName == null
+                ? player
+                : CommandPlayers.onlineOrTell(player, targetName, MessageKeys.CONSENT_TARGET_OFFLINE);
+        if (target == null) {
+            return;
+        }
+
+        boolean consented = plugin.getKillConsentManager().hasConsented(target.getUniqueId());
+        if (target.equals(player)) {
+            Messages.send(player, consented ? MessageKeys.CONSENT_STATUS_ON : MessageKeys.CONSENT_STATUS_OFF);
+        } else {
+            Messages.send(player, consented ? MessageKeys.CONSENT_STATUS_ON_OTHER : MessageKeys.CONSENT_STATUS_OFF_OTHER,
+                    Messages.value("player", target.getName()));
+        }
     }
 
     private void set(@NotNull CommandContext<Source> context, boolean on) {
-        Player player = player(context);
+        Player player = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.CONSENT_PLAYERS_ONLY);
         if (player == null) {
             return;
         }
@@ -112,14 +135,5 @@ public final class ConsentCommand implements HomelandSecurityCommandBean {
         plugin.getKillConsentManager().setConsenting(player, on);
         // Confirms the state either way: repeating the command is an idempotent no-op, not an error.
         Messages.send(player, on ? MessageKeys.CONSENT_ON : MessageKeys.CONSENT_OFF);
-    }
-
-    private @Nullable Player player(@NotNull CommandContext<Source> context) {
-        CommandSender sender = context.sender().source();
-        if (sender instanceof Player player) {
-            return player;
-        }
-        Messages.send(sender, MessageKeys.CONSENT_PLAYERS_ONLY);
-        return null;
     }
 }

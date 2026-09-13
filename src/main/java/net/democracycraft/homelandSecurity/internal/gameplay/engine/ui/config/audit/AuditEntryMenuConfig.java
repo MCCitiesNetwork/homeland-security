@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.audit;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
@@ -23,64 +21,44 @@ import java.util.Map;
  * Adding an audit filter means adding a mode-button label and a row template here, next to the
  * ones below - the menu itself needs no change.
  */
-@Configurable(name = "GeneratedAuditEntryMenuConfig")
 public class AuditEntryMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Title of the audit menu. Placeholders: %source%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "mode-investigation-label-minimessage", comment = "Mode-toggle button while showing related investigations. Click rotates to the next mode.")
     private final String modeInvestigationLabelMiniMessage;
 
-    @ConfigValue(fieldName = "mode-attack-label-minimessage", comment = "Mode-toggle button while showing the attacks of the related investigations.")
     private final String modeAttackLabelMiniMessage;
 
-    @ConfigValue(fieldName = "mode-custom-label-minimessage", comment = "Mode-toggle button while showing the custom wanted charges (manual /wanted create and admin entries).")
     private final String modeCustomLabelMiniMessage;
 
-    @ConfigValue(fieldName = "investigation-row-minimessage", comment = "One investigation row, its name tinted with the status colour. Placeholders: %status_color%, %status% (styled), %title%, %reference% (literal)")
     private final String investigationRowMiniMessage;
 
-    @ConfigValue(fieldName = "attack-row-minimessage", comment = "One attack row; a click opens the attack's detail. Placeholders: %title% (its case), %damage%, %attack_type%")
     private final String attackRowMiniMessage;
 
-    @ConfigValue(fieldName = "custom-row-minimessage", comment = "One custom wanted charge row; a click opens the charge. Placeholders: %reason%, %points%, %date%")
     private final String customRowMiniMessage;
 
-    @ConfigValue(fieldName = "row-width", comment = "Width of a result row in pixels")
     private final int rowWidth;
 
-    @ConfigValue(fieldName = "no-results-minimessage", comment = "Shown when the current mode has nothing to list")
     private final String noResultsMiniMessage;
 
-    @ConfigValue(fieldName = "empty-notice-minimessage", comment = "Shown at the top when the entry answers for nothing at all - for a jailing, a direct staff jailing with no wanted charges behind it.")
     private final String emptyNoticeMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-minimessage", comment = "Page information. Placeholders: %current_page%, %total_pages%")
     private final String pageInfoMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-width", comment = "Width of the page info text in pixels")
     private final int pageInfoWidth;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for the previous page button")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for the next page button")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "mode-button-width", comment = "Width of the mode toggle button in pixels")
     private final int modeButtonWidth;
 
-    @ConfigValue(fieldName = "page-button-width", comment = "Width of a page button in pixels")
     private final int pageButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to the entry it was opened from)")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of the back button in pixels")
     private final int backButtonWidth;
 
-    @ConfigValue(fieldName = "items-per-page", comment = "Result rows shown per page")
     private final int itemsPerPage;
 
     protected final Map<String, String> placeholders;
@@ -127,27 +105,27 @@ public class AuditEntryMenuConfig implements DialogConfig {
         this.placeholders = placeholders;
     }
 
-    public AuditEntryMenuConfig(@NotNull GeneratedAuditEntryMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public AuditEntryMenuConfig(@NotNull AuditEntryMenuSettings settings, @NotNull Map<String, String> placeholders) {
         this(
-                config.getMenuTitleMiniMessage(),
-                config.getModeInvestigationLabelMiniMessage(),
-                config.getModeAttackLabelMiniMessage(),
-                config.getModeCustomLabelMiniMessage(),
-                config.getInvestigationRowMiniMessage(),
-                config.getAttackRowMiniMessage(),
-                config.getCustomRowMiniMessage(),
-                config.getRowWidth(),
-                config.getNoResultsMiniMessage(),
-                config.getEmptyNoticeMiniMessage(),
-                config.getPageInfoMiniMessage(),
-                config.getPageInfoWidth(),
-                config.getPreviousPageButtonMiniMessage(),
-                config.getNextPageButtonMiniMessage(),
-                config.getModeButtonWidth(),
-                config.getPageButtonWidth(),
-                config.getBackButtonMiniMessage(),
-                config.getBackButtonWidth(),
-                config.getItemsPerPage(),
+                settings.menuTitleMiniMessage(),
+                settings.modeInvestigationLabelMiniMessage(),
+                settings.modeAttackLabelMiniMessage(),
+                settings.modeCustomLabelMiniMessage(),
+                settings.investigationRowMiniMessage(),
+                settings.attackRowMiniMessage(),
+                settings.customRowMiniMessage(),
+                settings.rowWidth(),
+                settings.noResultsMiniMessage(),
+                settings.emptyNoticeMiniMessage(),
+                settings.pageInfoMiniMessage(),
+                settings.pageInfoWidth(),
+                settings.previousPageButtonMiniMessage(),
+                settings.nextPageButtonMiniMessage(),
+                settings.modeButtonWidth(),
+                settings.pageButtonWidth(),
+                settings.backButtonMiniMessage(),
+                settings.backButtonWidth(),
+                settings.itemsPerPage(),
                 placeholders
         );
     }

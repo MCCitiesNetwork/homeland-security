@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.homelandSecurity.api.util.Describable;
 import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
 import net.democracycraft.homelandSecurity.internal.util.KeyedDescribableImp;
@@ -9,16 +8,12 @@ import org.bukkit.NamespacedKey;
 import org.jetbrains.annotations.NotNull;
 
 public abstract class KeyedDescribableConfig {
-    @ConfigValue(fieldName = "description-mini-message", comment = "The MiniMessage description of the object")
     protected final String descriptionMiniMessage;
 
-    @ConfigValue(fieldName = "name-mini-message", comment = "The MiniMessage name of the object")
     protected final String nameMiniMessage;
 
-    @ConfigValue(fieldName = "namespace", comment = "The namespace of the object")
     protected final String namespace;
 
-    @ConfigValue(fieldName = "key", comment = "The key of the object")
     protected final String key;
 
     private final KeyedDescribable keyedDescribable;
@@ -56,13 +51,15 @@ public abstract class KeyedDescribableConfig {
         return keyedDescribable;
     }
 
+    // Reads the fields, not the getters: this runs in the constructor, and a subclass overriding a
+    // getter would be asked before its own fields were set.
     private @NotNull KeyedDescribable buildKeyedDescribable() {
         return new KeyedDescribableImp(new NamespacedKey(
-                this.getNamespace(),
-                this.getKey()),
+                namespace,
+                key),
                 Describable.of(
-                        MiniMessageUtil.parseOrPlain(this.getNameMiniMessage()),
-                        MiniMessageUtil.parseOrPlain(this.getDescriptionMiniMessage())
+                        MiniMessageUtil.parseOrPlain(nameMiniMessage),
+                        MiniMessageUtil.parseOrPlain(descriptionMiniMessage)
                 )
         );
     }

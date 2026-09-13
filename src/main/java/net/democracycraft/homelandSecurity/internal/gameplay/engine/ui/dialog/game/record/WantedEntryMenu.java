@@ -14,14 +14,17 @@ import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityP
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AuditEntryMenus;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedEntryMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Read-only detail view of a single wanted level change, opened by clicking a row in
+ * Detail view of a single wanted level change, opened by clicking a row in
  * {@link WantedLevelHistoryMenu}. All entry data arrives pre-bound as placeholders in the config
- * (the actor already resolved by the history menu), so the menu itself only handles navigation:
+ * (the actor already resolved by the history menu), so the menu itself only handles navigation and
+ * the two actions on a charge: auditing it, and removing it.
+ * <p>
  * Back rebuilds the history menu on the page the entry was opened from.
  */
 @Dialog
@@ -33,7 +36,7 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
     private final int returnPage;
     /** The history menu's own origin, handed back so the rebuilt history keeps its back target. */
     private final Runnable historyBackAction;
-    /** The change this screen details, for the audit search off it. */
+    /** The change this screen details, for the audit search off it and for removing it. */
     private final @Nullable WantedLevelHistoryEntryDto entry;
     private final @NotNull Player viewer;
 
@@ -87,7 +90,37 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
                 () -> WantedLevelHistoryMenu.open(player, plugin, criminalRecord, playerName, returnPage, historyBackAction));
     }
 
-    @DialogButton(id = "back", order = 2)
+    /**
+     * Takes this one charge back, after a confirmation that asks why.
+     * <p>
+     * Hidden rather than locked: without the permission the action does not exist for this viewer,
+     * and a charge a jailing already answered for, or one removed already, has nothing left to take.
+     */
+    @DialogButton(id = "remove", order = 2)
+    public @Nullable ActionButton.Builder getRemoveButton() {
+        if (!canRemove(viewer)) {
+            return null;
+        }
+        return ActionButton.builder(config.getRemoveButton())
+                .width(config.getRemoveButtonWidth());
+    }
+
+    @DialogButtonHandler(buttonId = "remove")
+    public void handleRemove(@NotNull DialogContext context) {
+        if (!(context.getAudience() instanceof Player player)) return;
+        // Re-checked on click: the charge may have been removed or answered for since this was drawn.
+        if (entry == null || !canRemove(player)) return;
+
+        WantedChargeRemoveMenu.open(player, plugin, criminalRecord, playerName, entry, returnPage, historyBackAction);
+    }
+
+    private boolean canRemove(@NotNull Player player) {
+        return entry != null
+                && HomelandSecurityPermission.WANTED_REMOVE.has(player)
+                && WantedChargeLedger.isOutstanding(criminalRecord, entry.changeUuid());
+    }
+
+    @DialogButton(id = "back", order = 3)
     public ActionButton.Builder getBackButton() {
         return ActionButton.builder(config.getBackButton())
                 .width(config.getBackButtonWidth());

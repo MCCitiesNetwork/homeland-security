@@ -53,8 +53,11 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
     private final Player targetPlayer;
     private final Region targetJail;
 
-    /** The target's wanted level, resolved before the menu was built; drives the suggested sentence. */
-    private final int wantedLevel;
+    /**
+     * The minutes the target's outstanding charges add up to, resolved before the menu was built;
+     * drives the suggested sentence.
+     */
+    private final long chargedMinutes;
 
     public JailConfirmMenu(
             @NotNull HomelandSecurity plugin,
@@ -62,29 +65,29 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
             @NotNull Region targetJail,
             @NotNull JailConfirmMenuConfig config
     ) {
-        this(plugin, targetPlayer, targetJail, 0, config);
+        this(plugin, targetPlayer, targetJail, 0L, config);
     }
 
     public JailConfirmMenu(
             @NotNull HomelandSecurity plugin,
             @NotNull Player targetPlayer,
             @NotNull Region targetJail,
-            int wantedLevel,
+            long chargedMinutes,
             @NotNull JailConfirmMenuConfig config
     ) {
         super(config);
         this.plugin = plugin;
         this.targetPlayer = targetPlayer;
         this.targetJail = targetJail;
-        this.wantedLevel = Math.max(0, wantedLevel);
+        this.chargedMinutes = Math.max(0L, chargedMinutes);
     }
 
     /**
-     * The sentence the dialog opens on: the configured minutes per wanted level, expressed in the
-     * unit that says it best.
+     * The sentence the dialog opens on: the minutes the target's outstanding charges add up to,
+     * expressed in the unit that says it best.
      * <p>
      * A suggestion, not a rule — the officer moves either field freely. Choosing the unit is the
-     * whole job, for two reasons. It has to read naturally: six wanted points at ten minutes each is
+     * whole job, for two reasons. It has to read naturally: four charges at fifteen minutes each is
      * <em>one hour</em>, not sixty minutes. And it has to fit: the slider stops where
      * {@code time-amount-max} says, so a sentence past that cannot be offered in minutes at all,
      * and picking minutes would silently clamp it to a fraction of the intended sentence.
@@ -133,7 +136,7 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
     }
 
     private @NotNull SuggestedSentence suggestedSentence() {
-        return SuggestedSentence.of(wantedLevel * config.getMinutesPerWantedPoint(), maximumAmount());
+        return SuggestedSentence.of((int) Math.min(Integer.MAX_VALUE, chargedMinutes), maximumAmount());
     }
 
     /** The top of the slider, read per build so a config reload moves it without a restart. */
@@ -172,7 +175,7 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
     public io.papermc.paper.registry.data.dialog.input.DialogInput getTimeAmountInput() {
         // The minimum is 1, never 0: a zero-length sentence would expire on the next serving tick
         // and wipe the wanted level, turning a misclick into an instant pardon. The initial is the
-        // sentence suggested by the target's wanted level, which the officer is free to move.
+        // sentence the target's outstanding charges add up to, which the officer is free to move.
         return io.papermc.paper.registry.data.dialog.input.DialogInput.numberRange(
                         "time_amount",
                         config.getTimeAmountInputLabel(),

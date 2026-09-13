@@ -128,9 +128,6 @@ public interface JailingManager {
     );
 
     /**
-     * How an amount of time applies to a sentence.
-     */
-    /**
      * Books a fugitive back into the sentence they ran from.
      * <p>
      * Not a jailing: the escape already added to the sentence, so being caught resumes it rather
@@ -151,6 +148,9 @@ public interface JailingManager {
             @NotNull String reason
     );
 
+    /**
+     * How an amount of time applies to a sentence.
+     */
     enum SentenceAdjustment {
         /** Adds the amount to what the player still owes. */
         ADD,

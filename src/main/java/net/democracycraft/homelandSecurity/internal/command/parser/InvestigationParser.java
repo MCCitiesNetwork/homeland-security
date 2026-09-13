@@ -5,6 +5,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigat
 import net.democracycraft.homelandSecurity.api.util.CaseReference;
 import net.democracycraft.homelandSecurity.api.util.InvestigationTitles;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.gameplay.replay.ReplayAccess;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.context.CommandContext;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiPredicate;
 
 /**
  * Resolves an investigation from what a player typed, and suggests the ones they may see.
@@ -39,19 +41,29 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class InvestigationParser implements ArgumentParser<Source, Investigation<?, ?>>, SuggestionProvider<Source> {
 
+    /** {@code Investigation.class} as the parameterised type the descriptors are declared with. */
+    @SuppressWarnings("unchecked")
+    private static final Class<Investigation<?, ?>> INVESTIGATION_TYPE =
+            (Class<Investigation<?, ?>>) (Class<?>) Investigation.class;
+
     private final @NotNull HomelandSecurity plugin;
-    private final boolean ownCasesOnly;
+    /** Which cases a sender may see, or null for every case. */
+    private final @Nullable BiPredicate<CommandSender, Investigation<?, ?>> visibleIf;
     private final boolean greedy;
 
-    private InvestigationParser(@NotNull HomelandSecurity plugin, boolean ownCasesOnly, boolean greedy) {
+    private InvestigationParser(
+            @NotNull HomelandSecurity plugin,
+            @Nullable BiPredicate<CommandSender, Investigation<?, ?>> visibleIf,
+            boolean greedy
+    ) {
         this.plugin = plugin;
-        this.ownCasesOnly = ownCasesOnly;
+        this.visibleIf = visibleIf;
         this.greedy = greedy;
     }
 
     /** Any investigation the server knows. For staff commands. */
     public static @NotNull ParserDescriptor<Source, Investigation<?, ?>> investigationParser(@NotNull HomelandSecurity plugin) {
-        return ParserDescriptor.of(new InvestigationParser(plugin, false, false), (Class<Investigation<?, ?>>) (Class<?>) Investigation.class);
+        return ParserDescriptor.of(new InvestigationParser(plugin, null, false), INVESTIGATION_TYPE);
     }
 
     /**
@@ -60,7 +72,20 @@ public final class InvestigationParser implements ArgumentParser<Source, Investi
      * completion list is a disclosure like any other.
      */
     public static @NotNull ParserDescriptor<Source, Investigation<?, ?>> ownInvestigationParser(@NotNull HomelandSecurity plugin) {
-        return ParserDescriptor.of(new InvestigationParser(plugin, true, false), (Class<Investigation<?, ?>>) (Class<?>) Investigation.class);
+        return ParserDescriptor.of(new InvestigationParser(plugin, InvestigationParser::isOwnCase, false), INVESTIGATION_TYPE);
+    }
+
+    /**
+     * Only the cases the sender may watch the replay of - see {@link ReplayAccess}. Suggestions are
+     * filtered the same way, so the list of cases is not itself a way to learn about other people's.
+     */
+    public static @NotNull ParserDescriptor<Source, Investigation<?, ?>> replayableInvestigationParser(@NotNull HomelandSecurity plugin) {
+        return ParserDescriptor.of(new InvestigationParser(plugin, ReplayAccess::mayWatch, false), INVESTIGATION_TYPE);
+    }
+
+    private static boolean isOwnCase(@NotNull CommandSender sender, @NotNull Investigation<?, ?> investigation) {
+        return HomelandSecurityPermission.INVESTIGATION_OVERRIDE.has(sender)
+                || (sender instanceof Player player && investigation.isDetective(player.getUniqueId()));
     }
 
     /**
@@ -71,7 +96,7 @@ public final class InvestigationParser implements ArgumentParser<Source, Investi
      * where the argument is last on the line.
      */
     public static @NotNull ParserDescriptor<Source, Investigation<?, ?>> ownInvestigationTitleParser(@NotNull HomelandSecurity plugin) {
-        return ParserDescriptor.of(new InvestigationParser(plugin, true, true), (Class<Investigation<?, ?>>) (Class<?>) Investigation.class);
+        return ParserDescriptor.of(new InvestigationParser(plugin, InvestigationParser::isOwnCase, true), INVESTIGATION_TYPE);
     }
 
     @Override
@@ -144,13 +169,9 @@ public final class InvestigationParser implements ArgumentParser<Source, Investi
             return List.of();
         }
 
-        if (!ownCasesOnly || HomelandSecurityPermission.INVESTIGATION_OVERRIDE.has(sender)) {
-            return all;
+        if (visibleIf != null) {
+            all.removeIf(investigation -> !visibleIf.test(sender, investigation));
         }
-        if (!(sender instanceof Player player)) {
-            return List.of();
-        }
-        all.removeIf(investigation -> !investigation.isDetective(player.getUniqueId()));
         return all;
     }
 

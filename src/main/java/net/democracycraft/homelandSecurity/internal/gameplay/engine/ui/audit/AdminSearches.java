@@ -25,6 +25,7 @@ public final class AdminSearches {
             @NotNull HomelandSecurity plugin,
             @NotNull Player admin,
             @NotNull AdminInvestigationSearch type,
+            @NotNull AdminSearchResolution resolution,
             @NotNull String query
     ) {
         if (query.isBlank()) {
@@ -44,8 +45,11 @@ public final class AdminSearches {
                         return;
                     }
 
-                    List<Investigation<?, ?>> results = type.find(plugin, target.uniqueIdentifier());
-                    AdminSearchResultMenu.open(plugin, admin, type, target.name(), results, 0);
+                    List<Investigation<?, ?>> results = type.find(plugin, target.uniqueIdentifier())
+                            .stream()
+                            .filter(resolution::matches)
+                            .toList();
+                    AdminSearchResultMenu.open(plugin, admin, type, resolution, target.name(), results, 0);
                 }));
     }
 }

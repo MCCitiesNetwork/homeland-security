@@ -43,7 +43,7 @@ public final class MenuNavigator {
      * actually looking at, rather than to whatever this screen assumes that was.
      */
     public static void open(@NotNull Player player, @NotNull NavigableMenu menu) {
-        Deque<NavigableMenu> trail = TRAILS.computeIfAbsent(player.getUniqueId(), ignored -> new ArrayDeque<>());
+        Deque<NavigableMenu> trail = TRAILS.computeIfAbsent(player.getUniqueId(), _ -> new ArrayDeque<>());
         synchronized (trail) {
             trail.push(menu);
         }
@@ -56,7 +56,7 @@ public final class MenuNavigator {
      * view still returns wherever the old one would have.
      */
     public static void replace(@NotNull Player player, @NotNull NavigableMenu menu) {
-        Deque<NavigableMenu> trail = TRAILS.computeIfAbsent(player.getUniqueId(), ignored -> new ArrayDeque<>());
+        Deque<NavigableMenu> trail = TRAILS.computeIfAbsent(player.getUniqueId(), _ -> new ArrayDeque<>());
         synchronized (trail) {
             trail.poll();
             trail.push(menu);

@@ -109,8 +109,8 @@ public final class EmergencyCommand implements HomelandSecurityCommandBean {
 
     private void submit(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        if (!(sender instanceof Player player)) {
-            Messages.send(sender, MessageKeys.EMERGENCY_SUBMIT_PLAYERS_ONLY);
+        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.EMERGENCY_SUBMIT_PLAYERS_ONLY);
+        if (player == null) {
             return;
         }
 
@@ -158,8 +158,8 @@ public final class EmergencyCommand implements HomelandSecurityCommandBean {
 
     private void menu(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        if (!(sender instanceof Player player)) {
-            Messages.send(sender, MessageKeys.EMERGENCY_MENU_PLAYERS_ONLY);
+        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.EMERGENCY_MENU_PLAYERS_ONLY);
+        if (player == null) {
             return;
         }
 

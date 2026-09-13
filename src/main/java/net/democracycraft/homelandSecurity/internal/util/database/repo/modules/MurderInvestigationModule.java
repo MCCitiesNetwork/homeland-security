@@ -34,7 +34,7 @@ public final class MurderInvestigationModule implements InvestigationSaveModule 
 
         return databaseBootstrap.getInvestigationDaoRepository()
                 .saveAsync(entity)
-                .thenApply(ignored -> null);
+                .thenApply(_ -> null);
     }
 
     @Override

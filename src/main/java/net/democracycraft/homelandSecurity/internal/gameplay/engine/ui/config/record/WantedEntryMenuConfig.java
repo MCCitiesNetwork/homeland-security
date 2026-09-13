@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -19,6 +17,8 @@ import java.util.Map;
  *   <li>{@code %player_name%} - The name of the criminal player</li>
  *   <li>{@code %wanted_level%} - The wanted level after the change</li>
  *   <li>{@code %previous_wanted_level%} - The wanted level before the change</li>
+ *   <li>{@code %points%} - The wanted points the change added</li>
+ *   <li>{@code %sentence%} - The jail time the charge adds to a sentence</li>
  *   <li>{@code %date%} - When the change happened</li>
  *   <li>{@code %officer%} - Who caused the change (resolved username or system identifier)</li>
  *   <li>{@code %reason%} - The recorded reason</li>
@@ -27,28 +27,24 @@ import java.util.Map;
  *       {@code Victim: Steve}), N/A when the entry has none</li>
  * </ul>
  */
-@Configurable(name = "GeneratedWantedEntryMenuConfig")
 public class WantedEntryMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "The MiniMessage title of the menu. Placeholders: %player_name%, %date%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "entry-detail-minimessage", comment = "Body showing the full change data. Placeholders: %player_name%, %wanted_level%, %previous_wanted_level%, %date%, %officer%, %reason%, %investigation%, %metadata% (the note recorded with the change, already labelled, e.g. Victim: Steve)")
     private final String entryDetailMiniMessage;
 
-    @ConfigValue(fieldName = "entry-detail-width", comment = "Width of the detail body in pixels")
     private final int entryDetailWidth;
 
-    @ConfigValue(fieldName = "audit-button-minimessage", comment = "Button that opens the audit search for this entry (its related investigations and their attacks). Only shown to the audit permission.")
     private final String auditButtonMiniMessage;
 
-    @ConfigValue(fieldName = "audit-button-width", comment = "Width of the audit button in pixels")
     private final int auditButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to the wanted level history)")
+    private final String removeButtonMiniMessage;
+
+    private final int removeButtonWidth;
+
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of the back button in pixels")
     private final int backButtonWidth;
 
     protected final Map<String, String> placeholders;
@@ -57,6 +53,7 @@ public class WantedEntryMenuConfig implements DialogConfig {
             @NotNull String menuTitleMiniMessage,
             @NotNull String entryDetailMiniMessage, @Range(from = 1, to = 1024) int entryDetailWidth,
             @NotNull String auditButtonMiniMessage, @Range(from = 1, to = 1024) int auditButtonWidth,
+            @NotNull String removeButtonMiniMessage, @Range(from = 1, to = 1024) int removeButtonWidth,
             @NotNull String backButtonMiniMessage, @Range(from = 1, to = 1024) int backButtonWidth,
             @NotNull Map<String, String> placeholders
     ) {
@@ -65,20 +62,24 @@ public class WantedEntryMenuConfig implements DialogConfig {
         this.entryDetailWidth = entryDetailWidth;
         this.auditButtonMiniMessage = auditButtonMiniMessage;
         this.auditButtonWidth = auditButtonWidth;
+        this.removeButtonMiniMessage = removeButtonMiniMessage;
+        this.removeButtonWidth = removeButtonWidth;
         this.backButtonMiniMessage = backButtonMiniMessage;
         this.backButtonWidth = backButtonWidth;
         this.placeholders = placeholders;
     }
 
-    public WantedEntryMenuConfig(@NotNull GeneratedWantedEntryMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public WantedEntryMenuConfig(@NotNull WantedEntryMenuSettings settings, @NotNull Map<String, String> placeholders) {
         this(
-                config.getMenuTitleMiniMessage(),
-                config.getEntryDetailMiniMessage(),
-                config.getEntryDetailWidth(),
-                config.getAuditButtonMiniMessage(),
-                config.getAuditButtonWidth(),
-                config.getBackButtonMiniMessage(),
-                config.getBackButtonWidth(),
+                settings.menuTitleMiniMessage(),
+                settings.entryDetailMiniMessage(),
+                settings.entryDetailWidth(),
+                settings.auditButtonMiniMessage(),
+                settings.auditButtonWidth(),
+                settings.removeButtonMiniMessage(),
+                settings.removeButtonWidth(),
+                settings.backButtonMiniMessage(),
+                settings.backButtonWidth(),
                 placeholders
         );
     }
@@ -102,6 +103,14 @@ public class WantedEntryMenuConfig implements DialogConfig {
 
     public @Range(from = 1, to = 1024) int getAuditButtonWidth() {
         return auditButtonWidth;
+    }
+
+    public @NotNull Component getRemoveButton() {
+        return MiniMessageUtil.parseOrPlain(removeButtonMiniMessage, placeholders);
+    }
+
+    public @Range(from = 1, to = 1024) int getRemoveButtonWidth() {
+        return removeButtonWidth;
     }
 
     public @NotNull Component getBackButton() {

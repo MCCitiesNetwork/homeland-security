@@ -70,7 +70,7 @@ public class NPCManagerImp implements NPCManager {
     public <NPCType extends NPC> Collection<NPCType> getNPCsByType(@NonNull Class<NPCType> npcClass) {
         return (Collection<NPCType>) npcsByType.computeIfAbsent(
                 npcClass,
-                k -> Collections.synchronizedList(new ArrayList<>())
+                _ -> Collections.synchronizedList(new ArrayList<>())
         );
     }
 

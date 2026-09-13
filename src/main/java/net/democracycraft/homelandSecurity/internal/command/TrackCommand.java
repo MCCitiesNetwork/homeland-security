@@ -45,9 +45,9 @@ public record TrackCommand(@NotNull HomelandSecurity plugin) implements Homeland
 
     private void cancelTracking(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        if (!(sender instanceof Player officer)) {
-            // Same reason as the processing guide: the compass is an action bar on a screen.
-            Messages.send(sender, MessageKeys.PROCESSING_PLAYERS_ONLY);
+        // Same reason as the processing guide: the compass is an action bar on a screen.
+        Player officer = CommandPlayers.playerOrTell(sender, MessageKeys.PROCESSING_PLAYERS_ONLY);
+        if (officer == null) {
             return;
         }
 

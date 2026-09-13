@@ -1,11 +1,12 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.record;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerKilledEvent;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.SelfDefenceResolver;
 import net.democracycraft.homelandSecurity.internal.gameplay.record.KillLimitManager;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -15,21 +16,24 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.PlayerDeathEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.UUID;
 
 /**
- * Feeds player kills into the {@link KillLimitManager} and enforces its blocks: a blocked
- * attacker's damage is cancelled at the door, whatever shape it arrives in - a direct hit, an
- * arrow, an attack pet, a primed TNT.
+ * Enforces the {@link KillLimitManager}'s blocks: a blocked attacker's damage is cancelled at the
+ * door, whatever shape it arrives in - a direct hit, an arrow, an attack pet, a primed TNT.
  * <p>
- * LOWEST priority on the damage side, so the fight recorder and everything downstream (all
- * {@code ignoreCancelled}) never see a hit that legally never happened. Both sides gate on the
- * investigation worlds - elsewhere kills neither count nor block - and on kill consent: a
- * victim who consented opted out of the protection along with the case.
+ * Kills are counted from {@link PlayerKilledEvent}, which the death listener fires once the killing
+ * blow is marked: whether a kill counts depends on whether the killer was defending, and that is read
+ * off the killing blow. Counted from a death handler of its own, the answer depended on which of the
+ * two handlers happened to run first.
+ * <p>
+ * LOWEST priority, so the fight recorder and everything downstream (all {@code ignoreCancelled})
+ * never see a hit that legally never happened. Nothing is blocked where killing is not a crime -
+ * {@code CrimeScope} says where - since no kill there would count.
  */
 public class KillLimitListener implements Listener {
 
@@ -37,23 +41,6 @@ public class KillLimitListener implements Listener {
 
     public KillLimitListener(@NotNull HomelandSecurity plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onPlayerDeath(@NotNull PlayerDeathEvent event) {
-        Player victim = event.getEntity();
-        Player killer = victim.getKiller();
-        if (killer == null || killer.getUniqueId().equals(victim.getUniqueId())) {
-            return;
-        }
-        if (!isInvestigationWorld(victim.getWorld()) || hasConsented(victim)) {
-            return;
-        }
-
-        KillLimitManager manager = manager();
-        if (manager != null) {
-            manager.recordKill(killer, victim.getUniqueId(), victim.getName());
-        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -65,33 +52,61 @@ public class KillLimitListener implements Listener {
         if (attacker == null || attacker.getUniqueId().equals(victim.getUniqueId())) {
             return;
         }
-        if (!isInvestigationWorld(victim.getWorld()) || hasConsented(victim)) {
-            return;
-        }
 
         KillLimitManager manager = manager();
         if (manager == null) {
             return;
         }
 
-        if (manager.isPairBlocked(attacker.getUniqueId(), victim.getUniqueId())) {
-            event.setCancelled(true);
-            if (manager.shouldNotifyBlocked(attacker.getUniqueId())) {
-                Messages.send(attacker, MessageKeys.KILL_LIMIT_PAIR_BLOCKED,
-                        Messages.value("player", victim.getName()),
-                        Messages.value("remaining", DurationUtil.format(
-                                manager.remainingPairMs(attacker.getUniqueId(), victim.getUniqueId()))));
-            }
+        UUID attackerId = attacker.getUniqueId();
+        UUID victimId = victim.getUniqueId();
+
+        boolean pairBlocked = manager.isPairBlocked(attackerId, victimId);
+        if (!pairBlocked && !manager.isTotalBlocked(attackerId)) {
             return;
         }
 
-        if (manager.isTotalBlocked(attacker.getUniqueId())) {
-            event.setCancelled(true);
-            if (manager.shouldNotifyBlocked(attacker.getUniqueId())) {
-                Messages.send(attacker, MessageKeys.KILL_LIMIT_TOTAL_BLOCKED,
-                        Messages.value("remaining", DurationUtil.format(
-                                manager.remainingTotalMs(attacker.getUniqueId()))));
-            }
+        // Asked only of a hit the limit would block, because nearly every hit is not and this is the
+        // question that can cost a WorldGuard query. Config unavailable resolves to a crime there, so
+        // the limit applies - the safe direction for a protection rule.
+        if (!plugin.getCrimeScope().isCrime(victimId, attackerId, victim.getLocation())) {
+            return;
+        }
+
+        event.setCancelled(true);
+        if (!manager.shouldNotifyBlocked(attackerId)) {
+            return;
+        }
+
+        if (pairBlocked) {
+            Messages.send(attacker, MessageKeys.KILL_LIMIT_PAIR_BLOCKED,
+                    Messages.value("player", victim.getName()),
+                    Messages.value("remaining", DurationUtil.format(manager.remainingPairMs(attackerId, victimId))));
+        } else {
+            Messages.send(attacker, MessageKeys.KILL_LIMIT_TOTAL_BLOCKED,
+                    Messages.value("remaining", DurationUtil.format(manager.remainingTotalMs(attackerId))));
+        }
+    }
+
+    /**
+     * Counts a kill toward the killer's limit, unless the killer was defending - themselves, or
+     * somebody the victim was attacking. Somebody who keeps getting attacked must not lose the right
+     * to hit back by winning.
+     */
+    @EventHandler
+    public void onPlayerKilled(@NotNull PlayerKilledEvent event) {
+        Player victim = event.getVictim();
+        Player killer = event.getKiller();
+        if (killer == null || killer.getUniqueId().equals(victim.getUniqueId())) {
+            return;
+        }
+        if (SelfDefenceResolver.wasDefending(event.getFight(), victim.getUniqueId(), killer.getUniqueId(), event.getRule())) {
+            return;
+        }
+
+        KillLimitManager manager = manager();
+        if (manager != null) {
+            manager.recordKill(killer, victim.getUniqueId(), victim.getName());
         }
     }
 
@@ -110,28 +125,6 @@ public class KillLimitListener implements Listener {
             return igniter;
         }
         return null;
-    }
-
-    /**
-     * Whether this world runs investigations at all. Config unavailable resolves to allowed,
-     * matching the death listener's stance - but here fail-open means the limit APPLIES, which
-     * is the safe direction for a protection rule.
-     */
-    private boolean isInvestigationWorld(@NotNull World world) {
-        try {
-            return plugin.getClueCollector().getClueCollectorConfig().isInvestigationWorld(world);
-        } catch (IllegalStateException configNotLoaded) {
-            return true;
-        }
-    }
-
-    /** A victim who consented to being killed opted out of the kill limit protection too. */
-    private boolean hasConsented(@NotNull Player victim) {
-        try {
-            return plugin.getKillConsentManager().hasConsented(victim.getUniqueId());
-        } catch (IllegalStateException notLoadedYet) {
-            return false;
-        }
     }
 
     private @Nullable KillLimitManager manager() {

@@ -8,7 +8,6 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
@@ -144,11 +143,11 @@ public class WantedListMenu extends HomelandSecurityMenu<WantedListMenuConfig>
                             names.put(playerId, name);
                         }
                     })
-                    .exceptionally(ex -> null)); // unresolved names fall back to the local profile cache
+                    .exceptionally(_ -> null)); // unresolved names fall back to the local profile cache
         }
 
-        return CompletableFuture.allOf(lookups.toArray(new CompletableFuture[0]))
-                .thenApply(ignored -> Map.copyOf(names));
+        return CompletableFuture.allOf(lookups.toArray(new CompletableFuture<?>[0]))
+                .thenApply(_ -> Map.copyOf(names));
     }
 
     private static void show(
@@ -246,7 +245,7 @@ public class WantedListMenu extends HomelandSecurityMenu<WantedListMenuConfig>
                             rowPlaceholders,
                             WantedChargeLedger.outstandingReasons(record),
                             clickHint(playerId, rowPlaceholders)))
-                    .action(DialogAction.customClick((response, audience) -> {
+                    .action(DialogAction.customClick((_, audience) -> {
                         if (!(audience instanceof Player clicking)) return;
                         trackFromRow(clicking, playerId, playerName);
                     }, ClickCallback.Options.builder().build()))

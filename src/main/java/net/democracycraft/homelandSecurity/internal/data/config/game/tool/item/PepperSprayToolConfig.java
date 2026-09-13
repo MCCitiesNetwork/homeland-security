@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game.tool.item;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerCooldownToolConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerEffectToolConfig;
 import org.bukkit.NamespacedKey;
@@ -14,41 +12,23 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-@Configurable(name = "GeneratedPepperSprayToolConfig")
+@SuppressWarnings("serial")
 public class PepperSprayToolConfig extends ItemToolConfig implements PlayerEffectToolConfig, PlayerCooldownToolConfig {
 
-    @ConfigValue(fieldName = "sprayDistance", comment = "The distance/range of the taser prongs in blocks."
-    )
     private final double sprayDistance;
 
     private final double effectDurationMillis;
 
     private final long toolCooldownDurationMillis;
 
-    @ConfigValue(
-            fieldName = "particle",
-            comment = "The particle to display when the pepper spray is used."
-    )
     private final String particle;
 
-    @ConfigValue(
-            fieldName = "particleSpeed",
-            comment = "The speed of the particles emitted by the pepper spray."
-    )
     private final double particleSpeed;
 
-    @ConfigValue(
-            fieldName = "particleCount",
-            comment = "The number of particles emitted by the pepper spray."
-    )
     private final int particleCount;
 
-    @ConfigValue(fieldName = "potionEffectTypes", comment = "The potion effect types for the pepper spray (comma separated)."
-    )
     private final List<String> potionEffectTypes;
 
-    @ConfigValue(fieldName = "effectMultiplier", comment = "The potion effect multiplier for all effects (the amplifier)."
-    )
     private final int effectMultiplier;
 
     public PepperSprayToolConfig(
@@ -88,25 +68,25 @@ public class PepperSprayToolConfig extends ItemToolConfig implements PlayerEffec
         this.effectMultiplier = effectMultiplier;
     }
 
-    public PepperSprayToolConfig(@NotNull GeneratedPepperSprayToolConfig config) {
+    public PepperSprayToolConfig(@NotNull PepperSprayToolSettings settings) {
         super(
-                config.getNexoIdentifier(),
-                config.getItemMaterial(),
-                config.getItemNameMiniMessage(),
-                config.getItemLoreMiniMessage(),
-                config.isEnchanted(),
-                config.getCustomModelDataComponentStrings(),
-                config.getNamespace(),
-                config.getKey()
+                settings.nexoIdentifier(),
+                settings.itemMaterial(),
+                settings.itemNameMiniMessage(),
+                settings.itemLoreMiniMessage(),
+                settings.enchanted(),
+                settings.customModelDataComponentStrings(),
+                settings.namespace(),
+                settings.key()
         );
-        this.sprayDistance = config.getSprayDistance();
-        this.effectDurationMillis = config.getEffectDurationMillis();
-        this.toolCooldownDurationMillis = config.getCooldownDurationMillis();
-        this.particle = config.getParticle();
-        this.particleSpeed = config.getParticleSpeed();
-        this.particleCount = config.getParticleCount();
-        this.potionEffectTypes = config.getPotionEffectTypes();
-        this.effectMultiplier = config.getEffectMultiplier();
+        this.sprayDistance = settings.sprayDistance();
+        this.effectDurationMillis = settings.effectDurationMillis();
+        this.toolCooldownDurationMillis = settings.cooldownDurationMillis();
+        this.particle = settings.particle();
+        this.particleSpeed = settings.particleSpeed();
+        this.particleCount = settings.particleCount();
+        this.potionEffectTypes = settings.potionEffectTypes();
+        this.effectMultiplier = settings.effectMultiplier();
     }
 
 

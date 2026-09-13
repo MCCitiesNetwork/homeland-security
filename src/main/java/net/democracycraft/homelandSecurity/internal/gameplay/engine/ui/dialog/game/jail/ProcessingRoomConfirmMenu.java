@@ -25,18 +25,15 @@ import org.jetbrains.annotations.NotNull;
 public class ProcessingRoomConfirmMenu extends HomelandSecurityMenu<ProcessingRoomConfirmMenuConfig> {
 
     private final HomelandSecurity plugin;
-    private final Player targetPlayer;
     private final Region targetRoom;
 
     public ProcessingRoomConfirmMenu(
             @NotNull HomelandSecurity plugin,
-            @NotNull Player targetPlayer,
             @NotNull Region targetRoom,
             @NotNull ProcessingRoomConfirmMenuConfig config
     ) {
         super(config);
         this.plugin = plugin;
-        this.targetPlayer = targetPlayer;
         this.targetRoom = targetRoom;
     }
 

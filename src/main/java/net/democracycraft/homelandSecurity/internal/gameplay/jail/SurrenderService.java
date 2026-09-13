@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.jail;
 
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerSurrenderedEvent;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailResult;
@@ -53,29 +55,31 @@ public final class SurrenderService {
     private static final String SURRENDER_METADATA = "Surrendered";
 
     private final @NotNull HomelandSecurity plugin;
+    private final @NotNull EventPublisher events;
 
-    public SurrenderService(@NotNull HomelandSecurity plugin) {
+    public SurrenderService(@NotNull HomelandSecurity plugin, @NotNull EventPublisher events) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.events = Objects.requireNonNull(events, "events");
     }
 
     /**
-     * The sentence a surrender at this wanted level would file.
+     * The sentence a surrender for these charges would file.
      * <p>
-     * The arrest length - the wanted level times the minutes-per-wanted-point the jail dialog
-     * suggests to officers - scaled by the surrender multiplier and floored at the configured
-     * minimum. Reading the officers' own rate rather than a second one of its own is the point:
-     * the discount is meaningful only as a fraction of what an arrest would have cost, and two
-     * independent rates would drift until it stopped being one.
+     * The arrest length - what the jail dialog suggests to officers for the same charges - scaled by
+     * the surrender multiplier and floored at the configured minimum. Reading the officers' own
+     * figure rather than a second one of its own is the point: the discount is meaningful only as a
+     * fraction of what an arrest would have cost, and two independent figures would drift until it
+     * stopped being one.
      *
-     * @param wantedLevel the level being answered for
+     * @param record the record being answered for
      * @return the sentence in milliseconds, never zero or negative
      */
-    private long sentenceMsFor(int wantedLevel) {
+    private long sentenceMsFor(@NotNull CriminalRecord record) {
         SurrenderConfig config = surrenderConfig();
         long minimumMs = config == null ? TimeUnit.MINUTES.toMillis(1) : config.getMinimumSentenceMs();
         double multiplier = config == null ? 1.0D : config.getSentenceMultiplier();
 
-        long arrestMs = arrestSentenceMsFor(wantedLevel);
+        long arrestMs = arrestSentenceMsFor(record);
         return Math.max(minimumMs, (long) (arrestMs * multiplier));
     }
 
@@ -84,15 +88,15 @@ public final class SurrenderService {
      * <p>
      * A fugitive is not sentenced again - they go back to the sentence they ran from, which the
      * escape has already lengthened - so what they owe is what is left of that, and no price read
-     * off their wanted level would be true.
+     * off their charges would be true.
      *
-     * @param player      the player thinking about it
-     * @param wantedLevel the level being answered for
+     * @param player the player thinking about it
+     * @param record their criminal record
      * @return the sentence in milliseconds
      */
-    public long sentenceMsFor(@NotNull Player player, int wantedLevel) {
+    public long sentenceMsFor(@NotNull Player player, @NotNull CriminalRecord record) {
         long resuming = resumingSentenceMs(player);
-        return resuming > 0L ? resuming : sentenceMsFor(wantedLevel);
+        return resuming > 0L ? resuming : sentenceMsFor(record);
     }
 
     /**
@@ -100,13 +104,13 @@ public final class SurrenderService {
      * A fugitive is offered no discount here because there is none to offer: an arrest resumes the
      * same sentence a surrender does.
      *
-     * @param player      the player thinking about it
-     * @param wantedLevel the level being answered for
+     * @param player the player thinking about it
+     * @param record their criminal record
      * @return the sentence in milliseconds
      */
-    public long arrestSentenceMsFor(@NotNull Player player, int wantedLevel) {
+    public long arrestSentenceMsFor(@NotNull Player player, @NotNull CriminalRecord record) {
         long resuming = resumingSentenceMs(player);
-        return resuming > 0L ? resuming : arrestSentenceMsFor(wantedLevel);
+        return resuming > 0L ? resuming : arrestSentenceMsFor(record);
     }
 
     /** What a fugitive would resume, or zero for anybody who is not one. */
@@ -119,24 +123,17 @@ public final class SurrenderService {
     }
 
     /**
-     * The sentence an <em>officer's</em> dialog would have opened on for this wanted level, which
-     * is what a surrender is discounted from. Shown beside the surrender price so the player can
-     * see what walking in saved them.
+     * The sentence an <em>officer's</em> dialog would have opened on for these charges, which is
+     * what a surrender is discounted from: every outstanding charge's own time, added up. Shown
+     * beside the surrender price so the player can see what walking in saved them.
      *
-     * @param wantedLevel the level being answered for
-     * @return the sentence in milliseconds, zero when the rate is unset
+     * @param record the record being answered for
+     * @return the sentence in milliseconds, zero when nothing outstanding carries time
      */
-    private long arrestSentenceMsFor(int wantedLevel) {
-        int minutesPerPoint;
-        try {
-            minutesPerPoint = plugin.getJailMenuConfigProvider()
-                    .getJailConfirmMenuConfig()
-                    .getMinutesPerWantedPoint();
-        } catch (IllegalStateException notLoadedYet) {
-            minutesPerPoint = 0;
-        }
-
-        return TimeUnit.MINUTES.toMillis((long) Math.max(0, wantedLevel) * Math.max(0, minutesPerPoint));
+    private long arrestSentenceMsFor(@NotNull CriminalRecord record) {
+        int minutesPerUntimedPoint = WantedChargeLedger.minutesPerUntimedPoint(
+                () -> plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig());
+        return TimeUnit.MINUTES.toMillis(WantedChargeLedger.outstandingSentenceMinutes(record, minutesPerUntimedPoint));
     }
 
     /**
@@ -185,22 +182,26 @@ public final class SurrenderService {
      * <p>
      * Must be called on the main thread.
      *
-     * @param player      the surrendering player
-     * @param jail        the jail to book them into
-     * @param wantedLevel their wanted level, read before jailing clears it
-     * @param reasons     the outstanding reasons, oldest first
+     * @param player  the surrendering player
+     * @param jail    the jail to book them into
+     * @param record  their criminal record, read before jailing clears it
+     * @param reasons the outstanding reasons, oldest first
      * @return the result of the jailing
      */
     public @NotNull JailResult surrender(
             @NotNull Player player,
             @NotNull Region jail,
-            int wantedLevel,
+            @NotNull CriminalRecord record,
             @NotNull List<String> reasons
     ) {
+        // Both read now: the jailing below clears the level and settles every charge.
+        int wantedLevel = record.getWantedLevel();
+        long sentenceMs = sentenceMsFor(player, record);
+
         JailResult result = plugin.getJailingManager().jailPlayer(
                 new JailingEntryImp(player, player, jail),
                 buildReason(player, jail, wantedLevel, reasons),
-                sentenceMsFor(player, wantedLevel),
+                sentenceMs,
                 SURRENDER_METADATA
         );
 
@@ -208,6 +209,7 @@ public final class SurrenderService {
         // happening, not to the screen that happened to ask for it.
         if (result.success()) {
             broadcastSurrender(player, jail, wantedLevel);
+            events.publish(new PlayerSurrenderedEvent(player, jail, wantedLevel));
         }
 
         return result;

@@ -62,7 +62,7 @@ public class FightManagerImp implements FightManager {
 
         for (AttackerAttackDto ad : fight.getDamageManager().getDamagesByType(AttackerAttackDto.class)) {
             UUID attackerId = ad.getAttackerUniqueIdentifier();
-            byAttacker.computeIfAbsent(attackerId, k -> ConcurrentHashMap.newKeySet()).add(fight);
+            byAttacker.computeIfAbsent(attackerId, _ -> ConcurrentHashMap.newKeySet()).add(fight);
         }
     }
 

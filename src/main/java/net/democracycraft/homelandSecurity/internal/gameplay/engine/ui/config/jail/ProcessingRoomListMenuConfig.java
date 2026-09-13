@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -10,7 +8,6 @@ import org.jetbrains.annotations.Range;
 
 import java.util.Map;
 
-@Configurable(name = "GeneratedProcessingRoomListMenuConfig")
 public class ProcessingRoomListMenuConfig implements DialogConfig {
 
     private static final int DEFAULT_PAGE_BUTTON_WIDTH = 120;
@@ -21,40 +18,28 @@ public class ProcessingRoomListMenuConfig implements DialogConfig {
         return width > 0 ? Math.min(width, 1024) : fallback;
     }
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "title of the processing room list menu (MiniMessage format)")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "room-item-button-minimessage", comment = "One row per processing room, nearest first; picking one starts the compass guide towards it (MiniMessage). Placeholders: %room_name%, %distance% (horizontal blocks from you to the room center, ? when unreachable)")
     private final String roomItemButtonMiniMessage;
 
-    @ConfigValue(fieldName = "room-item-button-width")
     private final int roomItemButtonWidth;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "text for the previous page button (MiniMessage)")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width", comment = "width of the previous page button in pixels")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "text for the next page button (MiniMessage)")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width", comment = "width of the next page button in pixels")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "page-info-minimessage")
     private final String pageInfoMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-width", comment = "width of the page info text in pixels")
     private final int pageInfoWidth;
 
-    @ConfigValue(fieldName = "no-rooms-minimessage", comment = "message shown when there are no processing rooms to display (MiniMessage)")
     private final String noRoomsMiniMessage;
 
-    @ConfigValue(fieldName = "close-button-minimessage", comment = "Button that closes this screen")
     private final String closeButtonMiniMessage;
 
-    @ConfigValue(fieldName = "close-button-width", comment = "The width of the close button")
     private final int closeButtonWidth;
 
     public ProcessingRoomListMenuConfig(
@@ -83,19 +68,19 @@ public class ProcessingRoomListMenuConfig implements DialogConfig {
     }
 
     public ProcessingRoomListMenuConfig(
-            @NotNull GeneratedProcessingRoomListMenuConfig config) {
-        this.closeButtonMiniMessage = config.getCloseButtonMiniMessage();
-        this.closeButtonWidth = config.getCloseButtonWidth();
-        this.menuTitleMiniMessage = config.getMenuTitleMiniMessage();
-        this.roomItemButtonMiniMessage = config.getRoomItemButtonMiniMessage();
-        this.roomItemButtonWidth = config.getRoomItemButtonWidth();
-        this.previousPageButtonMiniMessage = config.getPreviousPageButtonMiniMessage();
-        this.previousPageButtonWidth = config.getPreviousPageButtonWidth();
-        this.nextPageButtonMiniMessage = config.getNextPageButtonMiniMessage();
-        this.nextPageButtonWidth = config.getNextPageButtonWidth();
-        this.pageInfoMiniMessage = config.getPageInfoMiniMessage();
-        this.pageInfoWidth = config.getPageInfoWidth();
-        this.noRoomsMiniMessage = config.getNoRoomsMiniMessage();
+            @NotNull ProcessingRoomListMenuSettings settings) {
+        this.closeButtonMiniMessage = settings.closeButtonMiniMessage();
+        this.closeButtonWidth = settings.closeButtonWidth();
+        this.menuTitleMiniMessage = settings.menuTitleMiniMessage();
+        this.roomItemButtonMiniMessage = settings.roomItemButtonMiniMessage();
+        this.roomItemButtonWidth = settings.roomItemButtonWidth();
+        this.previousPageButtonMiniMessage = settings.previousPageButtonMiniMessage();
+        this.previousPageButtonWidth = settings.previousPageButtonWidth();
+        this.nextPageButtonMiniMessage = settings.nextPageButtonMiniMessage();
+        this.nextPageButtonWidth = settings.nextPageButtonWidth();
+        this.pageInfoMiniMessage = settings.pageInfoMiniMessage();
+        this.pageInfoWidth = settings.pageInfoWidth();
+        this.noRoomsMiniMessage = settings.noRoomsMiniMessage();
     }
 
     @Override

@@ -1,8 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
 import io.papermc.paper.registry.data.dialog.ActionButton;
-import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
 import net.democracycraft.democracyLib.api.dialog.Dialog;
@@ -12,7 +10,6 @@ import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.api.gameplay.record.PlayerRecord;
@@ -26,8 +23,6 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.Ho
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -38,7 +33,6 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.democracycraft.homelandSecurity.api.util.DisplayValues;
 
 /**
  * Menu that displays a paginated list of investigations for a record.
@@ -204,7 +198,7 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
             buttons.add(
                     ActionButton.builder(buttonLabel)
                             .width(config.getInvestigationEntryWidth())
-                            .action(DialogAction.customClick((response, audience) -> {
+                            .action(DialogAction.customClick((_, audience) -> {
                                 if (audience instanceof Player player) {
                                     openEntry(player, capturedInv);
                                 }

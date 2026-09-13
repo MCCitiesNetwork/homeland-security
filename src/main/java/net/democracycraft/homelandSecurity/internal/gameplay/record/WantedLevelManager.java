@@ -13,6 +13,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -104,10 +105,86 @@ public class WantedLevelManager {
             int amount,
             @Nullable String metadata
     ) {
+        recordWantedLevelChange(actorIdentifier, reason, investigationUniqueIdentifier, amount, metadata, null);
+    }
+
+    /**
+     * Applies a signed wanted level change, attaching metadata and the minutes of sentence it adds.
+     * <p>
+     * The time belongs to the charge, not to the point: a murder and a trespass can both be one point
+     * and cost very different sentences. It is kept only when the change raises the level, since a
+     * reduction is not something anybody is sentenced for.
+     *
+     * @param sentenceMinutes the minutes this charge adds to a sentence, or null for a charge priced
+     *                        at the jail dialog's minutes per wanted point
+     */
+    public void recordWantedLevelChange(
+            @NotNull String actorIdentifier,
+            @Nullable String reason,
+            @Nullable UUID investigationUniqueIdentifier,
+            int amount,
+            @Nullable String metadata,
+            @Nullable Integer sentenceMinutes
+    ) {
+        apply(actorIdentifier, reason, investigationUniqueIdentifier, amount, metadata,
+                amount > 0 ? sentenceMinutes : null, null);
+    }
+
+    /**
+     * Takes one charge back: its points leave the level, and the removal names the charge so its
+     * time leaves every sentence worked out from here on.
+     * <p>
+     * Refused, recording nothing, when the identifier names no charge in this history, when the
+     * charge has already been removed, or when the level is already 0 and there is nothing to take.
+     * Whether the charge is still outstanding - filed since the last jailing - is the caller's
+     * question, because it needs the jail history this class does not hold.
+     *
+     * @param actorIdentifier who removed it
+     * @param reason          why, or null
+     * @param chargeChangeUuid the {@code changeUuid} of the charge to remove
+     * @return true when the charge was removed
+     */
+    public boolean removeCharge(
+            @NotNull String actorIdentifier,
+            @Nullable String reason,
+            @NotNull UUID chargeChangeUuid
+    ) {
+        WantedLevelHistoryEntryDto charge = null;
+        for (WantedLevelHistoryEntryDto entry : wantedLevelHistory) {
+            if (chargeChangeUuid.equals(entry.removesChangeUuid())) {
+                return false; // already removed
+            }
+            if (chargeChangeUuid.equals(entry.changeUuid())) {
+                charge = entry;
+            }
+        }
+        if (charge == null || !charge.isCharge()) {
+            return false;
+        }
+
+        int points = charge.newWantedLevel() - charge.previousWantedLevel();
+        return apply(actorIdentifier, reason, charge.investigationUniqueIdentifier(), -points, null,
+                null, chargeChangeUuid);
+    }
+
+    /**
+     * The single mutation path every change above goes through.
+     *
+     * @return true when the level changed and the entry was recorded
+     */
+    private boolean apply(
+            @NotNull String actorIdentifier,
+            @Nullable String reason,
+            @Nullable UUID investigationUniqueIdentifier,
+            int amount,
+            @Nullable String metadata,
+            @Nullable Integer sentenceMinutes,
+            @Nullable UUID removesChangeUuid
+    ) {
         int oldWanted = wantedLevel;
         int newWanted = Math.max(0, oldWanted + amount);
         if (newWanted == oldWanted) {
-            return;
+            return false;
         }
         wantedLevel = newWanted;
 
@@ -118,7 +195,9 @@ public class WantedLevelManager {
                 actorIdentifier,
                 reason,
                 investigationUniqueIdentifier,
-                metadata
+                metadata,
+                sentenceMinutes,
+                removesChangeUuid
         );
 
         wantedLevelHistory.add(entry);
@@ -129,6 +208,22 @@ public class WantedLevelManager {
         if (playerRecordManager != null) {
             playerRecordManager.saveWantedLevelHistoryEntry(entry);
         }
+        return true;
+    }
+
+    /**
+     * Forgets entries as if they had never been filed, and takes points off the level.
+     * <p>
+     * Deliberately not a change: nothing is ledgered, announced or saved. This is how a deleted case
+     * leaves the record, and a ledger row or a {@link WantedLevelChangedEvent} would be the crime
+     * announcing itself on the way out. The caller deletes the stored rows and saves the level.
+     *
+     * @param changeUuids    the entries to forget
+     * @param pointsToRemove points to take off the level, floored at zero
+     */
+    public void erase(@NotNull Set<UUID> changeUuids, int pointsToRemove) {
+        wantedLevelHistory.removeIf(entry -> changeUuids.contains(entry.changeUuid()));
+        wantedLevel = Math.max(0, wantedLevel - Math.max(0, pointsToRemove));
     }
 
     /**

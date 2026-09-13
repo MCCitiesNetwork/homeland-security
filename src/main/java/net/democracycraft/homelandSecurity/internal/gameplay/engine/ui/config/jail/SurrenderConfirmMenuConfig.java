@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -25,45 +23,32 @@ import java.util.Map;
  * </ul>
  * Chat templates left empty are skipped, the same convention the notification configs use.
  */
-@Configurable(name = "GeneratedSurrenderConfirmMenuConfig")
 public class SurrenderConfirmMenuConfig implements DialogConfig {
 
     private static final int DEFAULT_WIDTH = 200;
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Title of the surrender dialog (MiniMessage). Placeholders: %player_name%, %jail_name%, %wanted_level%, %wanted_reasons%, %sentence%, %arrest_sentence%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "info-line-minimessage", comment = "Opening body line explaining what confirming does (MiniMessage). Same placeholders as the title.")
     private final String infoLineMiniMessage;
 
-    @ConfigValue(fieldName = "charges-line-minimessage", comment = "Body line listing what they are answering for (MiniMessage). Same placeholders as the header.")
     private final String chargesLineMiniMessage;
 
-    @ConfigValue(fieldName = "sentence-line-minimessage", comment = "Body line with the sentence a surrender files (MiniMessage). Same placeholders as the title.")
     private final String sentenceLineMiniMessage;
 
-    @ConfigValue(fieldName = "comparison-line-minimessage", comment = "Body line contrasting the surrender sentence with what an arrest would have cost. Only rendered when the surrender is actually shorter, so it never claims a discount that is not there. Leave empty to never show it.")
     private final String comparisonLineMiniMessage;
 
-    @ConfigValue(fieldName = "destination-line-minimessage", comment = "Body line naming the jail they will be taken to (MiniMessage). Same placeholders as the title.")
     private final String destinationLineMiniMessage;
 
-    @ConfigValue(fieldName = "body-width", comment = "Width of the dialog body lines (1-1024)")
     private final int bodyWidth;
 
-    @ConfigValue(fieldName = "confirm-button-minimessage", comment = "Confirm button text (MiniMessage). Same placeholders as the title.")
     private final String confirmButtonMiniMessage;
 
-    @ConfigValue(fieldName = "confirm-button-width", comment = "Width of the confirm button (1-1024)")
     private final int confirmButtonWidth;
 
-    @ConfigValue(fieldName = "cancel-button-minimessage", comment = "Cancel button text (MiniMessage). Same placeholders as the title.")
     private final String cancelButtonMiniMessage;
 
-    @ConfigValue(fieldName = "cancel-button-width", comment = "Width of the cancel button (1-1024)")
     private final int cancelButtonWidth;
 
-    @ConfigValue(fieldName = "surrendered-minimessage", comment = "Chat reply to the player once they have been booked in (MiniMessage). Same placeholders as the title. Leave empty for none.")
     private final String surrenderedMiniMessage;
 
     private final @NotNull Map<String, String> placeholders;
@@ -102,22 +87,22 @@ public class SurrenderConfirmMenuConfig implements DialogConfig {
      * Adapter constructor pre-binding the placeholders for one screen.
      */
     public SurrenderConfirmMenuConfig(
-            @NotNull GeneratedSurrenderConfirmMenuConfig generated,
+            @NotNull SurrenderConfirmMenuSettings settings,
             @NotNull Map<String, String> placeholders
     ) {
         this(
-                generated.getMenuTitleMiniMessage(),
-                generated.getInfoLineMiniMessage(),
-                generated.getChargesLineMiniMessage(),
-                generated.getSentenceLineMiniMessage(),
-                generated.getComparisonLineMiniMessage(),
-                generated.getDestinationLineMiniMessage(),
-                generated.getBodyWidth(),
-                generated.getConfirmButtonMiniMessage(),
-                generated.getConfirmButtonWidth(),
-                generated.getCancelButtonMiniMessage(),
-                generated.getCancelButtonWidth(),
-                generated.getSurrenderedMiniMessage(),
+                settings.menuTitleMiniMessage(),
+                settings.infoLineMiniMessage(),
+                settings.chargesLineMiniMessage(),
+                settings.sentenceLineMiniMessage(),
+                settings.comparisonLineMiniMessage(),
+                settings.destinationLineMiniMessage(),
+                settings.bodyWidth(),
+                settings.confirmButtonMiniMessage(),
+                settings.confirmButtonWidth(),
+                settings.cancelButtonMiniMessage(),
+                settings.cancelButtonWidth(),
+                settings.surrenderedMiniMessage(),
                 placeholders
         );
     }

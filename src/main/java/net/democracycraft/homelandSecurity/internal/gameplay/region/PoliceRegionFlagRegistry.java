@@ -1,12 +1,16 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.region;
 
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
+import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldguard.WorldGuard;
+import com.sk89q.worldguard.protection.association.RegionAssociable;
 import com.sk89q.worldguard.protection.flags.Flag;
 import com.sk89q.worldguard.protection.flags.StateFlag;
 import com.sk89q.worldguard.protection.flags.StringFlag;
 import com.sk89q.worldguard.protection.flags.registry.FlagConflictException;
 import com.sk89q.worldguard.protection.flags.registry.FlagRegistry;
+import com.sk89q.worldguard.protection.regions.RegionQuery;
+import org.bukkit.Location;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import net.democracycraft.homelandSecurity.internal.data.config.region.PoliceRegionsConfig;
@@ -31,6 +35,9 @@ public class PoliceRegionFlagRegistry {
 
     private StringFlag governmentAccountFlag;
 
+    /** Allowed unless a region denies it: a death opens a case everywhere nobody switched that off. */
+    private StateFlag murderCasesFlag;
+
     public PoliceRegionFlagRegistry(@NotNull HomelandSecurity plugin) {
         this.plugin = plugin;
         this.flagRegistry = WorldGuard.getInstance().getFlagRegistry();
@@ -38,20 +45,36 @@ public class PoliceRegionFlagRegistry {
     }
 
     public void registerFlags() {
-        this.jailMineFlag = registerOrCreateState(policeRegionsConfig.getFlagName(PoliceFlagType.JAIL_MINE));
-        this.jailFlag = registerOrCreateState(policeRegionsConfig.getFlagName(PoliceFlagType.JAIL));
-        this.processingRoomFlag = registerOrCreateState(policeRegionsConfig.getFlagName(PoliceFlagType.PROCESSING_ROOM));
-        this.solitaryConfinementFlag = registerOrCreateState(policeRegionsConfig.getFlagName(PoliceFlagType.SOLITARY_CONFINEMENT));
+        this.jailMineFlag = registerOrCreateState(policeRegionsConfig.getFlagName(PoliceFlagType.JAIL_MINE), false);
+        this.jailFlag = registerOrCreateState(policeRegionsConfig.getFlagName(PoliceFlagType.JAIL), false);
+        this.processingRoomFlag = registerOrCreateState(policeRegionsConfig.getFlagName(PoliceFlagType.PROCESSING_ROOM), false);
+        this.solitaryConfinementFlag = registerOrCreateState(policeRegionsConfig.getFlagName(PoliceFlagType.SOLITARY_CONFINEMENT), false);
         this.solitaryConfinementJailFlag = registerOrCreateString(policeRegionsConfig.getFlagName(PoliceFlagType.SOLITARY_CONFINEMENT_JAIL));
         this.processingRoomJailFlag = registerOrCreateString(policeRegionsConfig.getFlagName(PoliceFlagType.PROCESSING_ROOM_JAIL));
         this.governmentAccountFlag = registerOrCreateString(policeRegionsConfig.getGovernmentAccountFlagName());
+        this.murderCasesFlag = registerOrCreateState(policeRegionsConfig.getMurderCasesFlagName(), true);
+    }
+
+    /**
+     * Whether a death here opens a murder case: true unless a region here denies the murder cases
+     * flag. WorldGuard settles overlapping regions by priority, so an arena inside a town can switch
+     * cases off for itself alone.
+     */
+    public boolean opensMurderCases(@NotNull Location location) {
+        if (murderCasesFlag == null || location.getWorld() == null) {
+            return true;
+        }
+        RegionQuery query = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
+        return query.testState(BukkitAdapter.adapt(location), (RegionAssociable) null, murderCasesFlag);
     }
 
     /**
      * Tries to register a custom StateFlag (boolean) into the WorldGuard registry.
+     *
+     * @param allowedByDefault what a region that never set the flag reads as
      */
-    private @NotNull StateFlag registerOrCreateState(@NotNull String flagName) {
-        StateFlag flag = new StateFlag(flagName, false);
+    private @NotNull StateFlag registerOrCreateState(@NotNull String flagName, boolean allowedByDefault) {
+        StateFlag flag = new StateFlag(flagName, allowedByDefault);
         try {
             flagRegistry.register(flag);
             StyledLog.debug(plugin.getComponentLogger(), "Regions", "WorldGuard StateFlag '" + flagName + "' successfully registered.");

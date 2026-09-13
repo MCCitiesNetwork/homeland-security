@@ -1,10 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
@@ -31,49 +28,34 @@ import java.util.Map;
  *   <li>{@code %clue_count%} - Total number of clues</li>
  * </ul>
  */
-@Configurable(name = "GeneratedInvestigationClueListMenuConfig")
 public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
 
-    @ConfigValue(fieldName = "clue-item-button-minimessage", comment = "Text for clue item buttons. Placeholders: %clue_name%, %clue_reveal%")
     private final String clueItemButtonMiniMessage;
 
-    @ConfigValue(fieldName = "clue-item-button-width", comment = "Width of clue item buttons in pixels")
     private final int clueItemButtonWidth;
 
-    @ConfigValue(fieldName = "clue-reveal-item-minimessage", comment = "What an item clue reveals, shown on its row. Placeholders: %owner_name%")
     private final String clueRevealItemMiniMessage;
 
-    @ConfigValue(fieldName = "clue-reveal-corpse-minimessage", comment = "What a corpse reveals, shown on its row. Placeholders: %owner_name%")
     private final String clueRevealCorpseMiniMessage;
 
-    @ConfigValue(fieldName = "clue-reveal-unknown-minimessage", comment = "Shown on the row of a clue that belongs to nobody")
     private final String clueRevealUnknownMiniMessage;
 
-    @ConfigValue(fieldName = "clue-type-label-minimessage", comment = "Label showing clue type. Placeholders: %clue_type%")
     private final String clueTypeLabelMiniMessage;
 
-    @ConfigValue(fieldName = "clue-type-label-width", comment = "Width of clue type label in pixels")
     private final int clueTypeLabelWidth;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for the next page button")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width", comment = "Width of next page button in pixels")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for the previous page button")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width", comment = "Width of previous page button in pixels")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to investigation detail)")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of back button in pixels")
     private final int backButtonWidth;
 
-    @ConfigValue(fieldName = "no-clues-minimessage", comment = "Message shown when there are no clues")
     private final String noCluesMiniMessage;
 
     public InvestigationClueListMenuConfig(
@@ -116,28 +98,28 @@ public class InvestigationClueListMenuConfig extends InvestigationMenuConfig {
         this.noCluesMiniMessage = noCluesMiniMessage;
     }
 
-    public InvestigationClueListMenuConfig(@NotNull GeneratedInvestigationClueListMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public InvestigationClueListMenuConfig(@NotNull InvestigationClueListMenuSettings settings, @NotNull Map<String, String> placeholders) {
         super(
-                config.getInvestigationTitleWidth(),
-                config.getInvestigationMenuTitleMiniMessage(),
-                config.getInvestigationNameMiniMessage(),
-                config.getInvestigationStatusMiniMessage(),
+                settings.investigationTitleWidth(),
+                settings.investigationMenuTitleMiniMessage(),
+                settings.investigationNameMiniMessage(),
+                settings.investigationStatusMiniMessage(),
                 placeholders
         );
-        this.clueItemButtonMiniMessage = config.getClueItemButtonMiniMessage();
-        this.clueItemButtonWidth = config.getClueItemButtonWidth();
-        this.clueRevealItemMiniMessage = config.getClueRevealItemMiniMessage();
-        this.clueRevealCorpseMiniMessage = config.getClueRevealCorpseMiniMessage();
-        this.clueRevealUnknownMiniMessage = config.getClueRevealUnknownMiniMessage();
-        this.clueTypeLabelMiniMessage = config.getClueTypeLabelMiniMessage();
-        this.clueTypeLabelWidth = config.getClueTypeLabelWidth();
-        this.nextPageButtonMiniMessage = config.getNextPageButtonMiniMessage();
-        this.nextPageButtonWidth = config.getNextPageButtonWidth();
-        this.previousPageButtonMiniMessage = config.getPreviousPageButtonMiniMessage();
-        this.previousPageButtonWidth = config.getPreviousPageButtonWidth();
-        this.backButtonMiniMessage = config.getBackButtonMiniMessage();
-        this.backButtonWidth = config.getBackButtonWidth();
-        this.noCluesMiniMessage = config.getNoCluesMiniMessage();
+        this.clueItemButtonMiniMessage = settings.clueItemButtonMiniMessage();
+        this.clueItemButtonWidth = settings.clueItemButtonWidth();
+        this.clueRevealItemMiniMessage = settings.clueRevealItemMiniMessage();
+        this.clueRevealCorpseMiniMessage = settings.clueRevealCorpseMiniMessage();
+        this.clueRevealUnknownMiniMessage = settings.clueRevealUnknownMiniMessage();
+        this.clueTypeLabelMiniMessage = settings.clueTypeLabelMiniMessage();
+        this.clueTypeLabelWidth = settings.clueTypeLabelWidth();
+        this.nextPageButtonMiniMessage = settings.nextPageButtonMiniMessage();
+        this.nextPageButtonWidth = settings.nextPageButtonWidth();
+        this.previousPageButtonMiniMessage = settings.previousPageButtonMiniMessage();
+        this.previousPageButtonWidth = settings.previousPageButtonWidth();
+        this.backButtonMiniMessage = settings.backButtonMiniMessage();
+        this.backButtonWidth = settings.backButtonWidth();
+        this.noCluesMiniMessage = settings.noCluesMiniMessage();
     }
 
     private static final String DEFAULT_ITEM_REVEAL = "<gray>Recovered from <white>%owner_name%";

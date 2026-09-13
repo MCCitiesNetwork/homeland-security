@@ -15,6 +15,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
+import net.democracycraft.homelandSecurity.internal.util.weapon.WeaponLabels;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.Attacker;
@@ -38,6 +39,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Map;
 import java.util.UUID;
 
@@ -202,9 +204,9 @@ public class MurderInvestigationSuspectListMenu extends InvestigationMenu<Murder
     private static @NotNull String resolveWeapon(@NotNull List<AttackDto> attacks) {
         for (int index = attacks.size() - 1; index >= 0; index--) {
             if (attacks.get(index) instanceof WeaponAttackDto weaponAttack) {
-                ItemStack weapon = weaponAttack.getItemStack();
-                if (!weapon.getType().isAir()) {
-                    return weapon.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+                Optional<String> weapon = WeaponLabels.name(weaponAttack.getItemStack());
+                if (weapon.isPresent()) {
+                    return weapon.get();
                 }
             }
         }

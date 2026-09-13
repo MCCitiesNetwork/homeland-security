@@ -5,7 +5,6 @@ import java.util.function.Supplier;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationLifecycleConfig;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.democracyLib.api.data.SkinDto;
-import net.democracycraft.democracyLib.api.database.MySQLManager;
 import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
@@ -71,7 +70,6 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     private static final int MAX_SAVE_RETRIES = 2;
     private static final long SAVE_RETRY_DELAY_MS = 300L;
 
-    private final MySQLManager mysql;
     private final DatabaseBootstrap databaseBootstrap;
     private final Logger logger;
     private final HomelandSecurity plugin;
@@ -95,11 +93,9 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     private final Supplier<InvestigationLifecycleConfig> lifecycleConfig;
 
     public MurderInvestigationPersistenceService(
-            @NotNull MySQLManager mysql,
             @NotNull DatabaseBootstrap databaseBootstrap,
             @NotNull HomelandSecurity plugin
     ) {
-        this.mysql = mysql;
         this.databaseBootstrap = databaseBootstrap;
         this.logger = plugin.getLogger();
         this.plugin = plugin;
@@ -120,7 +116,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
         Map<UUID, MurderInvestigationDtoBuilder> builders = new ConcurrentHashMap<>();
 
         return executeLoadModulesSequentially(builders, 0)
-                .thenCompose(ignored -> buildDtosFromBuilders(builders))
+                .thenCompose(_ -> buildDtosFromBuilders(builders))
                 .exceptionally(ex -> {
                     logger.log(Level.SEVERE, "Failed to load investigations", ex);
                     return null;
@@ -213,7 +209,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
             }
         }
 
-        return CompletableFuture.allOf(mojangFutures.toArray(new CompletableFuture[0]));
+        return CompletableFuture.allOf(mojangFutures.toArray(new CompletableFuture<?>[0]));
     }
 
     /**
@@ -650,7 +646,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
             int retryCount
     ) {
         return executeSaveModulesSequentially(dto, 0)
-                .handle((ignored, ex) -> {
+                .handle((_, ex) -> {
                     if (ex == null) {
                         return CompletableFuture.<Void>completedFuture(null);
                     }
@@ -668,7 +664,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
 
                         return CompletableFuture
                                 .runAsync(() -> {}, CompletableFuture.delayedExecutor(SAVE_RETRY_DELAY_MS, TimeUnit.MILLISECONDS))
-                                .thenCompose(v -> executeSaveWithRetry(dto, nextRetry));
+                                .thenCompose(_ -> executeSaveWithRetry(dto, nextRetry));
                     }
 
                     return CompletableFuture.<Void>failedFuture(ex);
@@ -726,7 +722,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
         InvestigationSaveModule module = modules.get(moduleIndex);
 
         return module.loadAsync(builders, databaseBootstrap)
-                .thenCompose(ignored -> executeLoadModulesSequentially(builders, moduleIndex + 1))
+                .thenCompose(_ -> executeLoadModulesSequentially(builders, moduleIndex + 1))
                 .exceptionally(ex -> {
                     logger.log(Level.SEVERE,
                             String.format("Failed to load investigations in module %s",
@@ -751,7 +747,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
         InvestigationSaveModule module = modules.get(moduleIndex);
 
         return module.saveAsync(dto, databaseBootstrap)
-                .thenCompose(ignored -> executeSaveModulesSequentially(dto, moduleIndex + 1))
+                .thenCompose(_ -> executeSaveModulesSequentially(dto, moduleIndex + 1))
                 .exceptionally(ex -> {
                     logger.log(Level.SEVERE,
                             String.format("Failed to save investigation %s in module %s",

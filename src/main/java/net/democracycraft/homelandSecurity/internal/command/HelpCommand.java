@@ -3,7 +3,6 @@ package net.democracycraft.homelandSecurity.internal.command;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.Describable;
 import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
-import net.democracycraft.homelandSecurity.internal.command.HelpRenderer;
 import net.democracycraft.homelandSecurity.internal.data.config.game.HelpConfig;
 import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;

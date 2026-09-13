@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -29,46 +27,32 @@ import java.util.Map;
  *   <li>{@code %suspect_count%} - Total number of suspects</li>
  * </ul>
  */
-@Configurable(name = "GeneratedInvestigationSuspectListMenuConfig")
 public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig {
 
-    @ConfigValue(fieldName = "suspect-item-button-minimessage", comment = "Text for suspect item buttons. Placeholders: %suspect_name%")
     private final String suspectItemButtonMiniMessage;
 
-    @ConfigValue(fieldName = "suspect-item-button-width", comment = "Width of suspect item buttons in pixels")
     private final int suspectItemButtonWidth;
 
-    @ConfigValue(fieldName = "suspect-role-label-minimessage", comment = "Label showing suspect role. Placeholders: %suspect_role%")
     private final String suspectRoleLabelMiniMessage;
 
-    @ConfigValue(fieldName = "suspect-role-label-width", comment = "Width of suspect role label in pixels")
     private final int suspectRoleLabelWidth;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for the next page button")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width", comment = "Width of next page button in pixels")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for the previous page button")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width", comment = "Width of previous page button in pixels")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to investigation detail)")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of back button in pixels")
     private final int backButtonWidth;
 
-    @ConfigValue(fieldName = "no-suspects-minimessage", comment = "Message shown when there are no suspects")
     private final String noSuspectsMiniMessage;
 
-    @ConfigValue(fieldName = "suspect-head-display-width", comment = "Width of suspect head display in pixels")
     private final int suspectHeadDisplayWidth;
 
-    @ConfigValue(fieldName = "suspect-head-display-height", comment = "Height of suspect head display in pixels")
     private final int suspectHeadDisplayHeight;
 
     public InvestigationSuspectListMenuConfig(
@@ -109,27 +93,27 @@ public class InvestigationSuspectListMenuConfig extends InvestigationMenuConfig 
         this.suspectHeadDisplayHeight = suspectHeadDisplayHeight;
     }
 
-    public InvestigationSuspectListMenuConfig(@NotNull GeneratedInvestigationSuspectListMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public InvestigationSuspectListMenuConfig(@NotNull InvestigationSuspectListMenuSettings settings, @NotNull Map<String, String> placeholders) {
         super(
-                config.getInvestigationTitleWidth(),
-                config.getInvestigationMenuTitleMiniMessage(),
-                config.getInvestigationNameMiniMessage(),
-                config.getInvestigationStatusMiniMessage(),
+                settings.investigationTitleWidth(),
+                settings.investigationMenuTitleMiniMessage(),
+                settings.investigationNameMiniMessage(),
+                settings.investigationStatusMiniMessage(),
                 placeholders
         );
-        this.suspectItemButtonMiniMessage = config.getSuspectItemButtonMiniMessage();
-        this.suspectItemButtonWidth = config.getSuspectItemButtonWidth();
-        this.suspectRoleLabelMiniMessage = config.getSuspectRoleLabelMiniMessage();
-        this.suspectRoleLabelWidth = config.getSuspectRoleLabelWidth();
-        this.nextPageButtonMiniMessage = config.getNextPageButtonMiniMessage();
-        this.nextPageButtonWidth = config.getNextPageButtonWidth();
-        this.previousPageButtonMiniMessage = config.getPreviousPageButtonMiniMessage();
-        this.previousPageButtonWidth = config.getPreviousPageButtonWidth();
-        this.backButtonMiniMessage = config.getBackButtonMiniMessage();
-        this.backButtonWidth = config.getBackButtonWidth();
-        this.noSuspectsMiniMessage = config.getNoSuspectsMiniMessage();
-        this.suspectHeadDisplayWidth = config.getSuspectHeadDisplayWidth();
-        this.suspectHeadDisplayHeight = config.getSuspectHeadDisplayHeight();
+        this.suspectItemButtonMiniMessage = settings.suspectItemButtonMiniMessage();
+        this.suspectItemButtonWidth = settings.suspectItemButtonWidth();
+        this.suspectRoleLabelMiniMessage = settings.suspectRoleLabelMiniMessage();
+        this.suspectRoleLabelWidth = settings.suspectRoleLabelWidth();
+        this.nextPageButtonMiniMessage = settings.nextPageButtonMiniMessage();
+        this.nextPageButtonWidth = settings.nextPageButtonWidth();
+        this.previousPageButtonMiniMessage = settings.previousPageButtonMiniMessage();
+        this.previousPageButtonWidth = settings.previousPageButtonWidth();
+        this.backButtonMiniMessage = settings.backButtonMiniMessage();
+        this.backButtonWidth = settings.backButtonWidth();
+        this.noSuspectsMiniMessage = settings.noSuspectsMiniMessage();
+        this.suspectHeadDisplayWidth = settings.suspectHeadDisplayWidth();
+        this.suspectHeadDisplayHeight = settings.suspectHeadDisplayHeight();
     }
 
     private static final int DEFAULT_BUTTON_WIDTH = 150;

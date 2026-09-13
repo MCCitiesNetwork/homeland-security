@@ -84,7 +84,7 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
             futures.add(tameableFuture);
         }
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
     }
 
     private @NotNull CompletableFuture<Void> savePlayerCorpse(
@@ -120,7 +120,7 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
 
                     return databaseBootstrap.getPlayerCorpseClueDaoRepository()
                             .saveAsync(entity)
-                            .thenApply(ignored -> null);
+                            .thenApply(_ -> null);
                 });
     }
 
@@ -162,7 +162,7 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
 
                     return databaseBootstrap.getTameableCorpseClueDaoRepository()
                             .saveAsync(entity)
-                            .thenApply(ignored -> null);
+                            .thenApply(_ -> null);
                 });
     }
 

@@ -3,17 +3,22 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.g
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import net.democracycraft.homelandSecurity.api.util.CaseReference;
 import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.WeaponAttackMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.util.weapon.ShotDirections;
+import net.democracycraft.homelandSecurity.internal.util.weapon.WeaponLabels;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -42,7 +47,8 @@ public final class AttackDetailMenus {
             return;
         }
 
-        Map<String, String> placeholders = attackPlaceholders(attack);
+        Map<String, String> placeholders = attackPlaceholders(attack,
+                plugin.getInvestigationMenuConfigProvider().getWeaponAttackMenuConfig().compassPoints());
         plugin.getMojangService().getName(weaponAttack.getAttackerUniqueIdentifier()).thenAccept(attackerName ->
                 plugin.getServer().getScheduler().runTask(plugin, () -> {
                     if (!viewer.isOnline()) {
@@ -64,6 +70,15 @@ public final class AttackDetailMenus {
      * the deceased's own swings is not the deceased.
      */
     public static @NotNull Map<String, String> attackPlaceholders(@NotNull AttackDto attack) {
+        return attackPlaceholders(attack, ShotDirections.DEFAULT_POINTS);
+    }
+
+    /**
+     * The same, with the compass labels the server configured for {@code %shot_direction%}.
+     * A weapon attack also binds {@code %weapon_name%}; a projectile attack binds
+     * {@code %shot_distance%} in blocks and {@code %shot_direction%} as a compass point.
+     */
+    public static @NotNull Map<String, String> attackPlaceholders(@NotNull AttackDto attack, @NotNull List<String> compassPoints) {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%attack_id%", CaseReference.of(attack.getUniqueIdentifier()));
         placeholders.put("%attack_time%", DATE_FORMAT.format(new Date(attack.getTimestamp().toEpochMilliUtc())));
@@ -76,6 +91,13 @@ public final class AttackDetailMenus {
                 attack.getLocation().z()));
         if (attack instanceof AttackerAttackDto attacker) {
             placeholders.put("%attacker_id%", PlayerNames.displayName(attacker.getAttackerUniqueIdentifier()));
+        }
+        if (attack instanceof WeaponAttackDto weapon) {
+            placeholders.put("%weapon_name%", WeaponLabels.name(weapon.getItemStack()).orElse(""));
+        }
+        if (attack instanceof ProjectileAttackDto shot) {
+            placeholders.put("%shot_distance%", String.format(Locale.ROOT, "%.1f", shot.distanceFromTarget()));
+            placeholders.put("%shot_direction%", ShotDirections.label(shot.yawAngleAtShot(), compassPoints));
         }
         return placeholders;
     }

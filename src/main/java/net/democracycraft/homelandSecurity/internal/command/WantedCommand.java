@@ -10,7 +10,6 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.ga
 import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
@@ -20,12 +19,10 @@ import org.incendo.cloud.description.Description;
 import org.incendo.cloud.parser.standard.StringParser;
 import org.incendo.cloud.paper.util.sender.Source;
 import org.incendo.cloud.permission.Permission;
-import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -66,7 +63,7 @@ public record WantedCommand(@NotNull HomelandSecurity plugin) implements Homelan
                 .literal("create")
                 // A name, not an online player: the resolver behind it accepts UUIDs and accounts
                 // that have never joined this server, so an officer can file on someone offline.
-                .required(TARGET, StringParser.stringParser(), createSuggestions())
+                .required(TARGET, StringParser.stringParser(), CommandPlayers.onlineNamesFor(HomelandSecurityPermission.WANTED_CREATE))
                 .commandDescription(Description.of("Files a wanted entry against a player"))
                 .permission(WANTED)
                 .handler(this::executeCreate)
@@ -93,27 +90,12 @@ public record WantedCommand(@NotNull HomelandSecurity plugin) implements Homelan
                         .build(),
                 manager.commandBuilder("wanted")
                         .literal("create")
-                        .required(TARGET, StringParser.stringParser(), createSuggestions())
+                        .required(TARGET, StringParser.stringParser(), CommandPlayers.onlineNamesFor(HomelandSecurityPermission.WANTED_CREATE))
                         .commandDescription(Description.of("Files a wanted entry against a player"))
                         .permission(WANTED)
                         .handler(this::executeCreate)
                         .build()
         );
-    }
-
-    /** Online names, but only for senders who may actually file an entry. */
-    private @NotNull SuggestionProvider<Source> createSuggestions() {
-        return SuggestionProvider.blockingStrings((context, input) -> {
-            if (!HomelandSecurityPermission.WANTED_CREATE.has(context.sender().source())) {
-                return List.of();
-            }
-
-            String prefix = input.peekString().toLowerCase(Locale.ROOT);
-            return Bukkit.getOnlinePlayers().stream()
-                    .map(Player::getName)
-                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
-                    .toList();
-        });
     }
 
     private void executeList(@NotNull CommandContext<Source> context) {
@@ -182,8 +164,8 @@ public record WantedCommand(@NotNull HomelandSecurity plugin) implements Homelan
     private @Nullable Player viewer(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
 
-        if (!(sender instanceof Player player)) {
-            Messages.send(sender, MessageKeys.WANTED_PLAYERS_ONLY);
+        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.WANTED_PLAYERS_ONLY);
+        if (player == null) {
             return null;
         }
         if (!plugin.isPlayerRecordManagerReady()) {

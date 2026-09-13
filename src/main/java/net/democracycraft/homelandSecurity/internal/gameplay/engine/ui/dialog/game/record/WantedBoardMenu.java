@@ -61,7 +61,7 @@ public class WantedBoardMenu extends HomelandSecurityMenu<WantedListMenuConfig> 
 
                     MenuNavigator.openRoot(viewer, new WantedBoardMenu(config, plugin, new ArrayList<>(wanted)));
                 }))
-                .exceptionally(failed -> {
+                .exceptionally(_ -> {
                     plugin.getServer().getScheduler().runTask(plugin, () ->
                             Messages.send(viewer, MessageKeys.WANTED_LOAD_FAILED));
                     return null;

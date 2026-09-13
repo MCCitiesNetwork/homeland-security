@@ -8,6 +8,8 @@ import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.service.ProfileService;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.geysermc.floodgate.api.FloodgateApi;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,9 +20,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 
 /**
@@ -202,7 +206,7 @@ public class ProfileServiceImp implements ProfileService {
                         return null;
                     }
                 })
-                .exceptionally(transportFailure -> null);
+                .exceptionally(_ -> null);
     }
 
     @Override
@@ -220,11 +224,101 @@ public class ProfileServiceImp implements ProfileService {
         return plugin;
     }
 
+    /**
+     * Resolved once and remembered: either the delegate's cache or, when that one belongs to
+     * another plugin's runtime, one of our own. See {@link #getCache()}.
+     */
+    private volatile @Nullable MojangServiceDemocracyCache resolvedCache;
+
     @Override
     public MojangServiceDemocracyCache getCache() {
-        // The delegate's cache, shared on purpose: Bedrock results live in the same maps every
-        // existing caller already reads.
-        return delegate.getCache();
+        MojangServiceDemocracyCache cache = resolvedCache;
+        if (cache == null) {
+            synchronized (this) {
+                cache = resolvedCache;
+                if (cache == null) {
+                    cache = resolveCache();
+                    resolvedCache = cache;
+                }
+            }
+        }
+        return cache;
+    }
+
+    /**
+     * The delegate's cache when we can actually hold it, ours when we cannot.
+     * <p>
+     * Sharing it is still the preferred answer: Bedrock results then live in the same maps every
+     * other caller already reads. But DemocracyLib elects a leader across plugins, and a follower's
+     * delegate hands back the <em>leader's</em> cache object - built by the leader's class loader,
+     * from its own shaded copy of the library. Its class has our class's name and is not our class,
+     * so taking it as one throws {@link ClassCastException}: the failure is not about this cache
+     * being wrong, it is about it belonging to somebody else's runtime.
+     * <p>
+     * Rather than let that sink whatever asked - which is how it surfaced: every investigation
+     * load failing, because resolving a corpse's name reads this - we keep a cache of our own. The
+     * cost is that a follower looks a name up once itself instead of borrowing the leader's answer;
+     * the alternative was not sharing but crashing.
+     */
+    private @NotNull MojangServiceDemocracyCache resolveCache() {
+        try {
+            return delegate.getCache();
+        } catch (ClassCastException foreignRuntime) {
+            plugin.getComponentLogger().warn(Component.text(
+                    "The Mojang cache belongs to another plugin's DemocracyLib runtime, so this "
+                            + "plugin is keeping its own. Lookups still work; they are simply not "
+                            + "shared with the leader.", NamedTextColor.YELLOW));
+            return new LocalMojangCache(delegate.getExecutorService());
+        }
+    }
+
+    /**
+     * A cache of our own, for when the shared one cannot be held. Three maps and nothing else -
+     * the same shape the library's own implementation has, built here so it is a class from this
+     * plugin's loader.
+     */
+    private static final class LocalMojangCache implements MojangServiceDemocracyCache {
+
+        private final @NotNull Map<UUID, String> uniqueIdentifierToName = new ConcurrentHashMap<>();
+        private final @NotNull Map<String, UUID> nameToUniqueIdentifier = new ConcurrentHashMap<>();
+        private final @NotNull Map<UUID, SkinDto> uniqueIdentifierToSkin = new ConcurrentHashMap<>();
+        private final @NotNull ExecutorService executorService;
+
+        private LocalMojangCache(@NotNull ExecutorService executorService) {
+            this.executorService = executorService;
+        }
+
+        @Override
+        public @NotNull Map<UUID, String> getUniqueIdentifierToNameMap() {
+            return uniqueIdentifierToName;
+        }
+
+        @Override
+        public @NotNull Map<String, UUID> getNameToUniqueIdentifierMap() {
+            return nameToUniqueIdentifier;
+        }
+
+        @Override
+        public @NotNull Map<UUID, SkinDto> getUniqueIdentifierToSkinMap() {
+            return uniqueIdentifierToSkin;
+        }
+
+        @Override
+        public void clearCache() {
+            uniqueIdentifierToName.clear();
+            nameToUniqueIdentifier.clear();
+            uniqueIdentifierToSkin.clear();
+        }
+
+        @Override
+        public @NotNull ExecutorService getExecutorService() {
+            return executorService;
+        }
+
+        @Override
+        public @NotNull String getServiceName() {
+            return "ProfileServiceCache";
+        }
     }
 
     /**

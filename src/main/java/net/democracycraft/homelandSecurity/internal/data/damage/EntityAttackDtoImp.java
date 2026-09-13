@@ -5,12 +5,16 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.EntityAttackDto;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serial;
 import java.util.UUID;
 
 /**
  * Immutable implementation of {@link EntityAttackDto} for generic entity-caused damage.
  */
 public class EntityAttackDtoImp extends AttackDtoImp implements EntityAttackDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final @NotNull String entityType;
 

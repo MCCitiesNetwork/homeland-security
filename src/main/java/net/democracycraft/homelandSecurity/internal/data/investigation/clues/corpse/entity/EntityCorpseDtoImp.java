@@ -9,9 +9,13 @@ import org.bukkit.entity.Entity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.Serial;
 import java.util.UUID;
 
 public abstract class EntityCorpseDtoImp extends CorpseDtoImp implements EntityCorpseDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final UUID entityUniqueIdentifier;
     private final String entityType;

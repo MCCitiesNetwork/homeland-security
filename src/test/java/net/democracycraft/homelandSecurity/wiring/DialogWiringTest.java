@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.classgraph.ClassGraph;
 import io.github.classgraph.ScanResult;
 import java.io.InputStream;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,6 +18,7 @@ import net.democracycraft.democracyLib.internal.dialog.factory.DialogFactoryImp;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
+import org.objenesis.ObjenesisStd;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
@@ -155,12 +155,10 @@ class DialogWiringTest {
      * field, and tolerates that being null.
      */
     private static DialogDefinition parse(Class<?> controller) throws Exception {
-        Constructor<Object> objectConstructor = Object.class.getDeclaredConstructor();
-        Constructor<?> allocator = sun.reflect.ReflectionFactory.getReflectionFactory()
-                .newConstructorForSerialization(controller, objectConstructor);
-        allocator.setAccessible(true);
-        return DialogFactoryImp.parse(allocator.newInstance());
+        return DialogFactoryImp.parse(OBJENESIS.newInstance(controller));
     }
+
+    private static final ObjenesisStd OBJENESIS = new ObjenesisStd();
 
     /**
      * Whether the button's own method calls {@code .action(...)} on the builder.

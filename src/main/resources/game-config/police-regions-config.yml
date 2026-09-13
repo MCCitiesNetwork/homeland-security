@@ -1,0 +1,27 @@
+# WorldGuard flag name for processing room regions
+processing-room-flag: 'police-processing-room'
+# WorldGuard flag name for solitary confinement regions
+solitary-confinement-flag: 'police-jail-solitary-confinement'
+
+# WorldGuard flag name for solitary confinement regions and getting their main region
+solitary-confinement-jail-flag: 'jail-solitary-confinement-jail'
+# WorldGuard flag name for solitary confinement regions and getting their main region
+processing-room-jail-flag: 'processing-room-jail'
+# WorldGuard flag name for jail regions
+jail-flag: 'police-jail'
+# WorldGuard flag name for jail mine regions
+jail-mine: 'police-jail-mine'
+# WorldGuard flag naming the government whose treasury pays for police work in a region. Set it on
+# a town or a jail; regions without it fund nothing. Its value is either a Treasury account id (a
+# number) or the UUID that owns a government account - use the account id for a government that is
+# not a real account, since it has no owner UUID to be found by. Nested regions resolve by
+# WorldGuard priority, highest first, so a prison inside a town pays its own police by outranking
+# it. Example: /rg flag <region> police-government-account 42
+government-account-flag: 'police-government-account'
+# WorldGuard flag that switches murder cases off in a region, for arenas and event areas where
+# fighting is the point. Unset, a region opens cases like everywhere else. Deny it and a death inside
+# opens no case, counts toward nobody's kill limit, and the kill limit blocks no hits there. Judged
+# where the victim dies, so a fight that spills out of the region is a crime outside it. Overlapping
+# regions resolve by WorldGuard priority. Flag names are read at startup only, so a change needs a
+# restart. Example: /rg flag <region> police-murder-cases deny
+murder-cases-flag: 'police-murder-cases'

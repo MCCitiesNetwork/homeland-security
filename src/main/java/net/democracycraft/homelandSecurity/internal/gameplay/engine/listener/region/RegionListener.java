@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.region;
 
-import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.jail.JailMineBlockBreakEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;

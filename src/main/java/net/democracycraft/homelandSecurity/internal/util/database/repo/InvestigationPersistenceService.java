@@ -1,7 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo;
 
 import net.democracycraft.homelandSecurity.api.data.investigation.InvestigationDto;
-import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.CompletableFuture;

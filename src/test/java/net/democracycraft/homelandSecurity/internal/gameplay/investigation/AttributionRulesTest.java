@@ -57,10 +57,17 @@ class AttributionRulesTest {
                 1,
                 1,
                 "%case%",
+                15,
                 30,
-                100,
                 windowSeconds,
                 fairShareFraction,
-                false);
+                false,
+                100,
+                1.5D,
+                1.0D,
+                10,
+                64,
+                1024,
+                32.0D);
     }
 }

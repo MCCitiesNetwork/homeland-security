@@ -33,15 +33,13 @@ import java.util.UUID;
  */
 public class ToolActivationListener implements Listener {
 
-    private final HomelandSecurity plugin;
     private final ToolRegistry toolRegistry;
 
     private final Map<UUID, Long> cooldowns = new HashMap<>();
     private static final long COOLDOWN_MILLIS = 50L;
 
     public ToolActivationListener(@NotNull HomelandSecurity plugin) {
-        this.plugin = Objects.requireNonNull(plugin, "plugin");
-        this.toolRegistry = plugin.getToolRegistry();
+        this.toolRegistry = Objects.requireNonNull(plugin, "plugin").getToolRegistry();
     }
 
     private boolean isOnEventCooldown(@NotNull Player player) {

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.WantedLevelChangedEvent;
@@ -99,5 +100,91 @@ class WantedLevelManagerTest {
     @Test
     void anInitialLevelBelowZeroIsClamped() {
         assertThat(new WantedLevelManager(ALICE, -3).getWantedLevel()).isZero();
+    }
+
+    @Test
+    @DisplayName("a charge keeps the minutes it was filed with")
+    void aChargeKeepsItsMinutes() {
+        manager.recordWantedLevelChange("system:case-solved", "Murder of Steve", null, 2, null, 15);
+
+        WantedLevelHistoryEntryDto charge = List.copyOf(manager.getWantedLevelHistory()).getFirst();
+        assertThat(charge.sentenceMinutes()).isEqualTo(15);
+        assertThat(charge.removesChangeUuid()).isNull();
+    }
+
+    @Test
+    @DisplayName("a reduction carries no minutes, since nobody is sentenced for one")
+    void aReductionCarriesNoMinutes() {
+        manager.recordWantedLevelChange("system:case-solved", "Murder of Steve", null, 3);
+        manager.recordWantedLevelChange("admin:console", "pardon", null, -1, null, 40);
+
+        WantedLevelHistoryEntryDto reduction = List.copyOf(manager.getWantedLevelHistory()).get(1);
+        assertThat(reduction.sentenceMinutes()).isNull();
+    }
+
+    @Test
+    @DisplayName("removing a charge takes its points off and names the charge it removed")
+    void removingAChargeTakesItsPointsAndNamesIt() {
+        manager.recordWantedLevelChange("system:case-solved", "Murder of Steve", null, 2, null, 15);
+        manager.recordWantedLevelChange("player:Officer", "Trespass", null, 1, null, 4);
+        UUID murder = List.copyOf(manager.getWantedLevelHistory()).getFirst().changeUuid();
+
+        boolean removed = manager.removeCharge("player:Sergeant", "wrong suspect", murder);
+
+        assertThat(removed).isTrue();
+        assertThat(manager.getWantedLevel()).as("the trespass point is all that is left").isEqualTo(1);
+        WantedLevelHistoryEntryDto removal = List.copyOf(manager.getWantedLevelHistory()).getLast();
+        assertThat(removal.removesChangeUuid()).isEqualTo(murder);
+        assertThat(removal.reason()).isEqualTo("wrong suspect");
+        assertThat(announced).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("a charge cannot be removed twice")
+    void aChargeCannotBeRemovedTwice() {
+        manager.recordWantedLevelChange("system:case-solved", "Murder of Steve", null, 2, null, 15);
+        manager.recordWantedLevelChange("player:Officer", "Trespass", null, 1, null, 4);
+        UUID murder = List.copyOf(manager.getWantedLevelHistory()).getFirst().changeUuid();
+        manager.removeCharge("player:Sergeant", "wrong suspect", murder);
+
+        boolean again = manager.removeCharge("player:Sergeant", "wrong suspect", murder);
+
+        assertThat(again).isFalse();
+        assertThat(manager.getWantedLevel())
+                .as("a second removal would take the trespass point for a murder already gone")
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("erasing a deleted case's entries forgets them and takes the points off, announcing nothing")
+    void erasingForgetsEntriesSilently() {
+        manager.recordWantedLevelChange("system:case-solved", "Murder of Steve", null, 2, null, 15);
+        manager.recordWantedLevelChange("player:Officer", "Trespass", null, 1, null, 4);
+        UUID murder = List.copyOf(manager.getWantedLevelHistory()).getFirst().changeUuid();
+        announced.clear();
+
+        manager.erase(Set.of(murder), 2);
+
+        assertThat(manager.getWantedLevel()).isEqualTo(1);
+        assertThat(manager.getWantedLevelHistory())
+                .extracting(WantedLevelHistoryEntryDto::reason)
+                .containsExactly("Trespass");
+        assertThat(announced)
+                .as("an event would post the deleted crime to Discord on its way out")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("removing something that is not a charge records nothing")
+    void removingANonChargeRecordsNothing() {
+        manager.recordWantedLevelChange("system:case-solved", "Murder of Steve", null, 3);
+        manager.recordWantedLevelChange("admin:console", "pardon", null, -1);
+        UUID pardon = List.copyOf(manager.getWantedLevelHistory()).getLast().changeUuid();
+
+        assertThat(manager.removeCharge("player:Sergeant", "undo", pardon)).isFalse();
+        assertThat(manager.removeCharge("player:Sergeant", "undo", UUID.nameUUIDFromBytes(new byte[] {7})))
+                .isFalse();
+        assertThat(manager.getWantedLevel()).isEqualTo(2);
+        assertThat(manager.getWantedLevelHistory()).hasSize(2);
     }
 }

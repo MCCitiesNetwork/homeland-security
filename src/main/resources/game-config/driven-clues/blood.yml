@@ -1,0 +1,28 @@
+# Material of the item, e.g., DIAMOND_SWORD
+item-material: "RED_DYE"
+# MiniMessage formatted name of the item
+item-name-mini-message: "<red>Blood</red>"
+# List of MiniMessage formatted lore lines for the item
+item-lore-mini-message:
+  - "<gray> Found Near the body</gray>"
+  - "<dark_gray>It has dried a bit</dark_gray>"
+# Whether the item should have an enchanted appearance
+enchanted: true
+# The type of attack that triggers this clue.
+trigger-attack-type: "MELEE"
+# The namespace of the object
+namespace: "driven-clues"
+# The key of the object
+key: "blood"
+# The MiniMessage name of the object
+name-mini-message: "<red>blood"
+# The MiniMessage description of the object
+description-mini-message: "<gray>Blood from the murder victim"
+# Materials that trigger this clue when used in an attack, e.g. IRON_SWORD. Empty lets any material
+# trigger it, which leaves the choice to trigger-attack-type alone.
+trigger-materials: []
+# Component strings for the item's custom model data, for a resource pack that gives it its own look.
+custom-model-data-component-tags: []
+# The Nexo item to use instead of the item described above. When set, the item fields above are
+# ignored. Leave empty for a plain item.
+nexo-identifier: ''

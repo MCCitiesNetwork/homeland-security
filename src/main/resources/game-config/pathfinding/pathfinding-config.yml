@@ -1,0 +1,20 @@
+# Search budget for one route request. Higher finds longer detours around bigger buildings and costs more per request.
+max-iterations: 4000
+# Longest route, in waypoints, worth handing back. A route longer than this is a detour nobody would have walked.
+max-path-length: 128
+# Blocks of world captured around each request for the search to read. Larger finds routes around bigger obstacles and copies more chunks on the main thread.
+region-padding-blocks: 16
+# Hard ceiling on chunks copied for one request, whatever the padding works out to. A request over this budget answers 'no route' rather than stalling the server copying terrain for a search that cannot succeed.
+max-chunks-per-request: 256
+# How far up a request's endpoints are nudged to find standable ground. Reconstructed endpoints hang in the air or sit half inside a wall, and a search starting on an unwalkable cell fails instantly.
+endpoint-scan-up-blocks: 2
+# How far down a request's endpoints are nudged to find standable ground.
+endpoint-scan-down-blocks: 4
+# Search budget for one clue's reachability check. Higher walks further around a building to reach a clue and costs more per clue checked.
+reachability-max-iterations: 3000
+# Longest walk, in steps, that still counts as reaching a clue. A clue further round than this is one no detective would walk to.
+reachability-max-path-length: 96
+# Blocks of world captured around a scene and its clues for the reachability check to read. Captured once for the whole batch, so this is paid on the main thread once per search rather than once per clue.
+reachability-region-padding-blocks: 8
+# Hard ceiling on chunks copied for one reachability batch. A batch over this budget reports that it could not check rather than stalling the server copying terrain, and the search then opens with every clue left where it was buried.
+reachability-max-chunks-per-request: 64

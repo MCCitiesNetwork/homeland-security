@@ -138,7 +138,7 @@ public final class OwnDeathTargetResolver implements Listener {
     }
 
     private long windowMillis() {
-        return TimeUnit.SECONDS.toMillis(plugin.getEmergencyTargetingConfig().getSelfReportWindowSeconds());
+        return TimeUnit.SECONDS.toMillis(plugin.getEmergencyTargetingConfig().selfReportWindowSeconds());
     }
 
     /**

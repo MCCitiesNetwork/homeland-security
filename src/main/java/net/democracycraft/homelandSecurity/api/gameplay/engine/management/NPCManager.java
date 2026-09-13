@@ -2,7 +2,6 @@ package net.democracycraft.homelandSecurity.api.gameplay.engine.management;
 
 import net.democracycraft.homelandSecurity.api.util.npc.NPC;
 import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
-import org.bukkit.entity.Interaction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

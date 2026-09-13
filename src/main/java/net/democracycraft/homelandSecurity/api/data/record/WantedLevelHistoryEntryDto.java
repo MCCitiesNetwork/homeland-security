@@ -84,6 +84,35 @@ public interface WantedLevelHistoryEntryDto extends Dto {
      */
     @Nullable String metadata();
 
+    /**
+     * Gets the minutes of sentence this charge adds.
+     * <p>
+     * Null on a charge filed before charges carried time of their own, which is priced at the jail
+     * dialog's minutes per wanted point instead, and on every entry that is not a charge.
+     *
+     * @return the minutes this charge adds, or null
+     */
+    @Nullable Integer sentenceMinutes();
+
+    /**
+     * Gets the charge this entry removes.
+     * <p>
+     * A removal names the one charge it takes back, so that charge's points and time both leave the
+     * record together. A release that clears the whole level names none.
+     *
+     * @return the {@link #changeUuid()} of the removed charge, or null when this entry removes none
+     */
+    @Nullable UUID removesChangeUuid();
+
+    /**
+     * Whether this entry raised the wanted level, which is what makes it a charge.
+     *
+     * @return true when the level went up
+     */
+    default boolean isCharge() {
+        return newWantedLevel() > previousWantedLevel();
+    }
+
     @Contract("_, _, _, _, _, _, _ -> new")
     static @NotNull WantedLevelHistoryEntryDto create(
             @NotNull UUID criminalUUID,

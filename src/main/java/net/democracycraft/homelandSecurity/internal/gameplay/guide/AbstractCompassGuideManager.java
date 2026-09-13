@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.guide;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.CompassPoints;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -163,7 +164,7 @@ public abstract class AbstractCompassGuideManager<S> {
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%cardinal_direction%", config.getCompassName(compassIndexOfBearing(deltaX, deltaZ)));
-        placeholders.put("%current_direction%", config.getCompassName(compassIndexOfYaw(position.getYaw())));
+        placeholders.put("%current_direction%", config.getCompassName(CompassPoints.indexOfYaw(position.getYaw())));
         placeholders.put("%distance%", Math.round(Math.hypot(deltaX, deltaZ)) + "m");
 
         String verticalIndicator = "";
@@ -231,17 +232,6 @@ public abstract class AbstractCompassGuideManager<S> {
      */
     protected static int compassIndexOfBearing(double deltaX, double deltaZ) {
         float bearingYaw = (float) Math.toDegrees(Math.atan2(-deltaX, deltaZ));
-        return compassIndexOfYaw(bearingYaw);
-    }
-
-    protected static int compassIndexOfYaw(float yaw) {
-        // Yaw 0 = south = index 4 of the N-first compass; each 45 degrees advances one point.
-        int southFirstIndex = (int) Math.floor((normalizeDegrees(yaw) + 22.5) / 45.0) % 8;
-        return (southFirstIndex + 4) % 8;
-    }
-
-    private static double normalizeDegrees(float degrees) {
-        double normalized = degrees % 360.0;
-        return normalized < 0 ? normalized + 360.0 : normalized;
+        return CompassPoints.indexOfYaw(bearingYaw);
     }
 }

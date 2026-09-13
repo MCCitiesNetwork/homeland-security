@@ -245,6 +245,20 @@ CREATE TABLE IF NOT EXISTS `police_records` (
   KEY `idx_police_records_player_unique_identifier` (`player_unique_identifier`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 
+CREATE TABLE IF NOT EXISTS `replay_sessions` (
+  `viewer_unique_identifier` VARCHAR(36) NOT NULL,
+  `investigation_unique_identifier` VARCHAR(36) NOT NULL,
+  `world_unique_identifier` VARCHAR(36) NOT NULL,
+  `x` DOUBLE NOT NULL,
+  `y` DOUBLE NOT NULL,
+  `z` DOUBLE NOT NULL,
+  `yaw` DOUBLE NOT NULL,
+  `pitch` DOUBLE NOT NULL,
+  `original_gamemode` VARCHAR(16) NOT NULL,
+  `started_at_epoch_ms` BIGINT NOT NULL,
+  PRIMARY KEY (`viewer_unique_identifier`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
 CREATE TABLE IF NOT EXISTS `tameable_corpse_clues` (
   `key_name` VARCHAR(128) NOT NULL,
   `namespace` VARCHAR(64) NOT NULL,
@@ -285,6 +299,8 @@ CREATE TABLE IF NOT EXISTS `wanted_level_history` (
   `reason` TEXT,
   `investigation_unique_identifier` VARCHAR(36),
   `metadata` TEXT,
+  `sentence_minutes` INT,
+  `removes_change_uuid` VARCHAR(36),
   PRIMARY KEY (`change_uuid`),
   KEY `idx_wanted_level_history_criminal_unique_identifier` (`criminal_unique_identifier`),
   KEY `idx_wanted_level_history_investigation_unique_identifier` (`investigation_unique_identifier`)

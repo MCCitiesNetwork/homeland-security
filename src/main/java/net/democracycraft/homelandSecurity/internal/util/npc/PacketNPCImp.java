@@ -6,6 +6,7 @@ import com.github.retrooper.packetevents.protocol.player.UserProfile;
 import com.github.retrooper.packetevents.protocol.entity.pose.EntityPose;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityAnimation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityHeadLook;
 import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
@@ -14,7 +15,6 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -30,32 +30,35 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
     private final PlayerSnapshot playerSnapshot;
 
-    public PacketNPCImp(@NotNull PlayerSnapshot playerSnapshot, @NotNull HomelandSecurity plugin) {
+    /**
+     * Whether this NPC lives in the {@code NPCManager}. A registered NPC is world furniture: the
+     * display listener re-spawns it to any player whose chunk loads. Replay actors pass false -
+     * they are per-viewer packets and must never be shown to a player who is not watching.
+     */
+    private final boolean registerInManager;
+
+    protected PacketNPCImp(@NotNull PlayerSnapshot playerSnapshot, @NotNull HomelandSecurity plugin, boolean registerInManager) {
         super(plugin, playerSnapshot.location());
         this.location = playerSnapshot.location();
         this.packetEvents = plugin.getPacketEventsAPI();
         this.entityId = ThreadLocalRandom.current().nextInt(1000000, 2000000);
         this.playerSnapshot = playerSnapshot;
+        this.registerInManager = registerInManager;
         this.profile = new UserProfile(UUID.randomUUID(), playerSnapshot.profile().getName());
 
         this.profile.setTextureProperties(playerSnapshot.profile().getTextureProperties());
 
-        plugin.getNPCManager().addNPC(this);
+        if (registerInManager) {
+            plugin.getNPCManager().addNPC(this);
+        }
+    }
+
+    public PacketNPCImp(@NotNull PlayerSnapshot playerSnapshot, @NotNull HomelandSecurity plugin) {
+        this(playerSnapshot, plugin, true);
     }
 
     public PacketNPCImp(@NotNull Player player, @NotNull HomelandSecurity plugin) {
-        super(plugin, player.getLocation());
-        PlayerSnapshot snapshot = PlayerSnapshot.extractFromPlayer(player, false);
-        this.playerSnapshot = snapshot;
-        this.location = snapshot.location();
-        this.packetEvents = plugin.getPacketEventsAPI();
-        this.entityId = ThreadLocalRandom.current().nextInt(1000000, 2000000);
-
-        this.profile = new UserProfile(UUID.randomUUID(), snapshot.profile().getName());
-
-        this.profile.setTextureProperties(snapshot.profile().getTextureProperties());
-
-        plugin.getNPCManager().addNPC(this);
+        this(PlayerSnapshot.extractFromPlayer(player, false), plugin, true);
     }
 
     @Override
@@ -66,7 +69,7 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     @Override
     public void spawn(@NotNull Player player) {
         // destroy() unregisters; re-register so interact lookups by entityId resolve after scene reactivation
-        if (plugin.getNPCManager().getPacketNPCByEntityId(entityId) == null) {
+        if (registerInManager && plugin.getNPCManager().getPacketNPCByEntityId(entityId) == null) {
             plugin.getNPCManager().addNPC(this);
         }
 
@@ -174,6 +177,37 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     }
 
     @Override
+    public void swingMainArm(@NotNull Player player) {
+        packetEvents.getPlayerManager().sendPacket(player,
+                PacketNPCFactory.createAnimationPacket(entityId,
+                        WrapperPlayServerEntityAnimation.EntityAnimationType.SWING_MAIN_ARM));
+    }
+
+    @Override
+    public void playHurtAnimation(@NotNull Player player) {
+        // The entity-animation HURT id is dead on modern clients (removed from the protocol in
+        // 1.19.4); the damage-event packet is what actually flashes the entity red.
+        packetEvents.getPlayerManager().sendPacket(player,
+                PacketNPCFactory.createDamageEventPacket(entityId));
+    }
+
+    @Override
+    public void setRotation(@NotNull Player player, float yaw, float pitch) {
+        packetEvents.getPlayerManager().sendPacket(player,
+                PacketNPCFactory.createRotationPacket(entityId, yaw, pitch, true));
+        packetEvents.getPlayerManager().sendPacket(player,
+                PacketNPCFactory.createHeadYawPacket(entityId, yaw));
+    }
+
+    @Override
+    public void moveRelative(@NotNull Player player, double deltaX, double deltaY, double deltaZ, float yaw, float pitch) {
+        packetEvents.getPlayerManager().sendPacket(player,
+                PacketNPCFactory.createRelativeMoveAndRotationPacket(entityId, deltaX, deltaY, deltaZ, yaw, pitch, true));
+        packetEvents.getPlayerManager().sendPacket(player,
+                PacketNPCFactory.createHeadYawPacket(entityId, yaw));
+    }
+
+    @Override
     public int getEntityId() {
         return entityId;
     }
@@ -192,5 +226,14 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
 
     public @NotNull PlayerSnapshot getPlayerSnapshot() {
         return playerSnapshot;
+    }
+
+    /** The tab-list profile this NPC renders under - its own random UUID, the portrayed player's name and skin. */
+    protected @NotNull UserProfile getProfile() {
+        return profile;
+    }
+
+    protected @NotNull PacketEventsAPI<?> getPacketEvents() {
+        return packetEvents;
     }
 }

@@ -94,7 +94,7 @@ public class InvestigationStepsMenu extends HomelandSecurityMenu<InvestigationSt
 
         plugin.getDetectiveStepManager().refresh(detective, investigation);
 
-        CompletableFuture.allOf(completionLookups.toArray(new CompletableFuture[0]))
+        CompletableFuture.allOf(completionLookups.toArray(new CompletableFuture<?>[0]))
                 .thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
                     if (!detective.isOnline()) {
                         return;

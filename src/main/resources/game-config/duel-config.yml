@@ -1,0 +1,12 @@
+# Duels: two players agreeing to fight each other with /duel. While a duel lasts, a death one of the
+# two deals the other opens no case and counts toward nobody's kill limit. Anybody else who joins in
+# is judged as usual, and a death at a third person's hands is a crime as ever.
+
+# Seconds a challenge waits to be accepted before it lapses. Zero or missing uses the built-in 60.
+request-expiry-seconds: 60
+# Seconds a duel lasts once accepted. When it runs out both players are told, and a kill between them after that is a crime again. Zero or missing uses the built-in 300.
+duration-seconds: 300
+# Seconds before a duel runs out that both players are warned, so nobody lands a kill a moment too late. Zero sends no warning.
+ending-warning-seconds: 10
+# Whether a duel ends the moment one of the two kills the other. Set false to let them fight again after a respawn until the time runs out.
+end-on-death: true

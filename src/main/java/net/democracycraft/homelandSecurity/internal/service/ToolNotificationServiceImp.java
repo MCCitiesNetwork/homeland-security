@@ -5,12 +5,10 @@ import net.democracycraft.homelandSecurity.api.gameplay.tool.Tool;
 import net.democracycraft.homelandSecurity.api.service.ToolNotificationService;
 import net.democracycraft.homelandSecurity.internal.data.config.notification.ToolNotificationConfig;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
-import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
 
 /**
  * Config-driven implementation of {@link ToolNotificationService}.

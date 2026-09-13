@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -19,28 +17,20 @@ import java.util.Map;
  * {@code %status%} (styled label), {@code %status_color%} (bare colour tag),
  * {@code %created_at%}, {@code %clue_count%}, plus everything the investigation itself binds.
  */
-@Configurable(name = "GeneratedRecordInvestigationEntryMenuConfig")
 public class RecordInvestigationEntryMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "The MiniMessage title of the entry screen. Placeholders: %title%, %player_name%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "entry-detail-minimessage", comment = "The full entry: what the record says about this case. Placeholders: %title%, %reference%, %status%, %status_color%, %created_at%, %clue_count%")
     private final String entryDetailMiniMessage;
 
-    @ConfigValue(fieldName = "entry-detail-width", comment = "Width of the entry detail in pixels")
     private final int entryDetailWidth;
 
-    @ConfigValue(fieldName = "open-investigation-button-minimessage", comment = "Button that opens the investigation itself. Only shown to a detective of the case or the override permission.")
     private final String openInvestigationButtonMiniMessage;
 
-    @ConfigValue(fieldName = "open-investigation-button-width", comment = "Width of the open investigation button in pixels")
     private final int openInvestigationButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to the record case list)")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of the back button in pixels")
     private final int backButtonWidth;
 
     protected final Map<String, String> placeholders;
@@ -63,17 +53,17 @@ public class RecordInvestigationEntryMenuConfig implements DialogConfig {
     }
 
     public RecordInvestigationEntryMenuConfig(
-            @NotNull GeneratedRecordInvestigationEntryMenuConfig config,
+            @NotNull RecordInvestigationEntryMenuSettings settings,
             @NotNull Map<String, String> placeholders
     ) {
         this(
-                config.getMenuTitleMiniMessage(),
-                config.getEntryDetailMiniMessage(),
-                config.getEntryDetailWidth(),
-                config.getOpenInvestigationButtonMiniMessage(),
-                config.getOpenInvestigationButtonWidth(),
-                config.getBackButtonMiniMessage(),
-                config.getBackButtonWidth(),
+                settings.menuTitleMiniMessage(),
+                settings.entryDetailMiniMessage(),
+                settings.entryDetailWidth(),
+                settings.openInvestigationButtonMiniMessage(),
+                settings.openInvestigationButtonWidth(),
+                settings.backButtonMiniMessage(),
+                settings.backButtonWidth(),
                 placeholders
         );
     }

@@ -278,7 +278,7 @@ public class CaseSectionMenu extends HomelandSecurityMenu<CaseBoardMenuConfig> i
      * touched, which is the single thing a detective wants when choosing what to work on next.
      */
     private @NotNull String progressText(@NotNull Investigation<?, ?> investigation) {
-        int required = plugin.getInvestigationProgressConfig().getProgressSolveCase();
+        int required = plugin.getInvestigationProgressConfig().progressSolveCase();
         int earned = investigation.getDetectiveProgress(viewer.getUniqueId());
         if (required <= 0) {
             return String.valueOf(earned);

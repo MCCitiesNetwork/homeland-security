@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -12,7 +10,6 @@ import org.jetbrains.annotations.Range;
 import java.util.List;
 import java.util.Map;
 
-@Configurable(name = "GeneratedJailConfirmMenuConfig")
 public class JailConfirmMenuConfig implements DialogConfig {
 
     /** The lowest the jail time slider goes; a zero-length sentence would read as a pardon. */
@@ -24,82 +21,52 @@ public class JailConfirmMenuConfig implements DialogConfig {
     /** Used when the configured reason length is missing or not positive. */
     private static final int DEFAULT_REASON_MAX_LENGTH = 1200;
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "MiniMessage for the menu title")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "send-to-jail-button-minimessage", comment = "MiniMessage for the send to jail button")
     private final String sendToJailButtonMiniMessage;
 
-    @ConfigValue(fieldName = "send-to-jail-button-width", comment = "width of the send to jail button in pixels")
     private final int sendToJailButtonWidth;
 
-    @ConfigValue(fieldName = "cancel-button-minimessage", comment = "MiniMessage for the cancel button. Placeholders: %player_name%, %jail_name%")
     private final String cancelButtonMiniMessage;
 
-    @ConfigValue(fieldName = "cancel-button-width")
     private final int cancelButtonWidth;
 
-    @ConfigValue(fieldName = "info-text-minimessage")
     private final String infoTextMiniMessage;
 
-    @ConfigValue(fieldName = "info-text-width")
     private final int infoTextWidth;
 
-    @ConfigValue(fieldName = "jailing-reason-input-max-length")
     private final int jailingReasonInputMaxLength;
 
-    @ConfigValue(fieldName = "jailing-reason-input-max-lines")
     private final int jailingReasonInputMaxLines;
 
-    @ConfigValue(fieldName = "jailing-reason-input-max-height")
     private final int jailingReasonInputMaxHeight;
 
-    @ConfigValue(fieldName = "jailing-reason-input-width")
     private final int jailingReasonInputWidth;
 
-    @ConfigValue(fieldName = "jailing-reason-input-label-minimessage")
     private final String jailingReasonInputLabelMiniMessage;
 
-    @ConfigValue(fieldName = "time-amount-input-label-minimessage", comment = "MiniMessage for the time amount input label")
     private final String timeAmountInputLabelMiniMessage;
 
-    @ConfigValue(fieldName = "time-amount-input-width", comment = "Width of the time amount input in pixels")
     private final int timeAmountInputWidth;
 
-    @ConfigValue(fieldName = "time-amount-input-max-length", comment = "Maximum length for the time amount input")
     private final int timeAmountInputMaxLength;
 
-    @ConfigValue(fieldName = "time-amount-max", comment = "Highest number the jail time slider goes up to, in whichever unit is selected. 0 or missing uses 200. The floor is always 1: a zero-length sentence would expire on the next tick and read as a pardon.")
     private final int timeAmountMax;
 
-    @ConfigValue(fieldName = "time-unit-input-label-minimessage", comment = "MiniMessage for the time unit input label")
     private final String timeUnitInputLabelMiniMessage;
 
-    @ConfigValue(fieldName = "time-unit-input-width", comment = "Width of the time unit input in pixels")
     private final int timeUnitInputWidth;
 
-    @ConfigValue(fieldName = "time-unit-seconds-label-minimessage", comment = "MiniMessage for the 'seconds' option label")
     private final String timeUnitSecondsLabelMiniMessage;
 
-    @ConfigValue(fieldName = "time-unit-minutes-label-minimessage", comment = "MiniMessage for the 'minutes' option label")
     private final String timeUnitMinutesLabelMiniMessage;
 
-    @ConfigValue(fieldName = "time-unit-hours-label-minimessage", comment = "MiniMessage for the 'hours' option label")
     private final String timeUnitHoursLabelMiniMessage;
 
-    @ConfigValue(fieldName = "time-unit-days-label-minimessage", comment = "MiniMessage for the 'days' option label")
     private final String timeUnitDaysLabelMiniMessage;
 
-    @ConfigValue(fieldName = "auto-reason", comment = "Reason the box starts filled with, which the officer may overwrite. Plain text, NOT MiniMessage: it goes into a text box, not a chat line. Placeholders: %player_name%, %jail_name%, %wanted_level%, %wanted_reasons% (every reason filed since their last jailing; earlier ones were already served for). Leave empty to start with an empty box.")
     private final String autoReason;
 
-    @ConfigValue(fieldName = "wanted-reasons-separator", comment = "What goes between the reasons in %wanted_reasons%. Blank uses a comma and a space.")
-    private final String wantedReasonsSeparator;
-
-    @ConfigValue(fieldName = "wanted-reasons-empty", comment = "What %wanted_reasons% reads as when nothing is outstanding. Blank uses 'no outstanding reports'.")
-    private final String wantedReasonsEmpty;
-
-    @ConfigValue(fieldName = "minutes-per-wanted-point", comment = "Minutes of sentence the slider starts at, per wanted level the target has. The officer may change it. Zero or missing starts the slider at its minimum.")
     private final int minutesPerWantedPoint;
 
     private final Map<String, String> placeholders;
@@ -128,9 +95,7 @@ public class JailConfirmMenuConfig implements DialogConfig {
             @NotNull String timeUnitHoursLabelMiniMessage,
             @NotNull String timeUnitDaysLabelMiniMessage,
             @NotNull String autoReason,
-            int minutesPerWantedPoint,
-            @NotNull String wantedReasonsSeparator,
-            @NotNull String wantedReasonsEmpty
+            int minutesPerWantedPoint
     ) {
         this.menuTitleMiniMessage = menuTitleMiniMessage;
         this.sendToJailButtonMiniMessage = sendToJailButtonMiniMessage;
@@ -151,8 +116,6 @@ public class JailConfirmMenuConfig implements DialogConfig {
         this.timeUnitDaysLabelMiniMessage = timeUnitDaysLabelMiniMessage;
         this.autoReason = autoReason;
         this.minutesPerWantedPoint = minutesPerWantedPoint;
-        this.wantedReasonsSeparator = wantedReasonsSeparator;
-        this.wantedReasonsEmpty = wantedReasonsEmpty;
         this.placeholders = Map.of();
         this.jailingReasonInputLabelMiniMessage = jailingReasonInputLabelMiniMessage;
         this.jailingReasonInputWidth = jailingReasonInputWidth;
@@ -162,43 +125,41 @@ public class JailConfirmMenuConfig implements DialogConfig {
     }
 
     public JailConfirmMenuConfig(
-            @NotNull GeneratedJailConfirmMenuConfig config,
+            @NotNull JailConfirmMenuSettings settings,
             @NotNull Map<String, String> placeholders) {
-        this.menuTitleMiniMessage = config.getMenuTitleMiniMessage();
-        this.sendToJailButtonMiniMessage = config.getSendToJailButtonMiniMessage();
-        this.sendToJailButtonWidth = config.getSendToJailButtonWidth();
-        this.cancelButtonMiniMessage = config.getCancelButtonMiniMessage();
-        this.cancelButtonWidth = config.getCancelButtonWidth();
-        this.infoTextMiniMessage = config.getInfoTextMiniMessage();
-        this.infoTextWidth = config.getInfoTextWidth();
+        this.menuTitleMiniMessage = settings.menuTitleMiniMessage();
+        this.sendToJailButtonMiniMessage = settings.sendToJailButtonMiniMessage();
+        this.sendToJailButtonWidth = settings.sendToJailButtonWidth();
+        this.cancelButtonMiniMessage = settings.cancelButtonMiniMessage();
+        this.cancelButtonWidth = settings.cancelButtonWidth();
+        this.infoTextMiniMessage = settings.infoTextMiniMessage();
+        this.infoTextWidth = settings.infoTextWidth();
         this.placeholders = placeholders;
 
         // Jailing reason input
-        this.jailingReasonInputLabelMiniMessage = config.getJailingReasonInputLabelMiniMessage();
-        this.jailingReasonInputWidth = config.getJailingReasonInputWidth();
-        this.jailingReasonInputMaxLength = config.getJailingReasonInputMaxLength();
-        this.jailingReasonInputMaxLines = config.getJailingReasonInputMaxLines();
-        this.jailingReasonInputMaxHeight = config.getJailingReasonInputMaxHeight();
+        this.jailingReasonInputLabelMiniMessage = settings.jailingReasonInputLabelMiniMessage();
+        this.jailingReasonInputWidth = settings.jailingReasonInputWidth();
+        this.jailingReasonInputMaxLength = settings.jailingReasonInputMaxLength();
+        this.jailingReasonInputMaxLines = settings.jailingReasonInputMaxLines();
+        this.jailingReasonInputMaxHeight = settings.jailingReasonInputMaxHeight();
 
         // Time amount input
-        this.timeAmountInputLabelMiniMessage = config.getTimeAmountInputLabelMiniMessage();
-        this.timeAmountInputWidth = config.getTimeAmountInputWidth();
-        this.timeAmountInputMaxLength = config.getTimeAmountInputMaxLength();
-        this.timeAmountMax = config.getTimeAmountMax();
+        this.timeAmountInputLabelMiniMessage = settings.timeAmountInputLabelMiniMessage();
+        this.timeAmountInputWidth = settings.timeAmountInputWidth();
+        this.timeAmountInputMaxLength = settings.timeAmountInputMaxLength();
+        this.timeAmountMax = settings.timeAmountMax();
 
         // Time unit input
-        this.timeUnitInputLabelMiniMessage = config.getTimeUnitInputLabelMiniMessage();
-        this.timeUnitInputWidth = config.getTimeUnitInputWidth();
-        this.timeUnitSecondsLabelMiniMessage = config.getTimeUnitSecondsLabelMiniMessage();
-        this.timeUnitMinutesLabelMiniMessage = config.getTimeUnitMinutesLabelMiniMessage();
-        this.timeUnitHoursLabelMiniMessage = config.getTimeUnitHoursLabelMiniMessage();
-        this.timeUnitDaysLabelMiniMessage = config.getTimeUnitDaysLabelMiniMessage();
+        this.timeUnitInputLabelMiniMessage = settings.timeUnitInputLabelMiniMessage();
+        this.timeUnitInputWidth = settings.timeUnitInputWidth();
+        this.timeUnitSecondsLabelMiniMessage = settings.timeUnitSecondsLabelMiniMessage();
+        this.timeUnitMinutesLabelMiniMessage = settings.timeUnitMinutesLabelMiniMessage();
+        this.timeUnitHoursLabelMiniMessage = settings.timeUnitHoursLabelMiniMessage();
+        this.timeUnitDaysLabelMiniMessage = settings.timeUnitDaysLabelMiniMessage();
 
         // Auto-filled starting values
-        this.autoReason = config.getAutoReason();
-        this.minutesPerWantedPoint = config.getMinutesPerWantedPoint();
-        this.wantedReasonsSeparator = config.getWantedReasonsSeparator();
-        this.wantedReasonsEmpty = config.getWantedReasonsEmpty();
+        this.autoReason = settings.autoReason();
+        this.minutesPerWantedPoint = settings.minutesPerWantedPoint();
     }
 
     /**
@@ -213,15 +174,15 @@ public class JailConfirmMenuConfig implements DialogConfig {
      * @return the joined reasons, or the configured empty text when there are none
      */
     public static @NotNull String formatWantedReasons(
-            @NotNull GeneratedJailConfirmMenuConfig generated,
+            @NotNull JailConfirmMenuSettings settings,
             @NotNull List<String> reasons
     ) {
         if (reasons.isEmpty()) {
-            String empty = generated.getWantedReasonsEmpty();
+            String empty = settings.wantedReasonsEmpty();
             return empty == null || empty.isBlank() ? "no outstanding reports" : empty;
         }
 
-        String separator = generated.getWantedReasonsSeparator();
+        String separator = settings.wantedReasonsSeparator();
         return String.join(separator == null || separator.isBlank() ? ", " : separator, reasons);
     }
 

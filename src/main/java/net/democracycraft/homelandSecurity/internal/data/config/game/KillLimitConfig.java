@@ -1,8 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -10,52 +10,19 @@ import java.util.concurrent.TimeUnit;
  * kills they may carry in total, and how fast both counters decay. Applies only in the worlds
  * where investigations may be created.
  */
-@Configurable(name = "GeneratedKillLimitConfig")
-public class KillLimitConfig {
+@ConfigSerializable
+public record KillLimitConfig(
+        @Setting("per-victim-kill-limit") int perVictimKillLimit,
+        @Setting("total-kill-limit") int totalKillLimit,
+        @Setting("per-victim-decay-minutes") int perVictimDecayMinutes,
+        @Setting("total-decay-minutes") int totalDecayMinutes,
+        @Setting("sweep-interval-seconds") int sweepIntervalSeconds
+) {
 
     private static final int MINIMUM_DECAY_MINUTES = 1;
     private static final int DEFAULT_DECAY_MINUTES = 60;
     private static final int MINIMUM_SWEEP_INTERVAL_SECONDS = 5;
     private static final int DEFAULT_SWEEP_INTERVAL_SECONDS = 30;
-
-    @ConfigValue(fieldName = "per-victim-kill-limit", comment = "Times one player may kill the same victim before every further damage to that victim is cancelled. Zero or less disables the per-victim rule.")
-    private final int perVictimKillLimit;
-
-    @ConfigValue(fieldName = "total-kill-limit", comment = "Kills one player may carry across all victims before they cannot damage anyone. Zero or less disables the total rule.")
-    private final int totalKillLimit;
-
-    @ConfigValue(fieldName = "per-victim-decay-minutes", comment = "Minutes after which a per-victim counter loses one kill. Each pair has its own clock. Floored to 1; default 60.")
-    private final int perVictimDecayMinutes;
-
-    @ConfigValue(fieldName = "total-decay-minutes", comment = "Minutes after which the total counter loses one kill, independently of the per-victim clocks. Floored to 1; default 60.")
-    private final int totalDecayMinutes;
-
-    @ConfigValue(fieldName = "sweep-interval-seconds", comment = "Seconds between sweeps that persist decayed counters and delete the ones at zero. Reads are exact regardless; this only bounds how stale the database may be. Floored to 5; default 30.")
-    private final int sweepIntervalSeconds;
-
-    public KillLimitConfig(
-            int perVictimKillLimit,
-            int totalKillLimit,
-            int perVictimDecayMinutes,
-            int totalDecayMinutes,
-            int sweepIntervalSeconds
-    ) {
-        this.perVictimKillLimit = perVictimKillLimit;
-        this.totalKillLimit = totalKillLimit;
-        this.perVictimDecayMinutes = perVictimDecayMinutes;
-        this.totalDecayMinutes = totalDecayMinutes;
-        this.sweepIntervalSeconds = sweepIntervalSeconds;
-    }
-
-    public KillLimitConfig(GeneratedKillLimitConfig generated) {
-        this(
-                generated.getPerVictimKillLimit(),
-                generated.getTotalKillLimit(),
-                generated.getPerVictimDecayMinutes(),
-                generated.getTotalDecayMinutes(),
-                generated.getSweepIntervalSeconds()
-        );
-    }
 
     /** The per-victim cap, or 0 when the pair rule is disabled. */
     public int getPerVictimKillLimit() {

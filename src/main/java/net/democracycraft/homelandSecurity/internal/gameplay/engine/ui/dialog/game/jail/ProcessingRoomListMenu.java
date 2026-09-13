@@ -119,7 +119,7 @@ public class ProcessingRoomListMenu extends HomelandSecurityMenu<ProcessingRoomL
             ActionButton.Builder roomBtnBuilder = ActionButton.builder(config.getRoomItemButton(Map.of(
                             "%room_name%", roomName,
                             "%distance%", distanceText)))
-                    .action(DialogAction.customClick((response, audience) -> {
+                    .action(DialogAction.customClick((_, audience) -> {
                         if (audience instanceof Player officer) {
                             openConfirmMenu(officer, room);
                         }
@@ -138,7 +138,7 @@ public class ProcessingRoomListMenu extends HomelandSecurityMenu<ProcessingRoomL
         if (currentPage <= 0) return null;
         return ActionButton.builder(config.getPreviousPageButton(Map.of()))
                 .width(config.getPreviousPageButtonWidth())
-                .action(DialogAction.customClick((response, audience) -> {
+                .action(DialogAction.customClick((_, audience) -> {
                     if (audience instanceof Player player) {
                         ProcessingRoomListMenu newMenu = new ProcessingRoomListMenu(plugin, targetPlayer, processingRooms, config, currentPage - 1, itemsPerPage);
                         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(newMenu);
@@ -152,7 +152,7 @@ public class ProcessingRoomListMenu extends HomelandSecurityMenu<ProcessingRoomL
         if (currentPage >= getTotalPages() - 1) return null;
         return ActionButton.builder(config.getNextPageButton(Map.of()))
                 .width(config.getNextPageButtonWidth())
-                .action(DialogAction.customClick((response, audience) -> {
+                .action(DialogAction.customClick((_, audience) -> {
                     if (audience instanceof Player player) {
                         ProcessingRoomListMenu newMenu = new ProcessingRoomListMenu(plugin, targetPlayer, processingRooms, config, currentPage + 1, itemsPerPage);
                         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(newMenu);
@@ -172,7 +172,7 @@ public class ProcessingRoomListMenu extends HomelandSecurityMenu<ProcessingRoomL
                 )
         );
 
-        ProcessingRoomConfirmMenu confirmMenu = new ProcessingRoomConfirmMenu(plugin, targetPlayer, room, confirmConfig);
+        ProcessingRoomConfirmMenu confirmMenu = new ProcessingRoomConfirmMenu(plugin, room, confirmConfig);
 
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(confirmMenu);
 

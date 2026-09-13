@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -20,42 +18,30 @@ import java.util.Map;
  * {@code %total_steps%}, {@code %step_name%} and {@code %step_status%} - the status text being one
  * of the three configurable labels below.
  */
-@Configurable(name = "GeneratedInvestigationStepsMenuConfig")
 public class InvestigationStepsMenuConfig implements DialogConfig {
 
     private static final int DEFAULT_WIDTH = 250;
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Title of the steps menu (MiniMessage). Placeholders: %investigation_title%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "step-entry-minimessage", comment = "One row per step (MiniMessage). Placeholders: %step_number%, %total_steps%, %step_name%, %step_status%")
     private final String stepEntryMiniMessage;
 
-    @ConfigValue(fieldName = "step-entry-width", comment = "Width of each step row (1-1024)")
     private final int stepEntryWidth;
 
-    @ConfigValue(fieldName = "status-completed-minimessage", comment = "What %step_status% reads as for a finished step (MiniMessage).")
     private final String statusCompletedMiniMessage;
 
-    @ConfigValue(fieldName = "status-current-minimessage", comment = "What %step_status% reads as for the step the detective is on (MiniMessage).")
     private final String statusCurrentMiniMessage;
 
-    @ConfigValue(fieldName = "status-pending-minimessage", comment = "What %step_status% reads as for a step not reached yet (MiniMessage).")
     private final String statusPendingMiniMessage;
 
-    @ConfigValue(fieldName = "track-button-minimessage", comment = "Button pinning this investigation to the action bar (MiniMessage). Placeholders: %investigation_title%")
     private final String trackButtonMiniMessage;
 
-    @ConfigValue(fieldName = "track-button-width", comment = "Width of the track button (1-1024)")
     private final int trackButtonWidth;
 
-    @ConfigValue(fieldName = "track-confirmed-minimessage", comment = "Chat reply once the action bar is pinned to this investigation (MiniMessage). Placeholders: %investigation_title%. Leave empty for no reply.")
     private final String trackConfirmedMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Back button, returns to the investigation menu (MiniMessage).")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of the back button (1-1024)")
     private final int backButtonWidth;
 
     private final @NotNull Map<String, String> placeholders;
@@ -88,19 +74,19 @@ public class InvestigationStepsMenuConfig implements DialogConfig {
         this.placeholders = Map.copyOf(placeholders);
     }
 
-    public InvestigationStepsMenuConfig(@NotNull GeneratedInvestigationStepsMenuConfig generated, @NotNull Map<String, String> placeholders) {
+    public InvestigationStepsMenuConfig(@NotNull InvestigationStepsMenuSettings settings, @NotNull Map<String, String> placeholders) {
         this(
-                generated.getMenuTitleMiniMessage(),
-                generated.getStepEntryMiniMessage(),
-                generated.getStepEntryWidth(),
-                generated.getStatusCompletedMiniMessage(),
-                generated.getStatusCurrentMiniMessage(),
-                generated.getStatusPendingMiniMessage(),
-                generated.getTrackButtonMiniMessage(),
-                generated.getTrackButtonWidth(),
-                generated.getTrackConfirmedMiniMessage(),
-                generated.getBackButtonMiniMessage(),
-                generated.getBackButtonWidth(),
+                settings.menuTitleMiniMessage(),
+                settings.stepEntryMiniMessage(),
+                settings.stepEntryWidth(),
+                settings.statusCompletedMiniMessage(),
+                settings.statusCurrentMiniMessage(),
+                settings.statusPendingMiniMessage(),
+                settings.trackButtonMiniMessage(),
+                settings.trackButtonWidth(),
+                settings.trackConfirmedMiniMessage(),
+                settings.backButtonMiniMessage(),
+                settings.backButtonWidth(),
                 placeholders
         );
     }

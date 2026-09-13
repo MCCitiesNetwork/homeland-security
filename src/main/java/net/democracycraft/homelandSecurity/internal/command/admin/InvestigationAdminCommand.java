@@ -5,15 +5,17 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Invest
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
+import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.police.PoliceRole;
 import net.democracycraft.homelandSecurity.api.util.DisplayValues;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
+import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminInvestigationSearch;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminSearches;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.audit.AdminSearchMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.MurderClueCaptureMinigame;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.CaseRecordEraser;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.CaseRecordErasure;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.police.DetectiveRoleImp;
 import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
@@ -21,7 +23,6 @@ import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
@@ -31,13 +32,13 @@ import org.incendo.cloud.paper.util.sender.Source;
 import org.incendo.cloud.parser.standard.EnumParser;
 import org.incendo.cloud.parser.standard.IntegerParser;
 import org.incendo.cloud.parser.standard.StringParser;
-import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -83,9 +84,7 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
                 progress(base, ProgressOperation.SET),
                 detectiveAdd(base),
                 detectiveRemove(base),
-                clues(base),
-                searchOpen(base),
-                searchTyped(base));
+                clues(base));
     }
 
     // Clues
@@ -102,10 +101,8 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
     private void executeClues(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
         if (notReady(sender)) return;
-        if (!(sender instanceof Player admin)) {
-            Messages.send(sender, MessageKeys.ADMIN_CLUES_PLAYERS_ONLY);
-            return;
-        }
+        Player admin = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_CLUES_PLAYERS_ONLY);
+        if (admin == null) return;
 
         Investigation<?, ?> investigation = context.get("investigation");
         if (!(investigation instanceof MurderInvestigation murder)) {
@@ -125,50 +122,6 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
             given++;
         }
         Messages.send(admin, MessageKeys.ADMIN_CLUES_GIVEN, Messages.value("count", String.valueOf(given)));
-    }
-
-    // Search
-
-    private @NotNull Command<Source> searchOpen(@NotNull Command.Builder<Source> base) {
-        return base
-                .literal("search")
-                .permission(HomelandSecurityPermission.AUDIT.getPermission())
-                .commandDescription(Description.of("Opens the case search menu"))
-                .handler(this::executeSearchOpen)
-                .build();
-    }
-
-    private void executeSearchOpen(@NotNull CommandContext<Source> context) {
-        CommandSender sender = context.sender().source();
-        if (notReady(sender)) return;
-        if (!(sender instanceof Player admin)) {
-            Messages.send(sender, MessageKeys.ADMIN_CLUES_PLAYERS_ONLY);
-            return;
-        }
-        AdminSearchMenu.open(plugin, admin, AdminInvestigationSearch.SUSPECT);
-    }
-
-    private @NotNull Command<Source> searchTyped(@NotNull Command.Builder<Source> base) {
-        return base
-                .literal("search")
-                .permission(HomelandSecurityPermission.AUDIT.getPermission())
-                .required("type", EnumParser.enumParser(AdminInvestigationSearch.class))
-                .required("player", StringParser.stringParser(), onlinePlayerNames())
-                .commandDescription(Description.of("Searches cases by suspect, victim or detective"))
-                .handler(this::executeSearchTyped)
-                .build();
-    }
-
-    private void executeSearchTyped(@NotNull CommandContext<Source> context) {
-        CommandSender sender = context.sender().source();
-        if (notReady(sender)) return;
-        if (!(sender instanceof Player admin)) {
-            Messages.send(sender, MessageKeys.ADMIN_CLUES_PLAYERS_ONLY);
-            return;
-        }
-        AdminInvestigationSearch type = context.get("type");
-        String playerArg = context.get("player");
-        AdminSearches.run(plugin, admin, type, playerArg);
     }
 
     // Status
@@ -234,9 +187,52 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
                             Messages.markup("status", DisplayValues.statusComponent(investigation.getStatus())),
                             Messages.value("detectives", String.valueOf(investigation.getDetectives().size())),
                             Messages.value("clues", String.valueOf(investigation.getClues().size())));
-                    Messages.send(sender, MessageKeys.ADMIN_INV_DELETE_CONFIRM_HINT);
+                    previewRecords(sender, investigation);
                 })
                 .build();
+    }
+
+    /**
+     * Says what the deletion would take off criminal records, then asks for the confirm. The hint
+     * waits for the preview so it stays the last line, and is sent even when the preview fails:
+     * the deletion itself does not depend on it.
+     */
+    private void previewRecords(@NotNull CommandSender sender, @NotNull Investigation<?, ?> investigation) {
+        Optional<CaseRecordEraser> eraser = CaseRecordEraser.of(plugin);
+        if (eraser.isEmpty()) {
+            Messages.send(sender, MessageKeys.ADMIN_INV_DELETE_CONFIRM_HINT);
+            return;
+        }
+
+        eraser.get().preview(investigation.getUniqueIdentifier(), perpetratorIds(investigation))
+                .whenComplete((preview, throwable) -> {
+                    if (throwable == null && !preview.isEmpty()) {
+                        Messages.send(sender, MessageKeys.ADMIN_INV_DELETE_RECORDS_PREVIEW,
+                                Messages.value("charges", String.valueOf(preview.charges())),
+                                Messages.value("jailings", String.valueOf(preview.jailings())),
+                                Messages.value("players", String.valueOf(preview.plans().size())),
+                                Messages.value("released", String.valueOf(preview.released())));
+                        for (CaseRecordErasure.Plan plan : preview.plans()) {
+                            for (CaseRecordErasure.KeptJailing kept : plan.keptJailings()) {
+                                sendKeptJailing(sender, plan.criminal(), kept.jailing().eventAtEpochMs(), kept.minutesToRemove());
+                            }
+                        }
+                    }
+                    Messages.send(sender, MessageKeys.ADMIN_INV_DELETE_CONFIRM_HINT);
+                });
+    }
+
+    private static void sendKeptJailing(@NotNull CommandSender sender, @NotNull UUID player, long jailedAt, long minutes) {
+        Messages.send(sender, MessageKeys.ADMIN_INV_DELETE_KEPT_JAILING,
+                Messages.value("player", PlayerNames.displayName(player)),
+                Messages.value("date", DisplayValues.dateTime(jailedAt)),
+                Messages.value("minutes", String.valueOf(minutes)));
+    }
+
+    private static @NotNull List<UUID> perpetratorIds(@NotNull Investigation<?, ?> investigation) {
+        return investigation.getPerpetrators().stream()
+                .map(Perpetrator::getUniqueIdentifier)
+                .toList();
     }
 
     private @NotNull Command<Source> deleteConfirmed(@NotNull Command.Builder<Source> base) {
@@ -256,12 +252,16 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
 
     /**
      * Deletes an investigation outright: every trace in the world (minigame, scene, borders,
-     * displays, brushable blocks, corpse NPC), every runtime index, and every database row (the
-     * base row's foreign keys cascade over the subtype, fights, attacks, clues and detectives).
-     * Irreversible, hence the mandatory trailing confirm.
+     * displays, brushable blocks, corpse NPC), every runtime index, every database row (the base
+     * row's foreign keys cascade over the subtype, fights, attacks, clues and detectives), and the
+     * charges and jailings it left on criminal records. Irreversible, hence the mandatory trailing
+     * confirm.
      */
     private void deleteInvestigation(@NotNull CommandSender sender, @NotNull Investigation<?, ?> investigation) {
         UUID investigationId = investigation.getUniqueIdentifier();
+
+        // Read before the case is removed, while it still says who it named.
+        eraseRecords(sender, investigationId, perpetratorIds(investigation));
 
         investigationManager().removeInvestigation(investigation);
 
@@ -311,7 +311,7 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
                                     .thenCompose(zombie -> zombie
                                             .map(dao -> plugin.getDatabaseBootstrap().getInvestigationDaoRepository().deleteAsync(dao))
                                             .orElseGet(() -> CompletableFuture.completedFuture(null)))
-                                    .whenComplete((ignored, ex) -> {
+                                    .whenComplete((_, ex) -> {
                                         if (ex != null) {
                                             logDeleteFailure("zombie sweep", investigationId, ex);
                                         }
@@ -322,6 +322,43 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
                     Messages.send(sender, MessageKeys.ADMIN_INV_DELETE_ROWS_FAILED, Messages.value("error", ex.getMessage()));
                     return null;
                 });
+    }
+
+    /**
+     * Takes the case off the criminal records it touched - its charges, the jailings that answered
+     * only for it, and the case's part of jailings that also answered for something else - and
+     * reports what was kept.
+     */
+    private void eraseRecords(@NotNull CommandSender sender, @NotNull UUID investigationId, @NotNull List<UUID> perpetrators) {
+        Optional<CaseRecordEraser> eraser = CaseRecordEraser.of(plugin);
+        if (eraser.isEmpty()) {
+            Messages.send(sender, MessageKeys.ADMIN_INV_RECORDS_ERASE_FAILED,
+                    Messages.value("error", "the records or the jail are still starting up"));
+            return;
+        }
+
+        eraser.get().erase(investigationId, perpetrators).whenComplete((outcome, throwable) -> {
+            if (throwable != null) {
+                logDeleteFailure("criminal records", investigationId, throwable);
+                Messages.send(sender, MessageKeys.ADMIN_INV_RECORDS_ERASE_FAILED, Messages.value("error", throwable.getMessage()));
+                return;
+            }
+
+            Messages.send(sender, MessageKeys.ADMIN_INV_RECORDS_ERASED,
+                    Messages.value("charges", String.valueOf(outcome.charges())),
+                    Messages.value("jailings", String.valueOf(outcome.jailings())),
+                    Messages.value("released", String.valueOf(outcome.released())));
+
+            for (CaseRecordEraser.KeptJailingReport kept : outcome.kept()) {
+                sendKeptJailing(sender, kept.player(), kept.jailedAtEpochMs(), kept.minutesRemoved());
+                if (kept.reasonsNotFound() > 0) {
+                    Messages.send(sender, MessageKeys.ADMIN_INV_KEPT_JAILING_REASON_NOT_FOUND,
+                            Messages.value("player", PlayerNames.displayName(kept.player())),
+                            Messages.value("date", DisplayValues.dateTime(kept.jailedAtEpochMs())),
+                            Messages.value("count", String.valueOf(kept.reasonsNotFound())));
+                }
+            }
+        });
     }
 
     private @Nullable Void logDeleteFailure(@NotNull String what, @NotNull UUID investigationId, @NotNull Throwable throwable) {
@@ -338,7 +375,7 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
         return base
                 .literal("progress")
                 .required("investigation", investigationParser(plugin))
-                .required("player", StringParser.stringParser(), onlinePlayerNames())
+                .required("player", StringParser.stringParser(), CommandPlayers.onlineNames())
                 .literal(operation.name().toLowerCase(Locale.ROOT))
                 .required("amount", IntegerParser.integerParser())
                 .commandDescription(Description.of("Adjusts a detective's progress on a case"))
@@ -406,7 +443,7 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
                 .literal("detective")
                 .required("investigation", investigationParser(plugin))
                 .literal(operation)
-                .required("player", StringParser.stringParser(), onlinePlayerNames());
+                .required("player", StringParser.stringParser(), CommandPlayers.onlineNames());
     }
 
     private void executeDetectiveAdd(@NotNull CommandContext<Source> context) {
@@ -495,22 +532,16 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
     }
 
     /**
-     * A player argument stays a plain string: the resolver behind it accepts a UUID, an offline
-     * name from the server cache and a Mojang lookup, none of which Cloud's player parsers reach.
-     * Completion still offers the online names, which is what it offered before.
+     * Completes on the main thread, whichever thread the lookup finished on: every caller goes on
+     * to change a case, and changing one fires synchronous Bukkit events.
      */
-    private @NotNull SuggestionProvider<Source> onlinePlayerNames() {
-        return SuggestionProvider.blockingStrings((context, input) -> {
-            String partial = input.peekString().toLowerCase(Locale.ROOT);
-            return Bukkit.getOnlinePlayers().stream()
-                    .map(Player::getName)
-                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(partial))
-                    .toList();
-        });
-    }
-
     private @NotNull CompletableFuture<UUID> resolvePlayerUuid(@NotNull String playerArg) {
         return PlayerTargetResolver.resolve(plugin, playerArg)
-                .thenApply(target -> target != null ? target.uniqueIdentifier() : null);
+                .thenCompose(target -> {
+                    CompletableFuture<UUID> onMainThread = new CompletableFuture<>();
+                    plugin.getServer().getScheduler().runTask(plugin, () ->
+                            onMainThread.complete(target != null ? target.uniqueIdentifier() : null));
+                    return onMainThread;
+                });
     }
 }

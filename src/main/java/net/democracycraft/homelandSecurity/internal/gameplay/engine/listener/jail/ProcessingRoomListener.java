@@ -3,6 +3,8 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.ja
 import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerChargedEvent;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
@@ -31,9 +33,11 @@ import java.util.List;
 public class ProcessingRoomListener implements Listener {
 
     private final @NotNull HomelandSecurity plugin;
+    private final @NotNull EventPublisher events;
 
-    public ProcessingRoomListener(@NotNull HomelandSecurity plugin) {
+    public ProcessingRoomListener(@NotNull HomelandSecurity plugin, @NotNull EventPublisher events) {
         this.plugin = plugin;
+        this.events = events;
     }
 
     /**
@@ -207,15 +211,15 @@ public class ProcessingRoomListener implements Listener {
                         // The rights are read once, at the moment custody begins - to the cuffed
                         // suspect, not the officer, and only on this arrest path: a surrender or
                         // a plain walk-in has no officer signing a charge sheet.
+                        List<String> charges = plugin.getJailingManager().getOutstandingWantedReasons(record);
                         plugin.getJailNotificationService().notifyProcessingRights(
-                                suspect.getUniqueId(),
-                                plugin.getJailingManager().getOutstandingWantedReasons(record),
-                                officer.getName());
+                                suspect.getUniqueId(), charges, officer.getName());
+                        events.publish(new PlayerChargedEvent(suspect, officer, charges, region));
 
                         openJailMenu(officer, suspect);
                     });
                 })
-                .exceptionally(throwable -> null);
+                .exceptionally(_ -> null);
     }
 
     /**
@@ -285,7 +289,7 @@ public class ProcessingRoomListener implements Listener {
                                     Messages.send(player, MessageKeys.PROCESSING_NOT_WANTED);
                                 }
                             })
-                            .exceptionally(ex -> {
+                            .exceptionally(_ -> {
                                 Messages.send(player, MessageKeys.PROCESSING_RECORD_LOAD_FAILED_FOR,
                                         Messages.value("player", target.getName()));
                                 return null;

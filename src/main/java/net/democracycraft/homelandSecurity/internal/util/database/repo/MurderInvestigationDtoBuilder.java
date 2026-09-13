@@ -226,6 +226,16 @@ public final class MurderInvestigationDtoBuilder {
             fightEnd = fightStart;
         }
 
+        // The rules downstream read the list order as the order the hits were dealt - self-defence
+        // asks who struck first, the killing blow is the last lethal hit - and that was true only of
+        // the fight as it was recorded. The attack rows come back from the database in whatever
+        // order the engine returns them, which with UUID keys is no order at all, so a case reloaded
+        // after a restart was re-judged on a shuffled fight: a kill plainly begun by the deceased -
+        // the replay shows them swinging first - read as not self-defence, even in a 1v1. Sorted
+        // here, the one place every loaded fight passes through. Hits stamped in the same
+        // millisecond keep their arrival order, which is the best the stored data can say.
+        attacks.sort(Comparator.comparingLong(attack -> attack.getTimestamp().toEpochMilliUtc()));
+
         Set<UUID> involvedPlayers = new HashSet<>();
         for (AttackDto attack : attacks) {
             if (attack instanceof AttackerAttackDto attackerAttack) {

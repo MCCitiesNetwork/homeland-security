@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.notification;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -19,114 +19,29 @@ import java.util.Map;
  * where noted. A blank or missing template disables that notification entirely: the getters
  * return {@code null} and the notification service skips delivery.
  */
-@Configurable(name = "GeneratedDetectiveNotificationConfig")
-public class DetectiveNotificationConfig {
+@ConfigSerializable
+public record DetectiveNotificationConfig(
+        @Setting("inactivity-unassigned-minimessage") String inactivityUnassignedMiniMessage,
+        @Setting("investigation-cold-minimessage") String investigationColdMiniMessage,
+        @Setting("investigation-available-minimessage") String investigationAvailableMiniMessage,
+        @Setting("investigation-reported-minimessage") String investigationReportedMiniMessage,
+        @Setting("admin-assigned-minimessage") String adminAssignedMiniMessage,
+        @Setting("admin-unassigned-minimessage") String adminUnassignedMiniMessage,
+        @Setting("section-unlocked-minimessage") String sectionUnlockedMiniMessage,
+        @Setting("step-changed-minimessage") String stepChangedMiniMessage,
+        @Setting("step-changed-sound") String stepChangedSound,
+        @Setting("step-changed-sound-volume") double stepChangedSoundVolume,
+        @Setting("step-changed-sound-pitch") double stepChangedSoundPitch,
+        @Setting("all-steps-complete-minimessage") String allStepsCompleteMiniMessage,
+        @Setting("open-case-link-minimessage") String openCaseLinkMiniMessage,
+        @Setting("open-case-link-steps") List<String> openCaseLinkSteps,
+        @Setting("progress-awarded-minimessage") String progressAwardedMiniMessage
+) {
 
-    @ConfigValue(fieldName = "inactivity-unassigned-minimessage", comment = "Sent to a detective dropped from an investigation for inactivity. Placeholders: %investigation_...% and %reason%. Leave empty to disable.")
-    private final String inactivityUnassignedMiniMessage;
-
-    @ConfigValue(fieldName = "investigation-cold-minimessage", comment = "Sent to each detective of a SEARCHED investigation that goes cold. Placeholders: %investigation_...% and %reason%. Leave empty to disable.")
-    private final String investigationColdMiniMessage;
-
-    @ConfigValue(fieldName = "investigation-available-minimessage", comment = "Broadcast to all online detectives when a dropped investigation returns to the emergency queue. Placeholders: %investigation_...%. Leave empty to disable.")
-    private final String investigationAvailableMiniMessage;
-
-    @ConfigValue(fieldName = "investigation-reported-minimessage", comment = "Broadcast to all online detectives when a crime is reported and a case opens for the first time. Placeholders: %investigation_...% and %open% (the clickable link configured at the bottom of this file). Distinct from investigation-available, which is a case somebody else gave up on. Leave empty to disable.")
-    private final String investigationReportedMiniMessage;
-
-    @ConfigValue(fieldName = "admin-assigned-minimessage", comment = "Sent to a player assigned to an investigation by an admin command. Placeholders: %investigation_...%. Leave empty to disable.")
-    private final String adminAssignedMiniMessage;
-
-    @ConfigValue(fieldName = "admin-unassigned-minimessage", comment = "Sent to a player removed from an investigation by an admin command. Placeholders: %investigation_...%. Leave empty to disable.")
-    private final String adminUnassignedMiniMessage;
-
-    @ConfigValue(fieldName = "section-unlocked-minimessage", comment = "Sent once to a detective when an award unlocks new investigation sections. Placeholders: %investigation_...%, %sections% (the unlocked sections by name, comma separated), %section_count% and %progress%. Off by default: a section opening is not something a detective acts on - the case screen shows what is readable and the locked buttons say what is not - so announcing it only crowded the step line, which is the one that tells them what to do next. If you turn it back on, write the wording to read for one section and for three, because a single analysis routinely opens several at once.")
-    private final String sectionUnlockedMiniMessage;
-
-    @ConfigValue(fieldName = "step-changed-minimessage", comment = "Sent to a detective when the step they are on changes, which is also when the action bar starts saying something new. Placeholders: %investigation_...%, %step% (the new step's name), %previous_step% and %open% (the clickable link configured at the bottom of this file). Just the step and the way to it: step names are imperative and some carry their own punctuation, so reading one into a sentence only ever worked for the steps that happen to be noun phrases. Leave empty to disable.")
-    private final String stepChangedMiniMessage;
-
-    @ConfigValue(fieldName = "step-changed-sound", comment = "Sound played with the step-changed message, e.g. minecraft:block.note_block.pling. This is what makes a detective look up at the action bar. Leave empty to play no sound.")
-    private final String stepChangedSound;
-
-    @ConfigValue(fieldName = "step-changed-sound-volume", comment = "Volume of the step-changed sound. A value of 0 or less falls back to 1.0.")
-    private final double stepChangedSoundVolume;
-
-    @ConfigValue(fieldName = "step-changed-sound-pitch", comment = "Pitch of the step-changed sound. A value of 0 or less falls back to 1.0.")
-    private final double stepChangedSoundPitch;
-
-    @ConfigValue(fieldName = "all-steps-complete-minimessage", comment = "Sent to a detective when every step is done. Placeholders: %investigation_...%. There is no %open% here - the link is only bound for the step-changed message. Leave empty to disable.")
-    private final String allStepsCompleteMiniMessage;
-
-    @ConfigValue(fieldName = "open-case-link-minimessage", comment = "Substituted for %open% in the step-changed message, for the steps listed below. Plain MiniMessage, so the click is yours to write - change the command, the label, add a hover, or drop the click entirely. %investigation_id% here is the case the message is about, and works inside the click argument. Leave empty for no link, in which case %open% renders as nothing.")
-    private final String openCaseLinkMiniMessage;
-
-    @ConfigValue(fieldName = "open-case-link-steps", comment = "Step keys whose message carries that link, e.g. solve-case. Most steps are worked out in the world - you walk to the scene, you brush it - and a link to a menu there is one more thing to dismiss. Solving is the step you finish from the screen the link opens, so it is the one that gets it. Leave empty to put a link on no step at all.")
-    private final List<String> openCaseLinkSteps;
-
-    @ConfigValue(fieldName = "progress-awarded-minimessage", comment = "Sent to a detective every time they earn investigation progress. Placeholders: %investigation_...%, %amount% (points earned), %total% (their progress after it) and %reason% (Brushed a clue, Analyzed evidence, Visited the crime scene, Progress adjusted). Off by default: award-all-clues-brushed is divided by clue count, so brushing a scene fired this once per clue, and the action bar already shows the current step and the clue count as it climbs. The step-changed line is what announces that something actually moved. Set a template here to turn the per-award narration back on.")
-    private final String progressAwardedMiniMessage;
-
-    public DetectiveNotificationConfig(
-            @Nullable String inactivityUnassignedMiniMessage,
-            @Nullable String investigationColdMiniMessage,
-            @Nullable String investigationAvailableMiniMessage,
-            @Nullable String investigationReportedMiniMessage,
-            @Nullable String adminAssignedMiniMessage,
-            @Nullable String adminUnassignedMiniMessage,
-            @Nullable String sectionUnlockedMiniMessage,
-            @Nullable String stepChangedMiniMessage,
-            @Nullable String stepChangedSound,
-            double stepChangedSoundVolume,
-            double stepChangedSoundPitch,
-            @Nullable String allStepsCompleteMiniMessage,
-            @Nullable String openCaseLinkMiniMessage,
-            @Nullable List<String> openCaseLinkSteps,
-            @Nullable String progressAwardedMiniMessage
-    ) {
-        this.inactivityUnassignedMiniMessage = inactivityUnassignedMiniMessage;
-        this.investigationColdMiniMessage = investigationColdMiniMessage;
-        this.investigationAvailableMiniMessage = investigationAvailableMiniMessage;
-        this.investigationReportedMiniMessage = investigationReportedMiniMessage;
-        this.adminAssignedMiniMessage = adminAssignedMiniMessage;
-        this.adminUnassignedMiniMessage = adminUnassignedMiniMessage;
-        this.sectionUnlockedMiniMessage = sectionUnlockedMiniMessage;
-        this.stepChangedMiniMessage = stepChangedMiniMessage;
-        this.stepChangedSound = stepChangedSound;
-        this.stepChangedSoundVolume = stepChangedSoundVolume;
-        this.stepChangedSoundPitch = stepChangedSoundPitch;
-        this.allStepsCompleteMiniMessage = allStepsCompleteMiniMessage;
-        this.openCaseLinkMiniMessage = openCaseLinkMiniMessage;
-        this.openCaseLinkSteps = openCaseLinkSteps == null ? List.of() : List.copyOf(openCaseLinkSteps);
-        this.progressAwardedMiniMessage = progressAwardedMiniMessage;
+    public DetectiveNotificationConfig {
+        openCaseLinkSteps = openCaseLinkSteps == null ? List.of() : List.copyOf(openCaseLinkSteps);
     }
 
-    public DetectiveNotificationConfig(@NotNull GeneratedDetectiveNotificationConfig generated) {
-        this(
-                generated.getInactivityUnassignedMiniMessage(),
-                generated.getInvestigationColdMiniMessage(),
-                generated.getInvestigationAvailableMiniMessage(),
-                generated.getInvestigationReportedMiniMessage(),
-                generated.getAdminAssignedMiniMessage(),
-                generated.getAdminUnassignedMiniMessage(),
-                generated.getSectionUnlockedMiniMessage(),
-                generated.getStepChangedMiniMessage(),
-                generated.getStepChangedSound(),
-                generated.getStepChangedSoundVolume(),
-                generated.getStepChangedSoundPitch(),
-                generated.getAllStepsCompleteMiniMessage(),
-                generated.getOpenCaseLinkMiniMessage(),
-                generated.getOpenCaseLinkSteps(),
-                generated.getProgressAwardedMiniMessage()
-        );
-    }
-
-    /**
-     * Message for a detective whose current step changed.
-     *
-     * @param placeholders placeholder map to resolve
-     * @return the resolved message, or {@code null} if this notification is disabled
-     */
     /**
      * Message announcing a case that has just been reported, with the open link bound to
      * {@code %open%} so a detective can claim it from the line that tells them about it.
@@ -138,6 +53,12 @@ public class DetectiveNotificationConfig {
                 "%open%", linkMiniMessage == null ? "" : linkMiniMessage)), placeholders);
     }
 
+    /**
+     * Message for a detective whose current step changed.
+     *
+     * @param placeholders placeholder map to resolve
+     * @return the resolved message, or {@code null} if this notification is disabled
+     */
     public @Nullable Component getStepChangedNotification(
             @NotNull Map<String, String> placeholders,
             @Nullable String linkMiniMessage) {

@@ -7,14 +7,17 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.PlayerCorpseDto;
 import net.democracycraft.homelandSecurity.internal.data.DescribableDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.KeyedDescribableDtoImp;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.Serial;
 import java.util.UUID;
 
 public class PlayerCorpseDtoImp extends EntityCorpseDtoImp implements PlayerCorpseDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     public PlayerCorpseDtoImp(
             @NotNull UUID investigationUniqueIdentifier,

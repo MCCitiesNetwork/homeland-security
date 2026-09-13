@@ -1,10 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.data;
 
-
 import net.democracycraft.homelandSecurity.api.data.DateDto;
 import net.democracycraft.homelandSecurity.api.data.TimeDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
-import org.jetbrains.annotations.NotNull;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

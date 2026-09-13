@@ -39,6 +39,7 @@ public final class DatabaseBootstrap {
     private final @NotNull PlayerSettingsDaoRepository playerSettingsDaoRepository;
     private final @NotNull PlayerKillPairDaoRepository playerKillPairDaoRepository;
     private final @NotNull PlayerKillTotalDaoRepository playerKillTotalDaoRepository;
+    private final @NotNull ReplaySessionDaoRepository replaySessionDaoRepository;
     private final @NotNull MySQLManager mysql;
     private final @NotNull HomelandSecurity plugin;
 
@@ -67,95 +68,100 @@ public final class DatabaseBootstrap {
         this.playerSettingsDaoRepository = new PlayerSettingsDaoRepository(mysql);
         this.playerKillPairDaoRepository = new PlayerKillPairDaoRepository(mysql);
         this.playerKillTotalDaoRepository = new PlayerKillTotalDaoRepository(mysql);
+        this.replaySessionDaoRepository = new ReplaySessionDaoRepository(mysql);
     }
 
     public @NotNull CompletableFuture<Void> loadTables() {
         // Create tables in order: parent tables first, then children
         // investigations is the parent table - must be created first
         return investigationDaoRepository.createTableIfNotExistsAsync()
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create investigation_scanner_locations (standalone, no FK dependencies)
                     return investigationScannerLocationsDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create investigation_progress_sessions (depends on investigations)
                     return investigationProgressSessionsDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create investigation_session_clues (depends on investigation_progress_sessions)
                     return investigationSessionCluesDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create investigation_session_awards (depends on investigation_progress_sessions)
                     return investigationSessionAwardsDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // After investigations is created, create fights (depends on investigations)
                     return fightsTableDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // After fights, create attacks (depends on fights)
                     return attacksTableDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create murder_investigations (depends on investigations)
                     return murderInvestigationDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create player_corpse_clues (depends on investigations)
                     return playerCorpseClueDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create tameable_corpse_clues (depends on investigations)
                     return tameableCorpseClueDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create item_clues (depends on investigations)
                     return itemClueDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create investigation_detectives (depends on investigations)
                     return investigationDetectiveDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create police_records (standalone)
                     return policeRecordDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create criminal_records (standalone)
                     return criminalRecordDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create wanted_level_history (stores wanted level changes with audit trail)
                     return wantedLevelHistoryDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create capture_history (stores arrest records)
                     return captureHistoryDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create jail_history (stores jail events: jailed and released)
                     return jailHistoryDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create jail_inventory (holds belongings taken for the length of a jailing)
                     return jailInventoryDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create fugitive_status (stores fugitive status information)
                     return fugitiveStatusDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create player_settings (per-player preferences, one row per player)
                     return playerSettingsDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create player_kill_pairs (kill counts of one killer against one victim)
                     return playerKillPairDaoRepository.createTableIfNotExistsAsync();
                 })
-                .thenCompose(ignored -> {
+                .thenCompose(_ -> {
                     // Create player_kill_totals (kill counts of one killer across all victims)
                     return playerKillTotalDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(_ -> {
+                    // Create replay_sessions (standalone; the restore guarantee for replay viewers)
+                    return replaySessionDaoRepository.createTableIfNotExistsAsync();
                 })
                 .thenRun(() -> StyledLog.debug(plugin.getComponentLogger(), "Database", "All database tables created successfully."))
                 .exceptionally(exception -> {
@@ -258,5 +264,9 @@ public final class DatabaseBootstrap {
 
     public @NotNull PlayerKillTotalDaoRepository getPlayerKillTotalDaoRepository() {
         return playerKillTotalDaoRepository;
+    }
+
+    public @NotNull ReplaySessionDaoRepository getReplaySessionDaoRepository() {
+        return replaySessionDaoRepository;
     }
 }

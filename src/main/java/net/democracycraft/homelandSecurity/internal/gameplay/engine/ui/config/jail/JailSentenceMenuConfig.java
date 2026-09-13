@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -16,37 +14,26 @@ import java.util.Map;
  * Placeholders across the templates: {@code %player_name%}, {@code %remaining_time%},
  * {@code %total_time%}, {@code %jail_name%}, {@code %reason%}.
  */
-@Configurable(name = "GeneratedJailSentenceMenuConfig")
 public class JailSentenceMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Title of the sentence dialog (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "status-serving-minimessage", comment = "Status line while the sentence clock is running (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%")
     private final String statusServingMiniMessage;
 
-    @ConfigValue(fieldName = "status-paused-minimessage", comment = "Status line while the sentence is paused, e.g. target offline (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%")
     private final String statusPausedMiniMessage;
 
-    @ConfigValue(fieldName = "status-fugitive-minimessage", comment = "Status line while the prisoner is a fugitive (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%")
     private final String statusFugitiveMiniMessage;
 
-    @ConfigValue(fieldName = "remaining-line-minimessage", comment = "Remaining-time line (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%")
     private final String remainingLineMiniMessage;
 
-    @ConfigValue(fieldName = "info-line-minimessage", comment = "Sentence facts line (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%")
     private final String infoLineMiniMessage;
 
-    @ConfigValue(fieldName = "body-width", comment = "Width of the dialog body lines (1-1024)")
     private final int bodyWidth;
 
-    @ConfigValue(fieldName = "close-button-minimessage", comment = "Close button text (MiniMessage, no placeholders)")
     private final String closeButtonMiniMessage;
 
-    @ConfigValue(fieldName = "close-button-width", comment = "Width of the close button (1-1024)")
     private final int closeButtonWidth;
 
-    @ConfigValue(fieldName = "not-serving-minimessage", comment = "Chat message when the target has no active sentence (MiniMessage). Placeholders: %player_name%")
     private final String notServingMiniMessage;
 
     private final @NotNull Map<String, String> placeholders;
@@ -80,18 +67,18 @@ public class JailSentenceMenuConfig implements DialogConfig {
     /**
      * Adapter constructor pre-binding the placeholders for one screen.
      */
-    public JailSentenceMenuConfig(@NotNull GeneratedJailSentenceMenuConfig generated, @NotNull Map<String, String> placeholders) {
+    public JailSentenceMenuConfig(@NotNull JailSentenceMenuSettings settings, @NotNull Map<String, String> placeholders) {
         this(
-                generated.getMenuTitleMiniMessage(),
-                generated.getStatusServingMiniMessage(),
-                generated.getStatusPausedMiniMessage(),
-                generated.getStatusFugitiveMiniMessage(),
-                generated.getRemainingLineMiniMessage(),
-                generated.getInfoLineMiniMessage(),
-                generated.getBodyWidth(),
-                generated.getCloseButtonMiniMessage(),
-                generated.getCloseButtonWidth(),
-                generated.getNotServingMiniMessage(),
+                settings.menuTitleMiniMessage(),
+                settings.statusServingMiniMessage(),
+                settings.statusPausedMiniMessage(),
+                settings.statusFugitiveMiniMessage(),
+                settings.remainingLineMiniMessage(),
+                settings.infoLineMiniMessage(),
+                settings.bodyWidth(),
+                settings.closeButtonMiniMessage(),
+                settings.closeButtonWidth(),
+                settings.notServingMiniMessage(),
                 placeholders
         );
     }

@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.jail;
 
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerEscapedEvent;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.FugitiveManager;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
@@ -26,9 +28,17 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public class FugitiveManagerImp implements FugitiveManager {
 
+    /**
+     * Who files the escape charge and the time it adds. Read back by
+     * {@code CaseRecordErasure} to find the escape of a jailing being erased, so both ends name it
+     * from here.
+     */
+    public static final String ESCAPE_ACTOR = "system:fugitive";
+
     private final @NotNull JailingManager jailingManager;
     private final @NotNull List<FugitiveStatusDao> fugitiveStatus;
     private final @NotNull HomelandSecurity plugin;
+    private final @NotNull EventPublisher events;
     private final @NotNull FugitiveStatusModule fugitiveStatusModule;
     private final @NotNull Map<UUID, Long> lastTimeCheck;
 
@@ -39,9 +49,10 @@ public class FugitiveManagerImp implements FugitiveManager {
      * @param jailingManager the jailing manager containing this fugitiveManager
      * @param plugin {@link DatabaseBootstrap} must be initialized first
      */
-    public FugitiveManagerImp(@NotNull JailingManager jailingManager, @NotNull HomelandSecurity plugin) {
+    public FugitiveManagerImp(@NotNull JailingManager jailingManager, @NotNull HomelandSecurity plugin, @NotNull EventPublisher events) {
         this.jailingManager = jailingManager;
         this.plugin = plugin;
+        this.events = events;
         // Both structures are touched from the main thread and from DB-completion threads, so they
         // must be concurrent; Bukkit-facing decisions still hop to the main thread at the call sites.
         this.fugitiveStatus = new CopyOnWriteArrayList<>();
@@ -184,6 +195,8 @@ public class FugitiveManagerImp implements FugitiveManager {
                             // which is not being marked.
                             this.fileEscapeCharge(player);
                             this.applyFugitiveGroups(player.getUniqueId(), true);
+                            this.events.publish(new PlayerEscapedEvent(player,
+                                    this.jailingManager.getRemainingSentenceMs(player.getUniqueId()).orElse(0L)));
 
                             if (player.isOnline()) {
                                 Messages.send(player, MessageKeys.JAIL_MARKED_FUGITIVE,
@@ -246,7 +259,7 @@ public class FugitiveManagerImp implements FugitiveManager {
         long penaltyMs = this.escapePenaltyMs(remainingMs);
         if (penaltyMs > 0L) {
             this.jailingManager.adjustSentence(player.getUniqueId(), JailingManager.SentenceAdjustment.ADD,
-                            penaltyMs, "system:fugitive", reason)
+                            penaltyMs, ESCAPE_ACTOR, reason)
                     .exceptionally(ex -> {
                         StyledLog.error(plugin.getComponentLogger(), "Jail",
                                 "Failed to add the escape penalty to the sentence of " + player.getName() + ": " + ex.getMessage());
@@ -261,7 +274,9 @@ public class FugitiveManagerImp implements FugitiveManager {
                 // recordWantedLevelChange fires a synchronous Bukkit event, so main thread; an
                 // uncached record completes this future on a DB thread.
                 .thenAccept(record -> this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
-                    record.recordWantedLevelChange("system:fugitive", reason, null, levels);
+                    // Zero minutes: the escape's time already went onto the sentence above, and a
+                    // recapture resumes that sentence rather than adding this charge up again.
+                    record.recordWantedLevelChange(ESCAPE_ACTOR, reason, null, levels, null, 0);
                     this.plugin.getPlayerRecordManager().saveCriminalRecord(record)
                             .exceptionally(ex -> {
                                 StyledLog.error(plugin.getComponentLogger(), "Jail",
@@ -483,7 +498,7 @@ public class FugitiveManagerImp implements FugitiveManager {
                                 status.getTimeAsFugitive(),
                                 false
                         )))
-                .thenApply(ignored -> null);
+                .thenApply(_ -> null);
     }
 
     /**

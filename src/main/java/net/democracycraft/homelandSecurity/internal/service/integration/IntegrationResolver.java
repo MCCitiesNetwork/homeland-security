@@ -25,6 +25,7 @@ public final class IntegrationResolver {
             "io.github.md5sha256.playernotifications.api.NotificationService";
     public static final String ESSENTIALS_MAIL = "net.essentialsx.api.v2.services.mail.MailService";
     public static final String PLACEHOLDER_API = "me.clip.placeholderapi.expansion.PlaceholderExpansion";
+    public static final String WEAPON_MECHANICS_API = "me.deecaad.weaponmechanics.WeaponMechanicsAPI";
 
     /** Who pays officers and detectives. */
     public enum PayoutBacking {
@@ -109,5 +110,18 @@ public final class IntegrationResolver {
     /** Whether wanted level can be published as a placeholder. */
     public boolean shouldRegisterPlaceholders() {
         return apiAvailable.test(PLACEHOLDER_API);
+    }
+
+    /** Who reports gun shots, hits and misses. */
+    public enum FirearmBacking {
+        /** WeaponMechanics: every shot, hit and projectile end is an event. */
+        WEAPON_MECHANICS,
+        /** No firearms plugin. A gun hit records as a melee hit with the item in hand. */
+        NONE
+    }
+
+    /** WeaponMechanics or nothing. */
+    public @NotNull FirearmBacking firearmBacking() {
+        return apiAvailable.test(WEAPON_MECHANICS_API) ? FirearmBacking.WEAPON_MECHANICS : FirearmBacking.NONE;
     }
 }

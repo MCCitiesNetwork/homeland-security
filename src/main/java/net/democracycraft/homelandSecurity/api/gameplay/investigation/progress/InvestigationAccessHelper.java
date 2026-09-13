@@ -87,7 +87,7 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
     public @NotNull CompletableFuture<Integer> getProgress(@NotNull Player player, @NotNull Investigation<?, ?> investigation) {
         return progressManager()
                 .getPoints(investigation.getUniqueIdentifier(), player.getUniqueId())
-                .exceptionally(ex -> investigation.getDetectiveProgress(player.getUniqueId()));
+                .exceptionally(_ -> investigation.getDetectiveProgress(player.getUniqueId()));
     }
 
     /**
@@ -98,7 +98,7 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
         int oldProgress = investigation.getDetectiveProgress(player.getUniqueId());
         return progressManager()
                 .setPoints(investigation.getUniqueIdentifier(), player.getUniqueId(), sanitized)
-                .exceptionally(ex -> {
+                .exceptionally(_ -> {
                     investigation.setDetectiveProgress(player.getUniqueId(), sanitized);
                     return sanitized;
                 })
@@ -124,7 +124,7 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
         int oldProgress = investigation.getDetectiveProgress(playerId);
         return progressManager()
                 .addPoints(investigation.getUniqueIdentifier(), playerId, amount, reason)
-                .exceptionally(ex -> {
+                .exceptionally(_ -> {
                     int currentProgress = investigation.getDetectiveProgress(playerId);
                     int newProgress = Math.max(0, currentProgress + amount);
                     investigation.setDetectiveProgress(playerId, newProgress);
@@ -205,7 +205,7 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
             return getProgress(player, investigation);
         }
         return incrementProgress(player, investigation,
-                plugin.getInvestigationProgressConfig().getAwardVisitCrimeScene(), "visit_crime_scene");
+                plugin.getInvestigationProgressConfig().awardVisitCrimeScene(), "visit_crime_scene");
     }
 
     /**
@@ -233,7 +233,7 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
                     }
                     return progressManager().addPoints(investigationId, playerId, award, "brush_clue");
                 })
-                .exceptionally(ex -> {
+                .exceptionally(_ -> {
                     int currentProgress = investigation.getDetectiveProgress(playerId);
                     int newProgress = Math.max(0, currentProgress + award);
                     investigation.setDetectiveProgress(playerId, newProgress);
@@ -289,7 +289,7 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
                     return progressManager().addPoints(investigationId, playerId, award, "analyze_evidence")
                             .thenApply(progress -> new EvidenceAnalysis(ProgressEligibility.ALLOWED, true, award, progress));
                 })
-                .exceptionally(ex -> {
+                .exceptionally(_ -> {
                     int currentProgress = investigation.getDetectiveProgress(playerId);
                     int newProgress = Math.max(0, currentProgress + award);
                     investigation.setDetectiveProgress(playerId, newProgress);
@@ -374,20 +374,6 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
     }
 
     /**
-     * Fires a {@link DetectiveUnlockedSectionEvent} for every section whose threshold was crossed by
-     * a progress change, then passes the new progress through unchanged so this can sit at the end
-     * of a mutation chain.
-     * <p>
-     * Sections with a zero threshold are available from the start and never fire. Events are
-     * dispatched on the main thread, since progress mutations may complete inside async chains.
-     *
-     * @param player        the detective whose progress changed
-     * @param investigation the investigation the progress belongs to
-     * @param oldProgress   the detective's progress before the change
-     * @param newProgress   the detective's progress after the change
-     * @return {@code newProgress}, unchanged
-     */
-    /**
      * Single tail for every award chain: notifies the detective of the points they just earned and
      * fires the section unlocks the change crossed. Returns {@code newProgress} unchanged so it can
      * sit at the end of a mutation chain.
@@ -411,6 +397,20 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
         return fireSectionUnlocks(player, investigation, oldProgress, newProgress);
     }
 
+    /**
+     * Fires a {@link DetectiveUnlockedSectionEvent} for every section whose threshold was crossed by
+     * a progress change, then passes the new progress through unchanged so this can sit at the end
+     * of a mutation chain.
+     * <p>
+     * Sections with a zero threshold are available from the start and never fire. Events are
+     * dispatched on the main thread, since progress mutations may complete inside async chains.
+     *
+     * @param player        the detective whose progress changed
+     * @param investigation the investigation the progress belongs to
+     * @param oldProgress   the detective's progress before the change
+     * @param newProgress   the detective's progress after the change
+     * @return {@code newProgress}, unchanged
+     */
     private int fireSectionUnlocks(@NotNull Player player, @NotNull Investigation<?, ?> investigation, int oldProgress, int newProgress) {
         if (newProgress <= oldProgress) {
             return newProgress;

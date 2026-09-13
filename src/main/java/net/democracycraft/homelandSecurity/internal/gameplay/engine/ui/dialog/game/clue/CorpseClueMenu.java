@@ -8,7 +8,6 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
-import net.democracycraft.homelandSecurity.api.util.npc.NPC;
 import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue.CorpseClueMenuConfig;
 import org.bukkit.Bukkit;

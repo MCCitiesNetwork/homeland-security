@@ -63,12 +63,12 @@ optional; each one degrades cleanly when absent:
 
 1. Drop the HomelandSecurity jar into `plugins/`, together with WorldGuard and packetevents.
    Add any of the optional dependencies you want the extra features from.
-2. Boot the server once. The plugin generates `config.yml`, `messages.yml` and the full
-   `game-config/` tree — 65 YAML files across 9 folders — in its data folder, and prints a report
-   of any blank MiniMessage template keys.
+2. Boot the server once. The plugin copies `config.yml`, `messages.yml` and the full
+   `game-config/` tree — 84 YAML files across 12 folders — out of its jar into its data
+   folder, each exactly as shipped with every setting documented above it. A read-only reference
+   copy of every file is kept under `defaults/`.
 3. Point `config.yml` at your MySQL database — a database is required, there is no flat-file
-   fallback — and fill in the generated gameplay configs; the configuration section below maps
-   the folders.
+   fallback — and tune the gameplay configs; the configuration section below maps the folders.
 4. Flag your police regions in WorldGuard: the jail, the processing room, the jail mine and
    solitary confinement. The flags are registered by the plugin at boot; their names are set in
    `game-config/police-regions-config.yml`.
@@ -158,12 +158,18 @@ thresholds are all YAML, not code:
 
 `/hs reload` hot-reloads every config except WorldGuard flag registration. `/hs admin config
 <name>` shows what the plugin actually loaded, MiniMessage parsed — the fastest way to check an
-edit landed. A missing key loads silently as empty; the boot report lists blank template keys per
-file, so read it after generating new files.
+edit landed.
 
-Every generated file documents itself: the comment above each key states what it does and which
+Updating the plugin updates your files: a setting added in a new version is written into your copy
+of the file, with the comment that explains it, on the next boot or reload, and the console lists
+what was added. Nothing you set is changed, and a file missing nothing is never rewritten. A value
+that cannot be read — a word where a number goes — is replaced by the shipped value for that key
+alone, and the console names it. `defaults/` always holds the complete shipped set to compare
+against.
+
+Every file documents itself: the comment above each key states what it does and which
 placeholders its MiniMessage template accepts. A blank template disables its surface — a menu
-line, a notification, an action bar — rather than erroring.
+line, a notification, an action bar — rather than erroring, and stays blank across upgrades.
 
 ## Building from source
 
@@ -173,7 +179,7 @@ Always go through the Gradle wrapper: the build auto-provisions a Java 25 toolch
 - `./gradlew compileJava` — the fastest correctness check while iterating.
 - `./gradlew runServer` — boots a real Paper 1.21.8 server against `run/`.
 
-There are no tests. Compiling clean is the bar for a change being mechanically sound — `-Xlint:all` is on for every `JavaCompile`, so don't introduce new warnings — and anything behavioural needs `runServer` or review.
+`./gradlew build` also runs the test suite; `TESTING.md` covers what it does and does not reach. `-Xlint:all` is on for `compileJava`, so don't introduce new warnings.
 
 ## Project layout
 

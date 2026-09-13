@@ -128,7 +128,7 @@ public abstract class EntityCorpseImp<EntityCorpseDataType extends EntityCorpseD
         return entityUniqueIdentifier;
     }
 
-    public @NotNull KeyedDescribable defineKeyedDescribable(@NotNull Component entityName) {
+    public final @NotNull KeyedDescribable defineKeyedDescribable(@NotNull Component entityName) {
         final KeyedDescribable keyedDescribable;
 
         // NamespacedKey keys must only contain [a-z0-9_.-/]

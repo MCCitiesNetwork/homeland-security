@@ -10,12 +10,14 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigat
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.internal.data.record.CriminalRecordDtoImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -100,6 +102,44 @@ public class CriminalRecordImp extends PlayerRecordImp implements CriminalRecord
             @Nullable String metadata
     ) {
         wantedLevelManager.recordWantedLevelChange(actorIdentifier, reason, investigationUniqueIdentifier, amount, metadata);
+    }
+
+    @Override
+    public void recordWantedLevelChange(
+            @NotNull String actorIdentifier,
+            @Nullable String reason,
+            @Nullable UUID investigationUniqueIdentifier,
+            int amount,
+            @Nullable String metadata,
+            @Nullable Integer sentenceMinutes
+    ) {
+        wantedLevelManager.recordWantedLevelChange(actorIdentifier, reason, investigationUniqueIdentifier, amount, metadata, sentenceMinutes);
+    }
+
+    @Override
+    public boolean removeCharge(@NotNull String actorIdentifier, @Nullable String reason, @NotNull UUID chargeChangeUuid) {
+        // Only a charge still counted against them: one a jailing already answered for is not theirs
+        // to be let off, and taking its points would lower a level it no longer makes up.
+        return WantedChargeLedger.isOutstanding(this, chargeChangeUuid)
+                && wantedLevelManager.removeCharge(actorIdentifier, reason, chargeChangeUuid);
+    }
+
+    /**
+     * Forgets wanted entries of a deleted case and takes their points off the level, without a
+     * ledger row or an event. See {@link WantedLevelManager#erase}.
+     */
+    public void eraseWantedEntries(@NotNull Set<UUID> changeUuids, int pointsToRemove) {
+        wantedLevelManager.erase(changeUuids, pointsToRemove);
+    }
+
+    /** Forgets jail events of a deleted case. See {@link JailHistoryManager#erase}. */
+    public void eraseJailEntries(@NotNull Set<UUID> changeUuids) {
+        jailHistoryManager.erase(changeUuids);
+    }
+
+    /** Swaps in an amended copy of a jail event. See {@link JailHistoryManager#replace}. */
+    public void replaceJailEntry(@NotNull JailHistoryDto amended) {
+        jailHistoryManager.replace(amended);
     }
 
     @Override

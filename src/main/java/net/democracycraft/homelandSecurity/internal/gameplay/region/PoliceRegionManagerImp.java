@@ -182,7 +182,7 @@ public class PoliceRegionManagerImp implements PoliceRegionManager {
     private void addToIndex(@NotNull Region region, @NotNull PoliceFlagType type, @NotNull UUID worldId) {
         byType.get(type).add(region);
         byTypeAndWorld.get(type)
-                .computeIfAbsent(worldId, k -> ConcurrentHashMap.newKeySet())
+                .computeIfAbsent(worldId, _ -> ConcurrentHashMap.newKeySet())
                 .add(region);
         regionIdsByType.get(type).add(buildRegionKey(region));
     }

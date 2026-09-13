@@ -8,6 +8,7 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.WeaponAttackMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
@@ -67,9 +68,22 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
                 .plainMessage(config.getLocationInfo(), config.getLocationInfoWidth());
     }
 
+    /**
+     * How the shot was fired: distance and facing. Only a projectile attack has them, so a swing
+     * shows nothing here rather than a line of blanks.
+     */
+    @DialogBody(id = "shot_info", order = 6)
+    public @Nullable PlainMessageDialogBody getShotInfoBody() {
+        if (!(attack instanceof ProjectileAttackDto)) {
+            return null;
+        }
+        return io.papermc.paper.registry.data.dialog.body.DialogBody
+                .plainMessage(config.getShotInfo(), config.getShotInfoWidth());
+    }
+
     // Weapon display section
 
-    @DialogBody(id = "weapon_label", order = 6)
+    @DialogBody(id = "weapon_label", order = 7)
     public PlainMessageDialogBody getWeaponLabelBody() {
         return io.papermc.paper.registry.data.dialog.body.DialogBody
                 .plainMessage(config.getWeaponLabel(), config.getWeaponLabelWidth());
@@ -78,7 +92,7 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
     /**
      * Shows the actual item if available (Just like ItemClueScannerMenu)
      */
-    @DialogBody(id = "weapon_item_display", order = 7)
+    @DialogBody(id = "weapon_item_display", order = 8)
     public @Nullable ItemDialogBody getWeaponItemDisplay() {
         ItemStack weaponStack = attack.getItemStack();
 
@@ -98,7 +112,7 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
     /**
      * Shows the "No Weapon" message if the item is missing
      */
-    @DialogBody(id = "no_weapon_message", order = 7)
+    @DialogBody(id = "no_weapon_message", order = 8)
     public @Nullable PlainMessageDialogBody getNoWeaponMessageBody() {
         ItemStack weaponStack = attack.getItemStack();
 

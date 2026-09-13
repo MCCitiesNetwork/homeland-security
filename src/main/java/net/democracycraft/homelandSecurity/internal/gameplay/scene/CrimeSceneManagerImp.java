@@ -256,7 +256,7 @@ public class CrimeSceneManagerImp implements CrimeSceneManager {
         }
 
         if (CrimeScene.class.isAssignableFrom(clazz)) {
-            byType.computeIfAbsent((Class<? extends CrimeScene<?>>) clazz, k -> ConcurrentHashMap.newKeySet())
+            byType.computeIfAbsent((Class<? extends CrimeScene<?>>) clazz, _ -> ConcurrentHashMap.newKeySet())
                     .add(scene);
         }
 

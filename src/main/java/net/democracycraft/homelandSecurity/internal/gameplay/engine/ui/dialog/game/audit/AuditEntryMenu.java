@@ -158,7 +158,7 @@ public class AuditEntryMenu extends HomelandSecurityMenu<AuditEntryMenuConfig> i
         for (AuditRow row : rows.subList(start, end)) {
             buttons.add(ActionButton.builder(row.label())
                     .width(row.width())
-                    .action(DialogAction.customClick((response, audience) -> {
+                    .action(DialogAction.customClick((_, audience) -> {
                         if (audience instanceof Player player) {
                             row.onClick().accept(player);
                         }

@@ -12,6 +12,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.InvestigationRows;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminInvestigationSearch;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminSearchResolution;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.audit.AdminSearchMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.InvestigationScreens;
@@ -39,6 +40,7 @@ public class AdminSearchResultMenu extends HomelandSecurityMenu<AdminSearchMenuC
 
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull AdminInvestigationSearch type;
+    private final @NotNull AdminSearchResolution resolution;
     private final @NotNull String query;
     private final @NotNull List<Investigation<?, ?>> results;
     private final int currentPage;
@@ -47,6 +49,7 @@ public class AdminSearchResultMenu extends HomelandSecurityMenu<AdminSearchMenuC
             @NotNull AdminSearchMenuConfig config,
             @NotNull HomelandSecurity plugin,
             @NotNull AdminInvestigationSearch type,
+            @NotNull AdminSearchResolution resolution,
             @NotNull String query,
             @NotNull List<Investigation<?, ?>> results,
             int currentPage
@@ -54,6 +57,7 @@ public class AdminSearchResultMenu extends HomelandSecurityMenu<AdminSearchMenuC
         super(config);
         this.plugin = plugin;
         this.type = type;
+        this.resolution = resolution;
         this.query = query;
         this.results = results;
         this.currentPage = currentPage;
@@ -64,16 +68,18 @@ public class AdminSearchResultMenu extends HomelandSecurityMenu<AdminSearchMenuC
             @NotNull HomelandSecurity plugin,
             @NotNull Player viewer,
             @NotNull AdminInvestigationSearch type,
+            @NotNull AdminSearchResolution resolution,
             @NotNull String query,
             @NotNull List<Investigation<?, ?>> results,
             int page
     ) {
-        MenuNavigator.openRoot(viewer, build(plugin, type, query, results, page));
+        MenuNavigator.openRoot(viewer, build(plugin, type, resolution, query, results, page));
     }
 
     private static @NotNull AdminSearchResultMenu build(
             @NotNull HomelandSecurity plugin,
             @NotNull AdminInvestigationSearch type,
+            @NotNull AdminSearchResolution resolution,
             @NotNull String query,
             @NotNull List<Investigation<?, ?>> results,
             int page
@@ -84,18 +90,19 @@ public class AdminSearchResultMenu extends HomelandSecurityMenu<AdminSearchMenuC
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%type%", type.id());
+        placeholders.put("%resolution%", resolution.id());
         placeholders.put("%query%", query);
         placeholders.put("%current_page%", String.valueOf(clamped + 1));
         placeholders.put("%total_pages%", String.valueOf(total));
 
         return new AdminSearchResultMenu(
                 new AdminSearchMenuConfig(plugin.getAdminSearchMenuConfig(), placeholders),
-                plugin, type, query, results, clamped);
+                plugin, type, resolution, query, results, clamped);
     }
 
     @Override
     public @NotNull NavigableMenu reopen() {
-        return build(plugin, type, query, results, currentPage);
+        return build(plugin, type, resolution, query, results, currentPage);
     }
 
     private int totalPages() {
@@ -121,7 +128,7 @@ public class AdminSearchResultMenu extends HomelandSecurityMenu<AdminSearchMenuC
         for (Investigation<?, ?> investigation : results.subList(start, end)) {
             buttons.add(ActionButton.builder(InvestigationRows.label(config.getResultRowMiniMessage(), investigation))
                     .width(config.getResultRowWidth())
-                    .action(DialogAction.customClick((response, audience) -> {
+                    .action(DialogAction.customClick((_, audience) -> {
                         if (audience instanceof Player player) {
                             // Pushed onto the trail, so the case's Back returns to these results.
                             InvestigationScreens.open(player, plugin, investigation, false);
@@ -143,7 +150,7 @@ public class AdminSearchResultMenu extends HomelandSecurityMenu<AdminSearchMenuC
     @DialogButtonHandler(buttonId = "previous_page")
     public void handlePreviousPage(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
-        MenuNavigator.replace(player, build(plugin, type, query, results, currentPage - 1));
+        MenuNavigator.replace(player, build(plugin, type, resolution, query, results, currentPage - 1));
     }
 
     @DialogButton(id = "next_page", order = 3)
@@ -157,7 +164,7 @@ public class AdminSearchResultMenu extends HomelandSecurityMenu<AdminSearchMenuC
     @DialogButtonHandler(buttonId = "next_page")
     public void handleNextPage(@NotNull DialogContext context) {
         if (!(context.getAudience() instanceof Player player)) return;
-        MenuNavigator.replace(player, build(plugin, type, query, results, currentPage + 1));
+        MenuNavigator.replace(player, build(plugin, type, resolution, query, results, currentPage + 1));
     }
 
     @DialogButton(id = "new_search", order = 4)
@@ -170,6 +177,6 @@ public class AdminSearchResultMenu extends HomelandSecurityMenu<AdminSearchMenuC
         if (!(context.getAudience() instanceof Player player)) return;
         // Leaving the trail for a fresh input; the next search opens a new root.
         MenuNavigator.forget(player);
-        AdminSearchMenu.open(plugin, player, type);
+        AdminSearchMenu.open(plugin, player, type, resolution);
     }
 }

@@ -77,7 +77,7 @@ public class RegionAsyncStatusListener extends AbstractMovementListener {
      */
     private @NotNull Map<String, Region> uniqueRegionsInWorld(@NotNull UUID worldId) {
         Map<String, Region> uniqueRegions = new HashMap<>();
-        plugin.getPoliceRegionManager().getAllPoliceRegions().forEach((type, regions) -> {
+        plugin.getPoliceRegionManager().getAllPoliceRegions().forEach((_, regions) -> {
             for (Region region : regions) {
                 if (region.getWorldUniqueIdentifier().equals(worldId)) {
                     uniqueRegions.putIfAbsent(region.getIdentifier(), region);

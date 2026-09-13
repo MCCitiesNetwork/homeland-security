@@ -1,0 +1,98 @@
+# The namespace of the object
+namespace: "police"
+# The key of the object
+key: "handcuffs"
+# Material of the item, e.g., DIAMOND_SWORD
+item-material: "IRON_INGOT"
+# MiniMessage formatted name of the item
+item-name-mini-message: "<!italic><gradient:#C8D1DA:#6E7F8D><bold>⛓ Handcuffs</bold></gradient>"
+# List of MiniMessage formatted lore lines for the item
+item-lore-mini-message:
+  - "<!italic><gray>Standard issue restraints of the</gray>"
+  - "<!italic><dark_gray>                              </dark_gray>"
+  - "<!italic><color:#8FA3B5>▪ Right-click a suspect to cuff them.</color>"
+# Whether the item should have an enchanted appearance
+enchanted: false
+# List of component strings to be used for custom model data
+custom-model-data-component-tags: []
+# The duration of the effect applied by the tool in milliseconds. (300000 = 5 min)
+effect-duration-millis: 300000
+# Probability (0-100) of successfully escaping handcuffs on each attempt
+escape-probability-percent: 2
+# Cooldown between escape attempts in seconds
+attempt-escape-cooldown-seconds: 0
+# The leash slack, in blocks: inside this distance from the officer
+# the cuffed player walks freely and feels nothing.
+handcuff-follow-distance: 2
+# Distance at which the leash goes taut and the pull dominates the cuffed
+# player's movement. Always at least one block beyond the slack.
+taut-distance: 6.0
+# How hard the elastic zone pulls, per block beyond the slack,
+# added to the player's velocity each update.
+spring-strength: 0.05
+# Cap on the horizontal speed the leash may give the cuffed player.
+max-pull-speed: 0.9
+# Ticks between leash updates. 1 is what makes the drag feel fluid; floored to 1.
+pull-task-period-ticks: 1
+# Set true to switch OFF the automatic hop over full blocks while being dragged.
+# Missing or false keeps the assist on; 1.5-block obstacles like fences are
+# never hopped and legitimately block the drag.
+step-assist-disabled: false
+# Distance beyond which the cuffed player is teleported to the officer,
+# like a vanilla lead snapping. Always past the taut distance.
+teleport-distance: 10.0
+# Updates the cuffed player may spend taut without moving before being teleported to the officer.
+# Covers geometry the hop cannot solve. Minimum 10.
+stuck-ticks: 30
+# Slowness level applied while cuffed: 1 is Slowness I. 0 or missing applies none.
+slowness-level: 1
+# Set true to let a cuffed player keep swinging. Missing or false - the default -
+# refuses every attack they make: cuffed hands hit nobody, by hand or by projectile.
+cuffed-attacks-allowed: false
+# Particle drawn as a line from officer to cuffed player. Leave empty for no line.
+particle: "minecraft:crit"
+# Ticks between particle line redraws; floored to 1.
+particle-period-ticks: 5
+
+# The Nexo item to hand out instead of the item described by the item- keys here. When set,
+# those keys are ignored. Leave empty for a plain item.
+nexo-identifier: 'hs_handcuffs'
+# Action bar shown to the cuffed player while the cuffs last.
+# Placeholders: %officer_name%, %remaining_time%. Leave empty for none.
+cuffed-actionbar-minimessage: "<gray>⛓</gray> <color:#C8D1DA>Cuffed by</color> <white><bold>%officer_name%</bold></white> <dark_gray>│</dark_gray> <color:#8FA3B5>release in</color> <white>%remaining_time%</white> <gray>⛓</gray>"
+# Sound key played when cuffing, e.g. minecraft:block.chain.place. Leave empty for none.
+cuff-sound: "minecraft:block.chain.place"
+# Volume of the cuff sound; 0 or less falls back to 1.
+cuff-sound-volume: 1.0
+# Pitch of the cuff sound; 0 or less falls back to 1.
+cuff-sound-pitch: 0.8
+# Sound key played when releasing, e.g. minecraft:block.chain.break. Leave empty for none.
+uncuff-sound: "minecraft:block.chain.break"
+# Volume of the uncuff sound; 0 or less falls back to 1.
+uncuff-sound-volume: 1.0
+# Pitch of the uncuff sound; 0 or less falls back to 1.
+uncuff-sound-pitch: 1.2
+# MiniMessage display name of the tool
+name-mini-message: "<gradient:#C8D1DA:#6E7F8D><bold>Handcuffs</bold></gradient>"
+# MiniMessage description of the tool
+description-mini-message: "<gray>Restrains a suspect and drags them along until you reach a processing room.</gray>"
+
+# Sent to the cuffed player when a sneak escape attempt succeeds. Placeholders: %officer_name%.
+# Blank uses a plain default.
+escape-success-minimessage: "<prefix> <green>You slipped out of <white>%officer_name%</white><green>'s cuffs."
+
+# Sent to the cuffed player when a sneak escape attempt fails. Placeholders: %chance% (the
+# configured percent). Blank uses a plain default.
+escape-fail-minimessage: "<prefix> <red>You struggle against the cuffs<gray>, but they hold. <dark_gray>(<white>%chance%%<dark_gray> chance)"
+
+# Sent when the cuffed player tries to escape while still on cooldown. Placeholders:
+# %remaining_time%. Blank uses a plain default.
+escape-cooldown-minimessage: "<prefix> <yellow>You can try the cuffs again in <white>%remaining_time%</white><yellow>."
+
+# Sent to the cuffing officer when their prisoner breaks free. Placeholders: %prisoner_name%. Blank
+# uses a plain default.
+escape-officer-alert-minimessage: "<prefix> <white>%prisoner_name%</white> <red>broke out of your handcuffs."
+
+# Sent to the cuffed player when their attack is refused. Placeholder: %officer_name%. Blank uses
+# a plain default; a refused hit that says nothing reads as lag.
+cuffed-attack-blocked-minimessage: "<prefix> <red>You cannot fight while cuffed<gray>."

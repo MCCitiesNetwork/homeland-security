@@ -68,7 +68,7 @@ public class ClueManagerImp implements ClueManager {
     public <ClueType extends Clue<?>> @NonNull Collection<ClueType> getCluesByType(@NonNull Class<ClueType> clueTypeClass) {
         return (Collection<ClueType>) cluesByType.computeIfAbsent(
                 clueTypeClass,
-                clueClass -> Collections.synchronizedList(new ArrayList<>())
+                _ -> Collections.synchronizedList(new ArrayList<>())
         );
     }
 

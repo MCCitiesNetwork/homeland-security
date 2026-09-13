@@ -321,6 +321,6 @@ public class JailPropertyListener implements Listener {
         } catch (IllegalStateException notLoadedYet) {
             return false;
         }
-        return config.isJailPropertyStaysInJail();
+        return config.jailPropertyStaysInJail();
     }
 }

@@ -1,7 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.data.config.minigame;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
+
 
 /**
  * Base configuration class for all minigames.
@@ -9,63 +10,64 @@ import net.democracycraft.democracyLib.api.config.Configurable;
  * Implements {@link TimedMinigameConfig}, {@link TitledMinigameConfig}, and {@link BaseMinigameConfig}
  * to provide full minigame configuration through interface composition.
  */
+@ConfigSerializable
 public class MinigameConfig implements TimedMinigameConfig, TitledMinigameConfig, BaseMinigameConfig {
 
     // TitledMinigameConfig fields
-    @ConfigValue(fieldName = "title-minimessage", comment = "Title displayed to the player (MiniMessage format). Placeholders: %player_name%, %minigame_type%")
+    @Setting("title-minimessage")
     protected String titleMiniMessage;
 
-    @ConfigValue(fieldName = "subtitle-minimessage", comment = "Subtitle displayed below the title (MiniMessage format). Placeholders: %player_name%, %minigame_type%")
+    @Setting("subtitle-minimessage")
     protected String subtitleMiniMessage;
 
-    @ConfigValue(fieldName = "title-fade-in-ticks", comment = "Title fade in duration in ticks")
+    @Setting("title-fade-in-ticks")
     protected int titleFadeInTicks;
 
-    @ConfigValue(fieldName = "title-stay-ticks", comment = "Title stay duration in ticks")
+    @Setting("title-stay-ticks")
     protected int titleStayTicks;
 
-    @ConfigValue(fieldName = "title-fade-out-ticks", comment = "Title fade out duration in ticks")
+    @Setting("title-fade-out-ticks")
     protected int titleFadeOutTicks;
 
     // TimedMinigameConfig fields
-    @ConfigValue(fieldName = "duration-seconds", comment = "Duration of the minigame in seconds")
+    @Setting("duration-seconds")
     protected int durationSeconds;
 
-    @ConfigValue(fieldName = "actionbar-format", comment = "ActionBar format with placeholders: %time%, %time_seconds%, %total_time%, %progress%")
+    @Setting("actionbar-format")
     protected String actionbarFormat;
 
-    @ConfigValue(fieldName = "actionbar-paused-format", comment = "ActionBar format when paused")
+    @Setting("actionbar-paused-format")
     protected String actionbarPausedFormat;
 
-    @ConfigValue(fieldName = "show-actionbar", comment = "Whether to show the ActionBar timer display")
+    @Setting("show-actionbar")
     protected boolean showActionbar;
 
-    @ConfigValue(fieldName = "message-timeout", comment = "Message shown when time runs out (MiniMessage format)")
+    @Setting("message-timeout")
     protected String messageTimeout;
 
-    @ConfigValue(fieldName = "message-paused", comment = "Message shown when minigame is paused (MiniMessage format)")
+    @Setting("message-paused")
     protected String messagePaused;
 
-    @ConfigValue(fieldName = "message-resumed", comment = "Message shown when minigame is resumed (MiniMessage format)")
+    @Setting("message-resumed")
     protected String messageResume;
 
-    @ConfigValue(fieldName = "sound-timeout", comment = "Sound played when time runs out (empty to disable)")
+    @Setting("sound-timeout")
     protected String soundTimeout;
 
     // BaseMinigameConfig fields
-    @ConfigValue(fieldName = "message-start", comment = "Message shown when the minigame starts (MiniMessage format)")
+    @Setting("message-start")
     protected String messageStart;
 
-    @ConfigValue(fieldName = "message-complete", comment = "Message shown on successful completion (MiniMessage format)")
+    @Setting("message-complete")
     protected String messageComplete;
 
-    @ConfigValue(fieldName = "message-cancelled", comment = "Message shown when minigame is cancelled (MiniMessage format)")
+    @Setting("message-cancelled")
     protected String messageCancelled;
 
-    @ConfigValue(fieldName = "sound-start", comment = "Sound played when minigame starts (empty to disable)")
+    @Setting("sound-start")
     protected String soundStart;
 
-    @ConfigValue(fieldName = "sound-complete", comment = "Sound played on successful completion (empty to disable)")
+    @Setting("sound-complete")
     protected String soundComplete;
 
     // TitledMinigameConfig implementation

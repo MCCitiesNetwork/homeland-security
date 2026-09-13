@@ -1,17 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
 import java.util.Map;
 
-@Configurable(name = "GeneratedJailListMenuConfig")
 public class JailListMenuConfig implements DialogConfig {
 
     private static final int DEFAULT_PAGE_BUTTON_WIDTH = 120;
@@ -22,41 +18,29 @@ public class JailListMenuConfig implements DialogConfig {
         return width > 0 ? Math.min(width, 1024) : fallback;
     }
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "title of the jail list menu (MiniMessage format)")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "jail-item-button-minimessage", comment = "text for each jail item button in the menu (MiniMessage)")
     private final String jailItemButtonMiniMessage;
 
-    @ConfigValue(fieldName = "jail-item-button-width")
     private final int jailItemButtonWidth;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "text for the previous page button (MiniMessage)")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width", comment = "width of the previous page button in pixels")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "text for the next page button (MiniMessage)")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width", comment = "width of the next page button in pixels")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "page-info-minimessage")
     private final String pageInfoMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-width", comment = "width of the page info text in pixels")
     private final int pageInfoWidth;
 
-    @ConfigValue(fieldName = "no-jails-minimessage", comment = "message shown when there are no jails to display (MiniMessage)")
     private final String noJailsMiniMessage;
 
 
-    @ConfigValue(fieldName = "close-button-minimessage", comment = "Button that closes this screen")
     private final String closeButtonMiniMessage;
 
-    @ConfigValue(fieldName = "close-button-width", comment = "The width of the close button")
     private final int closeButtonWidth;
 
     public JailListMenuConfig(
@@ -85,19 +69,19 @@ public class JailListMenuConfig implements DialogConfig {
     }
 
     public JailListMenuConfig(
-            @NotNull GeneratedJailListMenuConfig config) {
-        this.closeButtonMiniMessage = config.getCloseButtonMiniMessage();
-        this.closeButtonWidth = config.getCloseButtonWidth();
-        this.menuTitleMiniMessage = config.getMenuTitleMiniMessage();
-        this.jailItemButtonMiniMessage = config.getJailItemButtonMiniMessage();
-        this.jailItemButtonWidth = config.getJailItemButtonWidth();
-        this.previousPageButtonMiniMessage = config.getPreviousPageButtonMiniMessage();
-        this.previousPageButtonWidth = config.getPreviousPageButtonWidth();
-        this.nextPageButtonMiniMessage = config.getNextPageButtonMiniMessage();
-        this.nextPageButtonWidth = config.getNextPageButtonWidth();
-        this.pageInfoMiniMessage = config.getPageInfoMiniMessage();
-        this.pageInfoWidth = config.getPageInfoWidth();
-        this.noJailsMiniMessage = config.getNoJailsMiniMessage();
+            @NotNull JailListMenuSettings settings) {
+        this.closeButtonMiniMessage = settings.closeButtonMiniMessage();
+        this.closeButtonWidth = settings.closeButtonWidth();
+        this.menuTitleMiniMessage = settings.menuTitleMiniMessage();
+        this.jailItemButtonMiniMessage = settings.jailItemButtonMiniMessage();
+        this.jailItemButtonWidth = settings.jailItemButtonWidth();
+        this.previousPageButtonMiniMessage = settings.previousPageButtonMiniMessage();
+        this.previousPageButtonWidth = settings.previousPageButtonWidth();
+        this.nextPageButtonMiniMessage = settings.nextPageButtonMiniMessage();
+        this.nextPageButtonWidth = settings.nextPageButtonWidth();
+        this.pageInfoMiniMessage = settings.pageInfoMiniMessage();
+        this.pageInfoWidth = settings.pageInfoWidth();
+        this.noJailsMiniMessage = settings.noJailsMiniMessage();
     }
 
     @Override

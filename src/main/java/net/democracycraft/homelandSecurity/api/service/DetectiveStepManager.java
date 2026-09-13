@@ -18,7 +18,8 @@ import java.util.concurrent.CompletableFuture;
  * Detectives enter the system when they log in and leave it when they disconnect. The action bar is
  * on by default and each detective may switch theirs off; with several active investigations it
  * follows the one most recently joined, unless the detective pins one from the steps menu or
- * {@code /hs steps set}.
+ * {@code /hs steps set}. The one thing that moves it on its own is finishing a search: the steps
+ * then take up another case of theirs that has not been searched yet, if any is left.
  * <p>
  * The generic methods bind to the investigation the caller holds, mirroring
  * {@code InvestigationManager#getInvestigationsByType}: ask with a {@code MurderInvestigation} and
@@ -115,6 +116,20 @@ public interface DetectiveStepManager {
      * @return the followed investigation, or empty when none is active
      */
     @NotNull Optional<UUID> getFollowedInvestigation(@NotNull UUID playerUniqueIdentifier);
+
+    /**
+     * Records that a detective just finished searching a crime scene, so the steps can move to
+     * another case of theirs that has not been searched yet.
+     * <p>
+     * A search finishing is the one moment a detective is provably free of one scene, and a scene
+     * nobody searches goes cold on its own clock. Called by the search minigame once the case has
+     * reached {@code SEARCHED}; when nothing they hold is left unsearched this does nothing and the
+     * steps carry on to the evidence scanner as before.
+     *
+     * @param detective                             the detective who ran the search
+     * @param searchedInvestigationUniqueIdentifier the case whose scene was just searched
+     */
+    void notifySearchCompleted(@NotNull Player detective, @NotNull UUID searchedInvestigationUniqueIdentifier);
 
     /**
      * Recomputes the detective's current step on an investigation now, instead of waiting for the

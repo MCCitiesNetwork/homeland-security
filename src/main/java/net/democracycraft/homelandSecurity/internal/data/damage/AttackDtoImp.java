@@ -5,6 +5,7 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serial;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -17,6 +18,9 @@ import java.util.UUID;
  * Subtypes add specific metadata (e.g., weapon, projectile).
  */
 public abstract class AttackDtoImp implements AttackDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final UUID uniqueIdentifier;
     private final TimestampDto timestamp;

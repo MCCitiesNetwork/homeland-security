@@ -10,9 +10,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
+import java.io.Serial;
 import java.util.UUID;
 
 public abstract class CorpseDtoImp extends OwnedClueDtoImp implements CorpseDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final TimestampDto timeOfDeath;
 

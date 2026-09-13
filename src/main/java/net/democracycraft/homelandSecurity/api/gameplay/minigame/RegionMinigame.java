@@ -1,7 +1,6 @@
 package net.democracycraft.homelandSecurity.api.gameplay.minigame;
 
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**

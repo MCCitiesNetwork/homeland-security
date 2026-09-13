@@ -5,7 +5,6 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.OwnedClue;
 import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue.OwnedClueMenuConfig;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;

@@ -5,10 +5,12 @@ import static net.democracycraft.homelandSecurity.internal.service.integration.I
 import static net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.PLAYER_NOTIFICATIONS;
 import static net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.TREASURY_API;
 import static net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.VAULT_ECONOMY;
+import static net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.WEAPON_MECHANICS_API;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Set;
 import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.EconomyBacking;
+import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.FirearmBacking;
 import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.OfflineMessageBacking;
 import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.PayoutBacking;
 import org.junit.jupiter.api.DisplayName;
@@ -93,11 +95,17 @@ class IntegrationResolverTest {
     }
 
     @Test
+    void firearmsNeedWeaponMechanics() {
+        assertThat(with(WEAPON_MECHANICS_API).firearmBacking()).isEqualTo(FirearmBacking.WEAPON_MECHANICS);
+        assertThat(with().firearmBacking()).isEqualTo(FirearmBacking.NONE);
+    }
+
+    @Test
     @DisplayName("resolving asks only about API classes, never plugin names")
     void resolvingProbesApiClassesOnly() {
         // Probing the API class rather than the plugin name is what lets a fork shipping the same
         // API work. Each constant is a type name, not "Vault" or "Treasury".
-        assertThat(Set.of(TREASURY_API, VAULT_ECONOMY, PLAYER_NOTIFICATIONS, ESSENTIALS_MAIL, PLACEHOLDER_API))
+        assertThat(Set.of(TREASURY_API, VAULT_ECONOMY, PLAYER_NOTIFICATIONS, ESSENTIALS_MAIL, PLACEHOLDER_API, WEAPON_MECHANICS_API))
                 .allSatisfy(name -> assertThat(name).contains("."));
     }
 }

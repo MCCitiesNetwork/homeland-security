@@ -5,12 +5,16 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AnonymousAttackDto;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serial;
 import java.util.UUID;
 
 /**
  * Base implementation for {@link AnonymousAttackDto}.
  */
 public class AnonymousAttackDtoImp extends AttackDtoImp implements AnonymousAttackDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     public AnonymousAttackDtoImp(
             @NotNull TimestampDto timestamp,

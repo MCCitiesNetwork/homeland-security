@@ -75,6 +75,38 @@ public interface CriminalRecord extends PlayerRecord {
     void recordWantedLevelChange(@NotNull String actorIdentifier, @Nullable String reason, @Nullable UUID investigationUniqueIdentifier, int amount, @Nullable String metadata);
 
     /**
+     * Files a wanted level change carrying the minutes of sentence it adds.
+     * <p>
+     * The same single mutation path. The minutes are kept only when the change raises the level:
+     * they belong to the charge, and a reduction is not a charge.
+     *
+     * @param actorIdentifier               text identifier of who caused the change
+     * @param reason                        the reason for the change, or null
+     * @param investigationUniqueIdentifier the related investigation, or null when none
+     * @param amount                        the signed amount to apply
+     * @param metadata                      a readable, labelled note about this change, or null
+     * @param sentenceMinutes               the minutes this charge adds to a sentence, or null for
+     *                                      one priced at the jail dialog's minutes per wanted point
+     */
+    void recordWantedLevelChange(@NotNull String actorIdentifier, @Nullable String reason, @Nullable UUID investigationUniqueIdentifier, int amount, @Nullable String metadata, @Nullable Integer sentenceMinutes);
+
+    /**
+     * Removes one outstanding charge: its points leave the wanted level and its time leaves the
+     * sentence. Recorded through the same mutation path, as an entry naming the charge it removes.
+     * <p>
+     * Refused, recording nothing, when the identifier names no charge that is still outstanding -
+     * one filed since the last jailing and not already removed.
+     * <p>
+     * Must be called on the main thread — the event is a synchronous Bukkit event.
+     *
+     * @param actorIdentifier  text identifier of who removed it
+     * @param reason           why it was removed, or null
+     * @param chargeChangeUuid the {@code changeUuid} of the charge to remove
+     * @return true when the charge was removed
+     */
+    boolean removeCharge(@NotNull String actorIdentifier, @Nullable String reason, @NotNull UUID chargeChangeUuid);
+
+    /**
      * Releases the criminal, resetting their wanted level to 0 through
      * {@link #recordWantedLevelChange}, so the zeroing is ledgered and fires the event.
      * Should be called after the criminal has served their time or been processed.

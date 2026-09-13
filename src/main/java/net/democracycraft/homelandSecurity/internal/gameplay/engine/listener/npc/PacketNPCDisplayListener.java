@@ -51,6 +51,9 @@ public class PacketNPCDisplayListener implements Listener {
             if (api.getPerformanceModeManager().shouldHideCorpseFrom(player, filteredNPC)) {
                 continue; // performance mode: scene corpses only render from inside the scene
             }
+            if (api.isReplayManagerReady() && api.getReplayManager().shouldHideCorpseFromReplayViewer(player, filteredNPC)) {
+                continue; // this viewer's replay has not reached the death yet; the corpse must stay hidden
+            }
             filteredNPC.spawn(player);
         }
     }

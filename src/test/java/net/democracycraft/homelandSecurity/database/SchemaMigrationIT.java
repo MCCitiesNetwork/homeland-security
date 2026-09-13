@@ -447,4 +447,66 @@ class SchemaMigrationIT {
             assertThat(columnNames(connection, "attacks")).contains("attack_z_location");
         }
     }
+
+    private static void createWantedHistoryWithoutChargeTime(Statement statement) throws Exception {
+        // The table as production has it before V5.
+        statement.execute("""
+                CREATE TABLE `wanted_level_history` (
+                  `change_uuid` VARCHAR(36) NOT NULL,
+                  `criminal_unique_identifier` VARCHAR(36) NOT NULL,
+                  `changed_at_epoch_ms` BIGINT NOT NULL,
+                  `previous_wanted_level` INT NOT NULL,
+                  `new_wanted_level` INT NOT NULL,
+                  `actor_identifier` VARCHAR(255),
+                  `reason` TEXT,
+                  `investigation_unique_identifier` VARCHAR(36),
+                  `metadata` TEXT,
+                  PRIMARY KEY (`change_uuid`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""");
+    }
+
+    @Test
+    @DisplayName("V5 gives an existing wanted history its charge time and removal columns, empty")
+    void v5AddsChargeTimeAndRemovalColumns() throws Exception {
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            createWantedHistoryWithoutChargeTime(statement);
+            statement.execute("INSERT INTO `wanted_level_history` VALUES"
+                    + " ('change-1', 'criminal-1', 1712345678000, 0, 2, 'system:case-solved', 'Murder of Steve', NULL, NULL)");
+        }
+
+        migrate();
+
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            assertThat(columnNames(connection, "wanted_level_history"))
+                    .contains("sentence_minutes", "removes_change_uuid");
+
+            try (ResultSet rows = statement.executeQuery(
+                    "SELECT `new_wanted_level`, `sentence_minutes`, `removes_change_uuid` FROM `wanted_level_history`")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getInt(1)).as("the existing row survives").isEqualTo(2);
+                rows.getInt(2);
+                assertThat(rows.wasNull())
+                        .as("an existing charge has no time of its own, so it keeps the rate it was always priced at")
+                        .isTrue();
+                assertThat(rows.getString(3)).isNull();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("V5 leaves a wanted history that already has the columns alone")
+    void v5DoesNothingWhenTheColumnsAreThere() throws Exception {
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            createWantedHistoryWithoutChargeTime(statement);
+            statement.execute("ALTER TABLE `wanted_level_history` ADD COLUMN `sentence_minutes` INT NULL");
+            statement.execute("ALTER TABLE `wanted_level_history` ADD COLUMN `removes_change_uuid` VARCHAR(36) NULL");
+        }
+
+        assertThatCode(SchemaMigrationIT::migrate).doesNotThrowAnyException();
+
+        try (Connection connection = connect()) {
+            assertThat(columnNames(connection, "wanted_level_history"))
+                    .contains("sentence_minutes", "removes_change_uuid");
+        }
+    }
 }

@@ -44,6 +44,10 @@ public class SceneBorder {
         api.getPacketEventsAPI().getPlayerManager().sendPacket(player, borderPacket);
     }
 
+    // getWarningTime() is deprecated in the newer paper-api this compiles against, but its replacement
+    // getWarningTimeTicks() does not exist on the 1.21.8 server the plugin runs on. Switching would
+    // throw NoSuchMethodError there.
+    @SuppressWarnings("removal")
     @Contract("_ -> new")
     private @NonNull WrapperPlayServerInitializeWorldBorder getResetPacket(@NotNull World world) {
         WorldBorder worldBorder = world.getWorldBorder();

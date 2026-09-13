@@ -9,6 +9,8 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigat
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.api.util.InvestigationTitles;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.AttributionRules;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.SelfDefenceResolver;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.event.EventHandler;
@@ -20,7 +22,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Awards wanted levels to every perpetrator when an investigation is solved.
+ * Awards wanted levels to every perpetrator when an investigation is solved, each award a charge
+ * carrying {@code sentence-minutes-per-solved-case} of jail time.
  * <p>
  * The award goes through {@link net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord#recordWantedLevelChange},
  * the single wanted-mutation entry point (shared with the admin wanted command), so the history
@@ -30,8 +33,9 @@ import java.util.UUID;
  * Awarded once per case per perpetrator: re-solving a reopened investigation is deduplicated
  * against the record's wanted history by investigation UUID.
  * <p>
- * A murder the fight data reads as self-defence awards nothing: the survivor is not wanted for the
- * death of the player who attacked them first.
+ * Self-defence waives a perpetrator's award without touching anyone else's: a survivor is not
+ * wanted for the death of the player who attacked them first, and a third party who opened on the
+ * victim earlier in the same exchange still is.
  */
 public class InvestigationSolvedWantedListener implements Listener {
 
@@ -52,18 +56,11 @@ public class InvestigationSolvedWantedListener implements Listener {
 
         Investigation<?, ?> investigation = event.getInvestigation();
 
-        // Killing the person who started the fight is still worth a case - somebody died and the
-        // police still have to work out who and why - but it is not a crime the killer is wanted
-        // for. Solving one used to hand the survivor a wanted level for defending themselves.
-        if (investigation instanceof MurderInvestigation murderInvestigation
-                && murderInvestigation.isSelfDefence()) {
-            return;
-        }
-
         int award = wantedAwardPerSolvedCase();
         if (award <= 0) {
             return;
         }
+        int sentenceMinutes = sentenceMinutesPerSolvedCase();
 
         UUID investigationId = investigation.getUniqueIdentifier();
 
@@ -73,12 +70,45 @@ public class InvestigationSolvedWantedListener implements Listener {
         String reason = wantedAwardReason(InvestigationTitles.display(investigation.getTitle()));
 
         for (Perpetrator perpetrator : investigation.getPerpetrators()) {
-            awardWantedLevel(perpetrator.getUniqueIdentifier(), investigationId, award, reason);
+            if (wasDefending(investigation, perpetrator.getUniqueIdentifier())) {
+                continue;
+            }
+            awardWantedLevel(perpetrator.getUniqueIdentifier(), investigationId, award, sentenceMinutes, reason);
+        }
+    }
+
+    /**
+     * Whether this perpetrator's part in the death was defence - the deceased struck them first, or
+     * they stepped in while the deceased was attacking somebody else. Players near an attack are
+     * told they may step in without a wanted point; this is where that promise is kept.
+     * <p>
+     * Judged per perpetrator, never per case. The case-level self-defence flag answers for the
+     * killer alone, and skipping the whole award on it - as this listener used to - let everyone
+     * else's aggression ride out on the killer's verdict: A opens on B, B runs and opens on C, C
+     * kills B, and A walked away unwanted because C had defended themselves. Now C's point is
+     * waived and A's is not. The killer stays a perpetrator on the case either way - somebody died
+     * and the case names who did it - the verdict only decides what it costs them.
+     */
+    private boolean wasDefending(@NotNull Investigation<?, ?> investigation, @NotNull UUID perpetratorId) {
+        if (!(investigation instanceof MurderInvestigation murderInvestigation)) {
+            return false;
+        }
+        try {
+            return SelfDefenceResolver.wasDefending(
+                    murderInvestigation.getFight(),
+                    murderInvestigation.getVictim().getUniqueIdentifier(),
+                    perpetratorId,
+                    AttributionRules.from(plugin::getInvestigationLifecycleConfig));
+        } catch (IllegalStateException configNotLoaded) {
+            // The rule cannot be read, so nobody is judged an aggressor on a guess: the stored
+            // case-level verdict is the only answer left, and it covers at least the killer.
+            return murderInvestigation.isSelfDefence();
         }
     }
 
     private void awardWantedLevel(
-            @NotNull UUID perpetratorId, @NotNull UUID investigationId, int award, @NotNull String reason) {
+            @NotNull UUID perpetratorId, @NotNull UUID investigationId, int award, int sentenceMinutes,
+            @NotNull String reason) {
         PlayerRecordManager recordManager;
         try {
             recordManager = plugin.getPlayerRecordManager();
@@ -96,7 +126,7 @@ public class InvestigationSolvedWantedListener implements Listener {
                         return;
                     }
 
-                    record.recordWantedLevelChange(SOLVED_ACTOR, reason, investigationId, award);
+                    record.recordWantedLevelChange(SOLVED_ACTOR, reason, investigationId, award, null, sentenceMinutes);
 
                     recordManager.saveCriminalRecord(record)
                             .exceptionally(ex -> {
@@ -132,7 +162,15 @@ public class InvestigationSolvedWantedListener implements Listener {
 
     private int wantedAwardPerSolvedCase() {
         try {
-            return plugin.getInvestigationLifecycleConfig().getWantedLevelPerSolvedCase();
+            return plugin.getInvestigationLifecycleConfig().wantedLevelPerSolvedCase();
+        } catch (IllegalStateException notLoaded) {
+            return 0;
+        }
+    }
+
+    private int sentenceMinutesPerSolvedCase() {
+        try {
+            return plugin.getInvestigationLifecycleConfig().sentenceMinutesPerSolvedCase();
         } catch (IllegalStateException notLoaded) {
             return 0;
         }

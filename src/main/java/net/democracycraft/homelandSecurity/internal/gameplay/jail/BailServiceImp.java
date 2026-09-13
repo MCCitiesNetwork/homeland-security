@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.jail;
 
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.BailPaidEvent;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.BailService;
 import net.democracycraft.homelandSecurity.api.service.EconomyService;
@@ -25,12 +27,14 @@ public class BailServiceImp implements BailService {
     private static final String BAIL_REASON = "Bail paid";
 
     private final @NotNull HomelandSecurity plugin;
+    private final @NotNull EventPublisher events;
 
     /** Warns once per server session that money is not actually being taken. */
     private final AtomicBoolean warnedAboutMissingEconomy = new AtomicBoolean();
 
-    public BailServiceImp(@NotNull HomelandSecurity plugin) {
+    public BailServiceImp(@NotNull HomelandSecurity plugin, @NotNull EventPublisher events) {
         this.plugin = plugin;
+        this.events = events;
     }
 
     @Override
@@ -105,6 +109,8 @@ public class BailServiceImp implements BailService {
                                 payer.getName(),
                                 config.formatAmount(amount),
                                 jailRegion);
+                        events.publish(new BailPaidEvent(
+                                prisonerUniqueIdentifier, payer, amount, config.formatAmount(amount), jailRegion));
                     });
 
                     return BailResult.success(amount);

@@ -40,7 +40,7 @@ public class DamageManagerImp implements DamageManager {
     public <DamageType extends AttackDto> @NonNull Collection<DamageType> getDamagesByType(@NonNull Class<DamageType> typeClass) {
         return (Collection<DamageType>) damagesByType.computeIfAbsent(
                 typeClass,
-                ignored -> Collections.synchronizedList(new ArrayList<>())
+                _ -> Collections.synchronizedList(new ArrayList<>())
         );
     }
 
@@ -82,14 +82,14 @@ public class DamageManagerImp implements DamageManager {
         // Victim index
         UUID victimId = damage.getVictimUniqueIdentifier();
         damagesByVictim
-                .computeIfAbsent(victimId, k -> Collections.synchronizedList(new ArrayList<>()))
+                .computeIfAbsent(victimId, _ -> Collections.synchronizedList(new ArrayList<>()))
                 .add(damage);
 
         // Attacker index
         if (damage instanceof AttackerAttackDto ad) {
             UUID attackerId = ad.getAttackerUniqueIdentifier();
             damagesByAttacker
-                    .computeIfAbsent(attackerId, k -> Collections.synchronizedList(new ArrayList<>()))
+                    .computeIfAbsent(attackerId, _ -> Collections.synchronizedList(new ArrayList<>()))
                     .add(ad);
         }
 

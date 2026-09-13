@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseAttribution;
+import net.democracycraft.homelandSecurity.internal.util.weapon.Firearms;
 import io.papermc.paper.entity.CollarColorable;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
@@ -77,7 +78,7 @@ public final class ClueCollector {
                 investigationUniqueIdentifier,
                 atCrimeLocation,
                 evidenceItems
-        ).thenCompose(ignored -> {
+        ).thenCompose(_ -> {
             if (!hasItemClues(clues)) {
                 logEvidencelessFight(victim.getUniqueId(), fight, evidenceItems);
                 return CompletableFuture.completedFuture(null);
@@ -115,7 +116,7 @@ public final class ClueCollector {
                 investigationUniqueIdentifier,
                 atCrimeLocation,
                 evidenceItems
-        ).thenCompose(ignored -> {
+        ).thenCompose(_ -> {
             if (!hasItemClues(clues)) {
                 logEvidencelessFight(victim.getUniqueId(), fight, evidenceItems);
                 return CompletableFuture.completedFuture(null);
@@ -172,11 +173,14 @@ public final class ClueCollector {
         List<EvidenceItem> evidence = new ArrayList<>();
         for (AttackDto attack : CaseAttribution.attacksInvolving(fight, victimUniqueIdentifier)) {
             if (attack instanceof ProjectileAttackDto pad) {
+                // A gun is a projectile attack whose weapon carries a firearms title. Its clue is
+                // a casing, not an arrow, and it has no projectile item to leave behind.
+                AttackType type = Firearms.isFirearm(pad.getWeaponBytes()) ? AttackType.FIREARM : AttackType.PROJECTILE;
                 if (hasBytes(pad.getWeaponBytes())) {
-                    evidence.add(new EvidenceItem(pad.getAttackerUniqueIdentifier(), pad.getWeaponBytes(), AttackType.PROJECTILE));
+                    evidence.add(new EvidenceItem(pad.getAttackerUniqueIdentifier(), pad.getWeaponBytes(), type));
                 }
                 if (hasBytes(pad.getProjectileBytes())) {
-                    evidence.add(new EvidenceItem(pad.getAttackerUniqueIdentifier(), pad.getProjectileBytes(), AttackType.PROJECTILE));
+                    evidence.add(new EvidenceItem(pad.getAttackerUniqueIdentifier(), pad.getProjectileBytes(), type));
                 }
             } else if (attack instanceof WeaponAttackDto wad) {
                 if (hasBytes(wad.getWeaponBytes())) {
@@ -229,7 +233,7 @@ public final class ClueCollector {
                                       @NotNull List<EvidenceItem> evidenceItems,
                                       @NotNull HomelandSecurity plugin) {
 
-        int amount = clueCollectorConfig.getMaxItemClues();
+        int amount = clueCollectorConfig.maxItemClues();
         Collection<DrivenItemClue> availableClues = plugin.getDrivenItemClueManager().getActiveClues();
 
         // Per-item tracing lived here; the death listener now reports the finished case in one line.

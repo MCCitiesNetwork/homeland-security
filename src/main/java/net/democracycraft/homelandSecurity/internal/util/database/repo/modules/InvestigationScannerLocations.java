@@ -13,7 +13,6 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
-import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class InvestigationScannerLocations {
@@ -104,7 +103,7 @@ public class InvestigationScannerLocations {
         return databaseBootstrap.get()
                 .getInvestigationScannerLocationsDaoRepository()
                 .insertAsync(dao)
-                .thenApply(ignored -> {
+                .thenApply(_ -> {
                     cachedLocations.add(location);
                     return freshUuid;
                 })

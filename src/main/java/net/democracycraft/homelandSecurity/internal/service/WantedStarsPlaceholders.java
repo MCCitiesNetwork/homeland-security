@@ -2,7 +2,6 @@ package net.democracycraft.homelandSecurity.internal.service;
 
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.api.util.DisplayValues;
 import net.democracycraft.homelandSecurity.internal.data.config.game.WantedStarsConfig;
 import org.bukkit.OfflinePlayer;

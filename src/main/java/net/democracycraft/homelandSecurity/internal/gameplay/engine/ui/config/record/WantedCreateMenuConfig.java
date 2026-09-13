@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -18,152 +16,98 @@ import java.util.Map;
  * Screen-wide placeholders: {@code %player_name%} (who the entry is for) and
  * {@code %officer_name%} (who is filing it).
  * <p>
- * The chat replies also resolve {@code %victim_name%}, {@code %amount%} and {@code %wanted_level%}
- * where they make sense. A blank chat template falls back to plain text at the call site, so an
- * unfilled file never answers with silence.
+ * The chat replies also resolve {@code %victim_name%}, {@code %amount%}, {@code %sentence%} and
+ * {@code %wanted_level%} where they make sense. A blank chat template falls back to plain text at the
+ * call site, so an unfilled file never answers with silence.
  */
-@Configurable(name = "GeneratedWantedCreateMenuConfig")
 public class WantedCreateMenuConfig implements DialogConfig {
 
     private static final int DEFAULT_WIDTH = 200;
     private static final int DEFAULT_MAX_LENGTH = 128;
 
-    /** Bounds the slider is clamped into, so a bad config cannot produce an unusable dialog. */
-    private static final int LOWEST_POINTS = 1;
-    private static final int HIGHEST_POINTS = 100;
+    /** The top of the jail time slider when {@code sentence-amount-max} is zero or less, as the jail dialog's is. */
+    private static final int DEFAULT_SENTENCE_AMOUNT_MAX = 200;
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Title of the create-wanted dialog (MiniMessage). Placeholders: %player_name%, %officer_name%")
+    /** What the client allows a multi-line text box: at most this many lines, at most this tall. */
+    private static final int MOST_REASON_LINES = 100;
+    private static final int TALLEST_REASON_HEIGHT = 512;
+
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "info-text-minimessage", comment = "Line above the inputs (MiniMessage). Same placeholders as the title.")
     private final String infoTextMiniMessage;
 
-    @ConfigValue(fieldName = "info-text-width", comment = "Width of the info line (1-1024)")
     private final int infoTextWidth;
 
-    @ConfigValue(fieldName = "reason-input-label-minimessage", comment = "Label of the reason box (MiniMessage). Same placeholders as the title.")
-    private final String reasonInputLabelMiniMessage;
+    private final int inputWidth;
 
-    @ConfigValue(fieldName = "reason-input-width", comment = "Width of the reason box (1-1024)")
-    private final int reasonInputWidth;
+    private final String reasonLabelMiniMessage;
 
-    @ConfigValue(fieldName = "reason-input-max-length", comment = "Longest reason that can be typed.")
     private final int reasonInputMaxLength;
 
-    @ConfigValue(fieldName = "victim-input-label-minimessage", comment = "Label of the victim box (MiniMessage). The name typed there has to belong to a real account; it is stored as that account's UUID.")
-    private final String victimInputLabelMiniMessage;
+    private final int reasonInputLines;
 
-    @ConfigValue(fieldName = "victim-input-width", comment = "Width of the victim box (1-1024)")
-    private final int victimInputWidth;
+    private final int reasonInputHeight;
 
-    @ConfigValue(fieldName = "victim-input-max-length", comment = "Longest victim name that can be typed. A UUID needs 36.")
+    private final String victimLabelMiniMessage;
+
     private final int victimInputMaxLength;
 
-    @ConfigValue(fieldName = "points-input-label-minimessage", comment = "Label of the wanted points slider (MiniMessage). Same placeholders as the title.")
-    private final String pointsInputLabelMiniMessage;
+    private final String sentenceAmountInputLabelMiniMessage;
 
-    @ConfigValue(fieldName = "points-input-width", comment = "Width of the points slider (1-1024)")
-    private final int pointsInputWidth;
+    private final int sentenceAmountInitial;
 
-    @ConfigValue(fieldName = "points-minimum", comment = "Fewest wanted points an entry may add. Clamped to 1: an entry that adds nothing would be filed and change nothing.")
-    private final int pointsMinimum;
+    private final int sentenceAmountMax;
 
-    @ConfigValue(fieldName = "points-maximum", comment = "Most wanted points an entry may add, clamped to 100.")
-    private final int pointsMaximum;
+    private final String sentenceUnitInputLabelMiniMessage;
 
-    @ConfigValue(fieldName = "confirm-button-minimessage", comment = "Text of the button that files the entry (MiniMessage).")
+    private final String sentenceUnitMinutesLabelMiniMessage;
+
+    private final String sentenceUnitHoursLabelMiniMessage;
+
+    private final String sentenceUnitDaysLabelMiniMessage;
+
     private final String confirmButtonMiniMessage;
 
-    @ConfigValue(fieldName = "confirm-button-width", comment = "Width of the confirm button (1-1024)")
     private final int confirmButtonWidth;
 
-    @ConfigValue(fieldName = "cancel-button-minimessage", comment = "Text of the cancel button (MiniMessage).")
     private final String cancelButtonMiniMessage;
 
-    @ConfigValue(fieldName = "cancel-button-width", comment = "Width of the cancel button (1-1024)")
     private final int cancelButtonWidth;
 
-    @ConfigValue(fieldName = "created-minimessage", comment = "Chat reply once the entry is filed (MiniMessage). Placeholders: %player_name%, %officer_name%, %victim_name%, %amount%, %wanted_level%")
     private final String createdMiniMessage;
 
-    @ConfigValue(fieldName = "unknown-victim-minimessage", comment = "Chat reply when the typed victim does not belong to any account (MiniMessage). Placeholders: %player_name%, %officer_name%, %victim_name%")
     private final String unknownVictimMiniMessage;
 
-    @ConfigValue(fieldName = "missing-reason-minimessage", comment = "Chat reply when the reason was left empty (MiniMessage). Same placeholders as the title.")
     private final String missingReasonMiniMessage;
 
     private final @NotNull Map<String, String> placeholders;
 
-    public WantedCreateMenuConfig(
-            @NotNull String menuTitleMiniMessage,
-            @NotNull String infoTextMiniMessage,
-            int infoTextWidth,
-            @NotNull String reasonInputLabelMiniMessage,
-            int reasonInputWidth,
-            int reasonInputMaxLength,
-            @NotNull String victimInputLabelMiniMessage,
-            int victimInputWidth,
-            int victimInputMaxLength,
-            @NotNull String pointsInputLabelMiniMessage,
-            int pointsInputWidth,
-            int pointsMinimum,
-            int pointsMaximum,
-            @NotNull String confirmButtonMiniMessage,
-            int confirmButtonWidth,
-            @NotNull String cancelButtonMiniMessage,
-            int cancelButtonWidth,
-            @NotNull String createdMiniMessage,
-            @NotNull String unknownVictimMiniMessage,
-            @NotNull String missingReasonMiniMessage,
-            @NotNull Map<String, String> placeholders
-    ) {
-        this.menuTitleMiniMessage = menuTitleMiniMessage;
-        this.infoTextMiniMessage = infoTextMiniMessage;
-        this.infoTextWidth = infoTextWidth;
-        this.reasonInputLabelMiniMessage = reasonInputLabelMiniMessage;
-        this.reasonInputWidth = reasonInputWidth;
-        this.reasonInputMaxLength = reasonInputMaxLength;
-        this.victimInputLabelMiniMessage = victimInputLabelMiniMessage;
-        this.victimInputWidth = victimInputWidth;
-        this.victimInputMaxLength = victimInputMaxLength;
-        this.pointsInputLabelMiniMessage = pointsInputLabelMiniMessage;
-        this.pointsInputWidth = pointsInputWidth;
-        this.pointsMinimum = pointsMinimum;
-        this.pointsMaximum = pointsMaximum;
-        this.confirmButtonMiniMessage = confirmButtonMiniMessage;
-        this.confirmButtonWidth = confirmButtonWidth;
-        this.cancelButtonMiniMessage = cancelButtonMiniMessage;
-        this.cancelButtonWidth = cancelButtonWidth;
-        this.createdMiniMessage = createdMiniMessage;
-        this.unknownVictimMiniMessage = unknownVictimMiniMessage;
-        this.missingReasonMiniMessage = missingReasonMiniMessage;
+    public WantedCreateMenuConfig(@NotNull WantedCreateMenuSettings settings, @NotNull Map<String, String> placeholders) {
+        this.menuTitleMiniMessage = settings.menuTitleMiniMessage();
+        this.infoTextMiniMessage = settings.infoTextMiniMessage();
+        this.infoTextWidth = settings.infoTextWidth();
+        this.inputWidth = settings.inputWidth();
+        this.reasonLabelMiniMessage = settings.reasonLabelMiniMessage();
+        this.reasonInputMaxLength = settings.reasonInputMaxLength();
+        this.reasonInputLines = settings.reasonInputLines();
+        this.reasonInputHeight = settings.reasonInputHeight();
+        this.victimLabelMiniMessage = settings.victimLabelMiniMessage();
+        this.victimInputMaxLength = settings.victimInputMaxLength();
+        this.sentenceAmountInputLabelMiniMessage = settings.sentenceAmountInputLabelMiniMessage();
+        this.sentenceAmountInitial = settings.sentenceAmountInitial();
+        this.sentenceAmountMax = settings.sentenceAmountMax();
+        this.sentenceUnitInputLabelMiniMessage = settings.sentenceUnitInputLabelMiniMessage();
+        this.sentenceUnitMinutesLabelMiniMessage = settings.sentenceUnitMinutesLabelMiniMessage();
+        this.sentenceUnitHoursLabelMiniMessage = settings.sentenceUnitHoursLabelMiniMessage();
+        this.sentenceUnitDaysLabelMiniMessage = settings.sentenceUnitDaysLabelMiniMessage();
+        this.confirmButtonMiniMessage = settings.confirmButtonMiniMessage();
+        this.confirmButtonWidth = settings.confirmButtonWidth();
+        this.cancelButtonMiniMessage = settings.cancelButtonMiniMessage();
+        this.cancelButtonWidth = settings.cancelButtonWidth();
+        this.createdMiniMessage = settings.createdMiniMessage();
+        this.unknownVictimMiniMessage = settings.unknownVictimMiniMessage();
+        this.missingReasonMiniMessage = settings.missingReasonMiniMessage();
         this.placeholders = Map.copyOf(placeholders);
-    }
-
-    public WantedCreateMenuConfig(@NotNull GeneratedWantedCreateMenuConfig generated, @NotNull Map<String, String> placeholders) {
-        this(
-                generated.getMenuTitleMiniMessage(),
-                generated.getInfoTextMiniMessage(),
-                generated.getInfoTextWidth(),
-                generated.getReasonInputLabelMiniMessage(),
-                generated.getReasonInputWidth(),
-                generated.getReasonInputMaxLength(),
-                generated.getVictimInputLabelMiniMessage(),
-                generated.getVictimInputWidth(),
-                generated.getVictimInputMaxLength(),
-                generated.getPointsInputLabelMiniMessage(),
-                generated.getPointsInputWidth(),
-                generated.getPointsMinimum(),
-                generated.getPointsMaximum(),
-                generated.getConfirmButtonMiniMessage(),
-                generated.getConfirmButtonWidth(),
-                generated.getCancelButtonMiniMessage(),
-                generated.getCancelButtonWidth(),
-                generated.getCreatedMiniMessage(),
-                generated.getUnknownVictimMiniMessage(),
-                generated.getMissingReasonMiniMessage(),
-                placeholders
-        );
     }
 
     @Override
@@ -179,24 +123,34 @@ public class WantedCreateMenuConfig implements DialogConfig {
         return clampWidth(infoTextWidth);
     }
 
-    public @NotNull Component getReasonInputLabel() {
-        return MiniMessageUtil.parseOrPlain(reasonInputLabelMiniMessage, placeholders);
+    /**
+     * The width of every input on the screen - reason, victim, jail time and unit - so the form
+     * lines up as one column.
+     */
+    public @Range(from = 1, to = 1024) int getInputWidth() {
+        return clampWidth(inputWidth);
     }
 
-    public @Range(from = 1, to = 1024) int getReasonInputWidth() {
-        return clampWidth(reasonInputWidth);
+    public @NotNull Component getReasonLabel() {
+        return MiniMessageUtil.parseOrPlain(reasonLabelMiniMessage, placeholders);
     }
 
     public int getReasonInputMaxLength() {
         return reasonInputMaxLength > 0 ? reasonInputMaxLength : DEFAULT_MAX_LENGTH;
     }
 
-    public @NotNull Component getVictimInputLabel() {
-        return MiniMessageUtil.parseOrPlain(victimInputLabelMiniMessage, placeholders);
+    /** Lines the reason box holds, at least one: a box of no lines is not a box. */
+    public int getReasonInputLines() {
+        return Math.clamp(reasonInputLines, 1, MOST_REASON_LINES);
     }
 
-    public @Range(from = 1, to = 1024) int getVictimInputWidth() {
-        return clampWidth(victimInputWidth);
+    /** Height of the reason box in pixels, inside what the client will draw. */
+    public int getReasonInputHeight() {
+        return Math.clamp(reasonInputHeight, 1, TALLEST_REASON_HEIGHT);
+    }
+
+    public @NotNull Component getVictimLabel() {
+        return MiniMessageUtil.parseOrPlain(victimLabelMiniMessage, placeholders);
     }
 
     /**
@@ -207,28 +161,34 @@ public class WantedCreateMenuConfig implements DialogConfig {
         return Math.max(36, victimInputMaxLength);
     }
 
-    public @NotNull Component getPointsInputLabel() {
-        return MiniMessageUtil.parseOrPlain(pointsInputLabelMiniMessage, placeholders);
+    public @NotNull Component getSentenceAmountInputLabel() {
+        return MiniMessageUtil.parseOrPlain(sentenceAmountInputLabelMiniMessage, placeholders);
     }
 
-    public @Range(from = 1, to = 1024) int getPointsInputWidth() {
-        return clampWidth(pointsInputWidth);
+    /** The top of the jail time slider, in whichever unit is picked. Zero or less reads as 200. */
+    public int getSentenceAmountMax() {
+        return sentenceAmountMax > 0 ? sentenceAmountMax : DEFAULT_SENTENCE_AMOUNT_MAX;
     }
 
-    /**
-     * Fewest points an entry may add, never below one: filing an entry that changes nothing writes
-     * no history row at all, so the officer would get no feedback and no record.
-     */
-    public int getPointsMinimum() {
-        return Math.clamp(pointsMinimum, LOWEST_POINTS, HIGHEST_POINTS);
+    /** Where the jail time slider starts, inside its range: a start outside it will not render. */
+    public int getSentenceAmountInitial() {
+        return Math.clamp(sentenceAmountInitial, 0, getSentenceAmountMax());
     }
 
-    /**
-     * Most points an entry may add, never below the minimum - an inverted range would make the
-     * slider refuse to render.
-     */
-    public int getPointsMaximum() {
-        return Math.clamp(Math.max(pointsMaximum, getPointsMinimum()), LOWEST_POINTS, HIGHEST_POINTS);
+    public @NotNull Component getSentenceUnitInputLabel() {
+        return MiniMessageUtil.parseOrPlain(sentenceUnitInputLabelMiniMessage, placeholders);
+    }
+
+    public @NotNull Component getSentenceUnitMinutesLabel() {
+        return MiniMessageUtil.parseOrPlain(sentenceUnitMinutesLabelMiniMessage, placeholders);
+    }
+
+    public @NotNull Component getSentenceUnitHoursLabel() {
+        return MiniMessageUtil.parseOrPlain(sentenceUnitHoursLabelMiniMessage, placeholders);
+    }
+
+    public @NotNull Component getSentenceUnitDaysLabel() {
+        return MiniMessageUtil.parseOrPlain(sentenceUnitDaysLabelMiniMessage, placeholders);
     }
 
     public @NotNull Component getConfirmButton() {

@@ -1,0 +1,12 @@
+# Below this a difference between two recorded positions is not a move at all - a standing player's position jitters by centimetres. No step is staged for it and the pause cutter reads the gap as dead.
+micro-jitter-blocks: 0.05
+# How far off an actor is placed to walk in from before its first attack. Nobody exists on stage until their first recorded moment, so this is the walk that brings them on rather than having them appear out of nothing.
+entrance-distance-blocks: 4.0
+# Slack shorter than this is not worth standing through; the actor simply departs at once.
+min-hold-slack-millis: 50
+# How far two positions must differ for the pause cutter to call it movement. Perceptual, not float-noise scale: a millimetre epsilon keeps whole minutes alive around motion nobody can see.
+activity-position-epsilon-blocks: 0.05
+# How close the playhead must sit to an attack for that attack's recorded look to override where the actor is walking - so a swing visibly aims at its target.
+authored-facing-window-millis: 300
+# How long before a shot the archer raises and draws the weapon. Roughly a full bow draw; the shot itself lowers it again.
+weapon-draw-window-millis: 900

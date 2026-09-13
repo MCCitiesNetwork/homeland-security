@@ -8,36 +8,57 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigat
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.BrushableAdapter;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
-import net.democracycraft.homelandSecurity.internal.data.config.minigame.GeneratedMurderClueCaptureMinigameConfig;
+import net.democracycraft.homelandSecurity.internal.data.config.minigame.MurderClueCaptureMinigameConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.AbstractObjectMinigame;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.democracycraft.homelandSecurity.internal.util.namespace.HomelandSecurityNamespacedKey;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Minigame where the detective must capture all clues from a murder investigation
  * within a configurable time limit.
  */
-public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
+public final class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
+
+    /**
+     * Fallback wait for the reachability answer, in ticks, when the configured one is not positive.
+     * The check reads blocks that are already loaded, so anything beyond a few seconds means it is
+     * not coming - and waiting on it forever would leave the notice on screen for the whole search.
+     */
+    private static final int DEFAULT_VERIFICATION_TIMEOUT_TICKS = 60;
 
     private final MurderInvestigation investigation;
     private final MurderCrimeScene crimeScene;
-    private final GeneratedMurderClueCaptureMinigameConfig config;
+    private final MurderClueCaptureMinigameConfig config;
+
+    /**
+     * Whether the reachability answer is still outstanding. Written on the main thread, read by the
+     * timer's repaint, so it is volatile rather than synchronised.
+     */
+    private volatile boolean verifyingReachability;
 
     public MurderClueCaptureMinigame(
             @NotNull HomelandSecurity plugin,
             @NotNull Player player,
             @NotNull MurderInvestigation investigation,
-            @NotNull GeneratedMurderClueCaptureMinigameConfig config
+            @NotNull MurderClueCaptureMinigameConfig config
     ) {
         super(plugin, player, config.getDurationSeconds());
         this.investigation = Objects.requireNonNull(investigation, "investigation");
@@ -60,6 +81,15 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
 
     @Override
     protected @NotNull String getActionbarFormat() {
+        // The notice has to be the action bar itself, not a one-off send: the timer repaints the
+        // action bar every second and would wipe anything written over it a moment later.
+        if (verifyingReachability) {
+            String verifying = config.getActionbarVerifyingFormat();
+            if (verifying != null && !verifying.isEmpty()) {
+                return verifying;
+            }
+        }
+
         String format = config.getClueActionbarFormat();
         return (format != null && !format.isEmpty()) ? format : config.getActionbarFormat();
     }
@@ -203,6 +233,240 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
 
         // Show start message
         sendConfigMessage(config.getMessageStart());
+
+        // Last, so the clues are in their final blocks: activateBrushables relocates any spot the
+        // world no longer allows, and verifying the old ones would judge blocks nothing is buried in.
+        verifyClueReachability();
+    }
+
+    /**
+     * Checks that every clue this scene just buried can be walked to, and hands over the ones that
+     * cannot.
+     * <p>
+     * The scene places clues on ground it believes is connected to the death spot, but the belief is
+     * formed from block shapes alone. A clue behind a door that only opens one way, on a ledge a
+     * player cannot climb, or in a pocket the flood fill thought it had entered, is a search that can
+     * never be completed - and the detective has no way to tell that from being bad at looking.
+     * <p>
+     * Off the main thread and non-blocking: the search starts either way, and the answer catches up.
+     * Every failure - no verifier, an exception, a slow answer - leaves the scene exactly as it was.
+     */
+    private void verifyClueReachability() {
+        Map<UUID, PacketBrushableAdapter> adaptersByClue = new LinkedHashMap<>();
+        Map<UUID, Location> placements = new LinkedHashMap<>();
+
+        for (BrushableAdapter adapter : crimeScene.getBrushableAdapters()) {
+            if (!(adapter instanceof PacketBrushableAdapter packetAdapter)) {
+                continue;
+            }
+            Optional<Clue<?>> adapterClue = packetAdapter.getClue();
+            if (adapterClue.isEmpty()) {
+                continue;
+            }
+
+            // Only what this run is actually asking the detective to find. An adapter belonging to
+            // some other case's scene, or a clue already collected, is none of this search's business.
+            UUID clueId = adapterClue.get().getUniqueIdentifier();
+            if (!isTracking(clueId) || isEntityCompleted(adapterClue.get())) {
+                continue;
+            }
+
+            adaptersByClue.put(clueId, packetAdapter);
+            placements.put(clueId, packetAdapter.getLocation());
+        }
+
+        // A clue the scene never buried is out of reach in the plainest way there is: it is nowhere
+        // at all. The run tracks every ItemClue on the case, so it counts towards the total the
+        // detective is asked to find, and no block in the world will ever yield it - the search
+        // cannot be finished even in principle. That is the shape this whole check exists for, and
+        // it takes no verifying to recognise, so these are owed to the detective whatever the
+        // reachability answer turns out to be.
+        Map<UUID, Clue<?>> trackedById = new LinkedHashMap<>();
+        for (Clue<?> tracked : getTrackedEntities()) {
+            trackedById.put(tracked.getUniqueIdentifier(), tracked);
+        }
+
+        List<Clue<?>> unplacedClues = new ArrayList<>();
+        for (UUID owed : UnreachableClues.unplaced(trackedById.keySet(), completedEntities, adaptersByClue.keySet())) {
+            unplacedClues.add(trackedById.get(owed));
+        }
+
+        if (placements.isEmpty()) {
+            // Nothing buried to check, but the scene may still owe clues it could not place. Handed
+            // over on the next tick rather than here: this runs inside onStart, and the last clue
+            // landing completes the run, which must not happen while the run is still starting.
+            handOverLater(adaptersByClue, placements, null, unplacedClues);
+            return;
+        }
+
+        CompletableFuture<Set<Location>> answer;
+        try {
+            answer = plugin.getSceneReachability()
+                    .filterReachable(crimeScene.getCenterLocation(), List.copyOf(placements.values()));
+        } catch (RuntimeException unavailable) {
+            StyledLog.warn(plugin.getComponentLogger(), "Minigame",
+                    "Could not verify clue reachability for investigation " + investigation.getUniqueIdentifier()
+                            + ", the search starts with every buried clue in the world: " + unavailable.getMessage());
+            // Null: nothing was learnt about what was buried, so all of it stays where it is. What
+            // was never buried is still owed regardless - no check was needed to know that.
+            handOverLater(adaptersByClue, placements, null, unplacedClues);
+            return;
+        }
+
+        verifyingReachability = true;
+        updateDisplay();
+
+        int timeoutTicks = config.getVerificationTimeoutTicks();
+        if (timeoutTicks <= 0) {
+            timeoutTicks = DEFAULT_VERIFICATION_TIMEOUT_TICKS;
+        }
+
+        answer.orTimeout(timeoutTicks * 50L, TimeUnit.MILLISECONDS)
+                .handle((reachable, failure) -> {
+                    if (failure != null) {
+                        // Null, not an empty set: 'we did not find out' must never be read as
+                        // 'nothing is reachable', which would empty the whole scene into a pocket.
+                        StyledLog.warn(plugin.getComponentLogger(), "Minigame",
+                                "Clue reachability check failed for investigation "
+                                        + investigation.getUniqueIdentifier()
+                                        + ", the search keeps every clue in the world: " + describe(failure));
+                        return null;
+                    }
+                    return reachable;
+                })
+                .thenAccept(reachable -> handOverLater(adaptersByClue, placements, reachable, unplacedClues));
+    }
+
+    /**
+     * Queues the handover for the main thread. The answer arrives off it, and blocks, displays and
+     * inventories are only ever touched back on it.
+     */
+    private void handOverLater(
+            @NotNull Map<UUID, PacketBrushableAdapter> adaptersByClue,
+            @NotNull Map<UUID, Location> placements,
+            @Nullable Set<Location> reachable,
+            @NotNull List<Clue<?>> unplacedClues
+    ) {
+        if (placements.isEmpty() && unplacedClues.isEmpty()) {
+            verifyingReachability = false;
+            return;
+        }
+        if (!plugin.isEnabled()) {
+            return;
+        }
+        plugin.getServer().getScheduler().runTask(plugin,
+                () -> grantUnreachableClues(adaptersByClue, placements, reachable, unplacedClues));
+    }
+
+    /**
+     * Hands over the clues no detective could have found, on the main thread.
+     *
+     * @param reachable      the spots a detective can walk to, or {@code null} when nothing was learnt
+     * @param unplacedClues  the clues the scene never buried anywhere, owed regardless of the answer
+     */
+    private void grantUnreachableClues(
+            @NotNull Map<UUID, PacketBrushableAdapter> adaptersByClue,
+            @NotNull Map<UUID, Location> placements,
+            @Nullable Set<Location> reachable,
+            @NotNull List<Clue<?>> unplacedClues
+    ) {
+        verifyingReachability = false;
+
+        // The answer can land after the run has ended - a cancel, an admin force, a timeout of the
+        // search itself, a detective who logged out. Nothing may be granted into a search nobody is
+        // playing any more: the item would go into an inventory that is on its way to disk.
+        if (!isActive() || !player.isOnline()) {
+            return;
+        }
+
+        // Before any collecting: the last collected clue completes the run and clears the action bar,
+        // and repainting it afterwards would leave a timer on screen for a search that is over.
+        updateDisplay();
+
+        List<Clue<?>> grants = new ArrayList<>();
+
+        // The ones with nowhere to be first: there is no block to take back out of the world for
+        // them, only the item to hand over.
+        for (Clue<?> unplaced : unplacedClues) {
+            if (isEntityCompleted(unplaced)) {
+                continue;
+            }
+            grants.add(unplaced);
+            giveClueItem(unplaced);
+        }
+
+        for (UUID clueId : UnreachableClues.unreachable(placements, reachable)) {
+            PacketBrushableAdapter adapter = adaptersByClue.get(clueId);
+            if (adapter == null) {
+                continue;
+            }
+            Optional<Clue<?>> adapterClue = adapter.getClue();
+            // Brushed while the check ran: the detective already has it, and the block is gone.
+            if (adapterClue.isEmpty() || isEntityCompleted(adapterClue.get())) {
+                continue;
+            }
+
+            grants.add(adapterClue.get());
+            giveClueItem(adapterClue.get());
+            removeBrushable(adapter);
+        }
+
+        if (grants.isEmpty()) {
+            return;
+        }
+
+        // Ahead of the per-clue collection lines, so the reason is read before its consequences.
+        Messages.send(player, MessageKeys.SEARCH_CLUES_UNREACHABLE_GRANTED,
+                Messages.value("count", String.valueOf(grants.size())));
+
+        for (Clue<?> clue : grants) {
+            // A clue that could not be reached still counts as brushed for the case's progress:
+            // failing to dig up evidence the scene buried out of reach is not the detective's doing.
+            plugin.getInvestigationAccessHelper().awardBrushClue(player, investigation, clue);
+
+            // The one completion path a brushed clue takes, so the counter, the sound, the
+            // announcement and the extract event are the same ones a real find produces.
+            collectClue(clue);
+        }
+
+        plugin.getInvestigationManager().saveInDatabase(investigation);
+    }
+
+    /**
+     * A failed check, in words. Named rather than only messaged, because the one failure with no
+     * message of its own is the timeout - the very case an operator needs to recognise in the log.
+     */
+    private static @NotNull String describe(@NotNull Throwable failure) {
+        Throwable cause = failure.getCause() != null ? failure.getCause() : failure;
+        String message = cause.getMessage();
+        return message != null ? message : cause.getClass().getSimpleName();
+    }
+
+    /**
+     * Puts a granted clue in the detective's hands. Overflow lands at their feet rather than being
+     * swallowed, because the brushing path it stands in for drops the item into the world too.
+     */
+    private void giveClueItem(@NotNull Clue<?> clue) {
+        if (!(clue instanceof ItemClue itemClue)) {
+            return;
+        }
+
+        Map<Integer, ItemStack> leftovers = player.getInventory().addItem(itemClue.getItem().clone());
+        for (ItemStack leftover : leftovers.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+        }
+    }
+
+    /**
+     * Takes a granted clue's brushable back out of the world, so the scene is not left with a patch
+     * of suspicious sand hiding evidence that is already in the detective's inventory.
+     */
+    private void removeBrushable(@NotNull PacketBrushableAdapter adapter) {
+        // Revealed first, so the reveal pipeline stops treating the block as a clue, and unregistered
+        // before the restore, so the restore packet is not rewritten back into fake sand.
+        adapter.setRevealed(true);
+        plugin.getPacketBrushableManager().removeAdapter(adapter.getLocation());
+        adapter.restore();
     }
 
     @Override
@@ -225,6 +489,15 @@ public class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue<?>> {
 
 
         investigation.setStatus(InvestigationStatus.SEARCHED);
+
+        // After the status, so the step system sees a case with no search left on it. Non-fatal on
+        // purpose, exactly like the claim flow's own notification: a finished search must not fail
+        // because a guidance system is not up yet.
+        try {
+            plugin.getDetectiveStepManager().notifySearchCompleted(player, investigation.getUniqueIdentifier());
+        } catch (IllegalStateException notReady) {
+            // steps not initialized: the periodic refresh moves this detective on by itself
+        }
     }
 
     @Override

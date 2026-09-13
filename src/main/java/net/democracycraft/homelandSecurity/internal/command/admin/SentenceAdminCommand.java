@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.command.admin;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
+import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
@@ -53,7 +54,7 @@ public record SentenceAdminCommand(@NotNull HomelandSecurity plugin) implements 
                 .permission(JailAdminSupport.PERMISSION)
                 // The action is the enum the manager already takes, so the accepted words and the
                 // values they map to cannot drift apart the way a hand-written switch let them.
-                .required(PLAYER, StringParser.stringParser(), JailAdminSupport.jailedPlayerSuggestions(plugin))
+                .required(PLAYER, StringParser.stringParser(), CommandPlayers.prisonerNames(plugin::getJailingManager))
                 .required(ACTION, EnumParser.enumParser(JailingManager.SentenceAdjustment.class))
                 .required(DURATION, DurationParser.durationParser())
                 .optional(REASON, StringParser.greedyStringParser())

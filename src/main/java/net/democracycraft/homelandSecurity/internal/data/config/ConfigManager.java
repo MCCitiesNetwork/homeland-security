@@ -1,13 +1,12 @@
 package net.democracycraft.homelandSecurity.internal.data.config;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.data.config.yaml.BundledYaml;
+import net.democracycraft.homelandSecurity.internal.data.config.yaml.ConfigMapping;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
+import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,97 +20,147 @@ import java.util.function.Function;
 /**
  * Central registry of every plugin configuration.
  * <p>
- * Configs are registered once (folder, file, generated class, and the callback that stores the
- * loaded value); {@link #reloadAll()} then drives a fresh {@link ConfigLoader} pass over the whole
- * registry, so loading and reloading always cover the same set. The registry is also what powers
- * {@code /hs admin config}: it knows every config by name and, through the annotated source class,
- * which YAML keys each file is expected to contain.
+ * Configs are registered once - folder, file, the {@code @ConfigSerializable} type the file reads
+ * into, and the callback that stores it - and {@link #reloadAll()} then loads the whole registry, so
+ * loading and reloading always cover the same set. Each file ships in the jar; see {@link BundledYaml}
+ * for how the operator's copy is seeded and kept complete. The registry is also what powers
+ * {@code /hs admin config}: it knows every config by name and which type reads it.
  */
 public class ConfigManager {
-
-    private static final String GENERATED_PREFIX = "Generated";
-
-    private final HomelandSecurity plugin;
-    private final Map<String, RegisteredConfig> configs = new LinkedHashMap<>();
-
-    public ConfigManager(@NotNull HomelandSecurity plugin) {
-        this.plugin = plugin;
-    }
 
     /**
      * One registered configuration file.
      *
-     * @param name           unique human-readable name, used for logs and the admin command
-     * @param folder         the folder the file lives in
-     * @param fileName       the YAML file name
-     * @param generatedClass the annotation-processor generated config class
-     * @param onLoad         callback that stores the loaded generated instance
-     * @param annotatedClass the hand-written {@code @Configurable} class the generated one was
-     *                       emitted from, or null when it could not be resolved; source of the
-     *                       {@code @ConfigValue} field metadata used by inspection
+     * @param name     unique human-readable name, used for logs and the admin command
+     * @param folder   the folder the file lives in, inside the jar and under the data folder alike
+     * @param fileName the YAML file name
+     * @param type     the {@code @ConfigSerializable} type the file is read into
+     * @param onLoad   callback that stores what was read, after any transform
      */
     public record RegisteredConfig(
             @NotNull String name,
             @NotNull ConfigFolder folder,
             @NotNull String fileName,
-            @NotNull Class<?> generatedClass,
-            @NotNull Consumer<Object> onLoad,
-            @Nullable Class<?> annotatedClass
-    ) {}
+            @NotNull Class<?> type,
+            @NotNull Consumer<Object> onLoad
+    ) {
+        public @NotNull String resourcePath() {
+            return folder.resourcePath(fileName);
+        }
+    }
 
-    /**
-     * Registers a configuration whose consumers take the generated type directly.
-     */
+    private final ComponentLogger logger;
+    private final BundledYaml files;
+    private final Map<String, RegisteredConfig> configs = new LinkedHashMap<>();
+
+    public ConfigManager(@NotNull ComponentLogger logger, @NotNull BundledYaml files) {
+        this.logger = logger;
+        this.files = files;
+    }
+
+    /** Registers a configuration whose consumers take the type the file reads into. */
     @SuppressWarnings("unchecked")
-    public <G> @NotNull ConfigManager register(
+    public <T> @NotNull ConfigManager register(
             @NotNull ConfigFolder folder,
             @NotNull String fileName,
-            @NotNull Class<G> generatedClass,
-            @NotNull Consumer<G> onLoad,
+            @NotNull Class<T> type,
+            @NotNull Consumer<T> onLoad,
             @NotNull String name
     ) {
-        if (configs.containsKey(name.toLowerCase())) {
+        String key = name.toLowerCase(Locale.ROOT);
+        if (configs.containsKey(key)) {
             throw new IllegalArgumentException("A config named '" + name + "' is already registered.");
         }
-        configs.put(name.toLowerCase(), new RegisteredConfig(
-                name, folder, fileName, generatedClass,
-                config -> onLoad.accept((G) config),
-                resolveAnnotatedClass(generatedClass)
-        ));
+        configs.put(key, new RegisteredConfig(name, folder, fileName, type, config -> onLoad.accept((T) config)));
         return this;
     }
 
     /**
-     * Registers a configuration wrapped by a hand-written adapter.
+     * Registers a configuration that is read into one type and handed on as another - a settings
+     * record wrapped in the object the plugin actually uses, the way Realty builds {@code RealtyTags}
+     * out of {@code RegionTagSettings}.
      */
-    public <G, T> @NotNull ConfigManager registerTransform(
+    public <T, R> @NotNull ConfigManager registerTransform(
             @NotNull ConfigFolder folder,
             @NotNull String fileName,
-            @NotNull Class<G> generatedClass,
-            @NotNull Function<G, T> transformer,
-            @NotNull Consumer<T> onLoad,
+            @NotNull Class<T> type,
+            @NotNull Function<T, R> transformer,
+            @NotNull Consumer<R> onLoad,
             @NotNull String name
     ) {
-        return register(folder, fileName, generatedClass,
-                config -> onLoad.accept(transformer.apply(config)), name);
+        return register(folder, fileName, type, config -> onLoad.accept(transformer.apply(config)), name);
     }
 
     /**
-     * Loads (or reloads) every registered configuration through a fresh {@link ConfigLoader} pass.
+     * Loads (or reloads) every registered configuration off the main thread. A config that cannot
+     * be loaded is reported and left as it was; the others still load.
      */
-    @SuppressWarnings("unchecked")
     public @NotNull CompletableFuture<Void> reloadAll() {
-        ConfigLoader loader = new ConfigLoader(plugin);
-        for (RegisteredConfig entry : configs.values()) {
-            loader.load(entry.folder(), entry.fileName(), (Class<Object>) entry.generatedClass(),
-                    entry.onLoad(), entry.name());
-        }
-        return loader.loadAll();
+        StyledLog.debug(logger, "Config", "Starting config loading...");
+        // One task for the whole registry: every file is small, and a task per file would put dozens
+        // of blocking reads on the common pool that every other plugin's futures share.
+        List<RegisteredConfig> registered = List.copyOf(configs.values());
+        return CompletableFuture.runAsync(() -> registered.forEach(this::load))
+                .thenRun(() -> StyledLog.info(logger, "Config", "All configurations loaded."));
     }
 
     /**
-     * Gets the names of every registered config, sorted alphabetically. Tab-completion source.
+     * Reads one shipped file straight away and throws when it cannot: seeds and completes the
+     * operator's copy, reports what that did, and refuses a bad value one key at a time. Every
+     * registered config is read through this, and so is each file read outside the registry - the
+     * police regions during {@code onLoad}, when WorldGuard still accepts flags, {@code config.yml}
+     * before anything else, and the shipped driven clues.
      */
+    public static <T> @NotNull T readNow(
+            @NotNull BundledYaml files,
+            @NotNull ComponentLogger logger,
+            @NotNull String resourcePath,
+            @NotNull Class<T> type
+    ) throws IOException {
+        BundledYaml.Loaded loaded = files.load(resourcePath);
+        report(logger, loaded);
+        return ConfigMapping.read(loaded.node(), loaded.shipped(), type, loaded.resourcePath(),
+                refusal -> StyledLog.warn(logger, "Config", refusal));
+    }
+
+    private void load(@NotNull RegisteredConfig config) {
+        try {
+            config.onLoad().accept(readNow(files, logger, config.resourcePath(), config.type()));
+            StyledLog.debug(logger, "Config", config.name() + " config loaded.");
+        } catch (Exception failure) {
+            StyledLog.error(logger, "Config", "Failed to load " + config.name() + " config ("
+                    + config.resourcePath() + "): " + failure.getMessage());
+        }
+    }
+
+    /** Tells the operator what loading did to their file, when it did anything worth knowing. */
+    public static void report(@NotNull ComponentLogger logger, @NotNull BundledYaml.Loaded loaded) {
+        String path = loaded.resourcePath();
+        if (loaded.unreadable() != null) {
+            StyledLog.error(logger, "Config", path + " is not valid YAML, so the shipped settings are in use until it is "
+                    + "fixed. The shipped file is at " + BundledYaml.REFERENCE_DIRECTORY + "/" + path + ". " + loaded.unreadable());
+            return;
+        }
+        if (loaded.seeded()) {
+            StyledLog.debug(logger, "Config", path + " created from the shipped defaults.");
+        }
+        if (!loaded.added().isEmpty()) {
+            StyledLog.info(logger, "Config", path + ": added " + loaded.added().size()
+                    + " new setting(s) with their shipped values: " + String.join(", ", loaded.added()));
+        }
+        if (!loaded.unwritten().isEmpty()) {
+            StyledLog.warn(logger, "Config", path + ": " + String.join(", ", loaded.unwritten())
+                    + " are in effect with their shipped values but could not be written into the file. Copy them from "
+                    + BundledYaml.REFERENCE_DIRECTORY + "/" + path + " to change them.");
+        }
+    }
+
+    /** The files every config is loaded from, for the admin inspector. */
+    public @NotNull BundledYaml files() {
+        return files;
+    }
+
+    /** Gets the names of every registered config, sorted alphabetically. Tab-completion source. */
     public @NotNull List<String> getConfigNames() {
         List<String> names = new ArrayList<>(configs.size());
         for (RegisteredConfig entry : configs.values()) {
@@ -121,117 +170,8 @@ public class ConfigManager {
         return names;
     }
 
-    /**
-     * Looks a registered config up by name, case-insensitively.
-     */
+    /** Looks a registered config up by name, case-insensitively. */
     public @NotNull Optional<RegisteredConfig> getConfig(@NotNull String name) {
-        return Optional.ofNullable(configs.get(name.toLowerCase()));
-    }
-
-    /**
-     * Resolves the handwritten {@code @Configurable} class a generated config was emitted from.
-     * <p>
-     * The processor emits {@code GeneratedX} into the package of the annotated class {@code X},
-     * and every config in this plugin names its generated class with the {@code Generated} prefix,
-     * so the source class is looked up by stripping the prefix in the same package. The candidate
-     * only counts when it actually carries {@code @ConfigValue} fields; otherwise inspection falls
-     * back to a raw key dump.
-     */
-    private static @Nullable Class<?> resolveAnnotatedClass(@NotNull Class<?> generatedClass) {
-        String simpleName = generatedClass.getSimpleName();
-        if (!simpleName.startsWith(GENERATED_PREFIX)) {
-            return null;
-        }
-
-        String candidateName = generatedClass.getPackageName() + "." + simpleName.substring(GENERATED_PREFIX.length());
-        try {
-            Class<?> candidate = Class.forName(candidateName);
-            return hasConfigValueFields(candidate) ? candidate : null;
-        } catch (ClassNotFoundException notFound) {
-            return null;
-        }
-    }
-
-    private static boolean hasConfigValueFields(@NotNull Class<?> annotatedClass) {
-        for (Class<?> cls = annotatedClass; cls != null && cls != Object.class; cls = cls.getSuperclass()) {
-            for (Field field : cls.getDeclaredFields()) {
-                if (field.getAnnotation(ConfigValue.class) != null) {
-                    return true;
-                }
-            }
-            // The processor also honors @ConfigValue on interface methods (tool/minigame configs).
-            for (Class<?> iface : cls.getInterfaces()) {
-                for (Method method : iface.getMethods()) {
-                    if (method.getAnnotation(ConfigValue.class) != null) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Whether this field documents blank as one of its settings rather than as an oversight.
-     * <p>
-     * Read off the field's own comment, because that is where the decision is already written: an
-     * optional template says "Leave empty to disable" in the text an operator reads in the file.
-     * Warning about those every boot trains an admin to scroll past the line that also carries the
-     * templates nobody has filled in yet, which is the one the warning exists for.
-     */
-    private static boolean blankIsSupported(@NotNull ConfigInspector.FieldReport field) {
-        String comment = field.comment().toLowerCase(Locale.ROOT);
-
-        return comment.contains("leave empty") || comment.contains("leave blank");
-    }
-
-    /**
-     * Inspects every registered config and warns about template gaps: keys that are missing from
-     * the file (they load silently as null/0/false) and string keys that are present but blank
-     * (blank MiniMessage templates silently disable their surface). One warning line per affected
-     * config, so an admin can see at boot which screens and notifications are still unconfigured.
-     * <p>
-     * A template the field itself documents as switchable off is not a gap - see
-     * {@link #blankIsSupported(ConfigInspector.FieldReport)}.
-     */
-    public void reportTemplateGaps(@NotNull HomelandSecurity plugin) {
-        ConfigInspector inspector = new ConfigInspector(plugin);
-        for (RegisteredConfig config : configs.values()) {
-            inspector.inspectAsync(config)
-                    .thenAccept(inspection -> {
-                        if (inspection.syntaxError() != null) {
-                            return; // the load already logged the failure loudly
-                        }
-
-                        List<String> missing = new ArrayList<>();
-                        List<String> blank = new ArrayList<>();
-                        for (ConfigInspector.FieldReport field : inspection.fields()) {
-                            if (!field.present()) {
-                                missing.add(field.key());
-                            } else if (field.value() instanceof String string && string.isBlank()
-                                    && !blankIsSupported(field)) {
-                                blank.add(field.key());
-                            }
-                        }
-
-                        if (missing.isEmpty() && blank.isEmpty()) {
-                            return;
-                        }
-
-                        StringBuilder message = new StringBuilder(config.name()).append(":");
-                        if (!blank.isEmpty()) {
-                            message.append(" blank templates [").append(String.join(", ", blank)).append("]");
-                        }
-                        if (!missing.isEmpty()) {
-                            message.append(" missing keys [").append(String.join(", ", missing)).append("]");
-                        }
-                        StyledLog.warn(plugin.getComponentLogger(), "Config", message.toString());
-                    })
-                    .exceptionally(ex -> {
-                        StyledLog.warn(plugin.getComponentLogger(), "Config",
-                                "Could not inspect " + config.name() + " for template gaps: " + ex.getMessage());
-                        return null;
-                    });
-        }
+        return Optional.ofNullable(configs.get(name.toLowerCase(Locale.ROOT)));
     }
 }

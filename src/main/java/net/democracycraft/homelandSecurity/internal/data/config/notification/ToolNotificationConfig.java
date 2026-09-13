@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.notification;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -16,19 +16,10 @@ import java.util.Map;
  * {@code %tool_name%} resolves to the tool's configured display name <em>with its own MiniMessage
  * formatting</em>, so a colored tool name renders colored inside the message.
  */
-@Configurable(name = "GeneratedToolNotificationConfig")
-public class ToolNotificationConfig {
-
-    @ConfigValue(fieldName = "cooldown-minimessage", comment = "Chat line, so it opens with <prefix> - the shared prefix out of messages.yml. Sent to a player who tries to use a tool that is still on cooldown. Placeholders: %tool_name% (keeps the tool name formatting) and %remaining_time%. Leave empty to disable.")
-    private final String cooldownMiniMessage;
-
-    public ToolNotificationConfig(@Nullable String cooldownMiniMessage) {
-        this.cooldownMiniMessage = cooldownMiniMessage;
-    }
-
-    public ToolNotificationConfig(@NotNull GeneratedToolNotificationConfig generated) {
-        this(generated.getCooldownMiniMessage());
-    }
+@ConfigSerializable
+public record ToolNotificationConfig(
+        @Setting("cooldown-minimessage") String cooldownMiniMessage
+) {
 
     /**
      * Message for a player whose tool use was refused because the tool is on cooldown.

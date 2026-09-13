@@ -1,11 +1,14 @@
 plugins {
     kotlin("jvm") version "2.3.0-RC3"
     id("com.gradleup.shadow") version "9.6.0"
-    id("xyz.jpenilla.run-paper") version "2.3.1"
+    id("xyz.jpenilla.run-paper") version "3.0.2"
 }
 
 val targetJavaVersion = 25
-val projectVersion: String = "1.0.0"
+val projectVersion: String = "1.1.0"
+// WeaponMechanics and MechanicsCore release the same version number in lockstep. Shared by
+// the compileOnly dependencies and by runServer's GitHub-release download, so the two never drift.
+val weaponMechanicsVersion = "4.3.1"
 group = "net.democracycraft"
 version = projectVersion
 
@@ -57,6 +60,7 @@ repositories {
 }
 
 dependencies {
+    implementation("org.jetbrains:annotations:15.0")
     // Shared with the test source set below. Hoisted so the two versions cannot drift.
     val paperApi = "io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT"
     val worldGuard = "com.sk89q.worldguard:worldguard-bukkit:7.0.17"
@@ -73,6 +77,8 @@ dependencies {
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
 
     compileOnly("net.luckperms:api:5.5")
+
+    implementation("de.bsommerfeld.pathetic:engine:5.5.2")
 
     // The network's shared message store: MiniMessage templates by dotted key, with runtime values
     // bound as tags rather than substituted as text. Realty uses the same one, so a message reads
@@ -99,6 +105,16 @@ dependencies {
     // Publishes wanted level to scoreboards, tab lists and nametags as %hs_*% placeholders.
     // compileOnly and registered behind a class probe, so a server without it simply has none.
     compileOnly("me.clip:placeholderapi:2.11.6")
+    // WeaponMechanics is how DemocracyCraft's guns work. Its bullets are not entities, so without
+    // listening to it a shooting records as a beating with an iron hoe and a missed shot records
+    // as nothing. compileOnly and constructed behind a class probe: a server without it keeps
+    // recording exactly as before. MechanicsCore is named in its event signatures.
+    //
+    // The Maven Central artifact is a library jar with no plugin.yml - fine to compile against,
+    // but not something runServer can drop into plugins/ and boot. weaponMechanicsVersion below
+    // is also what pins the GitHub release runServer downloads, so the two never drift apart.
+    compileOnly("com.cjcrafter:weaponmechanics:$weaponMechanicsVersion")
+    compileOnly("com.cjcrafter:mechanicscore:$weaponMechanicsVersion")
     compileOnly(packetEvents)
     compileOnly(paperApi)
     compileOnly(worldGuard)
@@ -131,6 +147,9 @@ dependencies {
     // hierarchy", which reads like a Mockito limitation and is really a version floor.
     testImplementation("net.bytebuddy:byte-buddy:1.17.8")
     testImplementation("net.bytebuddy:byte-buddy-agent:1.17.8")
+    // Builds a dialog controller without running its constructor. Mockito uses it already; named
+    // here because DialogWiringTest calls it directly, instead of the JDK's internal ReflectionFactory.
+    testImplementation("org.objenesis:objenesis:3.3")
     // MySQL for real. H2 and SQLite both reject the generated DDL - it emits ENGINE=InnoDB,
     // utf8mb4 and backtick quoting - so an embedded database cannot stand in for one here.
     testImplementation("org.testcontainers:mysql:1.21.3")
@@ -139,17 +158,17 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-val stageGameConfig by tasks.registering(Copy::class) {
-    description = "Copies game-config/ into the run server's plugin data folder."
+tasks.register<Copy>("stageGameConfig") {
+    description = "Overwrites the run server's game-config/ with the files as they are in the repo."
     group = "verification"
-    // game-config/ is not in src/main/resources, so it is not in the jar and a fresh run/ boots
-    // without any of it. Every menu, clue and jailing value would come up on defaults, which is not
-    // the thing anyone means to test.
-    from(layout.projectDirectory.dir("game-config"))
+    // Not a dependency of runServer. The jar ships every config file and the plugin seeds a missing
+    // one and adds new keys to an existing one on its own - which is exactly what runServer should
+    // exercise. Run this by hand to throw away edits made in run/ and start from the repo's files.
+    from(layout.projectDirectory.dir("src/main/resources/game-config"))
     into(layout.projectDirectory.dir("run/plugins/HomelandSecurity/game-config"))
 }
 
-val acceptEula by tasks.registering {
+val acceptEula = tasks.register("acceptEula") {
     description = "Writes run/eula.txt so the server does not stop on first boot."
     group = "verification"
     val eula = layout.projectDirectory.file("run/eula.txt").asFile
@@ -163,8 +182,22 @@ val acceptEula by tasks.registering {
 tasks {
     runServer {
         minecraftVersion("1.21.8")
-        // Without these the server boots on defaults and nothing being tested is real.
-        dependsOn(stageGameConfig, acceptEula)
+        dependsOn(acceptEula)
+        // The guns. Fetched from GitHub releases rather than Maven Central: that artifact is a
+        // library jar with no plugin.yml and cannot boot as a server plugin. Pinned to the same
+        // version the compileOnly dependencies above use, so the classes match what is loaded.
+        // Cached under run-server/caches after the first launch, so this costs nothing on repeat runs.
+        downloadPlugins {
+            // HomelandSecurity's hard dependencies. Without them Paper refuses to load the plugin at
+            // all, so nothing it does on boot - config seeding included - can be watched here.
+            // WorldEdit by version ID, not number: its Bukkit and Fabric/NeoForge builds are both
+            // numbered 7.4.5 on Modrinth, and the number alone resolved to the mod jar.
+            modrinth("worldedit", "F5ea2ov3") // 7.4.5, bukkit
+            modrinth("worldguard", "7.0.14")
+            github("retrooper", "packetevents", "v2.13.0", "packetevents-spigot-2.13.0.jar")
+            github("WeaponMechanics", "WeaponMechanics", "v$weaponMechanicsVersion", "WeaponMechanics-$weaponMechanicsVersion.jar")
+            github("WeaponMechanics", "MechanicsCore", "v$weaponMechanicsVersion", "MechanicsCore-$weaponMechanicsVersion.jar")
+        }
     }
     shadowJar {
         configurations = listOf(project.configurations.runtimeClasspath.get())
@@ -178,6 +211,16 @@ tasks {
         }
 
         relocate("org.incendo.cloud", "net.democracycraft.homelandSecurity.libs.org.incendo.cloud")
+        // Configurate reads every config file. Relocated for the same reason as Cloud, and as Realty
+        // does: this plugin joins other plugins' classpaths, and one of them bundling a different
+        // Configurate must not decide which one reads our files. The service files are merged so
+        // Configurate's own lookups still find its relocated classes.
+        relocate("org.spongepowered.configurate", "net.democracycraft.homelandSecurity.libs.org.spongepowered.configurate")
+        relocate("io.leangen.geantyref", "net.democracycraft.homelandSecurity.libs.io.leangen.geantyref")
+        mergeServiceFiles()
+        // Pathetic keeps everything - api, engine, and its own shaded fastutil - under this one
+        // package root, so a single relocation moves all of it out of the shared namespace.
+        relocate("de.bsommerfeld.pathetic", "net.democracycraft.homelandSecurity.libs.de.bsommerfeld.pathetic")
     }
     build {
         dependsOn("shadowJar")
@@ -193,14 +236,12 @@ tasks {
     withType<JavaCompile> {
         options.release.set(targetJavaVersion)
     }
-    // -Xlint and the processor's -Averbose belong to main only. The test source set has no
-    // annotationProcessor configured, so -Averbose there warns "options not recognized by any
-    // processor" on every single compile.
+    // No -A processor options: DemocracyLib's processor declares none, so javac answers any of them
+    // with "options not recognized by any processor" and the option itself does nothing.
     named<JavaCompile>("compileJava") {
         options.compilerArgs.addAll(listOf(
             "-Xlint:all",
-            "-Xmaxerrs", "500",
-            "-Averbose=true"
+            "-Xmaxerrs", "500"
         ))
     }
     named<JavaCompile>("compileTestJava") {
@@ -208,10 +249,6 @@ tasks {
     }
     test {
         useJUnitPlatform()
-        // game-config/ lives at the repo root, not in src/main/resources, so tests are told
-        // where it is rather than guessing from the working directory. Gradle and IDE runners
-        // disagree about what the working directory is.
-        systemProperty("hs.gameConfigDir", layout.projectDirectory.dir("game-config").asFile.absolutePath)
         // TimeDto.now() reads the default zone while toEpochMilliUtc() reads UTC. Pin the JVM
         // so a CI runner in another zone cannot flip a result.
         jvmArgs("-Duser.timezone=UTC")
@@ -230,12 +267,12 @@ tasks {
             // Ryuk is Testcontainers' cleanup sidecar; it needs the same socket bind-mounted in.
             environment("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", dockerSocket.absolutePath)
         }
-        // Docker Engine 29 answers 400 to any API version below 1.41, and the client underneath
-        // Testcontainers negotiates an older one by default. The failure reads as "could not find a
-        // valid Docker environment", which sends you looking for a socket that was there all along.
+        // Docker Engine 29 answers 400 to any API version below 1.44, and the client underneath
+        // Testcontainers negotiates an older one by default. The failure is silent: the database
+        // tests are disabledWithoutDocker, so they skip as if Docker were not running at all.
         if (System.getenv("DOCKER_API_VERSION") == null) {
-            environment("DOCKER_API_VERSION", "1.41")
-            systemProperty("api.version", "1.41")
+            environment("DOCKER_API_VERSION", "1.44")
+            systemProperty("api.version", "1.44")
         }
         testLogging {
             events("failed", "skipped")

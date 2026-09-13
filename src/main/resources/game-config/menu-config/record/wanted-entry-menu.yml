@@ -1,0 +1,29 @@
+# One outstanding wanted charge. A charge is an award, not an adjustment: it is shown as what it was
+# given for and what it costs, never as a before-and-after pair of levels, which describes the
+# bookkeeping rather than the crime.
+
+# The MiniMessage title of the menu. Placeholders: %player_name%, %date%
+menu-title-minimessage: '<dark_gray>Wanted Point: <blue>%player_name%'
+
+# Body showing the charge in full.
+# Placeholders: %player_name%, %points%, %sentence% (the jail time this charge adds), %date%, %officer%, %reason%, %investigation%, %metadata%
+entry-detail-minimessage: '<gray>Reason: <white>%reason%<newline><gray>Worth: <red>+%points% <gray>wanted<newline><gray>Jail time: <white>%sentence%<newline><gray>Filed: <white>%date%<newline><gray>By: <white>%officer%<newline><gray>Case: <white>%investigation%'
+
+# Width of the detail body in pixels
+entry-detail-width: 460
+
+# Button that opens the audit search for this entry (its related investigations and their attacks). Only shown to the audit permission.
+audit-button-minimessage: '<gold>Audit Charge'
+# Width of the audit button in pixels
+audit-button-width: 150
+
+# Button that removes this one charge: its points come off the wanted level and its time off the next sentence. Asks for a reason first. Only shown to the homelandsecurity.wanted.remove permission, and only while the charge is still outstanding.
+remove-button-minimessage: '<red>Remove Charge'
+# Width of the remove button in pixels
+remove-button-width: 150
+
+# Text for the back button (returns to the outstanding points list)
+back-button-minimessage: '<gray>« Back'
+
+# Width of the back button in pixels
+back-button-width: 116

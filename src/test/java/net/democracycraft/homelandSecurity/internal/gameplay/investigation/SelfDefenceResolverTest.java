@@ -8,12 +8,11 @@ import static net.democracycraft.homelandSecurity.fixtures.Players.DANA;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.fixtures.Fights;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Lives in the production package on purpose: {@code SelfDefenceResolver} is package-private.
- * <p>
  * Whether a killing counts as self-defence decides whether it is prosecuted at all. The old rule
  * read the first punch of the whole fight, so in a brawl that opened with two strangers trading
  * blows, two uninvolved people decided the verdict.
@@ -70,6 +69,73 @@ class SelfDefenceResolverTest {
                 .isFalse();
     }
 
+    // ---- the exchange: an unbroken run of blows between the two, however long it lasts ----
+
+    @Test
+    @DisplayName("a fight that never stopped is judged from its first blow, however long it ran")
+    void aLongUnbrokenFightIsJudgedFromItsOpeningBlow() {
+        // ALICE opens on BOB and they trade blows for 45 seconds until BOB kills them. Cut at a flat
+        // 30 seconds back from the death, ALICE's opening blow fell outside, and whichever blow came
+        // next was read as the start - here one of BOB's, so BOB was charged for a fight ALICE began.
+        Fights exchange = fight().melee(ALICE, BOB);
+        for (int round = 0; round < 22; round++) {
+            exchange.melee(BOB, ALICE).melee(ALICE, BOB);
+        }
+        FightDto brawl = exchange.kill(BOB, ALICE).build();
+
+        assertThat(SelfDefenceResolver.isSelfDefence(brawl, ALICE, RULE))
+                .as("ALICE struck first and the two never stopped, so BOB was defending themselves")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("the lull that ends an exchange is measured between blows, not back from the death")
+    void shortLullsDoNotBreakTheExchange() {
+        // ALICE's opening blow is 42 seconds before the death, but neither pause between the two of
+        // them reached the window, so it is still one exchange and ALICE still started it.
+        FightDto brawl = fight()
+                .melee(ALICE, BOB)
+                .pause(20)
+                .melee(BOB, ALICE)
+                .pause(20)
+                .kill(BOB, ALICE)
+                .build();
+
+        assertThat(SelfDefenceResolver.isSelfDefence(brawl, ALICE, RULE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a lull longer than the window ends the exchange")
+    void aLongLullEndsTheExchange() {
+        // ALICE punches BOB and leaves it there. A minute later BOB goes after ALICE and kills them:
+        // a new exchange, and BOB started it.
+        FightDto brawl = fight()
+                .melee(ALICE, BOB)
+                .pause(60)
+                .melee(BOB, ALICE)
+                .kill(BOB, ALICE)
+                .build();
+
+        assertThat(SelfDefenceResolver.isSelfDefence(brawl, ALICE, RULE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("blows traded long before the death belong to an exchange that has ended")
+    void aParticipantWhoLeftLongBeforeTheDeathIsNotInTheExchange() {
+        // BOB opens on CARL, who hits back and walks off. Forty seconds later ALICE kills BOB. What
+        // passed between BOB and CARL ended well before the exchange that killed BOB began.
+        FightDto brawl = fight()
+                .melee(BOB, CARL)
+                .melee(CARL, BOB)
+                .pause(40)
+                .melee(BOB, ALICE)
+                .kill(ALICE, BOB)
+                .build();
+
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, CARL, RULE)).isFalse();
+        assertThat(SelfDefenceResolver.isSelfDefence(brawl, BOB, RULE)).isTrue();
+    }
+
     @Test
     void killedByAMobIsNotSelfDefence() {
         FightDto brawl = fight().melee(BOB, ALICE).mobKill(BOB, "ZOMBIE").build();
@@ -85,18 +151,126 @@ class SelfDefenceResolverTest {
     }
 
     @Test
-    void missesInsideTheWindowAreIgnored() {
-        // BOB's arrow never landed, so it is not a first strike.
+    @DisplayName("a miss inside the window is still a first strike")
+    void aMissInsideTheWindowStillStartsTheExchange() {
+        // BOB's arrow never landed, but firing on ALICE started something whether or not it connected.
+        // Judging otherwise let a shooter who missed once, then was killed before a second shot, land
+        // the murder verdict on whoever stopped them.
         FightDto brawl = fight().miss(BOB, ALICE).kill(ALICE, BOB).build();
+
+        assertThat(SelfDefenceResolver.isSelfDefence(brawl, BOB, RULE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a miss does not make the shooter a suspect or a killing blow")
+    void aMissNeverBecomesTheKillingBlow() {
+        // ALICE's shot at BOB never landed, so it cannot be read as the hit that killed him even
+        // though it now counts toward who started the exchange.
+        FightDto brawl = fight().miss(ALICE, BOB).build();
 
         assertThat(SelfDefenceResolver.isSelfDefence(brawl, BOB, RULE)).isFalse();
     }
 
+    // ---- defending somebody else ----
+
     @Test
-    void strikingAThirdPartyFirstIsNotSelfDefenceAgainstTheKiller() {
+    @DisplayName("stepping in against somebody attacking a third person is defence")
+    void steppingInForSomebodyTheDeceasedAttackedIsDefence() {
+        // BOB opens on CARL. ALICE, whom BOB never touched, steps in and kills BOB. This used to be
+        // murder: ALICE struck BOB first, and only the pair's own exchange was read.
         FightDto brawl = fight().melee(BOB, CARL).melee(ALICE, BOB).kill(ALICE, BOB).build();
 
-        assertThat(SelfDefenceResolver.isSelfDefence(brawl, BOB, RULE)).isFalse();
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, ALICE, RULE)).isTrue();
+        assertThat(SelfDefenceResolver.isSelfDefence(brawl, BOB, RULE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("joining in against somebody who is defending themselves is not defence")
+    void joiningAgainstSomebodyDefendingThemselvesIsNotDefence() {
+        // CARL opens on BOB and BOB hits back. BOB is the one defending, so ALICE killing BOB is
+        // joining CARL's attack.
+        FightDto brawl = fight()
+                .melee(CARL, BOB)
+                .melee(BOB, CARL)
+                .melee(ALICE, BOB)
+                .kill(ALICE, BOB)
+                .build();
+
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, ALICE, RULE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("an attack on somebody else that comes after stepping in defended nobody")
+    void theDeceasedAttackingSomebodyOnlyAfterwardsIsNotDefence() {
+        // ALICE opens on BOB before BOB goes for CARL, so ALICE started her own fight with BOB.
+        FightDto brawl = fight()
+                .melee(ALICE, BOB)
+                .melee(BOB, CARL)
+                .kill(ALICE, BOB)
+                .build();
+
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, ALICE, RULE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("stepping in after the attack on somebody else has ended is not defence")
+    void steppingInAfterTheAttackEndedIsNotDefence() {
+        // BOB hit CARL a minute ago and stopped. There was nobody left to defend when ALICE went for BOB.
+        FightDto brawl = fight()
+                .melee(BOB, CARL)
+                .pause(60)
+                .melee(ALICE, BOB)
+                .kill(ALICE, BOB)
+                .build();
+
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, ALICE, RULE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("a defender stays covered however long the fight with the attacker then runs")
+    void theDefenceIsJudgedWhenTheyStepIn() {
+        // BOB opens on CARL, ALICE steps in, and BOB and ALICE then fight for 40 seconds after BOB has
+        // left CARL alone. Whether ALICE was defending is decided by what was happening when she
+        // stepped in.
+        Fights exchange = fight().melee(BOB, CARL).melee(ALICE, BOB);
+        for (int round = 0; round < 20; round++) {
+            exchange.melee(BOB, ALICE).melee(ALICE, BOB);
+        }
+        FightDto brawl = exchange.kill(ALICE, BOB).build();
+
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, ALICE, RULE)).isTrue();
+    }
+
+    // ---- who is told they may step in: the notice has to be a promise the rule keeps ----
+
+    @Test
+    @DisplayName("a stranger told they may step in is judged as defending when they do")
+    void aStrangerMayStepInAndIsCovered() {
+        FightDto opening = fight().melee(BOB, CARL).build();
+        FightDto afterwards = fight().melee(BOB, CARL).melee(ALICE, BOB).kill(ALICE, BOB).build();
+
+        assertThat(SelfDefenceResolver.mayStepIn(opening, BOB, ALICE, RULE)).isTrue();
+        assertThat(SelfDefenceResolver.wasDefending(afterwards, BOB, ALICE, RULE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("somebody still trading blows with the attacker is not told, and would not be covered")
+    void somebodyAlreadyFightingTheAttackerMayNotStepIn() {
+        FightDto opening = fight().melee(ALICE, BOB).melee(BOB, ALICE).melee(BOB, CARL).build();
+        FightDto afterwards = fight().melee(ALICE, BOB).melee(BOB, ALICE).melee(BOB, CARL).kill(ALICE, BOB).build();
+
+        assertThat(SelfDefenceResolver.mayStepIn(opening, BOB, ALICE, RULE)).isFalse();
+        assertThat(SelfDefenceResolver.wasDefending(afterwards, BOB, ALICE, RULE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("somebody whose fight with the attacker ended long ago is told, and is covered")
+    void somebodyWhoseFightWithTheAttackerLapsedMayStepIn() {
+        FightDto opening = fight().melee(ALICE, BOB).pause(60).melee(BOB, CARL).build();
+        FightDto afterwards = fight().melee(ALICE, BOB).pause(60).melee(BOB, CARL).melee(ALICE, BOB).kill(ALICE, BOB).build();
+
+        assertThat(SelfDefenceResolver.mayStepIn(opening, BOB, ALICE, RULE)).isTrue();
+        assertThat(SelfDefenceResolver.wasDefending(afterwards, BOB, ALICE, RULE)).isTrue();
     }
 
     @Test
@@ -124,5 +298,81 @@ class SelfDefenceResolverTest {
         FightDto brawl = fight().melee(CARL, DANA).kill(CARL, DANA).build();
 
         assertThat(SelfDefenceResolver.isSelfDefence(brawl, BOB, RULE)).isFalse();
+    }
+
+    // ---- per-participant: the killer's verdict must not cover for anyone else ----
+
+    /**
+     * The three-player shape the per-pair question exists for: ALICE opens on BOB, BOB runs and
+     * opens on CARL, CARL kills BOB. One death, two verdicts - CARL defended themselves and ALICE
+     * did not - and the old case-level flag could only say one of them.
+     */
+    private static FightDto aliceOpensBobRunsCarlKills() {
+        return fight()
+                .melee(ALICE, BOB)
+                .melee(BOB, CARL)
+                .kill(CARL, BOB)
+                .build();
+    }
+
+    @Test
+    @DisplayName("the killer whom the deceased attacked first was defending themselves")
+    void theKillerTheDeceasedOpenedOnWasDefendingThemselves() {
+        assertThat(SelfDefenceResolver.wasDefending(aliceOpensBobRunsCarlKills(), BOB, CARL, RULE))
+                .as("BOB struck CARL first, so CARL's kill is defence")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("a participant who opened on the deceased is not covered by the killer's verdict")
+    void aParticipantWhoOpenedOnTheDeceasedIsNotCovered() {
+        assertThat(SelfDefenceResolver.wasDefending(aliceOpensBobRunsCarlKills(), BOB, ALICE, RULE))
+                .as("ALICE struck BOB first, so nothing about CARL's defence is ALICE's")
+                .isFalse();
+    }
+
+    @Test
+    void theCaseLevelVerdictInThatFightIsTheKillers() {
+        assertThat(SelfDefenceResolver.isSelfDefence(aliceOpensBobRunsCarlKills(), BOB, RULE))
+                .as("the flag answers for the killing blow, which CARL dealt in defence")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("no landed hit between the pair is no defence for either")
+    void neverTradingAHitIsNotDefence() {
+        // DANA was in the brawl but BOB never touched them and they never touched BOB.
+        FightDto brawl = fight()
+                .melee(DANA, CARL)
+                .melee(BOB, ALICE)
+                .kill(ALICE, BOB)
+                .build();
+
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, DANA, RULE)).isFalse();
+    }
+
+    @Test
+    void aParticipantTheDeceasedOpenedOnIsDefendingEvenWithoutKilling() {
+        // BOB opens on ALICE, ALICE hits back, CARL lands the kill. ALICE defended herself; CARL
+        // stepped in against the man attacking her, which is defence too - the wanted award reads
+        // wasDefending, so neither is charged a point.
+        FightDto brawl = fight()
+                .melee(BOB, ALICE)
+                .melee(ALICE, BOB)
+                .melee(CARL, BOB)
+                .kill(CARL, BOB)
+                .build();
+
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, ALICE, RULE)).isTrue();
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, CARL, RULE)).isTrue();
+    }
+
+    @Test
+    void withNoLethalHitNobodyWasDefendingThemselves() {
+        FightDto brawl = fight().melee(BOB, ALICE).melee(ALICE, BOB).build();
+
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, ALICE, RULE))
+                .as("nobody died, so there is no killing for the verdict to be about")
+                .isFalse();
     }
 }

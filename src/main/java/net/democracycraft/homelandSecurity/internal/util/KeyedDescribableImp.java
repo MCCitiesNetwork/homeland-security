@@ -2,7 +2,6 @@ package net.democracycraft.homelandSecurity.internal.util;
 
 import net.democracycraft.homelandSecurity.api.util.Describable;
 import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
-import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;
 import org.jetbrains.annotations.NotNull;
 

@@ -8,14 +8,11 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.npc.PacketNPCImp;
 import net.democracycraft.homelandSecurity.internal.util.npc.PlayerSnapshot;
 import org.bukkit.Location;
-import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Collection;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Contract for an in-game NPC controlled via PacketEvents.
@@ -46,6 +43,40 @@ public interface PacketNPC extends NPC {
     void setEquipment(@NotNull Player player,@NotNull  Map<EquipmentSlot, ItemStack> equipment);
 
     void setHeadRotation(@NotNull Player player,@NotNull Location location);
+
+    /**
+     * Plays the main-arm swing animation for the given player - the visible half of an attack.
+     * @param player target player receiving the animation
+     */
+    void swingMainArm(@NotNull Player player);
+
+    /**
+     * Plays the hurt animation - the red damage flash - for the given player.
+     * @param player target player receiving the animation
+     */
+    void playHurtAnimation(@NotNull Player player);
+
+    /**
+     * Rotates the NPC on the spot for the given player: body rotation and head look together, so
+     * the head never lags the body.
+     * @param player target player receiving the update
+     * @param yaw body and head yaw in degrees
+     * @param pitch pitch in degrees
+     */
+    void setRotation(@NotNull Player player, float yaw, float pitch);
+
+    /**
+     * Moves the NPC by a small delta with a rotation, for the given player - the walking update.
+     * Deltas are in blocks and must stay within the roughly eight blocks the packet encoding can
+     * carry; larger gaps need {@link #teleport(Player, Location)}.
+     * @param player target player receiving the update
+     * @param deltaX movement along X in blocks
+     * @param deltaY movement along Y in blocks
+     * @param deltaZ movement along Z in blocks
+     * @param yaw body and head yaw in degrees
+     * @param pitch pitch in degrees
+     */
+    void moveRelative(@NotNull Player player, double deltaX, double deltaY, double deltaZ, float yaw, float pitch);
 
     @NotNull
     @Contract("_,_ -> new")

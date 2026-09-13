@@ -5,6 +5,8 @@ import org.jetbrains.annotations.Nullable;
 
 public enum AttackType {
     PROJECTILE,
+    /** A gun from a firearms plugin. A bullet is a projectile, but the clue it leaves is a casing, not an arrow. */
+    FIREARM,
     MELEE, // weapon attack
     ANONYMOUS_MELEE,// anonymous attack
     ANONYMOUS_PROJECTILE;

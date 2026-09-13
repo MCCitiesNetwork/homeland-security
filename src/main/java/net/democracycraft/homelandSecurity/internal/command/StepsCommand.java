@@ -60,8 +60,8 @@ public record StepsCommand(@NotNull HomelandSecurity plugin) implements Homeland
 
     private void setEnabled(@NotNull CommandContext<Source> context, boolean enabled) {
         CommandSender sender = context.sender().source();
-        if (!(sender instanceof Player player)) {
-            Messages.send(sender, MessageKeys.STEPS_PLAYERS_ONLY);
+        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.STEPS_PLAYERS_ONLY);
+        if (player == null) {
             return;
         }
 
@@ -76,8 +76,8 @@ public record StepsCommand(@NotNull HomelandSecurity plugin) implements Homeland
 
     private void set(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        if (!(sender instanceof Player player)) {
-            Messages.send(sender, MessageKeys.STEPS_PLAYERS_ONLY);
+        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.STEPS_PLAYERS_ONLY);
+        if (player == null) {
             return;
         }
 

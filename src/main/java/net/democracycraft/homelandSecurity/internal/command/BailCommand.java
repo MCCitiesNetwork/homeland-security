@@ -19,19 +19,14 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.context.CommandContext;
-import org.incendo.cloud.context.CommandInput;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.paper.util.sender.Source;
 import org.incendo.cloud.parser.standard.StringParser;
 import org.incendo.cloud.permission.Permission;
-import org.incendo.cloud.suggestion.Suggestion;
-import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -62,34 +57,11 @@ public record BailCommand(@NotNull HomelandSecurity plugin) implements HomelandS
                         Permission.permission(HomelandSecurityPermission.JAIL_BAIL_SELF.getPermission())))
                 // A free string rather than a player parser: bail may be paid for somebody who is
                 // offline, or who has never joined, and PlayerTargetResolver reaches Mojang for them.
-                .optional("player", StringParser.stringParser(), SuggestionProvider.blocking(this::suggestPrisoners))
+                // Prisoners are suggested only to a sender who may pay somebody else's bail.
+                .optional("player", StringParser.stringParser(), CommandPlayers.prisonerNamesFor(
+                        HomelandSecurityPermission.JAIL_BAIL::has, plugin::getJailingManager))
                 .handler(this::execute)
                 .build();
-    }
-
-    private @NotNull Iterable<@NotNull Suggestion> suggestPrisoners(
-            @NotNull CommandContext<Source> context,
-            @NotNull CommandInput input) {
-        if (!HomelandSecurityPermission.JAIL_BAIL.has(context.sender().source())) {
-            return List.of();
-        }
-
-        JailingManager jailingManager;
-        try {
-            jailingManager = plugin.getJailingManager();
-        } catch (IllegalStateException notReady) {
-            return List.of(); // completing before lateInit finished must not throw
-        }
-
-        String partial = input.peekString().toLowerCase();
-        List<Suggestion> suggestions = new ArrayList<>();
-        for (Player online : plugin.getServer().getOnlinePlayers()) {
-            if (jailingManager.isJailed(online.getUniqueId())
-                    && online.getName().toLowerCase().startsWith(partial)) {
-                suggestions.add(Suggestion.suggestion(online.getName()));
-            }
-        }
-        return suggestions;
     }
 
     private void execute(@NotNull CommandContext<Source> context) {

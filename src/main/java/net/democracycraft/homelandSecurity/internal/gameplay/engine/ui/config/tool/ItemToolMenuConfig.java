@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
@@ -8,9 +7,7 @@ import java.util.Map;
 
 public abstract class ItemToolMenuConfig extends ToolMenuConfig {
 
-    @ConfigValue(fieldName = "item-display-width")
     private final int itemDisplayWidth;
-    @ConfigValue(fieldName = "item-display-height")
     private final int itemDisplayHeight;
 
     public ItemToolMenuConfig(

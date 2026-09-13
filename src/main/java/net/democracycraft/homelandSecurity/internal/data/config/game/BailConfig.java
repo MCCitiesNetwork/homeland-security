@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.jetbrains.annotations.NotNull;
@@ -17,7 +15,6 @@ import java.math.RoundingMode;
  * Nothing is stored per prisoner: amounts are computed on demand from this config and the live
  * remaining time, so editing the rate and reloading changes every outstanding bail at once.
  */
-@Configurable(name = "GeneratedBailConfig")
 public class BailConfig {
 
     /** Bounds for the decimals shown in a price, so a bad value cannot produce absurd formatting. */
@@ -25,19 +22,14 @@ public class BailConfig {
     private static final int MAXIMUM_DECIMALS = 4;
     private static final int DEFAULT_DECIMALS = 2;
 
-    @ConfigValue(fieldName = "enabled", comment = "Whether prisoners may buy their way out of jail. A missing key reads as false, which disables bails.")
     private final boolean enabled;
 
-    @ConfigValue(fieldName = "rate-per-minute", comment = "Price charged for each minute of sentence still to serve. A sentence under a minute pays the proportional fraction. Zero or less disables bails, since it would release prisoners for free.")
     private final double ratePerMinute;
 
-    @ConfigValue(fieldName = "minimum-bail", comment = "Lowest price a bail may cost, so an almost finished sentence is not bought for pocket change. Zero or less means no minimum.")
     private final double minimumBail;
 
-    @ConfigValue(fieldName = "currency-symbol", comment = "Symbol placed before the amount, e.g. a dollar sign. Leave empty for none.")
     private final String currencySymbol;
 
-    @ConfigValue(fieldName = "amount-decimals", comment = "Decimal places shown in a price (0 to 4).")
     private final int amountDecimals;
 
     public BailConfig(
@@ -58,13 +50,13 @@ public class BailConfig {
      * Adapter constructor. Warns when bails are switched on with a rate that would give sentences
      * away, because that combination reads as working while silently releasing for free.
      */
-    public BailConfig(@NotNull GeneratedBailConfig generated, @NotNull ComponentLogger logger) {
+    public BailConfig(@NotNull BailSettings settings, @NotNull ComponentLogger logger) {
         this(
-                generated.isEnabled(),
-                generated.getRatePerMinute(),
-                generated.getMinimumBail(),
-                generated.getCurrencySymbol() == null ? "" : generated.getCurrencySymbol(),
-                generated.getAmountDecimals()
+                settings.enabled(),
+                settings.ratePerMinute(),
+                settings.minimumBail(),
+                settings.currencySymbol() == null ? "" : settings.currencySymbol(),
+                settings.amountDecimals()
         );
 
         if (enabled && ratePerMinute <= 0) {

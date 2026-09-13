@@ -4,8 +4,9 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
  * How a killing is attributed: how far back a hit still counts as part of it, and how much of a
  * fair share of the damage makes somebody a party to it.
  *
- * @param windowMs           how long before the last hit on the victim a hit still counts;
- *                           zero or less takes the whole fight
+ * @param windowMs           how long before the last hit on the victim a hit still counts, and the
+ *                           longest lull between two players that self-defence treats as one
+ *                           exchange; zero or less takes the whole fight
  * @param fairShareFraction  the share of an even split somebody must have dealt to be named
  *                           alongside the killer; zero names everyone who landed a hit
  */

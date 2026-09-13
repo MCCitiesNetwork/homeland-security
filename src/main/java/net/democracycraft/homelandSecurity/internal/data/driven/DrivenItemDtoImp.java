@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.driven;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.data.driven.DrivenItemDto;
 import net.democracycraft.homelandSecurity.internal.data.config.KeyedDescribableConfig;
@@ -19,7 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Configurable(name = "GeneratedDrivenItemDto")
+@SuppressWarnings("serial")
 public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenItemDto {
 
     public static final Map<DrivenItemDtoImp, ItemStack> ITEM_STACK_CACHE = new ConcurrentHashMap<>();
@@ -32,17 +30,11 @@ public class DrivenItemDtoImp extends KeyedDescribableConfig implements DrivenIt
         ITEM_STACK_CACHE.clear();
     }
 
-    @ConfigValue(fieldName = "item-material", comment = "Material of the item, e.g., DIAMOND_SWORD")
     protected final String itemMaterial;
-    @ConfigValue(fieldName = "item-name-mini-message", comment = "MiniMessage formatted name of the item")
     protected final String itemNameMiniMessage;
-    @ConfigValue(fieldName = "item-lore-mini-message", comment = "List of MiniMessage formatted lore lines for the item")
     protected final List<String> itemLoreMiniMessage;
-    @ConfigValue(fieldName = "enchanted", comment = "Whether the item should have an enchanted appearance")
     protected final boolean enchanted;
-    @ConfigValue(fieldName =  "custom-model-data-component-tags", comment = "List of component strings to be used for custom model data")
     protected final List<String> customModelDataComponentStrings;
-    @ConfigValue(fieldName = "nexo-identifier", comment = "If this item is a Nexo item, if present, the other fields will be ignored")
     protected final String nexoIdentifier;
 
 

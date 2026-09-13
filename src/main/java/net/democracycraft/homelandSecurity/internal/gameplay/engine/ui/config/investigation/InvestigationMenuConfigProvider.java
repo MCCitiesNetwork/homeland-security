@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.homelandSecurity.HomelandSecurity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -10,139 +9,133 @@ import org.jetbrains.annotations.Nullable;
  */
 public class InvestigationMenuConfigProvider {
 
-    private final HomelandSecurity plugin;
+    private @Nullable InvestigationDetailMenuSettings investigationDetailMenuConfig;
+    private @Nullable InvestigationClueListMenuSettings investigationClueListMenuConfig;
+    private @Nullable InvestigationItemClueMenuSettings investigationItemClueMenuConfig;
+    private @Nullable InvestigationCorpseClueMenuSettings investigationCorpseClueMenuConfig;
+    private @Nullable InvestigationSuspectListMenuSettings investigationSuspectListMenuConfig;
+    private @Nullable SuspectDetailMenuSettings suspectDetailMenuConfig;
+    private @Nullable InvestigationStepsMenuSettings investigationStepsMenuConfig;
+    private @Nullable StepDetailMenuSettings stepDetailMenuConfig;
+    private @Nullable MurderInvestigationMenuSettings murderInvestigationDetailMenuConfig;
+    private @Nullable AttackListMenuSettings attackListMenuConfig;
+    private @Nullable WeaponAttackMenuSettings weaponAttackMenuConfig;
 
-    private @Nullable GeneratedInvestigationDetailMenuConfig investigationDetailMenuConfig;
-    private @Nullable GeneratedInvestigationClueListMenuConfig investigationClueListMenuConfig;
-    private @Nullable GeneratedInvestigationItemClueMenuConfig investigationItemClueMenuConfig;
-    private @Nullable GeneratedInvestigationCorpseClueMenuConfig investigationCorpseClueMenuConfig;
-    private @Nullable GeneratedInvestigationSuspectListMenuConfig investigationSuspectListMenuConfig;
-    private @Nullable GeneratedSuspectDetailMenuConfig suspectDetailMenuConfig;
-    private @Nullable GeneratedInvestigationStepsMenuConfig investigationStepsMenuConfig;
-    private @Nullable GeneratedStepDetailMenuConfig stepDetailMenuConfig;
-    private @Nullable GeneratedMurderInvestigationMenuConfig murderInvestigationDetailMenuConfig;
-    private @Nullable GeneratedAttackListMenuConfig attackListMenuConfig;
-    private @Nullable GeneratedWeaponAttackMenuConfig weaponAttackMenuConfig;
-
-    public InvestigationMenuConfigProvider(@NotNull HomelandSecurity plugin) {
-        this.plugin = plugin;
+    public void setInvestigationDetailMenuConfig(@NotNull InvestigationDetailMenuSettings settings) {
+        this.investigationDetailMenuConfig = settings;
     }
 
-    public void setInvestigationDetailMenuConfig(@NotNull GeneratedInvestigationDetailMenuConfig config) {
-        this.investigationDetailMenuConfig = config;
+    public void setWeaponAttackMenuConfig(@NotNull WeaponAttackMenuSettings settings) {
+        this.weaponAttackMenuConfig = settings;
     }
 
-    public void setWeaponAttackMenuConfig(@NotNull GeneratedWeaponAttackMenuConfig config) {
-        this.weaponAttackMenuConfig = config;
+    public void setInvestigationClueListMenuConfig(@NotNull InvestigationClueListMenuSettings settings) {
+        this.investigationClueListMenuConfig = settings;
     }
 
-    public void setInvestigationClueListMenuConfig(@NotNull GeneratedInvestigationClueListMenuConfig config) {
-        this.investigationClueListMenuConfig = config;
+    public void setInvestigationItemClueMenuConfig(@NotNull InvestigationItemClueMenuSettings settings) {
+        this.investigationItemClueMenuConfig = settings;
     }
 
-    public void setInvestigationItemClueMenuConfig(@NotNull GeneratedInvestigationItemClueMenuConfig config) {
-        this.investigationItemClueMenuConfig = config;
+    public void setInvestigationCorpseClueMenuConfig(@NotNull InvestigationCorpseClueMenuSettings settings) {
+        this.investigationCorpseClueMenuConfig = settings;
     }
 
-    public void setInvestigationCorpseClueMenuConfig(@NotNull GeneratedInvestigationCorpseClueMenuConfig config) {
-        this.investigationCorpseClueMenuConfig = config;
+    public void setInvestigationSuspectListMenuConfig(@NotNull InvestigationSuspectListMenuSettings settings) {
+        this.investigationSuspectListMenuConfig = settings;
     }
 
-    public void setInvestigationSuspectListMenuConfig(@NotNull GeneratedInvestigationSuspectListMenuConfig config) {
-        this.investigationSuspectListMenuConfig = config;
+    public void setMurderInvestigationDetailMenuConfig(@NotNull MurderInvestigationMenuSettings settings) {
+        this.murderInvestigationDetailMenuConfig = settings;
     }
 
-    public void setMurderInvestigationDetailMenuConfig(@NotNull GeneratedMurderInvestigationMenuConfig config) {
-        this.murderInvestigationDetailMenuConfig = config;
+    public void setAttackListMenuConfig(@NotNull AttackListMenuSettings settings) {
+        this.attackListMenuConfig = settings;
     }
 
-    public void setAttackListMenuConfig(@NotNull GeneratedAttackListMenuConfig config) {
-        this.attackListMenuConfig = config;
-    }
-
-    public @NotNull GeneratedInvestigationDetailMenuConfig getInvestigationDetailMenuConfig() {
+    public @NotNull InvestigationDetailMenuSettings getInvestigationDetailMenuConfig() {
         if (investigationDetailMenuConfig == null) {
             throw new IllegalStateException("InvestigationDetailMenuConfig is not loaded yet.");
         }
         return investigationDetailMenuConfig;
     }
 
-    public @NotNull GeneratedInvestigationClueListMenuConfig getInvestigationClueListMenuConfig() {
+    public @NotNull InvestigationClueListMenuSettings getInvestigationClueListMenuConfig() {
         if (investigationClueListMenuConfig == null) {
             throw new IllegalStateException("InvestigationClueListMenuConfig is not loaded yet.");
         }
         return investigationClueListMenuConfig;
     }
 
-    public @NotNull GeneratedInvestigationItemClueMenuConfig getInvestigationItemClueMenuConfig() {
+    public @NotNull InvestigationItemClueMenuSettings getInvestigationItemClueMenuConfig() {
         if (investigationItemClueMenuConfig == null) {
             throw new IllegalStateException("InvestigationItemClueMenuConfig is not loaded yet.");
         }
         return investigationItemClueMenuConfig;
     }
 
-    public @NotNull GeneratedInvestigationCorpseClueMenuConfig getInvestigationCorpseClueMenuConfig() {
+    public @NotNull InvestigationCorpseClueMenuSettings getInvestigationCorpseClueMenuConfig() {
         if (investigationCorpseClueMenuConfig == null) {
             throw new IllegalStateException("InvestigationCorpseClueMenuConfig is not loaded yet.");
         }
         return investigationCorpseClueMenuConfig;
     }
 
-    public @NotNull GeneratedInvestigationSuspectListMenuConfig getInvestigationSuspectListMenuConfig() {
+    public @NotNull InvestigationSuspectListMenuSettings getInvestigationSuspectListMenuConfig() {
         if (investigationSuspectListMenuConfig == null) {
             throw new IllegalStateException("InvestigationSuspectListMenuConfig is not loaded yet.");
         }
         return investigationSuspectListMenuConfig;
     }
 
-    public void setSuspectDetailMenuConfig(@NotNull GeneratedSuspectDetailMenuConfig config) {
-        this.suspectDetailMenuConfig = config;
+    public void setSuspectDetailMenuConfig(@NotNull SuspectDetailMenuSettings settings) {
+        this.suspectDetailMenuConfig = settings;
     }
 
-    public void setInvestigationStepsMenuConfig(@NotNull GeneratedInvestigationStepsMenuConfig config) {
-        this.investigationStepsMenuConfig = config;
+    public void setInvestigationStepsMenuConfig(@NotNull InvestigationStepsMenuSettings settings) {
+        this.investigationStepsMenuConfig = settings;
     }
 
-    public @NotNull GeneratedInvestigationStepsMenuConfig getInvestigationStepsMenuConfig() {
+    public @NotNull InvestigationStepsMenuSettings getInvestigationStepsMenuConfig() {
         if (investigationStepsMenuConfig == null) {
             throw new IllegalStateException("InvestigationStepsMenuConfig is not loaded yet.");
         }
         return investigationStepsMenuConfig;
     }
 
-    public void setStepDetailMenuConfig(@NotNull GeneratedStepDetailMenuConfig config) {
-        this.stepDetailMenuConfig = config;
+    public void setStepDetailMenuConfig(@NotNull StepDetailMenuSettings settings) {
+        this.stepDetailMenuConfig = settings;
     }
 
-    public @NotNull GeneratedStepDetailMenuConfig getStepDetailMenuConfig() {
+    public @NotNull StepDetailMenuSettings getStepDetailMenuConfig() {
         if (stepDetailMenuConfig == null) {
             throw new IllegalStateException("StepDetailMenuConfig is not loaded yet.");
         }
         return stepDetailMenuConfig;
     }
 
-    public @NotNull GeneratedSuspectDetailMenuConfig getSuspectDetailMenuConfig() {
+    public @NotNull SuspectDetailMenuSettings getSuspectDetailMenuConfig() {
         if (suspectDetailMenuConfig == null) {
             throw new IllegalStateException("SuspectDetailMenuConfig is not loaded yet.");
         }
         return suspectDetailMenuConfig;
     }
 
-    public @NotNull GeneratedMurderInvestigationMenuConfig getMurderInvestigationDetailMenuConfig() {
+    public @NotNull MurderInvestigationMenuSettings getMurderInvestigationDetailMenuConfig() {
         if (murderInvestigationDetailMenuConfig == null) {
             throw new IllegalStateException("MurderInvestigationDetailMenuConfig is not loaded yet.");
         }
         return murderInvestigationDetailMenuConfig;
     }
 
-    public @NotNull GeneratedAttackListMenuConfig getAttackListMenuConfig() {
+    public @NotNull AttackListMenuSettings getAttackListMenuConfig() {
         if (attackListMenuConfig == null) {
             throw new IllegalStateException("AttackListMenuConfig is not loaded yet.");
         }
         return attackListMenuConfig;
     }
 
-    public @NotNull GeneratedWeaponAttackMenuConfig getWeaponAttackMenuConfig() {
+    public @NotNull WeaponAttackMenuSettings getWeaponAttackMenuConfig() {
         if (weaponAttackMenuConfig == null) {
             throw new IllegalStateException("AttackListMenuConfig is not loaded yet.");
         }

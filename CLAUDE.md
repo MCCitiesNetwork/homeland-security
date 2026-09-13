@@ -12,13 +12,15 @@ Gradle 9.6.1 via the wrapper. The Java 25 toolchain is auto-provisioned into
 - `./gradlew build` — compiles, runs the tests, produces the shaded jar
 - `./gradlew compileJava` — fastest correctness check while iterating
 - `./gradlew test` — the test suite; seconds, no server and no database
-- `./gradlew runServer` — boots a real Paper 1.21.8 server against `run/`, staging
-  `game-config/` into the plugin data folder first (it is not in the jar, so without
-  that the server comes up on defaults)
+- `./gradlew runServer` — boots a real Paper 1.21.8 server against `run/`, downloading
+  WorldEdit, WorldGuard, packetevents and WeaponMechanics first. The plugin seeds its own
+  config files from the jar, so a fresh `run/` boots exactly as a fresh server does;
+  `./gradlew stageGameConfig` overwrites `run/`'s copies with the repo's
 
 `TESTING.md` covers what is automated, what needs a person, and the manual checklist.
 
-`-Xlint:all` and the annotation processor's `-Averbose` are scoped to `compileJava`.
+`-Xlint:all` is scoped to `compileJava`. No `-A` processor options are passed: DemocracyLib's
+processor declares none, so javac only warns that nobody recognised them.
 Don't introduce new warnings.
 
 ## Tests
@@ -37,9 +39,11 @@ Three kinds, and the middle one is the unusual one:
   - `DialogWiringTest` — runs `DialogFactoryImp.parse` over all 36 `@Dialog`
     controllers, plus the two checks it does not make: a handler whose button id
     matches nothing, and a button that is live and clickable and does nothing.
-  - `ConfigDriftTest` — every key a config class reads exists in its YAML, and every
-    key in the YAML is read by something. The generated loaders only assign a field
-    when the key is present, so a typo leaves it null and says nothing.
+  - `ShippedConfigTest` — every registered file ships in the jar and reads into its
+    type through the plugin's own path; every key a type reads is in the shipped file,
+    every shipped key is read, and every shipped key has a comment above it; every
+    shipped file is registered. Modelled on Realty's `TaxesConfigTest`: the shipped file
+    is now the whole default, so a key it lacks reaches no server at all.
   - `SchemaSnapshotTest` / `MigrationsTest` — the generated DDL against a checked-in
     snapshot, and the migration list against the files it names, the tables those files
     name, and a checksum per file. **Never edit a migration that has shipped.** The
@@ -55,8 +59,8 @@ Three kinds, and the middle one is the unusual one:
     the tables are created, so each one must be safe against a database where the
     table does not exist yet. See `src/test/resources/schema/KNOWN-SCHEMA-ISSUES.md`.
   - `ConventionTest` — permissions declared match permissions checked, every listener
-    is registered, every `Imp` implements an `api` interface, and no `@ConfigValue`
-    comment contains a double quote (see Configuration).
+    is registered, every `Imp` implements an `api` interface, and nothing uses
+    DemocracyLib's config annotations (see Configuration).
   - `SoftDependencyLoadingTest` — reads the bytecode of `initIntegrations` and fails if
     it names a class from a plugin that may be absent. `registerPlaceholders()` is a
     separate method for exactly that reason; inlining it compiles cleanly, reads as a
@@ -68,7 +72,7 @@ Three kinds, and the middle one is the unusual one:
   but it means a green local build does not prove the migrations work. CI has Docker.
 
   If they skip when Docker *is* running, it is the API version: Engine 29 answers 400
-  below 1.41 and the client negotiates older. The `test` task pins `api.version` and
+  below 1.44 and the client negotiates older. The `test` task pins `api.version` and
   points at the socket; a Gradle test JVM inherits no shell environment.
 
 Build fixtures out of the production `*Imp` classes (`fixtures/Fights`), not
@@ -117,7 +121,7 @@ Choose the form by what the dependency is:
 | Built later than its consumer | `Supplier<Dep>` | preserves today's lazy resolution |
 | Scheduler, `NamespacedKey`, task ownership | keep `Plugin` | genuinely needs it |
 
-The `Supplier` distinction is not stylistic. `ConfigLoader` reassigns the field on every
+The `Supplier` distinction is not stylistic. `ConfigManager` reassigns the field on every
 load (`config -> this.brushableAdapterConfig = config`), so a constructor that takes a
 config *value* holds a stale one forever after the first reload — silently, and only
 visible to whoever runs `/hs reload`. Same for anything built during `lateInit` and
@@ -141,6 +145,11 @@ Each command is a record implementing `HomelandSecurityCommandBean`, returning i
 the `List.of(...)` in `registerCommands()`. Custom argument parsers live in
 `command/parser/`, and both already catch `RuntimeException` for the case where a
 command is used before the config it reads has loaded.
+
+`CommandPlayers` holds what player commands share: online-name suggestions (optionally gated on the
+sender or narrowed to prisoners), the players-only sender check, and finding an online player by
+name. Nine commands each carried their
+own copy of the suggestion before it existed; use it rather than writing a tenth.
 
 ## Text
 
@@ -196,9 +205,105 @@ was recorded as having killed them.
 
 `SelfDefenceResolver` is recomputed on load, so the stored `self_defence` column is a
 cache. Keep it that way: it was the source of truth once, and every case decided under
-a wrong rule kept its wrong answer for good. It takes the same `AttributionRule`, so a
-case cannot weigh charges on the last thirty seconds and judge self-defence on the whole
-brawl.
+a wrong rule kept its wrong answer for good. It takes the same `AttributionRule`, but reads
+the window as the longest **lull** between the two players, walked back from the death -
+not as a flat cutoff. A punch from somebody who walked away twenty minutes ago still
+decides nothing, and a fight that never stopped keeps its opening blow however long it
+ran. Cut flat, the opening blow of a 45-second fight fell outside, and whichever blow
+followed was read as the start.
+
+Self-defence is judged **per pair**, never per case. The case flag answers for the
+killer alone; `wasDefending` asks the same question of any participant, and the
+wanted award skips exactly those it clears — A charges B, B runs and charges
+C, C kills B: C's point is waived, A's is not. The killer stays on the perpetrator list
+either way, because a case opens exactly when blame can name somebody and a self-defence
+killing is still a death the police work out.
+
+Defence covers **somebody else** too. `wasDefending` also clears a participant who stepped in
+against the deceased while the deceased was attacking a third person: the deceased opened that
+exchange, and it was still going when the participant's first blow landed. Players near the
+opening blow are told they may step in, and who is told is `SelfDefenceResolver.mayStepIn`, beside
+the rule, walking the same exchanges — so the notice cannot promise what the rule will not keep.
+The kill limit reads `wasDefending` as well.
+
+The kill limit counts from `PlayerKilledEvent`, which `DeathInvestigationListener` fires right after
+`KillingBlows`, because whether a kill counts is read off the killing blow. Counted from a death
+handler of its own, the answer depended on which handler ran first. Anything else that needs to
+judge a killing listens for the same event rather than handling the death itself. The event names
+the killer as well, so no listener picks its own.
+
+`FightRouting` only decides that two players have first come to blows; it tells a
+`FirstExchangeObserver`, and `FightStartNotifications` is the one production builds. A test routes
+attacks with `FirstExchangeObserver.NONE`.
+
+Whether killing somebody somewhere is a crime at all — investigation world, consent, a `/duel`
+between the two, a WorldGuard region denying `murder-cases-flag` — is answered by `CrimeScope`
+alone. A death, the kill limit's block and the fight notices all ask it there; asked separately,
+each with its own list of exceptions, the notices promised "no wanted point" in worlds that never
+open a case.
+
+Every rule above reads attack-list order as the order the hits were dealt. That is true
+at recording time and a lie after a reload — rows come back in engine order, UUID keys
+mean no order at all — so `MurderInvestigationDtoBuilder.buildFight` re-sorts by
+timestamp, the one place every loaded fight passes through. A verdict recomputed on load
+flipping against what the replay shows means that sort has been lost.
+
+## Guns and missed shots
+
+Guns come from WeaponMechanics, whose bullets are not entities: no `ProjectileLaunchEvent`,
+no `ProjectileHitEvent`, and a damage event whose damager is the shooter. Without listening
+to it a shooting records as a melee hit with an iron hoe. `WeaponMechanicsShotListener`
+under `internal/service/integration/firearms/` is the **only** class allowed to import
+`me.deecaad`, and it is constructed only inside `registerWeaponMechanics()`, for the same
+reason `registerPlaceholders()` is a method of its own.
+
+**There is one recording path.** The listener never records an attack; it stores a
+`WeaponHit` in `PendingWeaponHits` and `DamageRecordListener` consumes it when the Bukkit
+damage event arrives on the same tick. Recording from a WeaponMechanics event as well
+writes two attacks per bullet. A hit read on a later tick is stale and is discarded.
+
+**A miss is judged on where the bullet went, not where it stopped.** `ShotIntent` under
+`internal/gameplay/investigation/intent/` projects every player onto the segment from muzzle
+to end and keeps those the path passed within the near-miss radius of, ahead of the muzzle,
+before the end. Nothing is ray-traced: the end point WeaponMechanics reports is the
+line-of-sight check. Arrows are judged the same way, one stretch of flight per tick.
+
+**Nothing about a missed shot runs on the main thread except one tick task.** Event
+handlers copy primitives into a `ShotSegment` and submit it to `ShotIntentPipeline`, whose
+single worker thread applies the per-shooter cooldown before any geometry and judges
+against a `PlayerSnapshot`. `ShotIntentTicker` is the main thread's whole share: drain
+results into `MissedShots`, walk the arrows in flight, publish the next snapshot. The
+worker never sees an entity. `ShotIntentLoadTest` is the shootout harness; if the main
+thread's cost starts scaling with shots instead of players, it fails.
+
+A gun is told from a bow by `Firearms`, which reads the `weaponmechanics:weapon-title`
+tag off the stored item bytes, so a case recorded with WeaponMechanics still reads as a
+shooting after the plugin is removed. `AttackType.FIREARM` needs a driven clue
+(`game-config/driven-clues/casing.yml`) or `MurderCrimeSceneImp.fallbackWeapon` throws.
+
+## Discord webhooks
+
+`game-config/notification-config/discord-webhooks-config.yml` is organised **per webhook**: each
+named entry has a URL and the list of events it receives, and the same event can be listed under
+any number of webhooks. `DiscordWebhookConfig` inverts that into event → URLs at load, so a
+`DiscordWebhookListener` handler pays one lookup for an event nobody listens for. The shipped
+`webhooks:` is `{}` on purpose - a missing section is copied back from the jar on every load, so a
+shipped example webhook would return every time an operator deleted it. The example lives in the
+comment.
+
+The event names are `WebhookEvent`, one per case status rather than one "status changed", so a
+public channel can take `case-solved` without `case-open`. **Only `case-suspects-named` names a
+suspect.** A webhook is usually a public channel; anything that would has to be its own event so a
+channel only gets it by listing it. Most webhook events ride on a Bukkit event under
+`internal/gameplay/event/` fired through an `EventPublisher` at the point the thing happens
+(escape, recapture, surrender, bail, custody, kill limit, payout, duel); the detective ones fire
+from `InvestigationImp` itself, the way status changes do, so every path - claim, admin, inactivity
+drop - is covered and a case loaded from the database, which fills the map directly, fires nothing.
+
+Handlers copy strings off the event and hand the rendered JSON to a `WebhookSender`;
+`HttpWebhookSender` is the only thing that talks to Discord, from its own thread, honouring the
+rate-limit headers and retrying a 429. Player-typed values go through `DiscordMarkdown.escape`
+and every post carries an empty `allowed_mentions`, the Discord form of the unparsed-tag rule.
 
 ## Imports
 
@@ -242,31 +347,47 @@ have come from a button that was actually rendered.
 
 ## Configuration
 
-Two separate things, easy to confuse:
+Everything ships in the jar, under `src/main/resources/`: `config.yml`, `messages.yml`,
+`paper-plugin.yml`, `migrations/`, and the tunable gameplay files under `game-config/` (menus,
+clues, jailing, investigation lifecycle, notifications). There is no `plugin.yml`;
+`paper-plugin.yml` is the Paper-native one and gets `${version}` expanded at build time by
+`processResources`.
 
-- `src/main/resources/` — ships inside the jar: `config.yml` (database and a few
-  display fallbacks), `messages.yml`, `paper-plugin.yml` and `migrations/`. There is
-  no `plugin.yml`; `paper-plugin.yml` is the Paper-native one and gets `${version}`
-  expanded at build time by `processResources`.
-- `game-config/` — the tunable gameplay files (menus, clues, jailing, investigation
-  lifecycle, notifications). These are tracked in git and edited directly.
+Configs are read the way Realty reads them: Sponge Configurate, no code generation.
+
+- A file maps onto a `@ConfigSerializable` **record** with a `@Setting("key")` component per key.
+  A default or a floor goes in the compact constructor, so the component already holds the value
+  the plugin uses, and callers read the accessor (`config.projectileSpeedBlocksPerSecond()`). A
+  plain data config is the record itself.
+- Where the class the plugin uses needs a logger to report a refused entry, holds state derived
+  from the file, or is a dialog view bound to per-use placeholders, the record is named `XSettings`
+  and the class is built from it - `registerTransform(..., JailMineSettings.class, s -> new
+  JailMineConfig(s, logger), ...)` - the way Realty builds `RealtyTags` from `RegionTagSettings`.
+- Register it in `registerConfigs()`. `ConfigManager` loads every registration off the main thread
+  at boot and on `/hs reload`. `ConfigYaml.loader()` is the only loader builder; build no other.
+
+`BundledYaml` keeps an operator's files in step with the jar. A missing file is copied out of the
+jar byte for byte. A key the shipped file has and the operator's lacks is **inserted as text** with
+the comment above it, by `YamlKeyInserter`, and a file missing nothing is never written. Never
+save a file back through Configurate: its YAML loader reads with comments switched off, so a save
+strips every comment in the file. Only an **absent** key is filled - Configurate's `mergeFrom`
+also fills a blank string or an empty list, and blank is how a template is switched off, so it is
+not used. A reference copy of each shipped file is rewritten under `defaults/` on every load. A
+folder read by listing it (`driven-clues/`) is given each shipped file once and remembers it, so a
+file an operator deletes stays deleted.
 
 Player-visible strings and numbers belong in config, not in Java. Recent work has
 consistently moved hardcoded values out into `game-config/`.
 
 Three rules, each learned the hard way:
 
-**A comment lives in two places and they must agree.** The `@ConfigValue(comment = ...)`
-is what gets written into a freshly generated config; the comment in `game-config/` is
-what an existing server reads. Change one and change the other, or an admin setting up a
-new server reads a different description from one editing an existing file. 75 of 511
-keys had drifted, and six of those documented behaviour the code did not have.
+**The comment in the shipped file is the documentation.** It is the only copy - Java carries none -
+and it reaches every server, fresh or upgraded, together with its key. When the code a comment
+describes changes, change the comment. `ShippedConfigTest` refuses a shipped key without one.
 
-**No double quote in a `@ConfigValue` comment.** DemocracyLib's annotation processor
-writes the comment into the generated loader as a Java string literal without
-re-escaping it, so a `"` closes the literal and the generated file does not compile —
-with the error reported against generated code, several steps from its cause. Use
-single quotes. `ConventionTest` refuses one.
+**A key the record reads must ship.** An operator's file is given exactly the keys the shipped file
+has, so a key the record reads that the shipped file lacks reaches no server and reads as zero or
+null forever. `ShippedConfigTest` checks both directions.
 
 **Refuse a malformed value; never guess at it.** A value that is wrong but still works
 stays wrong forever, because nothing forces anyone to look at it. Skip the entry, and
@@ -275,6 +396,9 @@ than only saying it is invalid. Check the blast radius first — in `JailMineCon
 lists are length-checked before parsing, so a refused entry costs one block its
 reduction and the mine stays up. A blank value is different: that is often a documented
 "disable this" switch.
+`ConfigMapping` does this for every file on type errors: a value that cannot be read as its type is
+replaced by the shipped value for that one key, with a warning that names the key, the value and
+the shipped value in use.
 
 ## Dependencies
 
@@ -283,18 +407,19 @@ packetevents, Nexo, Vault, EssentialsX, Treasury, PlaceholderAPI, LuckPerms, Flo
 Directions, PlayerNotifications.
 
 Four things are shaded in, not one: `DemocracyLib` (dialogs, DAO annotations and the
-`MySQLManager`), `plugin-infrastructure`, `configurate-yaml`, and `cloud-paper` —
-which is relocated, because two plugins bundling different Cloud versions must not
-fight over one package.
+`MySQLManager`), `plugin-infrastructure`, `configurate-yaml`, and `cloud-paper`. Cloud and
+Configurate are relocated, as Realty relocates them: this plugin joins other plugins'
+classpaths, and two plugins bundling different versions must not fight over one package.
 
 **Check `plugin-infrastructure` before writing a utility.** It is the network's shared
 library and is easy to miss: `SchemaMigrator`/`MigrationStep`, `DurationParserUtil`,
 `MessageContainer`, `CurrencyFormatter`, `DateFormatter`. Duration parsing in
 particular goes there — `DurationUtil` here is formatting only.
 
-Per `paper-plugin.yml`, WorldGuard and packetevents are hard depends. Nine are soft —
+Per `paper-plugin.yml`, WorldGuard and packetevents are hard depends. Eleven are soft —
 PlayerNotifications, Nexo, Vault, Essentials, Directions, floodgate, Treasury,
-PlaceholderAPI, LuckPerms — and must be null-checked or feature-gated.
+PlaceholderAPI, LuckPerms, WeaponMechanics, MechanicsCore — and must be null-checked or
+feature-gated.
 `IntegrationResolver` decides which one backs each service; the null-object
 implementations (`UnavailablePayoutServiceImp` and friends) are what a missing plugin
 falls back to.

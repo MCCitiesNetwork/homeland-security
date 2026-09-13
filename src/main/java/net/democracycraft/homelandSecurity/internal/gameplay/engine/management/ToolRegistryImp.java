@@ -94,11 +94,11 @@ public class ToolRegistryImp implements ToolRegistry {
 
         // Add to Type Index
         for (Class<? extends Tool<?>> type : findAllToolTypes(tool.getClass())) {
-            byType.computeIfAbsent(type, toolClass -> ConcurrentHashMap.newKeySet()).add(tool);
+            byType.computeIfAbsent(type, _ -> ConcurrentHashMap.newKeySet()).add(tool);
         }
 
         // Add to event class Index
-        byEventClass.computeIfAbsent(tool.getEventClass(), clazz -> ConcurrentHashMap.newKeySet()).add(tool);
+        byEventClass.computeIfAbsent(tool.getEventClass(), _ -> ConcurrentHashMap.newKeySet()).add(tool);
     }
 
     @Override
@@ -219,7 +219,7 @@ public class ToolRegistryImp implements ToolRegistry {
         // The caller's duration is authoritative; tools that want their configured duration pass it.
         long newExpiryTime = System.currentTimeMillis() + duration;
         return CompletableFuture.runAsync(() ->
-                playerEffects.computeIfAbsent(playerUUID, ignored -> new ConcurrentHashMap<>())
+                playerEffects.computeIfAbsent(playerUUID, _ -> new ConcurrentHashMap<>())
                         .put(effectTool.getNamespaceKey(), newExpiryTime));
     }
 
@@ -254,7 +254,7 @@ public class ToolRegistryImp implements ToolRegistry {
                         .build());
                 return;
             }
-            playerEffects.computeIfAbsent(playerUUID, ignored -> new ConcurrentHashMap<>())
+            playerEffects.computeIfAbsent(playerUUID, _ -> new ConcurrentHashMap<>())
                     .put(registered.getNamespaceKey(), newExpiryTime);
         });
     }
@@ -382,7 +382,7 @@ public class ToolRegistryImp implements ToolRegistry {
 
         long newExpiryTime = System.currentTimeMillis() + durationMillis;
         return CompletableFuture.runAsync(() ->
-                playerCooldowns.computeIfAbsent(playerUUID, ignored -> new ConcurrentHashMap<>())
+                playerCooldowns.computeIfAbsent(playerUUID, _ -> new ConcurrentHashMap<>())
                         .put(tool.getNamespaceKey(), newExpiryTime));
     }
 

@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.jetbrains.annotations.NotNull;
@@ -19,16 +17,12 @@ import java.util.stream.Collectors;
  * the safe way round for a rule that stops people moving. A new world added to the server does not
  * silently become a prison.
  */
-@Configurable(name = "GeneratedWantedWorldsConfig")
 public class WantedWorldsConfig {
 
-    @ConfigValue(fieldName = "blacklisted-worlds", comment = "Worlds a wanted criminal may not travel to, by name. Leave empty to let them go anywhere.")
     private final List<String> blacklistedWorlds;
 
-    @ConfigValue(fieldName = "minimum-wanted-level", comment = "How wanted somebody has to be for the blacklist to apply to them. 1 means any wanted level at all.")
     private final int minimumWantedLevel;
 
-    @ConfigValue(fieldName = "ejection-world", comment = "Where somebody found in a blacklisted world while wanted is sent, by world name. They arrive at its spawn. Leave empty to refuse entry but leave anyone already inside where they are.")
     private final String ejectionWorld;
 
     /** Lower-cased once, because the check runs on every teleport. */
@@ -48,8 +42,8 @@ public class WantedWorldsConfig {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    public WantedWorldsConfig(@NotNull GeneratedWantedWorldsConfig generated) {
-        this(generated.getBlacklistedWorlds(), generated.getMinimumWantedLevel(), generated.getEjectionWorld());
+    public WantedWorldsConfig(@NotNull WantedWorldsSettings settings) {
+        this(settings.blacklistedWorlds(), settings.minimumWantedLevel(), settings.ejectionWorld());
     }
 
     /**

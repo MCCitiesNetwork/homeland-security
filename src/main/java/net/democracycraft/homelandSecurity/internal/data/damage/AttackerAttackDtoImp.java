@@ -5,9 +5,13 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serial;
 import java.util.UUID;
 
 public abstract class AttackerAttackDtoImp extends AttackDtoImp implements AttackerAttackDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final @NotNull UUID attackerUniqueIdentifier;
     private final @NotNull String entityType;

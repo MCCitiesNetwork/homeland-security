@@ -77,6 +77,20 @@ public final class Fights {
         return weapon(attacker, victim, true, false, damage);
     }
 
+    /**
+     * A landed melee hit stamped at an explicit instant, leaving the clock alone - for tests that
+     * make list order defy timestamp order. The stamp survives only to whole seconds:
+     * {@code TimestampDto} stores no milliseconds.
+     */
+    public Fights meleeAt(long epochMilli, UUID attacker, UUID victim) {
+        return weaponAt(epochMilli, attacker, victim, false);
+    }
+
+    /** A killing blow stamped at an explicit instant; the timestamp caveats of {@link #meleeAt}. */
+    public Fights killAt(long epochMilli, UUID attacker, UUID victim) {
+        return weaponAt(epochMilli, attacker, victim, true);
+    }
+
     /** A killing blow for a stated amount. */
     public Fights killFor(UUID attacker, UUID victim, double damage) {
         return weapon(attacker, victim, true, true, damage);
@@ -99,6 +113,19 @@ public final class Fights {
     /** A projectile recorded against someone it did not land on. */
     public Fights miss(UUID attacker, UUID victim) {
         return projectile(attacker, victim, false, false);
+    }
+
+    /**
+     * A landed projectile hit with stated shot geometry, for the replay that reconstructs the
+     * shooter's position out of the recorded angles and range.
+     */
+    public Fights shotFrom(UUID attacker, UUID victim, double distance, double yaw, double pitch) {
+        return projectileFrom(attacker, victim, false, distance, yaw, pitch);
+    }
+
+    /** As {@link #shotFrom}, but the killing blow. */
+    public Fights shotKillFrom(UUID attacker, UUID victim, double distance, double yaw, double pitch) {
+        return projectileFrom(attacker, victim, true, distance, yaw, pitch);
     }
 
     public Fights mobHit(UUID victim, String entityType) {
@@ -151,6 +178,37 @@ public final class Fights {
         involved.add(attacker);
         involved.add(victim);
         return this;
+    }
+
+    private Fights weaponAt(long epochMilli, UUID attacker, UUID victim, boolean wasLethal) {
+        attacks.add(WeaponAttackDto.of(
+                TimestampDto.of(epochMilli), attacker, victim, pen(), true, wasLethal ? 7.0 : 4.0, wasLethal, SWORD));
+        involved.add(attacker);
+        involved.add(victim);
+        return this;
+    }
+
+    private Fights projectileFrom(UUID attacker, UUID victim, boolean wasLethal, double distance, double yaw, double pitch) {
+        attacks.add(ProjectileAttackDto.of(
+                tick(), attacker, victim, pen(), true, 6.5, wasLethal, BOW, ARROW, distance, yaw, pitch));
+        involved.add(attacker);
+        involved.add(victim);
+        return this;
+    }
+
+    /** The bytes {@link #shotFrom} records as the bow, for asserting a reconstructed hand. */
+    public static byte[] bowBytes() {
+        return BOW.clone();
+    }
+
+    /** The bytes {@link #shotFrom} records as the arrow, for asserting a reconstructed shot. */
+    public static byte[] arrowBytes() {
+        return ARROW.clone();
+    }
+
+    /** The bytes every melee builder records as the sword, for asserting a reconstructed hand. */
+    public static byte[] swordBytes() {
+        return SWORD.clone();
     }
 
     private Fights projectile(UUID attacker, UUID victim, boolean wasHit, boolean wasLethal) {

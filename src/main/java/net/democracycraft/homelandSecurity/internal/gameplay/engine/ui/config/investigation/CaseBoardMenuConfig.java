@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -15,81 +13,56 @@ import java.util.Map;
  * Every label is a template so an operator can rename a section - "Unclaimed" may be "Dispatch" on
  * one server - without the sections themselves moving.
  */
-@Configurable(name = "GeneratedCaseBoardMenuConfig")
 public class CaseBoardMenuConfig implements DialogConfig {
 
     /** Set only on the copy a section screen uses; null means the hub's own title. */
     private final Component titleOverride;
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Hub title")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "nothing-minimessage", comment = "Shown on the hub when every section is empty")
     private final String nothingMiniMessage;
 
-    @ConfigValue(fieldName = "unclaimed-button-minimessage", comment = "Hub button into the cases nobody has claimed. Placeholders: %count%")
     private final String unclaimedButtonMiniMessage;
 
-    @ConfigValue(fieldName = "yours-button-minimessage", comment = "Hub button into your own open cases. Placeholders: %count%")
     private final String yoursButtonMiniMessage;
 
-    @ConfigValue(fieldName = "others-button-minimessage", comment = "Hub button into open cases other detectives hold. Requires homelandsecurity.investigation.active.all. Placeholders: %count%")
     private final String othersButtonMiniMessage;
 
-    @ConfigValue(fieldName = "closed-button-minimessage", comment = "Hub button into finished cases. Seeing anyone else's requires homelandsecurity.investigation.closed.all. Placeholders: %count%")
     private final String closedButtonMiniMessage;
 
-    @ConfigValue(fieldName = "unclaimed-title-minimessage", comment = "Title of the unclaimed screen (MiniMessage). Placeholders: %count%")
     private final String unclaimedTitleMiniMessage;
 
-    @ConfigValue(fieldName = "yours-title-minimessage", comment = "Title of your-cases screen. Placeholders: %count%")
     private final String yoursTitleMiniMessage;
 
-    @ConfigValue(fieldName = "others-title-minimessage", comment = "Title of the other-active screen. Placeholders: %count%")
     private final String othersTitleMiniMessage;
 
-    @ConfigValue(fieldName = "closed-title-minimessage", comment = "Title of the closed screen. Placeholders: %count%")
     private final String closedTitleMiniMessage;
 
-    @ConfigValue(fieldName = "unclaimed-entry-minimessage", comment = "A claimable case, its name tinted with the status colour (%status_color%). %age% is how long the case has been waiting, the only triage signal an unclaimed row can offer. Placeholders: %reference%, %title%, %status%, %status_color%, %age%")
     private final String unclaimedEntryMiniMessage;
 
-    @ConfigValue(fieldName = "yours-entry-minimessage", comment = "One of your cases, its name tinted with the status colour. %progress% is your earned progress over what solving needs, so the list distinguishes a case that is nearly closed from one you have not started. Placeholders: %reference%, %title%, %status%, %status_color%, %progress%")
     private final String yoursEntryMiniMessage;
 
-    @ConfigValue(fieldName = "others-entry-minimessage", comment = "Someone else's open case, its name tinted with the status colour. Not clickable: it says a case is covered, not what is in it. Placeholders: %reference%, %title%, %status%, %status_color%, %detectives%")
     private final String othersEntryMiniMessage;
 
-    @ConfigValue(fieldName = "closed-entry-minimessage", comment = "A finished case, its name tinted with the status colour. Placeholders: %reference%, %title%, %status%, %status_color%")
     private final String closedEntryMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for the previous page button")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for the next page button")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-minimessage", comment = "Page information. Placeholders: %current_page%, %total_pages%")
     private final String pageInfoMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button on a section screen")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "close-button-minimessage", comment = "Text for the close button on the hub")
     private final String closeButtonMiniMessage;
-    @ConfigValue(fieldName = "section-button-width", comment = "Width of a hub button in pixels")
     private final int sectionButtonWidth;
 
-    @ConfigValue(fieldName = "entry-width", comment = "Width of a case row in pixels")
     private final int entryWidth;
 
-    @ConfigValue(fieldName = "entries-per-page", comment = "Cases shown per page in a section screen")
     private final int entriesPerPage;
 
-    @ConfigValue(fieldName = "page-button-width", comment = "Width of a page button in pixels")
     private final int pageButtonWidth;
 
-    @ConfigValue(fieldName = "close-button-width", comment = "Width of the back and close buttons in pixels")
     private final int closeButtonWidth;
 
     public CaseBoardMenuConfig(
@@ -145,32 +118,32 @@ public class CaseBoardMenuConfig implements DialogConfig {
         this.closeButtonWidth = closeButtonWidth;
     }
 
-    public CaseBoardMenuConfig(@NotNull GeneratedCaseBoardMenuConfig generated) {
+    public CaseBoardMenuConfig(@NotNull CaseBoardMenuSettings settings) {
         this(
-                generated.getMenuTitleMiniMessage(),
-                generated.getNothingMiniMessage(),
-                generated.getUnclaimedButtonMiniMessage(),
-                generated.getYoursButtonMiniMessage(),
-                generated.getOthersButtonMiniMessage(),
-                generated.getClosedButtonMiniMessage(),
-                generated.getUnclaimedTitleMiniMessage(),
-                generated.getYoursTitleMiniMessage(),
-                generated.getOthersTitleMiniMessage(),
-                generated.getClosedTitleMiniMessage(),
-                generated.getUnclaimedEntryMiniMessage(),
-                generated.getYoursEntryMiniMessage(),
-                generated.getOthersEntryMiniMessage(),
-                generated.getClosedEntryMiniMessage(),
-                generated.getPreviousPageButtonMiniMessage(),
-                generated.getNextPageButtonMiniMessage(),
-                generated.getPageInfoMiniMessage(),
-                generated.getBackButtonMiniMessage(),
-                generated.getCloseButtonMiniMessage(),
-                generated.getSectionButtonWidth(),
-                generated.getEntryWidth(),
-                generated.getEntriesPerPage(),
-                generated.getPageButtonWidth(),
-                generated.getCloseButtonWidth()
+                settings.menuTitleMiniMessage(),
+                settings.nothingMiniMessage(),
+                settings.unclaimedButtonMiniMessage(),
+                settings.yoursButtonMiniMessage(),
+                settings.othersButtonMiniMessage(),
+                settings.closedButtonMiniMessage(),
+                settings.unclaimedTitleMiniMessage(),
+                settings.yoursTitleMiniMessage(),
+                settings.othersTitleMiniMessage(),
+                settings.closedTitleMiniMessage(),
+                settings.unclaimedEntryMiniMessage(),
+                settings.yoursEntryMiniMessage(),
+                settings.othersEntryMiniMessage(),
+                settings.closedEntryMiniMessage(),
+                settings.previousPageButtonMiniMessage(),
+                settings.nextPageButtonMiniMessage(),
+                settings.pageInfoMiniMessage(),
+                settings.backButtonMiniMessage(),
+                settings.closeButtonMiniMessage(),
+                settings.sectionButtonWidth(),
+                settings.entryWidth(),
+                settings.entriesPerPage(),
+                settings.pageButtonWidth(),
+                settings.closeButtonWidth()
         );
     }
 

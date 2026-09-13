@@ -1,13 +1,10 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -20,19 +17,14 @@ import java.util.Map;
  *   <li>{@code %completed_count%} - Number of completed investigations as detective</li>
  * </ul>
  */
-@Configurable(name = "GeneratedPoliceRecordMenuConfig")
 public class PoliceRecordMenuConfig extends RecordMenuConfig {
 
-    @ConfigValue(fieldName = "completed-investigations-label-minimessage", comment = "Label showing completed investigation count. Placeholders: %completed_count%")
     private final String completedInvestigationsLabelMiniMessage;
 
-    @ConfigValue(fieldName = "completed-investigations-label-width", comment = "Width of the completed investigations label in pixels")
     private final int completedInvestigationsLabelWidth;
 
-    @ConfigValue(fieldName = "view-investigations-button-minimessage", comment = "Text for the view investigations button")
     private final String viewInvestigationsButtonMiniMessage;
 
-    @ConfigValue(fieldName = "view-investigations-button-width", comment = "Width of the view investigations button in pixels")
     private final int viewInvestigationsButtonWidth;
 
     public PoliceRecordMenuConfig(
@@ -51,22 +43,22 @@ public class PoliceRecordMenuConfig extends RecordMenuConfig {
         this.viewInvestigationsButtonWidth = viewInvestigationsButtonWidth;
     }
 
-    public PoliceRecordMenuConfig(@NotNull GeneratedPoliceRecordMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public PoliceRecordMenuConfig(@NotNull PoliceRecordMenuSettings settings, @NotNull Map<String, String> placeholders) {
         super(
-                config.getMenuTitleMiniMessage(),
-                config.getMenuTitleWidth(),
-                config.getPlayerNameMiniMessage(),
-                config.getPlayerNameWidth(),
-                config.getCreatedAtMiniMessage(),
-                config.getCreatedAtWidth(),
-                config.getCloseButtonMiniMessage(),
-                config.getCloseButtonWidth(),
+                settings.menuTitleMiniMessage(),
+                settings.menuTitleWidth(),
+                settings.playerNameMiniMessage(),
+                settings.playerNameWidth(),
+                settings.createdAtMiniMessage(),
+                settings.createdAtWidth(),
+                settings.closeButtonMiniMessage(),
+                settings.closeButtonWidth(),
                 placeholders
         );
-        this.completedInvestigationsLabelMiniMessage = config.getCompletedInvestigationsLabelMiniMessage();
-        this.completedInvestigationsLabelWidth = config.getCompletedInvestigationsLabelWidth();
-        this.viewInvestigationsButtonMiniMessage = config.getViewInvestigationsButtonMiniMessage();
-        this.viewInvestigationsButtonWidth = config.getViewInvestigationsButtonWidth();
+        this.completedInvestigationsLabelMiniMessage = settings.completedInvestigationsLabelMiniMessage();
+        this.completedInvestigationsLabelWidth = settings.completedInvestigationsLabelWidth();
+        this.viewInvestigationsButtonMiniMessage = settings.viewInvestigationsButtonMiniMessage();
+        this.viewInvestigationsButtonWidth = settings.viewInvestigationsButtonWidth();
     }
 
     public @NotNull Component getCompletedInvestigationsLabel() {

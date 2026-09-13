@@ -64,7 +64,7 @@ public final class DetectivesModule implements InvestigationSaveModule {
                                 .saveAsync(entity));
                     }
 
-                    return CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]));
+                    return CompletableFuture.allOf(operations.toArray(new CompletableFuture<?>[0]));
                 });
     }
 
@@ -88,7 +88,7 @@ public final class DetectivesModule implements InvestigationSaveModule {
             futures.add(future);
         }
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
     }
 
     @Override

@@ -35,9 +35,9 @@ public enum DeathCause {
         int entity = 0;
         for (AttackDto attack : attacks) {
             switch (attack) {
-                case ProjectileAttackDto ignored -> projectile++;
-                case WeaponAttackDto ignored -> weapon++;
-                case EntityAttackDto ignored -> entity++;
+                case ProjectileAttackDto _ -> projectile++;
+                case WeaponAttackDto _ -> weapon++;
+                case EntityAttackDto _ -> entity++;
                 default -> {
                 }
             }
@@ -47,13 +47,13 @@ public enum DeathCause {
         AttackDto lethal = LethalAttacks.lastLethalOn(fight, victimUniqueIdentifier);
         if (lethal != null) {
             switch (lethal) {
-                case ProjectileAttackDto ignored -> {
+                case ProjectileAttackDto _ -> {
                     return SHOT;
                 }
-                case WeaponAttackDto ignored -> {
+                case WeaponAttackDto _ -> {
                     return MELEE;
                 }
-                case EntityAttackDto ignored -> {
+                case EntityAttackDto _ -> {
                     return ENTITY;
                 }
                 default -> {

@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -22,52 +20,36 @@ import java.util.Map;
  *   <li>{@code %total_pages%} - The total number of pages</li>
  * </ul>
  */
-@Configurable(name = "GeneratedJailHistoryMenuConfig")
 public class JailHistoryMenuConfig implements DialogConfig {
 
-	@ConfigValue(fieldName = "menu-title-minimessage", comment = "The MiniMessage title of the menu. Placeholders: %player_name%")
 	private final String menuTitleMiniMessage;
 
-	@ConfigValue(fieldName = "menu-title-width", comment = "Width of the menu title in pixels")
 	private final int menuTitleWidth;
 
-	@ConfigValue(fieldName = "player-name-minimessage", comment = "Label showing the player name. Placeholders: %player_name%")
 	private final String playerNameMiniMessage;
 
-	@ConfigValue(fieldName = "player-name-width", comment = "Width of the player name label in pixels")
 	private final int playerNameWidth;
 
-	@ConfigValue(fieldName = "no-jail-history-message-minimessage", comment = "Message shown when there is no jail history")
 	private final String noJailHistoryMessageMiniMessage;
 
-	@ConfigValue(fieldName = "jail-event-minimessage", comment = "One row in the list: enough to tell the events apart and pick one, no more. Everything else is on the screen the row opens, which is what clicking it is for - a row that already says it all is a row nobody has any reason to click. Placeholders: %event_type%, %date%, %actor%, %reason%, %region%, %sentence%, %remaining% (live countdown, or Finished)")
 	private final String jailEventMiniMessage;
 
-	@ConfigValue(fieldName = "jail-event-width", comment = "Width of each jail event button in pixels")
 	private final int jailEventWidth;
 
-	@ConfigValue(fieldName = "page-info-minimessage", comment = "Page information text. Placeholders: %current_page%, %total_pages%")
 	private final String pageInfoMiniMessage;
 
-	@ConfigValue(fieldName = "page-info-width", comment = "Width of the page info text in pixels")
 	private final int pageInfoWidth;
 
-	@ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for the previous page button")
 	private final String previousPageButtonMiniMessage;
 
-	@ConfigValue(fieldName = "previous-page-button-width", comment = "Width of the previous page button in pixels")
 	private final int previousPageButtonWidth;
 
-	@ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for the next page button")
 	private final String nextPageButtonMiniMessage;
 
-	@ConfigValue(fieldName = "next-page-button-width", comment = "Width of the next page button in pixels")
 	private final int nextPageButtonWidth;
 
-	@ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to criminal record)")
 	private final String backButtonMiniMessage;
 
-	@ConfigValue(fieldName = "back-button-width", comment = "Width of the back button in pixels")
 	private final int backButtonWidth;
 
 	protected final Map<String, String> placeholders;
@@ -101,23 +83,23 @@ public class JailHistoryMenuConfig implements DialogConfig {
 		this.placeholders = placeholders;
 	}
 
-	public JailHistoryMenuConfig(@NotNull GeneratedJailHistoryMenuConfig config, @NotNull Map<String, String> placeholders) {
+	public JailHistoryMenuConfig(@NotNull JailHistoryMenuSettings settings, @NotNull Map<String, String> placeholders) {
 		this(
-				config.getMenuTitleMiniMessage(),
-				config.getMenuTitleWidth(),
-				config.getPlayerNameMiniMessage(),
-				config.getPlayerNameWidth(),
-				config.getNoJailHistoryMessageMiniMessage(),
-				config.getJailEventMiniMessage(),
-				config.getJailEventWidth(),
-				config.getPageInfoMiniMessage(),
-				config.getPageInfoWidth(),
-				config.getPreviousPageButtonMiniMessage(),
-				config.getPreviousPageButtonWidth(),
-				config.getNextPageButtonMiniMessage(),
-				config.getNextPageButtonWidth(),
-				config.getBackButtonMiniMessage(),
-				config.getBackButtonWidth(),
+				settings.menuTitleMiniMessage(),
+				settings.menuTitleWidth(),
+				settings.playerNameMiniMessage(),
+				settings.playerNameWidth(),
+				settings.noJailHistoryMessageMiniMessage(),
+				settings.jailEventMiniMessage(),
+				settings.jailEventWidth(),
+				settings.pageInfoMiniMessage(),
+				settings.pageInfoWidth(),
+				settings.previousPageButtonMiniMessage(),
+				settings.previousPageButtonWidth(),
+				settings.nextPageButtonMiniMessage(),
+				settings.nextPageButtonWidth(),
+				settings.backButtonMiniMessage(),
+				settings.backButtonWidth(),
 				placeholders
 		);
 	}

@@ -41,4 +41,15 @@ public interface WantedLevelHistoryDao {
 
     @Column(name = "metadata", nullable = true, type = SqlType.TEXT)
     String getMetadata();
+
+    /**
+     * Minutes this charge adds to a sentence. Null on a charge filed before charges carried time,
+     * and on every entry that is not a charge.
+     */
+    @Column(name = "sentence_minutes", nullable = true, type = SqlType.INT)
+    Integer getSentenceMinutes();
+
+    /** The charge this entry removes, or null when it removes none. */
+    @Column(name = "removes_change_uuid", nullable = true, type = SqlType.VARCHAR, length = 36)
+    UUID getRemovesChangeUuid();
 }

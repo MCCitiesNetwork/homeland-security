@@ -1,14 +1,10 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
-import net.democracycraft.homelandSecurity.api.data.LocationDto;
-import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.*;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
-import net.democracycraft.homelandSecurity.internal.data.damage.AnonymousAttackDtoImp;
 import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDao;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.repo.DamageType;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationSaveModule;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MurderInvestigationDtoBuilder;
 import org.jetbrains.annotations.NotNull;
@@ -44,12 +40,12 @@ public final class AttacksModule implements InvestigationSaveModule {
                         AttacksTableDaoImpl entity = AttackRowMapper.toEntity(dto.uniqueIdentifier(), attack);
                         return databaseBootstrap.getAttacksTableDaoRepository()
                                 .saveAsync(entity)
-                                .thenApply(ignored -> null);
+                                .thenApply(_ -> null);
                     });
             futures.add(future);
         }
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
     }
 
     @Override
@@ -75,7 +71,7 @@ public final class AttacksModule implements InvestigationSaveModule {
             futures.add(future);
         }
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
     }
 
     @Override

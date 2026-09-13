@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.minecraftcitiesnetwork.pluginInfrastructure.sql.MigrationStep;
 import java.lang.reflect.Field;
 import java.security.MessageDigest;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;

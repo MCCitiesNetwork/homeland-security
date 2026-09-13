@@ -167,7 +167,7 @@ public final class DetectiveInactivityEvaluator {
                 .listSessionsByInvestigation(investigationId)
                 .thenAccept(sessions -> {
                     long lastActivityAt = latestActivity(sessions)
-                            .orElseGet(() -> firstSeenAt.computeIfAbsent(investigationId, ignored -> now));
+                            .orElseGet(() -> firstSeenAt.computeIfAbsent(investigationId, _ -> now));
 
                     if (now - lastActivityAt <= thresholdMillis) {
                         return;

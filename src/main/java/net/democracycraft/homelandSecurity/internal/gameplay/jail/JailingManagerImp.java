@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.jail;
 
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerRecapturedEvent;
 import net.democracycraft.homelandSecurity.internal.util.PluginTeleport;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
@@ -18,6 +20,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceRegionManag
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import net.democracycraft.homelandSecurity.api.service.RegionService;
 import net.democracycraft.homelandSecurity.internal.data.config.game.JailingConfig;
+import net.democracycraft.homelandSecurity.internal.data.record.JailHistoryDtoImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.item.HandCuffsImp;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDaoImpl;
@@ -38,6 +41,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -50,7 +54,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * not a fugitive. A repeating serving task advances online prisoners, detects expiry and
  * periodically autosaves; reads advance the clock too, so remaining time is exact at any instant.
  */
-public class JailingManagerImp implements JailingManager {
+public final class JailingManagerImp implements JailingManager {
 
     private static final String EXPIRY_ACTOR = "system:expiry";
 
@@ -72,6 +76,7 @@ public class JailingManagerImp implements JailingManager {
     private final RegionService regionService;
     private final JailHistoryDaoRepository jailHistoryDaoRepository;
     private final HomelandSecurity plugin;
+    private final @NotNull EventPublisher events;
     private final @NotNull List<JailHistoryDto> jailHistoryDtos;
     private final @NotNull PlayerRecordManager recordManager;
 
@@ -93,15 +98,17 @@ public class JailingManagerImp implements JailingManager {
             @NotNull RegionService regionService,
             @NotNull JailHistoryDaoRepository jailHistoryDaoRepository,
             @NotNull JailInventoryDaoRepository jailInventoryDaoRepository,
-            @NotNull HomelandSecurity plugin
+            @NotNull HomelandSecurity plugin,
+            @NotNull EventPublisher events
     ) {
         this.policeRegionManager = Objects.requireNonNull(policeRegionManager, "policeRegionManager");
         this.regionService = Objects.requireNonNull(regionService, "regionService");
         this.jailHistoryDaoRepository = jailHistoryDaoRepository;
         this.plugin = plugin;
+        this.events = Objects.requireNonNull(events, "events");
         this.jailHistoryDtos = new CopyOnWriteArrayList<>();
         this.recordManager = plugin.getPlayerRecordManager();
-        this.fugitiveManager = new FugitiveManagerImp(this, plugin);
+        this.fugitiveManager = new FugitiveManagerImp(this, plugin, events);
         this.inventoryVault = new JailInventoryVault(plugin, jailInventoryDaoRepository);
     }
 
@@ -126,7 +133,7 @@ public class JailingManagerImp implements JailingManager {
                     : saveAllSentences();
 
             flushed
-                    .thenCompose(ignored -> jailHistoryDaoRepository.loadAllAsync())
+                    .thenCompose(_ -> jailHistoryDaoRepository.loadAllAsync())
                     .thenAccept(jailHistoryDaos -> {
                         jailHistoryDtos.clear(); // clean for re-loading
                         activeSentences.clear();
@@ -308,7 +315,7 @@ public class JailingManagerImp implements JailingManager {
 
     private @NotNull CompletableFuture<Void> saveSentenceRow(@NotNull JailHistoryDaoImpl row) {
         return jailHistoryDaoRepository.saveAsync(row)
-                .<Void>thenApply(ignored -> null)
+                .<Void>thenApply(_ -> null)
                 .exceptionally(ex -> {
                     StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to save sentence row for "
                             + row.getCriminalUniqueIdentifier() + ": " + ex.getMessage(), NamedTextColor.RED));
@@ -480,6 +487,159 @@ public class JailingManagerImp implements JailingManager {
     }
 
     /**
+     * A jailing amended after its case was deleted.
+     *
+     * @param jailing  the amended event
+     * @param released whether the time taken off ended a sentence that was still running
+     */
+    public record AmendedJailing(@NotNull JailHistoryDto jailing, boolean released) {
+    }
+
+    /**
+     * Deletes jail events of a deleted case, as if they had never happened.
+     * <p>
+     * No release row, no event, no message. A sentence among them that is still running ends
+     * quietly - groups off, belongings handed back, out through the release point - because a
+     * release announced for a crime that officially never happened would be the crime announcing
+     * itself. The record's own copy is the caller's to erase. Must be called on the main thread.
+     *
+     * @param playerUniqueIdentifier whose events these are
+     * @param changeUuids            the events to delete
+     * @return true when a running sentence among them was ended
+     */
+    public boolean eraseJailEntries(@NotNull UUID playerUniqueIdentifier, @NotNull Set<UUID> changeUuids) {
+        if (changeUuids.isEmpty()) {
+            return false;
+        }
+
+        JailHistoryDaoImpl active = activeSentences.get(playerUniqueIdentifier);
+        boolean released = active != null && changeUuids.contains(active.getChangeUuid());
+        if (released) {
+            endSentenceQuietly(playerUniqueIdentifier);
+        }
+
+        jailHistoryDtos.removeIf(dto -> changeUuids.contains(dto.changeUuid()));
+        deleteHistoryRows(changeUuids);
+
+        // Second pass: an autosave of the sentence row already on its way when it was taken out of
+        // the active map can land after the delete and write it back. Finding nothing is normal.
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> deleteHistoryRows(changeUuids), 100L);
+        return released;
+    }
+
+    /**
+     * Amends a jailing that stays after its case was deleted, because it also answered for other
+     * charges: the case's reasons out of its reason, and the case's time off its sentence.
+     * <p>
+     * Quiet, like {@link #eraseJailEntries}. When the sentence is still running and what is taken
+     * off leaves nothing, it ends the same quiet way. Must be called on the main thread.
+     *
+     * @param playerUniqueIdentifier whose jailing this is
+     * @param jailChangeUuid         the jailing
+     * @param reason                 its new reason, or null to leave it as it is
+     * @param minutesToRemove        minutes to take off its sentence
+     * @return the amended jailing, or empty when there is no such jailing
+     */
+    public @NotNull Optional<AmendedJailing> amendJailing(
+            @NotNull UUID playerUniqueIdentifier,
+            @NotNull UUID jailChangeUuid,
+            @Nullable String reason,
+            long minutesToRemove
+    ) {
+        JailHistoryDto current = jailHistoryDtos.stream()
+                .filter(dto -> dto.changeUuid().equals(jailChangeUuid))
+                .findFirst()
+                .orElse(null);
+        if (current == null) {
+            return Optional.empty();
+        }
+
+        long removeMs = TimeUnit.MINUTES.toMillis(Math.max(0L, minutesToRemove));
+        String newReason = reason != null ? reason : current.reason();
+        Long sentenceLengthMs = current.sentenceLengthMs() == null
+                ? null
+                : Math.max(0L, current.sentenceLengthMs() - removeMs);
+
+        // A jailing that is not the running sentence has ended, so its working columns are settled:
+        // nothing left, not serving. Writing back whatever the in-memory copy last held would store
+        // a released jailing as still owing time.
+        Long remainingMs = 0L;
+        Long checkpointAtEpochMs = current.checkpointAtEpochMs();
+        Boolean serving = false;
+        boolean released = false;
+
+        JailHistoryDaoImpl active = activeSentences.get(playerUniqueIdentifier);
+        if (active != null && active.getChangeUuid().equals(jailChangeUuid)) {
+            advance(active);
+            long left = Math.max(0L, (active.getRemainingMs() == null ? 0L : active.getRemainingMs()) - removeMs);
+            active.setReason(newReason);
+            active.setSentenceLengthMs(sentenceLengthMs);
+            active.setRemainingMs(left);
+
+            remainingMs = left;
+            checkpointAtEpochMs = active.getCheckpointAtEpochMs();
+            serving = active.getServing();
+
+            if (left <= 0L) {
+                endSentenceQuietly(playerUniqueIdentifier);
+                serving = false;
+                released = true;
+            }
+        }
+
+        JailHistoryDto amended = new JailHistoryDtoImp(
+                current.changeUuid(),
+                current.criminalUniqueIdentifier(),
+                current.eventType(),
+                current.eventAtEpochMs(),
+                current.actorIdentifier(),
+                newReason,
+                current.jailRegionIdentifier(),
+                sentenceLengthMs,
+                current.metadata(),
+                remainingMs,
+                checkpointAtEpochMs,
+                serving
+        );
+
+        jailHistoryDtos.replaceAll(dto -> dto.changeUuid().equals(jailChangeUuid) ? amended : dto);
+        saveHistoryRow(amended, "the amended jailing " + jailChangeUuid);
+        return Optional.of(new AmendedJailing(amended, released));
+    }
+
+    /**
+     * Ends a sentence the way {@link #releaseSentence} does - fugitive flag cleared, groups off,
+     * belongings handed back, out through the release point - but files, announces and tells
+     * nobody anything, because the sentence is being erased rather than served.
+     */
+    private void endSentenceQuietly(@NotNull UUID playerUniqueIdentifier) {
+        if (activeSentences.remove(playerUniqueIdentifier) == null) {
+            return;
+        }
+
+        this.fugitiveManager.clearFugitive(playerUniqueIdentifier)
+                .exceptionally(ex -> {
+                    StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to clear fugitive status of "
+                            + playerUniqueIdentifier + " while erasing their sentence: " + ex.getMessage(), NamedTextColor.RED));
+                    return null;
+                });
+        applyJailedGroups(playerUniqueIdentifier, false);
+        inventoryVault.release(playerUniqueIdentifier);
+        teleportToReleasePoint(Bukkit.getPlayer(playerUniqueIdentifier));
+    }
+
+    private void deleteHistoryRows(@NotNull Set<UUID> changeUuids) {
+        for (UUID changeUuid : changeUuids) {
+            jailHistoryDaoRepository.deleteByKeyAsync(changeUuid)
+                    .exceptionally(ex -> {
+                        StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to delete jail history row "
+                                + changeUuid + ": " + ex.getMessage(), NamedTextColor.RED));
+                        return null;
+                    });
+        }
+    }
+
+    /**
      * Brings a fugitive back into custody without sentencing them again.
      * <p>
      * The sentence they escaped is the sentence they go back to serving: its remaining time was
@@ -598,6 +758,7 @@ public class JailingManagerImp implements JailingManager {
                     var dto = criminalRecord.recordRecapture(actorIdentifier, reason, jailRegionIdentifier, metadata);
                     jailHistoryDtos.add(dto);
                     saveHistoryRow(dto, "the recapture of " + prisonerUniqueIdentifier);
+                    events.publish(new PlayerRecapturedEvent(dto, prisoner, absent));
 
                     // Read before the clear below takes it to zero: what the capture was worth
                     // depends on how wanted they were when they were brought in.
@@ -674,7 +835,7 @@ public class JailingManagerImp implements JailingManager {
             advance(row);
             saves.add(saveSentenceRow(row));
         }
-        return CompletableFuture.allOf(saves.toArray(new CompletableFuture[0]));
+        return CompletableFuture.allOf(saves.toArray(new CompletableFuture<?>[0]));
     }
 
     @Override

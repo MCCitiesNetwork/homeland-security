@@ -1,8 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
-import org.jetbrains.annotations.NotNull;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -11,81 +10,32 @@ import org.jetbrains.annotations.Nullable;
  * Every amount is floored at zero, so a negative in the file cannot turn a payout into a charge on
  * the officer. All of them default to zero, which means an operator who never opens this file pays
  * nobody anything rather than discovering a treasury draining on its own.
+ *
+ * @param defaultArrestGovernment The government funding an arrest that no jail region claims, or null when none is configured.
+ *        <p>
+ *        A last resort only: a jail that wears the flag still names its own payer, and a flag naming
+ *        an account Treasury cannot find is still an error rather than a fall through to here. The
+ *        fallback answers "nobody said who pays", not "the payer named does not work".
+ * @param defaultSolvedCaseGovernment The government funding a solved case whose crime scene names no payer, or null when none is
+ *        configured. Same last-resort rule as {@link #defaultArrestGovernment()}.
  */
-@Configurable(name = "GeneratedPayoutsConfig")
-public class PayoutsConfig {
+@ConfigSerializable
+public record PayoutsConfig(
+        @Setting("enabled") boolean enabled,
+        @Setting("arrest-base") double arrestBase,
+        @Setting("arrest-per-wanted-point") double arrestPerWantedPoint,
+        @Setting("arrest-maximum") double arrestMaximum,
+        @Setting("solved-case-base") double solvedCaseBase,
+        @Setting("solved-case-per-clue") double solvedCasePerClue,
+        @Setting("solved-case-per-suspect") double solvedCasePerSuspect,
+        @Setting("solved-case-maximum") double solvedCaseMaximum,
+        @Setting("default-arrest-government") String defaultArrestGovernment,
+        @Setting("default-solved-case-government") String defaultSolvedCaseGovernment
+) {
 
-    @ConfigValue(fieldName = "enabled", comment = "Master switch. Off means no payout is ever attempted, whatever the amounts below say.")
-    private final boolean enabled;
-
-    @ConfigValue(fieldName = "arrest-base", comment = "Paid to the officer for any arrest, before the wanted-level part.")
-    private final double arrestBase;
-
-    @ConfigValue(fieldName = "arrest-per-wanted-point", comment = "Added per point of the target's wanted level at the moment of the arrest, so bringing in someone dangerous pays more than a drunk.")
-    private final double arrestPerWantedPoint;
-
-    @ConfigValue(fieldName = "arrest-maximum", comment = "Ceiling on a single arrest payout. 0 or less means no ceiling.")
-    private final double arrestMaximum;
-
-    @ConfigValue(fieldName = "solved-case-base", comment = "Paid to each detective on a case that closes as SOLVED, before the per-clue and per-suspect parts.")
-    private final double solvedCaseBase;
-
-    @ConfigValue(fieldName = "solved-case-per-clue", comment = "Added per clue recovered in the case, so a scene worked thoroughly pays more than one glanced at.")
-    private final double solvedCasePerClue;
-
-    @ConfigValue(fieldName = "solved-case-per-suspect", comment = "Added per suspect named in the case.")
-    private final double solvedCasePerSuspect;
-
-    @ConfigValue(fieldName = "solved-case-maximum", comment = "Ceiling on a single detective's payout for one case. 0 or less means no ceiling.")
-    private final double solvedCaseMaximum;
-
-    @ConfigValue(fieldName = "default-arrest-government", comment = "Funds an arrest when the jail the prisoner was booked into names no paying government. Same two forms as the region flag: a Treasury account id (a number), or the UUID owning a government account. Empty means no fallback - an arrest at an unflagged jail pays nobody, which is the behaviour without this key.")
-    private final String defaultArrestGovernment;
-
-    @ConfigValue(fieldName = "default-solved-case-government", comment = "Funds a solved case when the region the body was found in names no paying government - a murder in the wilderness, or in a town that never flagged itself. Same forms as default-arrest-government. Empty means no fallback.")
-    private final String defaultSolvedCaseGovernment;
-
-    public PayoutsConfig(
-            boolean enabled,
-            double arrestBase,
-            double arrestPerWantedPoint,
-            double arrestMaximum,
-            double solvedCaseBase,
-            double solvedCasePerClue,
-            double solvedCasePerSuspect,
-            double solvedCaseMaximum,
-            @Nullable String defaultArrestGovernment,
-            @Nullable String defaultSolvedCaseGovernment
-    ) {
-        this.enabled = enabled;
-        this.arrestBase = arrestBase;
-        this.arrestPerWantedPoint = arrestPerWantedPoint;
-        this.arrestMaximum = arrestMaximum;
-        this.solvedCaseBase = solvedCaseBase;
-        this.solvedCasePerClue = solvedCasePerClue;
-        this.solvedCasePerSuspect = solvedCasePerSuspect;
-        this.solvedCaseMaximum = solvedCaseMaximum;
-        this.defaultArrestGovernment = named(defaultArrestGovernment);
-        this.defaultSolvedCaseGovernment = named(defaultSolvedCaseGovernment);
-    }
-
-    public PayoutsConfig(@NotNull GeneratedPayoutsConfig generated) {
-        this(
-                generated.isEnabled(),
-                generated.getArrestBase(),
-                generated.getArrestPerWantedPoint(),
-                generated.getArrestMaximum(),
-                generated.getSolvedCaseBase(),
-                generated.getSolvedCasePerClue(),
-                generated.getSolvedCasePerSuspect(),
-                generated.getSolvedCaseMaximum(),
-                generated.getDefaultArrestGovernment(),
-                generated.getDefaultSolvedCaseGovernment()
-        );
-    }
-
-    public boolean isEnabled() {
-        return enabled;
+    public PayoutsConfig {
+        defaultArrestGovernment = named(defaultArrestGovernment);
+        defaultSolvedCaseGovernment = named(defaultSolvedCaseGovernment);
     }
 
     /**
@@ -113,25 +63,6 @@ public class PayoutsConfig {
                         + atLeastZero(solvedCasePerClue) * Math.max(0, clueCount)
                         + atLeastZero(solvedCasePerSuspect) * Math.max(0, suspectCount),
                 solvedCaseMaximum);
-    }
-
-    /**
-     * The government funding an arrest that no jail region claims, or null when none is configured.
-     * <p>
-     * A last resort only: a jail that wears the flag still names its own payer, and a flag naming
-     * an account Treasury cannot find is still an error rather than a fall through to here. The
-     * fallback answers "nobody said who pays", not "the payer named does not work".
-     */
-    public @Nullable String getDefaultArrestGovernment() {
-        return defaultArrestGovernment;
-    }
-
-    /**
-     * The government funding a solved case whose crime scene names no payer, or null when none is
-     * configured. Same last-resort rule as {@link #getDefaultArrestGovernment()}.
-     */
-    public @Nullable String getDefaultSolvedCaseGovernment() {
-        return defaultSolvedCaseGovernment;
     }
 
     /**

@@ -5,12 +5,16 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serial;
 import java.util.UUID;
 
 /**
  * Immutable implementation of {@link WeaponAttackDto} for melee/weapon hits.
  */
 public class WeaponAttackDtoImp extends AttackerAttackDtoImp implements WeaponAttackDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final byte[] weaponBytes;
 

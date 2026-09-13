@@ -187,16 +187,16 @@ public final class DisplayValues {
     }
 
     /**
-     * NOT_REPORTED becomes "Not reported". Only ever reached when a label is missing, so it is a
-     * safety net rather than the intended output.
-     */
-    /**
      * The name of a locked section as a player would say it, not as the enum spells it.
      */
     public static @NotNull String section(@Nullable InvestigationSection section) {
         return section == null ? humanise("UNKNOWN") : humanise(section.name());
     }
 
+    /**
+     * NOT_REPORTED becomes "Not reported". Only ever reached when a label is missing, so it is a
+     * safety net rather than the intended output.
+     */
     private static @NotNull String humanise(@NotNull String constantName) {
         String spaced = constantName.replace('_', ' ').toLowerCase(Locale.ROOT);
         return Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);

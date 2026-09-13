@@ -16,6 +16,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -91,9 +92,9 @@ public class JailHistoryManager {
     /**
      * Records a recapture and adds it to the history.
      * <p>
-     * No event is fired: nothing about the player's custody changed that a listener has not already
-     * been told about. They were sentenced when the JAIL event fired, and that sentence is still
-     * the one running.
+     * No jailed event is fired: they were sentenced when the JAIL event fired, and that sentence is
+     * still the one running. The jailing manager fires {@code PlayerRecapturedEvent} itself, since
+     * it holds the player and this record does not.
      */
     public @NotNull JailHistoryDto recordRecapture(
             @NotNull String actorIdentifier,
@@ -140,6 +141,25 @@ public class JailHistoryManager {
         eventPublisher.publish(new PlayerReleasedEvent(entry, player));
 
         return entry;
+    }
+
+    /**
+     * Forgets jail events as if they had never happened. Nothing is announced; the caller deletes
+     * the stored rows.
+     *
+     * @param changeUuids the events to forget
+     */
+    public void erase(@NotNull Set<UUID> changeUuids) {
+        jailHistory.removeIf(entry -> changeUuids.contains(entry.changeUuid()));
+    }
+
+    /**
+     * Swaps in an amended copy of an event this record already holds, matched by {@code changeUuid}.
+     *
+     * @param amended the amended event
+     */
+    public void replace(@NotNull JailHistoryDto amended) {
+        jailHistory.replaceAll(entry -> entry.changeUuid().equals(amended.changeUuid()) ? amended : entry);
     }
 
     /**

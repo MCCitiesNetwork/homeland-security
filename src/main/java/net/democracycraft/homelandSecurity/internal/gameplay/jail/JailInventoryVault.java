@@ -692,13 +692,13 @@ public final class JailInventoryVault {
      */
     private boolean isEnabled() {
         JailingConfig config = jailingConfig();
-        return config != null && config.isConfiscateInventoryOnJail();
+        return config != null && config.confiscateInventoryOnJail();
     }
 
     /** Whether a recaptured fugitive's haul is destroyed rather than dropped where they stood. */
     private boolean forfeitOnRecapture() {
         JailingConfig config = jailingConfig();
-        return config == null || config.isForfeitBelongingsOnRecapture();
+        return config == null || config.forfeitBelongingsOnRecapture();
     }
 
     private @Nullable JailingConfig jailingConfig() {

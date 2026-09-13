@@ -81,7 +81,7 @@ public final class CaseClaim {
 
         new DetectiveAssignedEvent(player, investigation, player).callEvent();
 
-        claim.thenAccept(unused -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+        claim.thenAccept(_ -> plugin.getServer().getScheduler().runTask(plugin, () -> {
             announce(player, investigationId);
             if (onClaimed != null) {
                 onClaimed.run();
@@ -120,7 +120,7 @@ public final class CaseClaim {
                     .filter(investigation -> investigation.getStatus().requiresActiveScene())
                     .count();
 
-            return active >= config.getMaxActiveInvestigationsPerDetective();
+            return active >= config.maxActiveInvestigationsPerDetective();
         } catch (IllegalStateException notLoaded) {
             return false;
         }

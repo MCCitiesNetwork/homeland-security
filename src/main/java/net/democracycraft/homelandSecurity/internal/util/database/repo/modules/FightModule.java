@@ -44,7 +44,7 @@ public final class FightModule implements InvestigationSaveModule {
 
                     return databaseBootstrap.getFightsTableDaoRepository()
                             .saveAsync(entity)
-                            .thenApply(ignored -> null);
+                            .thenApply(_ -> null);
                 });
     }
 
@@ -71,7 +71,7 @@ public final class FightModule implements InvestigationSaveModule {
             futures.add(future);
         }
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
     }
 
     @Override

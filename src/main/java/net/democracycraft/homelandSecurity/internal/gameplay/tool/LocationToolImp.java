@@ -4,7 +4,6 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.LocationTool;
 import net.democracycraft.homelandSecurity.internal.data.config.KeyedDescribableConfig;
 import org.bukkit.Location;
-import org.bukkit.block.Block;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.NotNull;
 

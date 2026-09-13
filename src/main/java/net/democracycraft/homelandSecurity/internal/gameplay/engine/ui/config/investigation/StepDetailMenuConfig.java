@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -19,24 +17,18 @@ import java.util.Map;
  * step's full set ({@code %step_name%}, {@code %step_number%}, {@code %total_steps%},
  * {@code %investigation_title%}, plus whatever the step type adds).
  */
-@Configurable(name = "GeneratedStepDetailMenuConfig")
 public class StepDetailMenuConfig implements DialogConfig {
 
     private static final int DEFAULT_WIDTH = 300;
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Title of the step detail screen (MiniMessage). Placeholders: %step_name%, %step_number%, %total_steps%, %investigation_title%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "description-width", comment = "Width of the step description body (1-1024)")
     private final int descriptionWidth;
 
-    @ConfigValue(fieldName = "info-width", comment = "Width of the step info body (1-1024)")
     private final int infoWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Back button, returns to the steps menu (MiniMessage).")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of the back button (1-1024)")
     private final int backButtonWidth;
 
     private final @NotNull Map<String, String> placeholders;
@@ -57,13 +49,13 @@ public class StepDetailMenuConfig implements DialogConfig {
         this.placeholders = Map.copyOf(placeholders);
     }
 
-    public StepDetailMenuConfig(@NotNull GeneratedStepDetailMenuConfig generated, @NotNull Map<String, String> placeholders) {
+    public StepDetailMenuConfig(@NotNull StepDetailMenuSettings settings, @NotNull Map<String, String> placeholders) {
         this(
-                generated.getMenuTitleMiniMessage(),
-                generated.getDescriptionWidth(),
-                generated.getInfoWidth(),
-                generated.getBackButtonMiniMessage(),
-                generated.getBackButtonWidth(),
+                settings.menuTitleMiniMessage(),
+                settings.descriptionWidth(),
+                settings.infoWidth(),
+                settings.backButtonMiniMessage(),
+                settings.backButtonWidth(),
                 placeholders
         );
     }

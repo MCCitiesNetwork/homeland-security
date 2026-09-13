@@ -7,13 +7,15 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
-import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.FightParticipants;
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerKilledEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.AttributionRules;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.KillingBlows;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.FightRouting;
+import net.democracycraft.homelandSecurity.internal.gameplay.scene.DeathSiteGround;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
@@ -21,7 +23,6 @@ import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
-import org.bukkit.World;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -48,22 +49,12 @@ public class DeathInvestigationListener implements Listener {
      */
     private final Supplier<InvestigationLifecycleConfig> lifecycleConfig;
 
+    private final EventPublisher events = EventPublisher.bukkit();
+
     public DeathInvestigationListener(@NotNull HomelandSecurity plugin) {
         this.fightManager = plugin.getFightManager();
         this.plugin = plugin;
         this.lifecycleConfig = plugin::getInvestigationLifecycleConfig;
-    }
-
-    /**
-     * Whether this world may produce investigations at all. Config unavailable resolves to
-     * allowed: a booting server must not swallow real deaths because the list was not loaded yet.
-     */
-    private boolean isInvestigationWorld(@NotNull World world) {
-        try {
-            return plugin.getClueCollector().getClueCollectorConfig().isInvestigationWorld(world);
-        } catch (IllegalStateException configNotLoaded) {
-            return true;
-        }
     }
 
     /**
@@ -89,17 +80,13 @@ public class DeathInvestigationListener implements Listener {
             return;
         }
 
-        // Silent too: worlds outside the configured list (lobbies, minigame worlds) produce no
-        // cases at all - checked before any fight bookkeeping so the death leaves no trace here.
-        if (!isInvestigationWorld(victimEntity.getWorld())) {
-            return;
-        }
-
-        // A player who consented to being killed is not a victim: no case, whoever killed them and
-        // however. Checked before the fight is consumed, so their death leaves no trace here - and
-        // read from the victim alone, because consent is theirs to give and nobody else's to need.
-        if (victimEntity instanceof Player victimPlayer
-                && plugin.getKillConsentManager().hasConsented(victimPlayer.getUniqueId())) {
+        // Silent too, where killing is not a crime at all: a world that makes no cases, a victim who
+        // consented, a duel, a region with murder cases switched off - CrimeScope says why each is
+        // exempt. Checked before any fight bookkeeping so the death leaves no trace here.
+        UUID killerId = killer != null ? killer.getUniqueId() : null;
+        if (!plugin.getCrimeScope().isCrime(victimEntity.getUniqueId(), killerId, victimEntity.getLocation())) {
+            // Only a death knows whether a duel ended in one, so the duel is told here, after the question.
+            plugin.getDuelManager().playerDied(victimEntity.getUniqueId(), killerId);
             return;
         }
 
@@ -143,6 +130,14 @@ public class DeathInvestigationListener implements Listener {
         TimestampDto timeOfDeath = TimestampDto.now();
         KillingBlows.stamp(fight, victimId, rule, timeOfDeath);
 
+        // Announced straight after the killing blow is marked, for whatever judges the killing - the
+        // kill limit counts from it. Before the gate below, so a kill that opens no case still counts.
+        // The killer is Bukkit's, the player last credited with damaging the victim, as the kill limit
+        // has always counted it - named once here, so no listener picks its own.
+        if (victimEntity instanceof Player victimPlayer) {
+            events.publish(new PlayerKilledEvent(victimPlayer, victimPlayer.getKiller(), fight, rule));
+        }
+
         // A case opens exactly when blame can name somebody for it. Asked as its own question - is
         // there a player hit anywhere in the fight - it opened murder cases for a player who fell
         // off a cliff next to somebody else's brawl, and for one punched twenty minutes earlier in a
@@ -154,7 +149,7 @@ public class DeathInvestigationListener implements Listener {
         }
 
         CompletableFuture<MurderInvestigation> investigationFuture = null;
-        Location location = victimEntity.getLocation();
+        Location location = crimeSceneLocation(victimEntity);
 
         try {
             if (victimEntity instanceof Player player) {
@@ -250,6 +245,41 @@ public class DeathInvestigationListener implements Listener {
     }
 
     /**
+     * Where the case is anchored: the ground under the body, not the point in space the victim
+     * happened to occupy when they died.
+     * <p>
+     * One location becomes the corpse's resting place and the crime scene's centre at once, and the
+     * scene lays its clues in a narrow Y band around that centre. A victim killed mid-jump, mid-fall
+     * or floating in an ocean centred the scene where no clue could be buried, and the case opened
+     * with no clues at all - the "sometimes there is nothing to search" reports. {@link
+     * DeathSiteGround} settles it onto the floor first, so corpse, centre and clue band agree.
+     * <p>
+     * Nothing is lost by moving it. Every attack in the fight carries its own recorded position, so
+     * where the blows actually landed - the height included - is still on file for the case.
+     */
+    private @NotNull Location crimeSceneLocation(@NotNull LivingEntity victimEntity) {
+        Location deathLocation = victimEntity.getLocation();
+        Optional<Location> grounded = DeathSiteGround.settle(
+                deathLocation, DeathSiteGround.probeOf(victimEntity.getWorld()));
+
+        if (grounded.isEmpty()) {
+            // The void, or a column that cannot be read at all. Nothing here is worth failing a case
+            // over, so the raw spot stands; said at debug because it is a curiosity rather than
+            // something an admin can act on, and the case that follows is the visible half of it.
+            StyledLog.entry("Investigations", "No ground under a death spot - anchoring the case where the body fell")
+                    .field("victim", victimEntity.getUniqueId())
+                    .field("world", deathLocation.getWorld().getName())
+                    .field("x", deathLocation.getBlockX())
+                    .field("y", deathLocation.getBlockY())
+                    .field("z", deathLocation.getBlockZ())
+                    .debug(plugin.getComponentLogger());
+            return deathLocation;
+        }
+
+        return grounded.get();
+    }
+
+    /**
      * Hands the victim their own case, so they can report it from the respawn point instead of
      * needing somebody to walk past their body.
      * <p>
@@ -265,7 +295,7 @@ public class DeathInvestigationListener implements Listener {
         }
 
         long window = TimeUnit.SECONDS.toMillis(
-                plugin.getEmergencyTargetingConfig().getSelfReportWindowSeconds());
+                plugin.getEmergencyTargetingConfig().selfReportWindowSeconds());
         Messages.send(victim, MessageKeys.EMERGENCY_SELF_REPORT_AVAILABLE,
                 Messages.value("window", DurationUtil.format(window)));
     }

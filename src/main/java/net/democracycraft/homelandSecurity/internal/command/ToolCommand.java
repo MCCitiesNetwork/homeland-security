@@ -50,7 +50,7 @@ public record ToolCommand(@NotNull HomelandSecurity plugin) implements HomelandS
     }
 
     private @NotNull SuggestionProvider<Source> namespaceSuggestions() {
-        return SuggestionProvider.blockingStrings((context, input) -> {
+        return SuggestionProvider.blockingStrings((_, input) -> {
             String partial = input.peekString().toLowerCase(Locale.ROOT);
             return tools().stream()
                     .map(tool -> tool.getKeyedDescribable().getNamespaceKey().getNamespace())
@@ -74,8 +74,8 @@ public record ToolCommand(@NotNull HomelandSecurity plugin) implements HomelandS
 
     private void execute(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        if (!(sender instanceof Player player)) {
-            Messages.send(sender, MessageKeys.TOOL_PLAYERS_ONLY);
+        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.TOOL_PLAYERS_ONLY);
+        if (player == null) {
             return;
         }
 

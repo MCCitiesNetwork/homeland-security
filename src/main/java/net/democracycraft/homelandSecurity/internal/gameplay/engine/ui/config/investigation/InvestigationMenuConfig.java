@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -21,16 +20,12 @@ import java.util.Map;
  */
 public abstract class InvestigationMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "investigation-title-width", comment = "Width of investigation title in pixels")
     private final int investigationTitleWidth;
 
-    @ConfigValue(fieldName = "investigation-menu-title-minimessage", comment = "The MiniMessage title of the menu. Placeholders: %investigation_title%")
     private final String investigationMenuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "investigation-name-minimessage", comment = "Label showing investigation name. Placeholders: %investigation_title%")
     private final String investigationNameMiniMessage;
 
-    @ConfigValue(fieldName = "investigation-status-minimessage", comment = "Label showing investigation status. Placeholders: %investigation_status%")
     private final String investigationStatusMiniMessage;
 
     protected final Map<String, String> placeholders;

@@ -14,7 +14,6 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -125,7 +124,7 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
 
     @Contract("_ -> new")
     @Override
-    public @NotNull ItemDisplay getBrushableDisplay(@NotNull Location location) {
+    public final @NotNull ItemDisplay getBrushableDisplay(@NotNull Location location) {
 
         Location finalLocation = location.clone().toCenterLocation();
 
@@ -149,9 +148,9 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
         itemDisplay.setGlowing(true);
 
         itemDisplay.setGlowColorOverride(Color.fromRGB(
-                config.getRedGlowColor(),
-                config.getGreenGlowColor(),
-                config.getBlueGlowColor())
+                config.redGlowColor(),
+                config.greenGlowColor(),
+                config.blueGlowColor())
         );
 
         Transformation transformation = itemDisplay.getTransformation();
@@ -168,7 +167,7 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
 
         BrushableDisplayAnimator animator = new BrushableDisplayAnimator(itemDisplay);
 
-        BukkitTask animationTask = animator.startAnimation();
+        animator.startAnimation();
 
         return itemDisplay;
     }

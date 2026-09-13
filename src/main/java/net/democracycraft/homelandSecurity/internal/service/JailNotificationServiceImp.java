@@ -136,8 +136,8 @@ public class JailNotificationServiceImp extends AbstractNotificationService impl
         String empty = "no outstanding reports";
         try {
             var confirmConfig = plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig();
-            String configuredSeparator = confirmConfig.getWantedReasonsSeparator();
-            String configuredEmpty = confirmConfig.getWantedReasonsEmpty();
+            String configuredSeparator = confirmConfig.wantedReasonsSeparator();
+            String configuredEmpty = confirmConfig.wantedReasonsEmpty();
             if (configuredSeparator != null && !configuredSeparator.isBlank()) {
                 separator = configuredSeparator;
             }

@@ -1,11 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
@@ -34,55 +31,38 @@ import java.util.Map;
  *   <li>{@code %victim_id%} - The victim UUID</li>
  * </ul>
  */
-@Configurable(name = "GeneratedAttackListMenuConfig")
 public class AttackListMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "The title of the attack list menu. Placeholders: %attack_count%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "menu-title-width", comment = "Width of menu title in pixels")
     private final int menuTitleWidth;
 
-    @ConfigValue(fieldName = "page-info-minimessage", comment = "Label showing page info. Placeholders: %current_page%, %total_pages%")
     private final String pageInfoMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-width", comment = "Width of page info label in pixels")
     private final int pageInfoWidth;
 
-    @ConfigValue(fieldName = "attack-entry-minimessage", comment = "Format for each attack entry. Placeholders: %attack_time%, %attack_damage%, %attack_was_lethal%")
     private final String attackEntryMiniMessage;
 
-    @ConfigValue(fieldName = "attack-entry-width", comment = "Width of attack entry in pixels")
     private final int attackEntryWidth;
 
-    @ConfigValue(fieldName = "attack-item-height", comment = "Height of weapon item display in pixels")
     private final int attackItemHeight;
 
-    @ConfigValue(fieldName = "attack-item-width", comment = "Width of weapon item display in pixels")
     private final int attackItemWidth;
 
-    @ConfigValue(fieldName = "no-attacks-minimessage", comment = "Message when no attacks exist")
     private final String noAttacksMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for previous page button")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width", comment = "Width of previous page button in pixels")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for next page button")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width", comment = "Width of next page button in pixels")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of back button in pixels")
     private final int backButtonWidth;
 
-    @ConfigValue(fieldName = "items-per-page", comment = "Number of attacks to display per page")
     private final int itemsPerPage;
 
     protected final Map<String, String> placeholders;
@@ -124,24 +104,24 @@ public class AttackListMenuConfig implements DialogConfig {
         this.placeholders = placeholders;
     }
 
-    public AttackListMenuConfig(@NotNull GeneratedAttackListMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public AttackListMenuConfig(@NotNull AttackListMenuSettings settings, @NotNull Map<String, String> placeholders) {
         this(
-                config.getMenuTitleMiniMessage(),
-                config.getMenuTitleWidth(),
-                config.getPageInfoMiniMessage(),
-                config.getPageInfoWidth(),
-                config.getAttackEntryMiniMessage(),
-                config.getAttackEntryWidth(),
-                config.getAttackItemHeight(),
-                config.getAttackItemWidth(),
-                config.getNoAttacksMiniMessage(),
-                config.getPreviousPageButtonMiniMessage(),
-                config.getPreviousPageButtonWidth(),
-                config.getNextPageButtonMiniMessage(),
-                config.getNextPageButtonWidth(),
-                config.getBackButtonMiniMessage(),
-                config.getBackButtonWidth(),
-                config.getItemsPerPage(),
+                settings.menuTitleMiniMessage(),
+                settings.menuTitleWidth(),
+                settings.pageInfoMiniMessage(),
+                settings.pageInfoWidth(),
+                settings.attackEntryMiniMessage(),
+                settings.attackEntryWidth(),
+                settings.attackItemHeight(),
+                settings.attackItemWidth(),
+                settings.noAttacksMiniMessage(),
+                settings.previousPageButtonMiniMessage(),
+                settings.previousPageButtonWidth(),
+                settings.nextPageButtonMiniMessage(),
+                settings.nextPageButtonWidth(),
+                settings.backButtonMiniMessage(),
+                settings.backButtonWidth(),
+                settings.itemsPerPage(),
                 placeholders
         );
     }

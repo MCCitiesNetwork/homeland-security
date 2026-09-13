@@ -1,8 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
-import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue.CorpseClueMenuConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -11,22 +8,16 @@ import org.jetbrains.annotations.Range;
 
 import java.util.Map;
 
-@Configurable(name = "GeneratedClueSearchInitMenuConfig")
 public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
 
-    @ConfigValue(fieldName = "start-search-button-label", comment = "The label for the start search button")
     private final String startSearchButtonLabel;
 
-    @ConfigValue(fieldName = "start-search-button-tooltip", comment = "The tooltip for the start search button")
     private final String startSearchButtonTooltip;
 
-    @ConfigValue(fieldName = "start-search-button-width", comment = "The width of the start search button")
     private final int startSearchButtonWidth;
 
-    @ConfigValue(fieldName = "close-button-minimessage", comment = "Button that closes this screen without starting the search")
     private final String closeButtonMiniMessage;
 
-    @ConfigValue(fieldName = "close-button-width", comment = "The width of the close button")
     private final int closeButtonWidth;
 
     public ClueSearchInitMenuConfig(
@@ -62,23 +53,23 @@ public class ClueSearchInitMenuConfig extends CorpseClueMenuConfig {
     }
 
 
-    public ClueSearchInitMenuConfig(@NotNull GeneratedClueSearchInitMenuConfig config, @NotNull Map<String, String>placeholders) {
+    public ClueSearchInitMenuConfig(@NotNull ClueSearchInitMenuSettings settings, @NotNull Map<String, String>placeholders) {
         super(
-                config.getClueNameMiniMessage(),
-                config.getClueDescriptionMiniMessage(),
-                config.getClueTitleWidth(),
-                config.getClueDescriptionWidth(),
-                config.getOwnerInfoMiniMessage(),
-                config.getClueMenuTitleMiniMessage(),
-                config.getCorpseHeadDisplayHeight(),
-                config.getCorpseHeadDisplayWidth(),
+                settings.clueNameMiniMessage(),
+                settings.clueDescriptionMiniMessage(),
+                settings.clueTitleWidth(),
+                settings.clueDescriptionWidth(),
+                settings.ownerInfoMiniMessage(),
+                settings.clueMenuTitleMiniMessage(),
+                settings.corpseHeadDisplayHeight(),
+                settings.corpseHeadDisplayWidth(),
                placeholders
         );
-        this.startSearchButtonLabel = config.getStartSearchButtonLabel();
-        this.startSearchButtonTooltip = config.getStartSearchButtonTooltip();
-        this.startSearchButtonWidth = config.getStartSearchButtonWidth();
-        this.closeButtonMiniMessage = config.getCloseButtonMiniMessage();
-        this.closeButtonWidth = config.getCloseButtonWidth();
+        this.startSearchButtonLabel = settings.startSearchButtonLabel();
+        this.startSearchButtonTooltip = settings.startSearchButtonTooltip();
+        this.startSearchButtonWidth = settings.startSearchButtonWidth();
+        this.closeButtonMiniMessage = settings.closeButtonMiniMessage();
+        this.closeButtonWidth = settings.closeButtonWidth();
     }
 
     public @NotNull Component getCloseButton() {

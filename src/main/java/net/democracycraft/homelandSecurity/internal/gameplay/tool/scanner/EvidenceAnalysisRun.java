@@ -71,7 +71,7 @@ public final class EvidenceAnalysisRun {
                 double fraction = Math.min(1.0d, (double) elapsed / totalTicks);
 
                 showProgress(player, config, batch.size(), fraction);
-                if (elapsed % config.getWorkingSoundIntervalTicks() == 0) {
+                if (elapsed % config.workingSoundIntervalTicks() == 0) {
                     playWorking(player, config, fraction);
                 }
 
@@ -151,10 +151,10 @@ public final class EvidenceAnalysisRun {
                                     () -> consume(player, carried.clue().getUniqueIdentifier()));
                         }
                     })
-                    .exceptionally(failed -> null));
+                    .exceptionally(_ -> null));
         }
 
-        CompletableFuture.allOf(awards.toArray(new CompletableFuture[0]))
+        CompletableFuture.allOf(awards.toArray(new CompletableFuture<?>[0]))
                 .thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
                     if (player.isOnline()) {
                         onDone.accept(outcomes);
@@ -185,7 +185,7 @@ public final class EvidenceAnalysisRun {
 
     private static void showProgress(
             @NotNull Player player, @NotNull ScannerAnalysisConfig config, int total, double fraction) {
-        String template = config.getActionBarMiniMessage();
+        String template = config.actionBarMiniMessage();
         if (template.isBlank()) {
             return;
         }
@@ -201,7 +201,7 @@ public final class EvidenceAnalysisRun {
 
     private static void playWorking(
             @NotNull Player player, @NotNull ScannerAnalysisConfig config, double fraction) {
-        String sound = config.getWorkingSound();
+        String sound = config.workingSound();
         if (sound.isBlank()) {
             return;
         }
@@ -215,7 +215,7 @@ public final class EvidenceAnalysisRun {
     }
 
     private static void playComplete(@NotNull Player player, @NotNull ScannerAnalysisConfig config) {
-        String sound = config.getCompleteSound();
+        String sound = config.completeSound();
         if (sound.isBlank()) {
             return;
         }

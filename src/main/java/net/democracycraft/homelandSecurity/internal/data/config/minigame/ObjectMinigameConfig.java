@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.minigame;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
 
 /**
  * Configuration interface for minigames that track objects/entities.
@@ -18,7 +17,6 @@ public interface ObjectMinigameConfig {
 
     String getAnnouncementObjectCollected();
 
-    @ConfigValue(fieldName = "announcement-duration-ticks", comment = "How long announcements show in ticks (20 = 1 second)")
     int getAnnouncementDurationTicks();
 
     String getMessageObjectCollected();

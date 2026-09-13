@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
-import com.nexomc.nexo.glyphs.SpriteAnimatedGlyph;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
 import net.democracycraft.democracyLib.api.dialog.Dialog;

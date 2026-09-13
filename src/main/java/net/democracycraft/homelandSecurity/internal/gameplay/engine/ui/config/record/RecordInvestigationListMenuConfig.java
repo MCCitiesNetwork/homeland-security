@@ -1,15 +1,11 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -27,52 +23,36 @@ import java.util.Map;
  * Note: Investigation entry buttons are generated dynamically and display:
  * investigation title and status.
  */
-@Configurable(name = "GeneratedRecordInvestigationListMenuConfig")
 public class RecordInvestigationListMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "The MiniMessage title of the menu. Placeholders: %player_name%, %investigation_count%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "menu-title-width", comment = "Width of the menu title in pixels")
     private final int menuTitleWidth;
 
-    @ConfigValue(fieldName = "player-name-minimessage", comment = "Label showing the player name. Placeholders: %player_name%")
     private final String playerNameMiniMessage;
 
-    @ConfigValue(fieldName = "player-name-width", comment = "Width of the player name label in pixels")
     private final int playerNameWidth;
 
-    @ConfigValue(fieldName = "no-investigations-message-minimessage", comment = "Message shown when there are no investigations")
     private final String noInvestigationsMessageMiniMessage;
 
-    @ConfigValue(fieldName = "investigation-entry-minimessage", comment = "One investigation row, its name tinted with the status colour. Placeholders: %status_color%, %status% (styled), %title%, %reference% (literal)")
     private final String investigationEntryMiniMessage;
 
-    @ConfigValue(fieldName = "investigation-entry-width", comment = "Width of each investigation entry button in pixels")
     private final int investigationEntryWidth;
 
-    @ConfigValue(fieldName = "page-info-minimessage", comment = "Page information text. Placeholders: %current_page%, %total_pages%")
     private final String pageInfoMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-width", comment = "Width of the page info text in pixels")
     private final int pageInfoWidth;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Text for the previous page button")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width", comment = "Width of the previous page button in pixels")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Text for the next page button")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width", comment = "Width of the next page button in pixels")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to parent record menu)")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of the back button in pixels")
     private final int backButtonWidth;
 
     protected final Map<String, String> placeholders;
@@ -108,25 +88,25 @@ public class RecordInvestigationListMenuConfig implements DialogConfig {
     }
 
     public RecordInvestigationListMenuConfig(
-            @NotNull GeneratedRecordInvestigationListMenuConfig config,
+            @NotNull RecordInvestigationListMenuSettings settings,
             @NotNull Map<String, String> placeholders
     ) {
         this(
-                config.getMenuTitleMiniMessage(),
-                config.getMenuTitleWidth(),
-                config.getPlayerNameMiniMessage(),
-                config.getPlayerNameWidth(),
-                config.getNoInvestigationsMessageMiniMessage(),
-                config.getInvestigationEntryMiniMessage(),
-                config.getInvestigationEntryWidth(),
-                config.getPageInfoMiniMessage(),
-                config.getPageInfoWidth(),
-                config.getPreviousPageButtonMiniMessage(),
-                config.getPreviousPageButtonWidth(),
-                config.getNextPageButtonMiniMessage(),
-                config.getNextPageButtonWidth(),
-                config.getBackButtonMiniMessage(),
-                config.getBackButtonWidth(),
+                settings.menuTitleMiniMessage(),
+                settings.menuTitleWidth(),
+                settings.playerNameMiniMessage(),
+                settings.playerNameWidth(),
+                settings.noInvestigationsMessageMiniMessage(),
+                settings.investigationEntryMiniMessage(),
+                settings.investigationEntryWidth(),
+                settings.pageInfoMiniMessage(),
+                settings.pageInfoWidth(),
+                settings.previousPageButtonMiniMessage(),
+                settings.previousPageButtonWidth(),
+                settings.nextPageButtonMiniMessage(),
+                settings.nextPageButtonWidth(),
+                settings.backButtonMiniMessage(),
+                settings.backButtonWidth(),
                 placeholders
         );
     }

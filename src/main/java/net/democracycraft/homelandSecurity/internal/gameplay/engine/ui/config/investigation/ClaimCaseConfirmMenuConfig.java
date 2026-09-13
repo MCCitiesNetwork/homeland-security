@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -16,31 +14,23 @@ import java.util.Map;
  * Placeholders: {@code %investigation_title%}, {@code %investigation_id%}, {@code %victim_name%},
  * {@code %clue_count%}, {@code %suspect_count%}.
  */
-@Configurable(name = "GeneratedClaimCaseConfirmMenuConfig")
 public class ClaimCaseConfirmMenuConfig implements DialogConfig {
 
     private static final int DEFAULT_BUTTON_WIDTH = 180;
     private static final int DEFAULT_INFO_WIDTH = 400;
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Title of the claim-case confirmation")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "info-text-minimessage", comment = "What claiming the case means. Placeholders: %investigation_title%, %investigation_id%, %victim_name%, %clue_count%, %suspect_count%")
     private final String infoTextMiniMessage;
 
-    @ConfigValue(fieldName = "info-text-width", comment = "Width of the info line in pixels")
     private final int infoTextWidth;
 
-    @ConfigValue(fieldName = "confirm-button-minimessage", comment = "Button that claims the case")
     private final String confirmButtonMiniMessage;
 
-    @ConfigValue(fieldName = "confirm-button-width", comment = "Width of the confirm button in pixels")
     private final int confirmButtonWidth;
 
-    @ConfigValue(fieldName = "cancel-button-minimessage", comment = "Button that walks away without claiming it")
     private final String cancelButtonMiniMessage;
 
-    @ConfigValue(fieldName = "cancel-button-width", comment = "Width of the cancel button in pixels")
     private final int cancelButtonWidth;
 
     private final Map<String, String> placeholders;
@@ -66,17 +56,17 @@ public class ClaimCaseConfirmMenuConfig implements DialogConfig {
     }
 
     public ClaimCaseConfirmMenuConfig(
-            @NotNull GeneratedClaimCaseConfirmMenuConfig config,
+            @NotNull ClaimCaseConfirmMenuSettings settings,
             @NotNull Map<String, String> placeholders
     ) {
         this(
-                config.getMenuTitleMiniMessage(),
-                config.getInfoTextMiniMessage(),
-                config.getInfoTextWidth(),
-                config.getConfirmButtonMiniMessage(),
-                config.getConfirmButtonWidth(),
-                config.getCancelButtonMiniMessage(),
-                config.getCancelButtonWidth(),
+                settings.menuTitleMiniMessage(),
+                settings.infoTextMiniMessage(),
+                settings.infoTextWidth(),
+                settings.confirmButtonMiniMessage(),
+                settings.confirmButtonWidth(),
+                settings.cancelButtonMiniMessage(),
+                settings.cancelButtonWidth(),
                 placeholders
         );
     }

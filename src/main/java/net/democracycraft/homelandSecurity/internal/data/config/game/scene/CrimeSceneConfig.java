@@ -1,11 +1,14 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game.scene;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.homelandSecurity.api.data.Dto;
+
+import java.io.Serial;
 
 public abstract class CrimeSceneConfig implements Dto {
 
-    @ConfigValue(fieldName = "scene-size", comment = "Half extent of the crime scene box in blocks, applied on every axis. The scene border and entry detection span twice this value.")
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     private final int sceneSize;
 
     public CrimeSceneConfig(int sceneSize) {

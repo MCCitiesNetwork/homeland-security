@@ -11,11 +11,14 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.re
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.WantedEntryMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.WantedLevelHistoryMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
+import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Opens a custom wanted charge's detail through the existing {@link WantedEntryMenu}, so the audit
@@ -44,6 +47,9 @@ public final class CustomChargeMenus {
         placeholders.put("%wanted_level%", String.valueOf(entry.newWantedLevel()));
         placeholders.put("%previous_wanted_level%", String.valueOf(entry.previousWantedLevel()));
         placeholders.put("%points%", String.valueOf(entry.newWantedLevel() - entry.previousWantedLevel()));
+        placeholders.put("%sentence%", DurationUtil.format(TimeUnit.MINUTES.toMillis(
+                WantedChargeLedger.sentenceMinutesOf(entry, WantedChargeLedger.minutesPerUntimedPoint(
+                        () -> plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig())))));
         placeholders.put("%date%", DisplayValues.since(entry.changedAtEpochMs()));
         placeholders.put("%officer%", PlayerNames.displayActor(entry.actorIdentifier(), null));
         placeholders.put("%reason%", entry.reason() != null && !entry.reason().isBlank()

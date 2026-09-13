@@ -42,7 +42,8 @@ class SoftDependencyLoadingTest {
             "net/milkbowl/",     // Vault
             "net/essentialsx/",  // EssentialsX
             "com/nexomc/",       // Nexo
-            "org/geysermc/");    // Floodgate
+            "org/geysermc/",     // Floodgate
+            "me/deecaad/");      // WeaponMechanics and MechanicsCore
 
     @Test
     @DisplayName("initIntegrations names no optional plugin's classes")
@@ -101,7 +102,7 @@ class SoftDependencyLoadingTest {
                             OPTIONAL_PACKAGES.stream()
                                     .filter(internalName::startsWith)
                                     .findFirst()
-                                    .ifPresent(prefix -> offenders.add(internalName));
+                                    .ifPresent(_ -> offenders.add(internalName));
                         }
                     };
                 }

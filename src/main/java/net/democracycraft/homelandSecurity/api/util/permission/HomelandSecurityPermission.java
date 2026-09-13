@@ -92,6 +92,13 @@ public enum HomelandSecurityPermission {
      */
     JAIL_SURRENDER("homelandsecurity.jail.surrender"),
 
+    // Duel Permissions
+    /**
+     * Allows challenging other players to a duel and answering their challenges, via {@code /duel}.
+     * A kill between two duellists opens no case.
+     */
+    DUEL("homelandsecurity.duel"),
+
     // Wanted Permissions
     /**
      * Permission to view wanted players.
@@ -102,6 +109,11 @@ public enum HomelandSecurityPermission {
      * Permission to create new wanted entries.
      */
     WANTED_CREATE("homelandsecurity.wanted.create"),
+
+    /**
+     * Permission to remove one outstanding wanted charge.
+     */
+    WANTED_REMOVE("homelandsecurity.wanted.remove"),
 
     // Admin Permissions
     /**
@@ -181,7 +193,26 @@ public enum HomelandSecurityPermission {
      * Permission to use the audit search: the buttons on jail and wanted entries that open the
      * related investigations and their attacks.
      */
-    AUDIT("homelandsecurity.audit");
+    AUDIT("homelandsecurity.audit"),
+
+    /**
+     * Permission to use the case search command and menu ({@code /hs search}). Held apart from
+     * {@link #AUDIT} so a force can grant the standalone lookup without the entry-level audit
+     * buttons, or the reverse.
+     */
+    SEARCH("homelandsecurity.search"),
+
+    /**
+     * Permission to start, join and control fight replays ({@code /hs replay} and the replay
+     * button on a case), of the cases the holder worked as a detective or took part in the fight of.
+     */
+    REPLAY("homelandsecurity.replay"),
+
+    /**
+     * Permission to watch the replay of any case, not only the ones the holder was part of. Opens
+     * nothing without {@link #REPLAY}.
+     */
+    REPLAY_ANY("homelandsecurity.replay.any");
 
 
     private final String permission;

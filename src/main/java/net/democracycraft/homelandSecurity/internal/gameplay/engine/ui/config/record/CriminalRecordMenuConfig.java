@@ -1,13 +1,10 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -21,25 +18,18 @@ import java.util.Map;
  *   <li>{@code %involved_count%} - Number of completed investigations where player was perpetrator</li>
  * </ul>
  */
-@Configurable(name = "GeneratedCriminalRecordMenuConfig")
 public class CriminalRecordMenuConfig extends RecordMenuConfig {
 
-    @ConfigValue(fieldName = "wanted-level-label-minimessage", comment = "Label showing wanted level. Placeholders: %wanted_level%")
     private final String wantedLevelLabelMiniMessage;
 
-    @ConfigValue(fieldName = "wanted-level-label-width", comment = "Width of the wanted level label in pixels")
     private final int wantedLevelLabelWidth;
 
-    @ConfigValue(fieldName = "involved-investigations-label-minimessage", comment = "Label showing investigation count. Placeholders: %involved_count%")
     private final String involvedInvestigationsLabelMiniMessage;
 
-    @ConfigValue(fieldName = "involved-investigations-label-width", comment = "Width of the involved investigations label in pixels")
     private final int involvedInvestigationsLabelWidth;
 
-    @ConfigValue(fieldName = "view-investigations-button-minimessage", comment = "Text for the view investigations button")
     private final String viewInvestigationsButtonMiniMessage;
 
-    @ConfigValue(fieldName = "view-investigations-button-width", comment = "Width of the view investigations button in pixels")
     private final int viewInvestigationsButtonWidth;
 
     public CriminalRecordMenuConfig(
@@ -61,24 +51,24 @@ public class CriminalRecordMenuConfig extends RecordMenuConfig {
         this.viewInvestigationsButtonWidth = viewInvestigationsButtonWidth;
     }
 
-    public CriminalRecordMenuConfig(@NotNull GeneratedCriminalRecordMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public CriminalRecordMenuConfig(@NotNull CriminalRecordMenuSettings settings, @NotNull Map<String, String> placeholders) {
         super(
-                config.getMenuTitleMiniMessage(),
-                config.getMenuTitleWidth(),
-                config.getPlayerNameMiniMessage(),
-                config.getPlayerNameWidth(),
-                config.getCreatedAtMiniMessage(),
-                config.getCreatedAtWidth(),
-                config.getCloseButtonMiniMessage(),
-                config.getCloseButtonWidth(),
+                settings.menuTitleMiniMessage(),
+                settings.menuTitleWidth(),
+                settings.playerNameMiniMessage(),
+                settings.playerNameWidth(),
+                settings.createdAtMiniMessage(),
+                settings.createdAtWidth(),
+                settings.closeButtonMiniMessage(),
+                settings.closeButtonWidth(),
                 placeholders
         );
-        this.wantedLevelLabelMiniMessage = config.getWantedLevelLabelMiniMessage();
-        this.wantedLevelLabelWidth = config.getWantedLevelLabelWidth();
-        this.involvedInvestigationsLabelMiniMessage = config.getInvolvedInvestigationsLabelMiniMessage();
-        this.involvedInvestigationsLabelWidth = config.getInvolvedInvestigationsLabelWidth();
-        this.viewInvestigationsButtonMiniMessage = config.getViewInvestigationsButtonMiniMessage();
-        this.viewInvestigationsButtonWidth = config.getViewInvestigationsButtonWidth();
+        this.wantedLevelLabelMiniMessage = settings.wantedLevelLabelMiniMessage();
+        this.wantedLevelLabelWidth = settings.wantedLevelLabelWidth();
+        this.involvedInvestigationsLabelMiniMessage = settings.involvedInvestigationsLabelMiniMessage();
+        this.involvedInvestigationsLabelWidth = settings.involvedInvestigationsLabelWidth();
+        this.viewInvestigationsButtonMiniMessage = settings.viewInvestigationsButtonMiniMessage();
+        this.viewInvestigationsButtonWidth = settings.viewInvestigationsButtonWidth();
     }
 
     public @NotNull Component getWantedLevelLabel() {

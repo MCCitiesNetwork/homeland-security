@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.notification;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -17,101 +17,23 @@ import java.util.Map;
  * (the getters return {@code null} and the notification service skips delivery). Each template's
  * available placeholders are documented on its config key.
  */
-@Configurable(name = "GeneratedJailNotificationConfig")
-public class JailNotificationConfig {
-
-    @ConfigValue(fieldName = "released-minimessage", comment = "Sent to a prisoner when their sentence is served. Placeholders: %jail_name%, %reason%. Leave empty to disable.")
-    private final String releasedMiniMessage;
-
-    @ConfigValue(fieldName = "exit-blocked-minimessage", comment = "Sent to a prisoner whose escape attempt was blocked. Placeholders: %cause%, %remaining_time%. Leave empty to disable.")
-    private final String exitBlockedMiniMessage;
-
-    @ConfigValue(fieldName = "remaining-on-join-minimessage", comment = "Sent to a prisoner when they rejoin and their sentence resumes. Placeholders: %remaining_time%, %jail_name%. Leave empty to disable.")
-    private final String remainingOnJoinMiniMessage;
-
-    @ConfigValue(fieldName = "exit-bypassed-minimessage", comment = "Sent to a player who left jail through the bypass permission, so accidental bypasses are visible. Placeholders: %cause%. Leave empty to disable.")
-    private final String exitBypassedMiniMessage;
-
-    @ConfigValue(fieldName = "already-jailed-minimessage", comment = "Sent to an officer trying to jail a player who is already serving and is not a fugitive. Placeholders: %player_name%. Leave empty to disable.")
-    private final String alreadyJailedMiniMessage;
-
-    @ConfigValue(fieldName = "sentence-reduced-minimessage", comment = "Shown over the hotbar, not in chat: a prisoner earns this every few seconds and chat would be unusable. One short line, and no <prefix> - the action bar has room for the numbers and little else. Placeholders: %reduced_time%, %remaining_time%, %block%. Leave empty to disable.")
-    private final String sentenceReducedMiniMessage;
-
-    @ConfigValue(fieldName = "bail-paid-minimessage", comment = "Sent to a prisoner when somebody pays their bail and they walk free. Placeholders: %payer_name%, %amount%, %jail_name%. Leave empty to disable.")
-    private final String bailPaidMiniMessage;
-
-    @ConfigValue(fieldName = "belongings-confiscated-minimessage", comment = "Sent to a prisoner when jailing takes what they were carrying. Placeholders: %item_count%. Leave empty to disable.")
-    private final String belongingsConfiscatedMiniMessage;
-
-    @ConfigValue(fieldName = "jail-property-pickup-blocked-minimessage", comment = "Shown over the hotbar when somebody tries to pick up an item marked as prison property that is not theirs to take - repeated every tick they stand on it, so it is rate limited and does not go in chat. No <prefix>. Leave empty to disable.")
-    private final String jailPropertyPickupBlockedMiniMessage;
-
-    @ConfigValue(fieldName = "jail-property-deposit-blocked-minimessage", comment = "Sent to a prisoner who tried to put prison property into a container the outside can reach. Chat rather than the action bar: the container screen covers the hotbar, so they read it when they close it. Leave empty to disable.")
-    private final String jailPropertyDepositBlockedMiniMessage;
-
-    @ConfigValue(fieldName = "belongings-returned-minimessage", comment = "Sent to a freed prisoner when their belongings are handed back. Placeholders: %item_count%. Leave empty to disable.")
-    private final String belongingsReturnedMiniMessage;
-
-    @ConfigValue(fieldName = "belongings-forfeited-minimessage", comment = "Sent to a recaptured fugitive when what they were carrying at large is taken off them at the point of capture. It never joins what the property room already holds - see forfeit-belongings-on-recapture in jailing-config.yml for whether it is destroyed or dropped. Placeholders: %item_count%. Leave empty to disable.")
-    private final String belongingsForfeitedMiniMessage;
-
-    @ConfigValue(fieldName = "belongings-held-minimessage", comment = "Sent to a freed prisoner whose belongings could not be signed out of the property room, which normally means the database was unreachable. Nothing was lost - the property room still holds them and staff can hand them back. Leave empty to disable.")
-    private final String belongingsHeldMiniMessage;
-
-    @ConfigValue(fieldName = "processing-rights-minimessage", comment = "Read to a suspect the moment they are brought into a processing room in handcuffs and custody begins - the charge sheet and their rights. Placeholders: %reasons% (their outstanding charges), %officer_name%. Leave empty to disable.")
-    private final String processingRightsMiniMessage;
-
-    public JailNotificationConfig(
-            @Nullable String releasedMiniMessage,
-            @Nullable String exitBlockedMiniMessage,
-            @Nullable String remainingOnJoinMiniMessage,
-            @Nullable String exitBypassedMiniMessage,
-            @Nullable String alreadyJailedMiniMessage,
-            @Nullable String sentenceReducedMiniMessage,
-            @Nullable String bailPaidMiniMessage,
-            @Nullable String belongingsConfiscatedMiniMessage,
-            @Nullable String jailPropertyPickupBlockedMiniMessage,
-            @Nullable String jailPropertyDepositBlockedMiniMessage,
-            @Nullable String belongingsReturnedMiniMessage,
-            @Nullable String belongingsForfeitedMiniMessage,
-            @Nullable String belongingsHeldMiniMessage,
-            @Nullable String processingRightsMiniMessage
-    ) {
-        this.releasedMiniMessage = releasedMiniMessage;
-        this.exitBlockedMiniMessage = exitBlockedMiniMessage;
-        this.remainingOnJoinMiniMessage = remainingOnJoinMiniMessage;
-        this.exitBypassedMiniMessage = exitBypassedMiniMessage;
-        this.alreadyJailedMiniMessage = alreadyJailedMiniMessage;
-        this.sentenceReducedMiniMessage = sentenceReducedMiniMessage;
-        this.bailPaidMiniMessage = bailPaidMiniMessage;
-        this.belongingsConfiscatedMiniMessage = belongingsConfiscatedMiniMessage;
-        this.jailPropertyPickupBlockedMiniMessage = jailPropertyPickupBlockedMiniMessage;
-        this.jailPropertyDepositBlockedMiniMessage = jailPropertyDepositBlockedMiniMessage;
-        this.belongingsReturnedMiniMessage = belongingsReturnedMiniMessage;
-        this.belongingsForfeitedMiniMessage = belongingsForfeitedMiniMessage;
-        this.belongingsHeldMiniMessage = belongingsHeldMiniMessage;
-        this.processingRightsMiniMessage = processingRightsMiniMessage;
-    }
-
-    public JailNotificationConfig(@NotNull GeneratedJailNotificationConfig generated) {
-        this(
-                generated.getReleasedMiniMessage(),
-                generated.getExitBlockedMiniMessage(),
-                generated.getRemainingOnJoinMiniMessage(),
-                generated.getExitBypassedMiniMessage(),
-                generated.getAlreadyJailedMiniMessage(),
-                generated.getSentenceReducedMiniMessage(),
-                generated.getBailPaidMiniMessage(),
-                generated.getBelongingsConfiscatedMiniMessage(),
-                generated.getJailPropertyPickupBlockedMiniMessage(),
-                generated.getJailPropertyDepositBlockedMiniMessage(),
-                generated.getBelongingsReturnedMiniMessage(),
-                generated.getBelongingsForfeitedMiniMessage(),
-                generated.getBelongingsHeldMiniMessage(),
-                generated.getProcessingRightsMiniMessage()
-        );
-    }
+@ConfigSerializable
+public record JailNotificationConfig(
+        @Setting("released-minimessage") String releasedMiniMessage,
+        @Setting("exit-blocked-minimessage") String exitBlockedMiniMessage,
+        @Setting("remaining-on-join-minimessage") String remainingOnJoinMiniMessage,
+        @Setting("exit-bypassed-minimessage") String exitBypassedMiniMessage,
+        @Setting("already-jailed-minimessage") String alreadyJailedMiniMessage,
+        @Setting("sentence-reduced-minimessage") String sentenceReducedMiniMessage,
+        @Setting("bail-paid-minimessage") String bailPaidMiniMessage,
+        @Setting("belongings-confiscated-minimessage") String belongingsConfiscatedMiniMessage,
+        @Setting("jail-property-pickup-blocked-minimessage") String jailPropertyPickupBlockedMiniMessage,
+        @Setting("jail-property-deposit-blocked-minimessage") String jailPropertyDepositBlockedMiniMessage,
+        @Setting("belongings-returned-minimessage") String belongingsReturnedMiniMessage,
+        @Setting("belongings-forfeited-minimessage") String belongingsForfeitedMiniMessage,
+        @Setting("belongings-held-minimessage") String belongingsHeldMiniMessage,
+        @Setting("processing-rights-minimessage") String processingRightsMiniMessage
+) {
 
     /**
      * The charge sheet read to a suspect as processing custody begins.

@@ -1,0 +1,25 @@
+# title of the jail list menu (MiniMessage format)
+menu-title-minimessage: '<blue>Detention Facilities'
+# text for each jail item button in the menu (MiniMessage)
+jail-item-button-minimessage: '<white>%jail_name%'
+# width of each jail row in pixels
+jail-item-button-width: 240
+# text for the previous page button (MiniMessage)
+previous-page-button-minimessage: '<dark_aqua>« Previous'
+# text for the next page button (MiniMessage)
+next-page-button-minimessage: '<dark_aqua>Next »'
+# page information text (MiniMessage). Placeholders: %current_page%, %total_pages%
+page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
+# message shown when there are no jails to display (MiniMessage)
+no-jails-minimessage: '<gray><i>No detention centers found in the database'
+# width of the previous page button in pixels
+previous-page-button-width: 116
+# width of the next page button in pixels
+next-page-button-width: 116
+# width of the page info text in pixels
+page-info-width: 160
+
+# Button that closes this screen
+close-button-minimessage: '<gray>Close'
+# The width of the close button
+close-button-width: 116

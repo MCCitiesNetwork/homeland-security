@@ -6,6 +6,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
+import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.JailListMenu;
@@ -51,7 +52,7 @@ public record JailAdminCommand(@NotNull HomelandSecurity plugin) implements Home
                 .permission(JailAdminSupport.PERMISSION)
                 // The target still resolves through the offline-capable resolver, so a name typed
                 // for somebody who just logged off fails with "offline" rather than "not found".
-                .required(PLAYER, StringParser.stringParser(), JailAdminSupport.onlinePlayerSuggestions(_ -> true))
+                .required(PLAYER, StringParser.stringParser(), CommandPlayers.onlineNames())
                 .handler(this::execute)
                 .build();
     }
@@ -60,8 +61,8 @@ public record JailAdminCommand(@NotNull HomelandSecurity plugin) implements Home
         CommandSender sender = context.sender().source();
 
         // The jailing flow is a dialog, which the console has nobody to show it to.
-        if (!(sender instanceof Player staff)) {
-            Messages.send(sender, MessageKeys.ADMIN_JAIL_PLAYERS_ONLY);
+        Player staff = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_JAIL_PLAYERS_ONLY);
+        if (staff == null) {
             return;
         }
 

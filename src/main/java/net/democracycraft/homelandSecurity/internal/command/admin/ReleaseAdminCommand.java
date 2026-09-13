@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.command.admin;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
+import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
@@ -43,7 +44,7 @@ public record ReleaseAdminCommand(@NotNull HomelandSecurity plugin) implements H
                 .literal("release")
                 .commandDescription(Description.of("Releases a jailed player early, online or offline"))
                 .permission(JailAdminSupport.PERMISSION)
-                .required(PLAYER, StringParser.stringParser(), JailAdminSupport.jailedPlayerSuggestions(plugin))
+                .required(PLAYER, StringParser.stringParser(), CommandPlayers.prisonerNames(plugin::getJailingManager))
                 .optional(REASON, StringParser.greedyStringParser())
                 .handler(this::execute)
                 .build();

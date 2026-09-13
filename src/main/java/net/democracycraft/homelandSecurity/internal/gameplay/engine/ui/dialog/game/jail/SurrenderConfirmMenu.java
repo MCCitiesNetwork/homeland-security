@@ -125,8 +125,8 @@ public class SurrenderConfirmMenu extends HomelandSecurityMenu<SurrenderConfirmM
                     int wantedLevel = record.getWantedLevel();
                     List<String> reasons = plugin.getJailingManager().getOutstandingWantedReasons(record);
 
-                    long sentenceMs = surrenderService.sentenceMsFor(player, wantedLevel);
-                    long arrestMs = surrenderService.arrestSentenceMsFor(player, wantedLevel);
+                    long sentenceMs = surrenderService.sentenceMsFor(player, record);
+                    long arrestMs = surrenderService.arrestSentenceMsFor(player, record);
 
                     Map<String, String> placeholders = new HashMap<>(
                             surrenderService.reasonPlaceholders(player, jail, wantedLevel, reasons));
@@ -242,10 +242,9 @@ public class SurrenderConfirmMenu extends HomelandSecurityMenu<SurrenderConfirmM
                         return;
                     }
 
-                    int wantedLevel = record.getWantedLevel();
                     List<String> reasons = plugin.getJailingManager().getOutstandingWantedReasons(record);
 
-                    JailResult result = surrenderService.surrender(player, jail, wantedLevel, reasons);
+                    JailResult result = surrenderService.surrender(player, jail, record, reasons);
                     if (!result.success()) {
                         // jailPlayer already told them why - it messages the officer, and here the
                         // officer is them.

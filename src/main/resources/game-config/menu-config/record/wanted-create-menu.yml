@@ -1,0 +1,48 @@
+# Title of the create-wanted dialog (MiniMessage). Placeholders: %player_name%, %officer_name%
+menu-title-minimessage: '<dark_gray>File Charges: <blue>%player_name%'
+# Line above the inputs (MiniMessage). Same placeholders as the title.
+info-text-minimessage: '<gray>Filing against <white>%player_name% <dark_gray>| <gray>Officer: <white>%officer_name%'
+# Width of the info line (1-1024)
+info-text-width: 400
+# Width of every input on the screen - reason, victim, jail time and unit - so they line up as one column (1-1024)
+input-width: 250
+# Label of the reason box (MiniMessage). Same placeholders as the title.
+reason-label-minimessage: '<gray>Reason'
+# Longest reason that can be typed.
+reason-input-max-length: 128
+# Lines the reason box holds.
+reason-input-lines: 3
+# Height of the reason box in pixels, about 12 a line. Raise it if the lines look cramped.
+reason-input-height: 36
+# Label of the victim box (MiniMessage). The name typed there has to belong to a real account; it is stored as that account's UUID.
+victim-label-minimessage: '<gray>Victim'
+# Longest victim name that can be typed. A UUID needs 36.
+victim-input-max-length: 36
+# Label of the jail time slider (MiniMessage): how much time this charge adds to the sentence the player serves when next jailed, in the unit picked beside it. Every charge filed here is one wanted point. Same placeholders as the title.
+sentence-amount-input-label-minimessage: '<gray>Jail time'
+# Where the jail time slider starts, in minutes, which is the unit the dialog opens on. Clamped between 0 and sentence-amount-max.
+sentence-amount-initial: 15
+# Highest number the jail time slider goes up to, one at a time, in whichever unit is picked. 0 or less uses 200.
+sentence-amount-max: 200
+# Label of the unit picker beside the jail time slider (MiniMessage).
+sentence-unit-input-label-minimessage: '<gray>Unit'
+# Label of the minutes option (MiniMessage).
+sentence-unit-minutes-label-minimessage: '<gray>Minutes'
+# Label of the hours option (MiniMessage).
+sentence-unit-hours-label-minimessage: '<yellow>Hours'
+# Label of the days option (MiniMessage).
+sentence-unit-days-label-minimessage: '<red>Days'
+# Text of the button that files the entry (MiniMessage).
+confirm-button-minimessage: '<aqua><b>File Charges</b>'
+# Width of the confirm button (1-1024)
+confirm-button-width: 116
+# Text of the cancel button (MiniMessage).
+cancel-button-minimessage: '<gray>Cancel'
+# Width of the cancel button (1-1024)
+cancel-button-width: 116
+# Chat reply once the entry is filed (MiniMessage). Placeholders: %player_name%, %officer_name%, %victim_name%, %amount% (always 1), %sentence% (the jail time the charge adds), %wanted_level%
+created-minimessage: '<prefix> <gray>Charges filed against <white>%player_name%<gray>: <red>+%amount%<gray> points and <white>%sentence%<gray> of jail time, now at <red>%wanted_level%<gray>.'
+# Chat reply when the typed victim does not belong to any account (MiniMessage). Placeholders: %player_name%, %officer_name%, %victim_name%
+unknown-victim-minimessage: '<prefix> <red>No account named <white>%victim_name%<red>, so no charges were filed.'
+# Chat reply when the reason was left empty (MiniMessage). Same placeholders as the title.
+missing-reason-minimessage: '<prefix> <red>A reason is required to file charges.'

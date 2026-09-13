@@ -21,6 +21,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.Lo
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.InvestigationCelebration;
+import net.democracycraft.homelandSecurity.internal.gameplay.replay.ReplayAccess;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Location;
@@ -344,12 +345,10 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
             return;
         }
 
-        // Guidance instead of teleport: the Directions boss bar points the detective at the crime
+        // Guidance, not a teleport: the Directions boss bar points the detective at the crime
         // location and they walk there themselves. Entering an active scene ends the guidance
         // (MurderCrimeSceneImp.managePlayerEntry stops it); an inactive scene has no entry
         // detection, so there the guidance ends by Directions' own arrival at the coordinates.
-        // The button label and the chat line still speak of teleporting - both are YAML the owner
-        // rewords, not code.
         Location crimeLocation = investigation.getCrimeLocation();
         try {
             plugin.getDirectionService().startGuidance(player, crimeLocation);
@@ -360,8 +359,18 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
         }
 
         // The dialog closes on the click, so the chat line lands where the player can see it -
-        // the same conclusion the other action buttons use.
-        Messages.send(player, MessageKeys.INVESTIGATION_TELEPORTED_TO_SCENE);
+        // the same conclusion the other action buttons use. Without the Directions plugin the start
+        // is a silent no-op, so the destination the service reports back is what says a boss bar is
+        // really on screen. With none, the line gives the coordinates to walk to instead: the old
+        // line claimed a teleport that never happened.
+        if (crimeLocation.equals(plugin.getDirectionService().getGuidanceDestination(player))) {
+            Messages.send(player, MessageKeys.INVESTIGATION_GUIDED_TO_SCENE);
+        } else {
+            Messages.send(player, MessageKeys.INVESTIGATION_SCENE_GUIDANCE_UNAVAILABLE,
+                    Messages.value("x", String.valueOf(crimeLocation.getBlockX())),
+                    Messages.value("y", String.valueOf(crimeLocation.getBlockY())),
+                    Messages.value("z", String.valueOf(crimeLocation.getBlockZ())));
+        }
     }
 
     /**
@@ -521,6 +530,41 @@ public class MurderInvestigationMenu extends InvestigationMenu<MurderInvestigati
         plugin.getInvestigationProgressManager()
                 .deleteAllProgressForInvestigation(investigation.getUniqueIdentifier());
         Messages.send(closingPlayer, MessageKeys.INVESTIGATION_CLOSED);
+    }
+
+    /**
+     * The replay button. Conditional: only somebody who may watch this case's replay - see
+     * {@link ReplayAccess} - gets it, so for anyone else the method returns null and the button
+     * simply is not part of the dialog - the return-null-to-hide contract, since the feature does
+     * not apply to this player at all. Same when the replay manager is not built yet: a button that
+     * could only fail is not rendered.
+     */
+    @DialogButton(id = "replay", order = 8)
+    public @Nullable ActionButton.Builder getReplayButton() {
+        if (!ReplayAccess.mayWatch(player, investigation) || !plugin.isReplayManagerReady()) {
+            return null;
+        }
+
+        return ActionButton.builder(config.getReplayButton())
+                .width(config.getReplayButtonWidth());
+    }
+
+    @DialogButtonHandler(buttonId = "replay")
+    public void handleReplay(@NotNull DialogContext context) {
+        if (!(context.getAudience() instanceof Player)) return;
+
+        // Re-checked on click: the button was built when the dialog was, the permission and the
+        // manager can both have changed while it sat on screen, and a click arrives from the
+        // client - never trust it to have come from a button that was actually rendered.
+        if (!ReplayAccess.mayWatch(player, investigation) || !plugin.isReplayManagerReady()) {
+            return;
+        }
+
+        // The screen goes first: the manager reports preparing, started and every refusal into
+        // chat, which an open dialog would cover.
+        player.closeDialog();
+
+        plugin.getReplayManager().startOrJoin(investigation, player);
     }
 
     @DialogButton(id = "back", order = 7)

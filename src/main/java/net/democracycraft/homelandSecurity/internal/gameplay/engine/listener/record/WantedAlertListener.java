@@ -1,10 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.record;
 
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.WantedPlayerJoinedEvent;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.data.config.notification.OfficerNotificationConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.WantedLevelChangedEvent;
+import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -30,9 +33,11 @@ import java.util.UUID;
 public class WantedAlertListener implements Listener {
 
     private final HomelandSecurity plugin;
+    private final EventPublisher events;
 
-    public WantedAlertListener(@NotNull HomelandSecurity plugin) {
+    public WantedAlertListener(@NotNull HomelandSecurity plugin, @NotNull EventPublisher events) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.events = Objects.requireNonNull(events, "events");
     }
 
     /**
@@ -70,23 +75,36 @@ public class WantedAlertListener implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(@NotNull PlayerJoinEvent event) {
-        if (config() == null) {
-            return;
-        }
-
         Player joining = event.getPlayer();
         plugin.getPlayerRecordManager().getOrCreateCriminalRecord(joining.getUniqueId())
                 .thenAccept(record -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    OfficerNotificationConfig config = config();
                     // Re-read on the main thread: a lookup that went to the database may land after
-                    // the player left again, or after a reload swapped the config out.
-                    if (config == null || !joining.isOnline() || record.getWantedLevel() <= 0) {
+                    // the player left again.
+                    if (!joining.isOnline() || record.getWantedLevel() <= 0) {
                         return;
                     }
 
-                    broadcast(config.getWantedPlayerJoinedNotification(
-                            placeholders(joining.getUniqueId(), record.getWantedLevel())));
-                }));
+                    // The event goes out whether or not officers are told: the officer line is one
+                    // listener's choice, and switching it off must not silence the others.
+                    events.publish(new WantedPlayerJoinedEvent(joining, record.getWantedLevel()));
+
+                    // Re-read as well: a reload may have swapped the config out while the lookup ran.
+                    OfficerNotificationConfig config = config();
+                    if (config != null) {
+                        broadcast(config.getWantedPlayerJoinedNotification(
+                                placeholders(joining.getUniqueId(), record.getWantedLevel())));
+                    }
+                }))
+                .exceptionally(throwable -> {
+                    // Said out loud: a failed lookup here publishes nothing, so the officer line and
+                    // every webhook listening for a wanted player coming online would stay silent
+                    // with no trace of why.
+                    StyledLog.warn(plugin.getComponentLogger(), "Wanted",
+                            "Could not read the criminal record of " + joining.getName()
+                                    + " when they joined, so nobody was told a wanted player came online: "
+                                    + throwable.getMessage());
+                    return null;
+                });
     }
 
     private void broadcast(@Nullable Component message) {

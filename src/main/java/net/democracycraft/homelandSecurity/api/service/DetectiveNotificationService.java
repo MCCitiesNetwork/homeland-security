@@ -80,15 +80,6 @@ public interface DetectiveNotificationService extends NotificationService {
             int progress);
 
     /**
-     * Notifies a detective that they earned investigation progress.
-     *
-     * @param detectiveId   the detective who earned the progress
-     * @param investigation the investigation the progress belongs to
-     * @param amount        the points earned by this action
-     * @param totalProgress the detective's progress after the award
-     * @param reason        a player-facing description of what earned the points
-     */
-    /**
      * Tells a detective their current step changed, which is the moment the action bar starts
      * saying something new.
      * <p>
@@ -110,5 +101,14 @@ public interface DetectiveNotificationService extends NotificationService {
             @Nullable Component stepName,
             @Nullable Component previousName);
 
+    /**
+     * Notifies a detective that they earned investigation progress.
+     *
+     * @param detectiveId   the detective who earned the progress
+     * @param investigation the investigation the progress belongs to
+     * @param amount        the points earned by this action
+     * @param totalProgress the detective's progress after the award
+     * @param reason        a player-facing description of what earned the points
+     */
     void notifyProgressAwarded(@NotNull UUID detectiveId, @NotNull Investigation<?, ?> investigation, int amount, int totalProgress, @NotNull String reason);
 }

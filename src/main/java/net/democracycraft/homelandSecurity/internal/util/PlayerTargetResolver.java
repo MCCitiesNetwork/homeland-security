@@ -56,7 +56,7 @@ public final class PlayerTargetResolver {
             }
             return plugin.getMojangService().getName(uuid)
                     .thenApply(name -> new ResolvedTarget(uuid, name != null ? name : input, false))
-                    .exceptionally(ex -> new ResolvedTarget(uuid, input, false));
+                    .exceptionally(_ -> new ResolvedTarget(uuid, input, false));
         } catch (IllegalArgumentException notAUuid) {
             // fall through to name-based resolution
         }
@@ -73,6 +73,6 @@ public final class PlayerTargetResolver {
         // Mojang account lookup: a valid name resolves even if never seen on this server.
         return plugin.getMojangService().getUUID(input)
                 .thenApply(uuid -> uuid == null ? null : new ResolvedTarget(uuid, input, false))
-                .exceptionally(ex -> null);
+                .exceptionally(_ -> null);
     }
 }

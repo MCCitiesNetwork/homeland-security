@@ -1,12 +1,11 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight;
 
-import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.*;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
+import net.democracycraft.homelandSecurity.internal.util.weapon.ItemBytes;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -17,25 +16,38 @@ import org.bukkit.projectiles.ProjectileSource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.LongSupplier;
 
 /**
  * Responsible for converting Bukkit damage events into {@link AttackDto} and routing them into the fight system.
+ * <p>
+ * The only place an attack is written from a damage event. A weapon plugin that knows more about a
+ * hit than the Bukkit event carries - which item really fired it, from where, how far - says so
+ * through the {@link WeaponHitContext}, and this listener asks it before it builds the record. Do
+ * not add a second recording path from a weapon plugin's own event: that writes two attacks per
+ * bullet.
  */
 public class DamageRecordListener implements Listener {
 
     private final FightManager fightManager;
+    private final FirstExchangeObserver firstExchanges;
     private final ProjectileShotListener projectileShotListener;
-    // cache of captured weapon bytes to reduce memory overhead
-    private final List<byte[]> capturedWeaponBytes = new CopyOnWriteArrayList<>();
+    private final WeaponHitContext weaponHits;
+    private final LongSupplier currentTick;
 
-    public DamageRecordListener(@NotNull FightManager fightManager, @NotNull ProjectileShotListener projectileShotListener) {
+    public DamageRecordListener(@NotNull FightManager fightManager,
+                                @NotNull FirstExchangeObserver firstExchanges,
+                                @NotNull ProjectileShotListener projectileShotListener,
+                                @NotNull WeaponHitContext weaponHits,
+                                @NotNull LongSupplier currentTick) {
         this.fightManager = Objects.requireNonNull(fightManager, "fightManager");
+        this.firstExchanges = Objects.requireNonNull(firstExchanges, "firstExchanges");
         this.projectileShotListener = Objects.requireNonNull(projectileShotListener, "projectileShotListener");
+        this.weaponHits = Objects.requireNonNull(weaponHits, "weaponHits");
+        this.currentTick = Objects.requireNonNull(currentTick, "currentTick");
     }
 
     @EventHandler
@@ -57,7 +69,7 @@ public class DamageRecordListener implements Listener {
 
 
         AttackDto dto = AnonymousAttackDto.of(timestamp, victimId, location, true, event.getFinalDamage(), lethal);
-        FightRouting.recordDamage(fightManager, dto);
+        FightRouting.recordDamage(fightManager, dto, firstExchanges);
     }
 
     @EventHandler
@@ -76,7 +88,7 @@ public class DamageRecordListener implements Listener {
             return;
         }
 
-        FightRouting.recordDamage(fightManager, dto);
+        FightRouting.recordDamage(fightManager, dto, firstExchanges);
     }
 
     private void handleProjectileDamage(@NotNull EntityDamageByEntityEvent event,
@@ -92,21 +104,21 @@ public class DamageRecordListener implements Listener {
 
         ProjectileShotListener.ShotMeta shotMeta = projectileShotListener.getShotMeta(projectile.getUniqueId());
 
-        byte[] weaponBytes = emptyBytes();
+        byte[] weaponBytes = ItemBytes.none();
         byte[] projectileBytes;
         double distance = 0.0;
         double yaw = projectile.getLocation().getYaw();
         double pitch = projectile.getLocation().getPitch();
 
         if (shotMeta != null) {
-            weaponBytes = cacheBytes(shotMeta.weaponBytes());
-            projectileBytes = cacheBytes(shotMeta.projectileBytes());
+            weaponBytes = shotMeta.weaponBytes();
+            projectileBytes = shotMeta.projectileBytes();
             distance = safeDistance(shotMeta.origin(), victimEntity.getLocation());
             yaw = shotMeta.yaw();
             pitch = shotMeta.pitch();
         } else {
             ItemStack projItem = ProjectileShotListener.resolveProjectileItemStack(projectile);
-            projectileBytes = cacheBytes(serializeOrEmpty(projItem));
+            projectileBytes = ItemBytes.of(projItem);
         }
 
         UUID attackerId = attackerUniqueIdFromProjectileSource(projectile.getShooter());
@@ -152,7 +164,7 @@ public class DamageRecordListener implements Listener {
             );
         }
 
-        FightRouting.recordDamage(fightManager, dto);
+        FightRouting.recordDamage(fightManager, dto, firstExchanges);
 
         projectileShotListener.consumeShotMeta(projectile.getUniqueId());
     }
@@ -191,9 +203,22 @@ public class DamageRecordListener implements Listener {
                 return null;
             }
 
+            // A weapon plugin that reported this hit knows the item that really dealt it - the
+            // hand it was fired from, before any swap - and for a shot, where it was fired from.
+            Optional<WeaponHit> reported = weaponHits.consume(attackerId, victimId, currentTick.getAsLong());
+            if (reported.isPresent()) {
+                WeaponHit weaponHit = reported.get();
+                if (weaponHit.projectile()) {
+                    // No projectile bytes: a bullet is not an item. Empty is what the mapper and
+                    // the menus already tolerate.
+                    return ProjectileAttackDto.of(timestamp, attackerId, victimId, location, true, event.getFinalDamage(), lethal,
+                            weaponHit.weaponBytes(), ItemBytes.none(), weaponHit.distance(), weaponHit.yaw(), weaponHit.pitch());
+                }
+                return WeaponAttackDto.of(timestamp, attackerId, victimId, location, true, event.getFinalDamage(), lethal, weaponHit.weaponBytes());
+            }
+
             ItemStack inHand = attacker.getEquipment() == null ? null : attacker.getEquipment().getItemInMainHand();
-            byte[] rawBytes = serializeOrEmpty(inHand);
-            byte[] weaponBytes = cacheBytes(rawBytes);
+            byte[] weaponBytes = ItemBytes.of(inHand);
 
             // Not logged: this runs on every hit landed anywhere on the server. What the weapon
             // became is reported once, when the death turns the fight into an investigation.
@@ -204,44 +229,10 @@ public class DamageRecordListener implements Listener {
         return EntityAttackDto.of(timestamp, victimId, location, true, event.getFinalDamage(), lethal, type);
     }
 
-    /**
-     * Caches byte arrays to ensure that AttackDto instances reusing the same item data point to the same memory object.
-     * This reduces memory overhead for frequent identical items
-     *
-     * @param freshBytes The byte array to cache
-     * @return The cached byte array instance if found, otherwise the fresh instance (which is then cached)
-     */
-    private byte[] cacheBytes(byte[] freshBytes) {
-        if (freshBytes == null) return emptyBytes();
-        if (freshBytes.length == 0) return freshBytes;
-
-        for (byte[] cached : capturedWeaponBytes) {
-            if (Arrays.equals(cached, freshBytes)) {
-                return cached;
-            }
-        }
-
-        capturedWeaponBytes.add(freshBytes);
-        return freshBytes;
-    }
-
     private static UUID attackerUniqueIdFromProjectileSource(ProjectileSource shooter) {
         if (shooter instanceof Entity shooterEntity) {
             return shooterEntity.getUniqueId();
         }
         return null;
-    }
-
-    private static byte[] serializeOrEmpty(ItemStack stack) {
-        if (stack == null || stack.getType() == Material.AIR) return emptyBytes();
-        try {
-            return stack.serializeAsBytes();
-        } catch (Throwable t) {
-            return emptyBytes();
-        }
-    }
-
-    private static byte @NotNull [] emptyBytes() {
-        return new byte[0];
     }
 }

@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
@@ -17,41 +17,13 @@ import java.util.Map;
  * in code as components, injected into the parsed line rather than concatenated as text so their
  * own styling survives.
  */
-@Configurable(name = "GeneratedHelpConfig")
-public class HelpConfig {
-
-    @ConfigValue(fieldName = "header-minimessage", comment = "Shown once before the command list. Placeholders: %command% (the parent command, e.g. /hs or /hs admin). Leave empty for a plain default.")
-    private final String headerMiniMessage;
-
-    @ConfigValue(fieldName = "line-minimessage", comment = "One line per command the sender may use. Placeholders: %command% (the full command), %name% (the command display name), %description%, %permission%. Leave empty for a plain default.")
-    private final String lineMiniMessage;
-
-    @ConfigValue(fieldName = "footer-minimessage", comment = "Shown once after the command list. Placeholders: %command%. Leave empty for none.")
-    private final String footerMiniMessage;
-
-    @ConfigValue(fieldName = "no-commands-minimessage", comment = "Shown instead of the list when the sender may use none of the commands. Placeholders: %command%. Leave empty for a plain default.")
-    private final String noCommandsMiniMessage;
-
-    public HelpConfig(
-            @Nullable String headerMiniMessage,
-            @Nullable String lineMiniMessage,
-            @Nullable String footerMiniMessage,
-            @Nullable String noCommandsMiniMessage
-    ) {
-        this.headerMiniMessage = headerMiniMessage;
-        this.lineMiniMessage = lineMiniMessage;
-        this.footerMiniMessage = footerMiniMessage;
-        this.noCommandsMiniMessage = noCommandsMiniMessage;
-    }
-
-    public HelpConfig(@NotNull GeneratedHelpConfig generated) {
-        this(
-                generated.getHeaderMiniMessage(),
-                generated.getLineMiniMessage(),
-                generated.getFooterMiniMessage(),
-                generated.getNoCommandsMiniMessage()
-        );
-    }
+@ConfigSerializable
+public record HelpConfig(
+        @Setting("header-minimessage") String headerMiniMessage,
+        @Setting("line-minimessage") String lineMiniMessage,
+        @Setting("footer-minimessage") String footerMiniMessage,
+        @Setting("no-commands-minimessage") String noCommandsMiniMessage
+) {
 
     public @Nullable Component getHeader(@NotNull Map<String, String> placeholders) {
         return parseOrNull(headerMiniMessage, placeholders);

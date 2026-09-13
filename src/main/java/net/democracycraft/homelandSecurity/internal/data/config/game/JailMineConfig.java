@@ -2,8 +2,6 @@ package net.democracycraft.homelandSecurity.internal.data.config.game;
 
 import com.minecraftcitiesnetwork.pluginInfrastructure.util.DurationParserUtil;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
@@ -16,7 +14,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
@@ -33,22 +30,15 @@ import java.util.regex.Pattern;
  * {@code drop-items} decides whether the mine also pays in loot. It is independent of the
  * reduction table: a misconfigured (non-operational) mine still honours it.
  */
-@Configurable(name = "GeneratedJailMineConfig")
 public class JailMineConfig {
 
-    /**
-     * Matches a duration entry: an integer followed by an optional unit suffix.
-     */
     /** A number with no unit at all. Refused, with a warning naming the two likely fixes. */
     private static final Pattern UNITLESS_NUMBER = Pattern.compile("^\\d+$");
 
-    @ConfigValue(fieldName = "blocks", comment = "Block types that reduce a prisoner's sentence when mined in a jail mine. Bukkit Material names, e.g. DIAMOND_ORE or IRON_ORE. Matched by index with time-per-block: the first block uses the first time, and so on. BOTH LISTS MUST HAVE THE SAME LENGTH or the whole jail mine system disables itself with a console warning.")
     private final List<String> blocks;
 
-    @ConfigValue(fieldName = "time-per-block", comment = "Sentence reduction per mined block, matched by index with the blocks list. Format: <number><unit>, where the unit is s (seconds), m or min (minutes), h or hr (hours), d (days) or w or wk (weeks). Case does not matter. Units can be combined: 1h30m. A unit is required: a bare number (e.g. 30) is refused, because it is the difference between a block worth thirty seconds and one worth thirty hours. Anything unparseable is warned in console and that block awards nothing; the rest of the list keeps working.")
     private final List<String> timePerBlock;
 
-    @ConfigValue(fieldName = "drop-items", comment = "Whether blocks broken inside a jail mine drop their items and experience. False (the default) means the mine pays only in sentence reduction and the ores vanish, so a sentence cannot be turned into a mining trip. Set true to let prisoners keep what they mine.")
     private final boolean dropItems;
 
     /**
@@ -115,8 +105,8 @@ public class JailMineConfig {
         this.operational = true;
     }
 
-    public JailMineConfig(@NotNull GeneratedJailMineConfig generated, @NotNull ComponentLogger logger) {
-        this(generated.getBlocks(), generated.getTimePerBlock(), generated.isDropItems(), logger);
+    public JailMineConfig(@NotNull JailMineSettings settings, @NotNull ComponentLogger logger) {
+        this(settings.blocks(), settings.timePerBlock(), settings.dropItems(), logger);
     }
 
     /**

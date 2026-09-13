@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,31 +13,12 @@ import java.util.Objects;
  * or missing list disables that side. The service applying them is best effort - without
  * LuckPerms the lists are simply ignored, warned once in console.
  */
-@Configurable(name = "GeneratedPermissionsConfig")
-public class PermissionsConfig {
-
-    @ConfigValue(fieldName = "jailed-groups", comment = "LuckPerms groups added to a player when they are jailed and removed when their sentence ends, whoever ends it. Leave empty for none.")
-    private final List<String> jailedGroups;
-
-    @ConfigValue(fieldName = "fugitive-groups", comment = "LuckPerms groups added to a player when they are flagged fugitive and removed when the flag clears - recapture or release. Leave empty for none.")
-    private final List<String> fugitiveGroups;
-
-    @ConfigValue(fieldName = "wanted-groups", comment = "LuckPerms groups added to a player when their wanted level rises above zero and removed when it returns to zero, however either happens. Leave empty for none.")
-    private final List<String> wantedGroups;
-
-    public PermissionsConfig(
-            @Nullable List<String> jailedGroups,
-            @Nullable List<String> fugitiveGroups,
-            @Nullable List<String> wantedGroups
-    ) {
-        this.jailedGroups = jailedGroups;
-        this.fugitiveGroups = fugitiveGroups;
-        this.wantedGroups = wantedGroups;
-    }
-
-    public PermissionsConfig(@NotNull GeneratedPermissionsConfig generated) {
-        this(generated.getJailedGroups(), generated.getFugitiveGroups(), generated.getWantedGroups());
-    }
+@ConfigSerializable
+public record PermissionsConfig(
+        @Setting("jailed-groups") List<String> jailedGroups,
+        @Setting("fugitive-groups") List<String> fugitiveGroups,
+        @Setting("wanted-groups") List<String> wantedGroups
+) {
 
     public @NotNull List<String> getJailedGroups() {
         return sanitized(jailedGroups);

@@ -5,12 +5,16 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serial;
 import java.util.UUID;
 
 /**
  * Immutable implementation of {@link ProjectileAttackDto} for projectile hits (e.g., arrows).
  */
 public class ProjectileAttackDtoImp extends WeaponAttackDtoImp implements ProjectileAttackDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final byte[] projectileBytes;
     private final double distanceFromTarget;

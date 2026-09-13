@@ -29,11 +29,11 @@ import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.T
 import net.democracycraft.homelandSecurity.internal.data.config.emergency.EmergencyTargetingConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.ClueCollector;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.DrivenItemClueManager;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.GeneratedClueSearchInitMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.ClueSearchInitMenuSettings;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationMenuConfigProvider;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedCriminalRecordMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.GeneratedPoliceRecordMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.GeneratedInvestigationScannerMainMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.CriminalRecordMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.PoliceRecordMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.InvestigationScannerMainMenuSettings;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.InvestigationScannerLocations;
 import org.jetbrains.annotations.NotNull;
 
@@ -84,14 +84,14 @@ public interface HomelandSecurityApi {
 
     @NotNull InvestigationScannerLocations getInvestigationScannerLocations();
 
-    @NotNull GeneratedClueSearchInitMenuConfig getClueSearchInitMenuConfig();
+    @NotNull ClueSearchInitMenuSettings getClueSearchInitMenuConfig();
 
 
-    @NotNull GeneratedInvestigationScannerMainMenuConfig getInvestigationScannerMainMenuConfig();
+    @NotNull InvestigationScannerMainMenuSettings getInvestigationScannerMainMenuConfig();
 
-    @NotNull GeneratedPoliceRecordMenuConfig getPoliceRecordMenuConfig();
+    @NotNull PoliceRecordMenuSettings getPoliceRecordMenuConfig();
 
-    @NotNull GeneratedCriminalRecordMenuConfig getCriminalRecordMenuConfig();
+    @NotNull CriminalRecordMenuSettings getCriminalRecordMenuConfig();
 
     @NotNull PlayerRecordManager getPlayerRecordManager();
 

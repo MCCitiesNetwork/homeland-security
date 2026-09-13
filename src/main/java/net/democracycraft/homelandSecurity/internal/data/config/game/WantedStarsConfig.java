@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -24,7 +22,6 @@ import org.jetbrains.annotations.NotNull;
  *
  * @see net.democracycraft.homelandSecurity.internal.service.WantedStarsPlaceholders
  */
-@Configurable(name = "GeneratedWantedStarsConfig")
 public class WantedStarsConfig {
 
     /** Wanted points per star when the configured value is missing or nonsensical. */
@@ -43,19 +40,14 @@ public class WantedStarsConfig {
      */
     private final String[] renderedByStarCount;
 
-    @ConfigValue(fieldName = "enabled", comment = "Whether the star placeholders answer at all. False makes %hs_wanted_stars% empty for everyone, which is the way to hide the display without removing it from a scoreboard config.")
     private final boolean enabled;
 
-    @ConfigValue(fieldName = "points-per-star", comment = "Wanted points a full star stands for. Rounds up, so at 2 a player on 1 point already shows one star and 3 points shows two. Zero or less is refused and reads as 2, since dividing by it would earn infinite stars.")
     private final int pointsPerStar;
 
-    @ConfigValue(fieldName = "maximum-stars", comment = "Stars at the top of the scale. Any wanted level at or above points-per-star times this shows a full row and goes no higher.")
     private final int maximumStars;
 
-    @ConfigValue(fieldName = "star", comment = "MiniMessage for one earned star, repeated once per star. Serialized to legacy colour codes on the way out, because that is what scoreboard and tab-list plugins colour by.")
     private final String star;
 
-    @ConfigValue(fieldName = "none", comment = "MiniMessage shown when a player has no stars at all. Leave empty - the default - so an unwanted player's line collapses to nothing; set it to a word like '<gray>Clean' to always show something.")
     private final String none;
 
     public WantedStarsConfig(
@@ -77,13 +69,13 @@ public class WantedStarsConfig {
      * Adapter constructor. Warns about values that would render a scale nobody can read, because
      * the placeholder would still answer - with the wrong number of stars, or none at all.
      */
-    public WantedStarsConfig(@NotNull GeneratedWantedStarsConfig generated, @NotNull ComponentLogger logger) {
+    public WantedStarsConfig(@NotNull WantedStarsSettings settings, @NotNull ComponentLogger logger) {
         this(
-                generated.isEnabled(),
-                generated.getPointsPerStar(),
-                generated.getMaximumStars(),
-                generated.getStar() == null ? "" : generated.getStar(),
-                generated.getNone() == null ? "" : generated.getNone()
+                settings.enabled(),
+                settings.pointsPerStar(),
+                settings.maximumStars(),
+                settings.star() == null ? "" : settings.star(),
+                settings.none() == null ? "" : settings.none()
         );
 
         if (!enabled) {

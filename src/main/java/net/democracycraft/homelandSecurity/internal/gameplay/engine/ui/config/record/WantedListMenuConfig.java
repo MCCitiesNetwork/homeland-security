@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -25,7 +23,6 @@ import java.util.Map;
  * Each row additionally resolves {@code %player_name%} and {@code %wanted_level%} for the player it
  * shows, so the level can be part of the button itself rather than a separate line.
  */
-@Configurable(name = "GeneratedWantedListMenuConfig")
 public class WantedListMenuConfig implements DialogConfig {
 
     private static final int DEFAULT_WIDTH = 200;
@@ -33,58 +30,40 @@ public class WantedListMenuConfig implements DialogConfig {
     /** Used when {@code charges-max-lines} is absent or nonsense. */
     private static final int DEFAULT_CHARGES_MAX_LINES = 8;
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Title of the wanted list (MiniMessage). Placeholders: %wanted_count%, %current_page%, %total_pages%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-minimessage", comment = "Line above the list (MiniMessage). Placeholders: %wanted_count%, %current_page%, %total_pages%")
     private final String pageInfoMiniMessage;
 
-    @ConfigValue(fieldName = "page-info-width", comment = "Width of the page info line (1-1024)")
     private final int pageInfoWidth;
 
-    @ConfigValue(fieldName = "wanted-entry-minimessage", comment = "One row per wanted player; clicking it starts tracking them (MiniMessage). Placeholders: %player_name%, %wanted_level%")
     private final String wantedEntryMiniMessage;
 
-    @ConfigValue(fieldName = "wanted-entry-width", comment = "Width of each wanted row (1-1024)")
     private final int wantedEntryWidth;
 
-    @ConfigValue(fieldName = "no-wanted-minimessage", comment = "Row shown when nobody is wanted (MiniMessage).")
     private final String noWantedMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-minimessage", comment = "Previous page button text (MiniMessage).")
     private final String previousPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "previous-page-button-width", comment = "Width of the previous page button (1-1024)")
     private final int previousPageButtonWidth;
 
-    @ConfigValue(fieldName = "next-page-button-minimessage", comment = "Next page button text (MiniMessage).")
     private final String nextPageButtonMiniMessage;
 
-    @ConfigValue(fieldName = "next-page-button-width", comment = "Width of the next page button (1-1024)")
     private final int nextPageButtonWidth;
 
-    @ConfigValue(fieldName = "charges-header-minimessage", comment = "Hover tooltip on a wanted row: what they are still wanted for, then what a click does. This is its first line. Placeholders: %player_name%, %wanted_level%. Blank drops the line.")
     private final String chargesHeaderMiniMessage;
 
-    @ConfigValue(fieldName = "charges-line-minimessage", comment = "Body line listing what they are answering for (MiniMessage). Same placeholders as the header.")
     private final String chargesLineMiniMessage;
 
-    @ConfigValue(fieldName = "charges-empty-minimessage", comment = "Tooltip line shown instead of the charge list when nothing is outstanding (MiniMessage).")
     private final String chargesEmptyMiniMessage;
 
-    @ConfigValue(fieldName = "charges-more-minimessage", comment = "Tooltip line standing in for the charges past charges-max-lines (MiniMessage). Placeholder: %count%.")
     private final String chargesMoreMiniMessage;
 
-    @ConfigValue(fieldName = "track-hint-minimessage", comment = "Closing line of the tooltip, telling the officer that a click starts a track (MiniMessage). Blank drops the line.")
     private final String trackHintMiniMessage;
 
-    @ConfigValue(fieldName = "cancel-track-hint-minimessage", comment = "Tooltip line shown instead when this is the player the officer is already tracking, so the click cancels (MiniMessage).")
     private final String cancelTrackHintMiniMessage;
 
-    @ConfigValue(fieldName = "offline-hint-minimessage", comment = "Tooltip line shown instead when the player is offline and cannot be tracked (MiniMessage).")
     private final String offlineHintMiniMessage;
 
-    @ConfigValue(fieldName = "charges-max-lines", comment = "Most charges the tooltip lists before charges-more takes over. 0 or missing uses 8; a tooltip taller than the screen shows nothing useful.")
     private final int chargesMaxLines;
 
     /** Set only on the copy a group list uses; null means the hub's own title. */
@@ -93,36 +72,25 @@ public class WantedListMenuConfig implements DialogConfig {
     private final @NotNull Map<String, String> placeholders;
 
 
-    @ConfigValue(fieldName = "online-button-minimessage", comment = "Hub button into the online list. Placeholders: %count%")
     private final String onlineButtonMiniMessage;
 
-    @ConfigValue(fieldName = "offline-button-minimessage", comment = "Hub button into the offline list. Placeholders: %count%")
     private final String offlineButtonMiniMessage;
 
-    @ConfigValue(fieldName = "all-button-minimessage", comment = "Hub button into the full list. Placeholders: %count%")
     private final String allButtonMiniMessage;
 
-    @ConfigValue(fieldName = "online-title-minimessage", comment = "Title of the online list (MiniMessage). Placeholders: %count%")
     private final String onlineTitleMiniMessage;
 
-    @ConfigValue(fieldName = "offline-title-minimessage", comment = "Title of the offline list. Placeholders: %count%")
     private final String offlineTitleMiniMessage;
 
-    @ConfigValue(fieldName = "all-title-minimessage", comment = "Title of the full list. Placeholders: %count%")
     private final String allTitleMiniMessage;
 
-    @ConfigValue(fieldName = "nothing-minimessage", comment = "Shown on the hub when nobody is wanted")
     private final String nothingMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Back button on a list")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "close-button-minimessage", comment = "Close button on the hub")
     private final String closeButtonMiniMessage;
-    @ConfigValue(fieldName = "group-button-width", comment = "Width of a hub button, in pixels (1-1024).")
     private final int groupButtonWidth;
 
-    @ConfigValue(fieldName = "close-button-width", comment = "Width of the back and close buttons")
     private final int closeButtonWidth;
 
     public WantedListMenuConfig(
@@ -193,37 +161,37 @@ public class WantedListMenuConfig implements DialogConfig {
     /**
      * Adapter constructor pre-binding the placeholders shared by the whole screen.
      */
-    public WantedListMenuConfig(@NotNull GeneratedWantedListMenuConfig generated, @NotNull Map<String, String> placeholders) {
+    public WantedListMenuConfig(@NotNull WantedListMenuSettings settings, @NotNull Map<String, String> placeholders) {
         this(
-                generated.getMenuTitleMiniMessage(),
-                generated.getPageInfoMiniMessage(),
-                generated.getPageInfoWidth(),
-                generated.getWantedEntryMiniMessage(),
-                generated.getWantedEntryWidth(),
-                generated.getNoWantedMiniMessage(),
-                generated.getPreviousPageButtonMiniMessage(),
-                generated.getPreviousPageButtonWidth(),
-                generated.getNextPageButtonMiniMessage(),
-                generated.getNextPageButtonWidth(),
-                generated.getOnlineButtonMiniMessage(),
-                generated.getOfflineButtonMiniMessage(),
-                generated.getAllButtonMiniMessage(),
-                generated.getOnlineTitleMiniMessage(),
-                generated.getOfflineTitleMiniMessage(),
-                generated.getAllTitleMiniMessage(),
-                generated.getNothingMiniMessage(),
-                generated.getBackButtonMiniMessage(),
-                generated.getCloseButtonMiniMessage(),
-                generated.getGroupButtonWidth(),
-                generated.getCloseButtonWidth(),
-                generated.getChargesHeaderMiniMessage(),
-                generated.getChargesLineMiniMessage(),
-                generated.getChargesEmptyMiniMessage(),
-                generated.getChargesMoreMiniMessage(),
-                generated.getTrackHintMiniMessage(),
-                generated.getCancelTrackHintMiniMessage(),
-                generated.getOfflineHintMiniMessage(),
-                generated.getChargesMaxLines(),
+                settings.menuTitleMiniMessage(),
+                settings.pageInfoMiniMessage(),
+                settings.pageInfoWidth(),
+                settings.wantedEntryMiniMessage(),
+                settings.wantedEntryWidth(),
+                settings.noWantedMiniMessage(),
+                settings.previousPageButtonMiniMessage(),
+                settings.previousPageButtonWidth(),
+                settings.nextPageButtonMiniMessage(),
+                settings.nextPageButtonWidth(),
+                settings.onlineButtonMiniMessage(),
+                settings.offlineButtonMiniMessage(),
+                settings.allButtonMiniMessage(),
+                settings.onlineTitleMiniMessage(),
+                settings.offlineTitleMiniMessage(),
+                settings.allTitleMiniMessage(),
+                settings.nothingMiniMessage(),
+                settings.backButtonMiniMessage(),
+                settings.closeButtonMiniMessage(),
+                settings.groupButtonWidth(),
+                settings.closeButtonWidth(),
+                settings.chargesHeaderMiniMessage(),
+                settings.chargesLineMiniMessage(),
+                settings.chargesEmptyMiniMessage(),
+                settings.chargesMoreMiniMessage(),
+                settings.trackHintMiniMessage(),
+                settings.cancelTrackHintMiniMessage(),
+                settings.offlineHintMiniMessage(),
+                settings.chargesMaxLines(),
                 placeholders
         );
     }

@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game.tool.item;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerCooldownToolConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerEffectToolConfig;
 import org.bukkit.NamespacedKey;
@@ -14,25 +12,19 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-@Configurable(name = "GeneratedTaserToolConfig")
+@SuppressWarnings("serial")
 public class TaserToolConfig extends ItemToolConfig implements PlayerEffectToolConfig, PlayerCooldownToolConfig {
 
-	@ConfigValue(fieldName = "sprayDistance", comment = "The distance/range of the taser prongs in blocks.")
 	private final double sprayDistance;
 
-	@ConfigValue(fieldName = "particle", comment = "Particle displayed when taser is used")
 	private final String particle;
 
-	@ConfigValue(fieldName = "particle-speed", comment = "The speed of the particles emitted by the taser.")
 	private final double particleSpeed;
 
-	@ConfigValue(fieldName = "particle-count", comment = "The number of particles emitted by the taser.")
 	private final int particleCount;
 
-	@ConfigValue(fieldName = "potion-effect-types", comment = "The potion effect types applied by the taser. Slowness to paralyze, weakness to prevent attacks.")
 	private final List<String> potionEffectTypeIdentifiers;
 
-	@ConfigValue(fieldName = "effect-multiplier", comment = "The potion effect multiplier for all taser effects. Level 4 Slowness practically roots the player.")
 	private final int effectMultiplier;
 
 	private final double effectDurationMillis;
@@ -66,24 +58,24 @@ public class TaserToolConfig extends ItemToolConfig implements PlayerEffectToolC
 		this.effectDurationMillis = effectDurationMillis;
 		this.cooldownDurationMillis = cooldownDurationMillis;
 	}
-	public TaserToolConfig(@NotNull GeneratedTaserToolConfig config) {
+	public TaserToolConfig(@NotNull TaserToolSettings settings) {
 		this(
-				config.getNexoIdentifier(),
-				config.getItemMaterial(),
-				config.getItemNameMiniMessage(),
-				config.getItemLoreMiniMessage(),
-				config.isEnchanted(),
-				config.getCustomModelDataComponentStrings(),
-				config.getNamespace(),
-				config.getKey(),
-				config.getParticle(),
-				config.getPotionEffectTypeIdentifiers(),
-				config.getSprayDistance(),
-				config.getEffectDurationMillis(),
-				config.getCooldownDurationMillis(),
-				config.getParticleSpeed(),
-				config.getParticleCount(),
-				config.getEffectMultiplier()
+				settings.nexoIdentifier(),
+				settings.itemMaterial(),
+				settings.itemNameMiniMessage(),
+				settings.itemLoreMiniMessage(),
+				settings.enchanted(),
+				settings.customModelDataComponentStrings(),
+				settings.namespace(),
+				settings.key(),
+				settings.particle(),
+				settings.potionEffectTypeIdentifiers(),
+				settings.sprayDistance(),
+				settings.effectDurationMillis(),
+				settings.cooldownDurationMillis(),
+				settings.particleSpeed(),
+				settings.particleCount(),
+				settings.effectMultiplier()
 		);
 	}
 

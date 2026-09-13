@@ -5,9 +5,13 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.TameableCorpseDto;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serial;
 import java.util.UUID;
 
 public class TameableCorpseDtoImp extends EntityCorpseDtoImp implements TameableCorpseDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final UUID tameableOwnerUniqueIdentifier;
     private final String petSerializedComponentName;

@@ -74,8 +74,8 @@ public final class InvestigationLifecycleService {
 
         return plugin.getEmergencyManager()
                 .removeReportsByInvestigation(investigationId)
-                .thenCompose(ignored -> startOrReuseSession(investigationId, detectiveId))
-                .thenAccept(ignored -> {
+                .thenCompose(_ -> startOrReuseSession(investigationId, detectiveId))
+                .thenAccept(_ -> {
                     awardVisitIfAlreadyInScene(investigation, detectiveId);
                     notifyStepSystem(investigationId, detectiveId);
                 });
@@ -109,7 +109,7 @@ public final class InvestigationLifecycleService {
 
             plugin.getCrimeSceneManager().getScene(investigation)
                     .filter(scene -> scene.getPlayersInScene().contains(detective))
-                    .ifPresent(scene -> plugin.getInvestigationAccessHelper()
+                    .ifPresent(_ -> plugin.getInvestigationAccessHelper()
                             .awardVisitCrimeScene(detective, investigation));
         });
     }
@@ -169,9 +169,9 @@ public final class InvestigationLifecycleService {
                 + " released back to REPORTED (" + reason + "), dropped " + droppedDetectives.size() + " detective(s).", NamedTextColor.GRAY));
 
         return closeSessions(investigationId, InvestigationProgressManager.SessionStatus.TIMED_OUT)
-                .thenCompose(ignored -> plugin.getEmergencyManager()
+                .thenCompose(_ -> plugin.getEmergencyManager()
                         .reissueReport(investigationId, investigation.getVictim().getUniqueIdentifier()))
-                .thenAccept(ignored -> plugin.getDetectiveNotificationService().broadcastInvestigationAvailable(investigation))
+                .thenAccept(_ -> plugin.getDetectiveNotificationService().broadcastInvestigationAvailable(investigation))
                 .exceptionally(throwable -> {
                     StyledLog.error(plugin.getComponentLogger(), lifecycleLog("Failed to release investigation " + investigationId + " back to REPORTED: " + throwable.getMessage(), NamedTextColor.RED));
                     return null;
@@ -284,7 +284,7 @@ public final class InvestigationLifecycleService {
                                     return null;
                                 }));
                     }
-                    return CompletableFuture.allOf(closures.toArray(new CompletableFuture[0]));
+                    return CompletableFuture.allOf(closures.toArray(new CompletableFuture<?>[0]));
                 });
     }
 

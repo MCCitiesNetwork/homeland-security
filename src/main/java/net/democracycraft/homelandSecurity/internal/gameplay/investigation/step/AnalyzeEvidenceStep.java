@@ -41,11 +41,11 @@ public class AnalyzeEvidenceStep extends AbstractInvestigationStep<MurderInvesti
         List<CompletableFuture<Boolean>> lookups = itemClues.stream()
                 .map(clue -> plugin.getInvestigationProgressManager()
                         .hasScannedClue(investigation.getUniqueIdentifier(), detective.getUniqueId(), clue.getUniqueIdentifier())
-                        .exceptionally(throwable -> false)) // a failed lookup reads as not scanned
+                        .exceptionally(_ -> false)) // a failed lookup reads as not scanned
                 .toList();
 
-        return CompletableFuture.allOf(lookups.toArray(new CompletableFuture[0]))
-                .thenApply(ignored -> lookups.stream().allMatch(lookup -> lookup.getNow(false)));
+        return CompletableFuture.allOf(lookups.toArray(new CompletableFuture<?>[0]))
+                .thenApply(_ -> lookups.stream().allMatch(lookup -> lookup.getNow(false)));
     }
 
     @Override

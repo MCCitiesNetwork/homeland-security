@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -10,7 +9,6 @@ import java.util.Map;
 
 public abstract class OwnedClueMenuConfig extends ClueMenuConfig {
 
-    @ConfigValue(fieldName = "owner-info-mini-message", comment = "The MiniMessage formatted owner info section, includes %owner_name% placeholder")
     private final String ownerInfoMiniMessage;
 
     protected OwnedClueMenuConfig(

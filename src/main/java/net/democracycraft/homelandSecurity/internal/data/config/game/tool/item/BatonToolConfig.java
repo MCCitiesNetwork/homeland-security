@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game.tool.item;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerEffectToolConfig;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -12,13 +10,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-@Configurable(name = "GeneratedBatonToolConfig")
+@SuppressWarnings("serial")
 public class BatonToolConfig extends ItemToolConfig implements PlayerEffectToolConfig {
 
-    @ConfigValue(fieldName = "effect-types", comment = "Potion effect types applied by the baton when it hits a player. Use minecraft:slowness for the classic baton effect.")
     private final List<String> effectTypeIdentifiers;
 
-    @ConfigValue(fieldName = "max-stack-limit", comment = "Maximum number of baton stacks that can be accumulated on a player.")
     private final int maxStackLimit;
     private final double effectDurationMillis;
 
@@ -41,19 +37,19 @@ public class BatonToolConfig extends ItemToolConfig implements PlayerEffectToolC
         this.effectDurationMillis = effectDurationMillis;
     }
 
-    public BatonToolConfig(@NotNull GeneratedBatonToolConfig config) {
+    public BatonToolConfig(@NotNull BatonToolSettings settings) {
         this(
-                config.getNexoIdentifier(),
-                config.getItemMaterial(),
-                config.getItemNameMiniMessage(),
-                config.getItemLoreMiniMessage(),
-                config.isEnchanted(),
-                config.getCustomModelDataComponentStrings(),
-                config.getNamespace(),
-                config.getKey(),
-                config.getEffectTypeIdentifiers(),
-                config.getMaxStackLimit(),
-                config.getEffectDurationMillis()
+                settings.nexoIdentifier(),
+                settings.itemMaterial(),
+                settings.itemNameMiniMessage(),
+                settings.itemLoreMiniMessage(),
+                settings.enchanted(),
+                settings.customModelDataComponentStrings(),
+                settings.namespace(),
+                settings.key(),
+                settings.effectTypeIdentifiers(),
+                settings.maxStackLimit(),
+                settings.effectDurationMillis()
         );
     }
 

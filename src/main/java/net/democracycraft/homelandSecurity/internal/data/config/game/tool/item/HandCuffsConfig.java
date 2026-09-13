@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game.tool.item;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.PlayerEffectToolConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.key.Key;
@@ -12,6 +10,7 @@ import org.bukkit.Registry;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.Serial;
 import java.util.List;
 import java.util.Map;
 
@@ -23,8 +22,10 @@ import java.util.Map;
  * overriding their movement, and beyond taut the pull dominates. Everything here has a floor or a
  * fallback, so a bad value degrades to the default instead of producing a broken leash.
  */
-@Configurable(name = "GeneratedHandCuffsConfig")
 public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolConfig {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private static final int DEFAULT_PULL_PERIOD_TICKS = 1;
     private static final double DEFAULT_SLACK_DISTANCE = 2.5;
@@ -38,82 +39,56 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
 
     private final double effectDurationMillis;
 
-    @ConfigValue(fieldName = "handcuff-follow-distance", comment = "The leash slack, in blocks: inside this distance from the officer the cuffed player walks freely and feels nothing.")
     private final int handCuffFollowDistance;
 
-    @ConfigValue(fieldName = "escape-probability-percent", comment = "Probability (0-100) of successfully escaping handcuffs on each attempt")
     private final int escapeProbabilityPercent;
 
-    @ConfigValue(fieldName = "attempt-escape-cooldown-seconds", comment = "Cooldown between escape attempts in seconds")
     private final int attemptEscapeCooldownSeconds;
 
-    @ConfigValue(fieldName = "pull-task-period-ticks", comment = "Ticks between leash updates. 1 is what makes the drag feel fluid; floored to 1.")
     private final int pullTaskPeriodTicks;
 
-    @ConfigValue(fieldName = "taut-distance", comment = "Distance at which the leash goes taut and the pull dominates the cuffed player's movement. Always at least one block beyond the slack.")
     private final double tautDistance;
 
-    @ConfigValue(fieldName = "spring-strength", comment = "How hard the elastic zone pulls, per block beyond the slack, added to the player's velocity each update.")
     private final double springStrength;
 
-    @ConfigValue(fieldName = "max-pull-speed", comment = "Cap on the horizontal speed the leash may give the cuffed player.")
     private final double maxPullSpeed;
 
-    @ConfigValue(fieldName = "step-assist-disabled", comment = "Set true to switch OFF the automatic hop over full blocks while being dragged. Missing or false keeps the assist on; 1.5-block obstacles like fences are never hopped and legitimately block the drag.")
     private final boolean stepAssistDisabled;
 
-    @ConfigValue(fieldName = "teleport-distance", comment = "Distance beyond which the cuffed player is teleported to the officer, like a vanilla lead snapping. Always past the taut distance.")
     private final double teleportDistance;
 
-    @ConfigValue(fieldName = "stuck-ticks", comment = "Updates the cuffed player may spend taut without moving before being teleported to the officer. Covers geometry the hop cannot solve. Minimum 10.")
     private final int stuckTicks;
 
-    @ConfigValue(fieldName = "particle", comment = "Particle drawn as a line from officer to cuffed player, e.g. crit. Leave empty for no line.")
     private final String particle;
 
-    @ConfigValue(fieldName = "particle-period-ticks", comment = "Ticks between particle line redraws; floored to 1.")
     private final int particlePeriodTicks;
 
-    @ConfigValue(fieldName = "cuff-sound", comment = "Sound key played when cuffing, e.g. minecraft:block.chain.place. Leave empty for none.")
     private final String cuffSound;
 
-    @ConfigValue(fieldName = "cuff-sound-volume", comment = "Volume of the cuff sound; 0 or less falls back to 1.")
     private final double cuffSoundVolume;
 
-    @ConfigValue(fieldName = "cuff-sound-pitch", comment = "Pitch of the cuff sound; 0 or less falls back to 1.")
     private final double cuffSoundPitch;
 
-    @ConfigValue(fieldName = "uncuff-sound", comment = "Sound key played when releasing, e.g. minecraft:block.chain.break. Leave empty for none.")
     private final String uncuffSound;
 
-    @ConfigValue(fieldName = "uncuff-sound-volume", comment = "Volume of the uncuff sound; 0 or less falls back to 1.")
     private final double uncuffSoundVolume;
 
-    @ConfigValue(fieldName = "uncuff-sound-pitch", comment = "Pitch of the uncuff sound; 0 or less falls back to 1.")
     private final double uncuffSoundPitch;
 
-    @ConfigValue(fieldName = "slowness-level", comment = "Slowness level applied while cuffed: 1 is Slowness I. 0 or missing applies none.")
     private final int slownessLevel;
 
-    @ConfigValue(fieldName = "cuffed-attacks-allowed", comment = "Set true to let a cuffed player keep swinging. Missing or false - the default - refuses every attack they make: cuffed hands hit nobody, by hand or by projectile.")
     private final boolean cuffedAttacksAllowed;
 
-    @ConfigValue(fieldName = "cuffed-attack-blocked-minimessage", comment = "Sent to the cuffed player when their attack is refused. Placeholder: %officer_name%. Blank uses a plain default; a refused hit that says nothing reads as lag.")
     private final String cuffedAttackBlockedMiniMessage;
 
-    @ConfigValue(fieldName = "cuffed-actionbar-minimessage", comment = "Action bar shown to the cuffed player while the cuffs last. Placeholders: %officer_name%, %remaining_time%. Leave empty for none.")
     private final String cuffedActionBarMiniMessage;
 
-    @ConfigValue(fieldName = "escape-success-minimessage", comment = "Sent to the cuffed player when a sneak escape attempt succeeds. Placeholders: %officer_name%. Blank uses a plain default.")
     private final String escapeSuccessMiniMessage;
 
-    @ConfigValue(fieldName = "escape-fail-minimessage", comment = "Sent to the cuffed player when a sneak escape attempt fails. Placeholders: %chance% (the configured percent). Blank uses a plain default.")
     private final String escapeFailMiniMessage;
 
-    @ConfigValue(fieldName = "escape-cooldown-minimessage", comment = "Sent when the cuffed player tries to escape while still on cooldown. Placeholders: %remaining_time%. Blank uses a plain default.")
     private final String escapeCooldownMiniMessage;
 
-    @ConfigValue(fieldName = "escape-officer-alert-minimessage", comment = "Sent to the cuffing officer when their prisoner breaks free. Placeholders: %prisoner_name%. Blank uses a plain default.")
     private final String escapeOfficerAlertMiniMessage;
 
     public HandCuffsConfig(
@@ -191,43 +166,43 @@ public class HandCuffsConfig extends ItemToolConfig implements PlayerEffectToolC
         this.escapeOfficerAlertMiniMessage = escapeOfficerAlertMiniMessage;
     }
 
-    public HandCuffsConfig(@NotNull GeneratedHandCuffsConfig config){
+    public HandCuffsConfig(@NotNull HandCuffsSettings settings){
         this(
-                config.getNexoIdentifier(),
-                config.getItemMaterial(),
-                config.getItemNameMiniMessage(),
-                config.getItemLoreMiniMessage(),
-                config.isEnchanted(),
-                config.getCustomModelDataComponentStrings(),
-                config.getNamespace(),
-                config.getKey(),
-                config.getEffectDurationMillis(),
-                config.getHandCuffFollowDistance(),
-                config.getEscapeProbabilityPercent(),
-                config.getAttemptEscapeCooldownSeconds(),
-                config.getPullTaskPeriodTicks(),
-                config.getTautDistance(),
-                config.getSpringStrength(),
-                config.getMaxPullSpeed(),
-                config.isStepAssistDisabled(),
-                config.getTeleportDistance(),
-                config.getStuckTicks(),
-                config.getParticle(),
-                config.getParticlePeriodTicks(),
-                config.getCuffSound(),
-                config.getCuffSoundVolume(),
-                config.getCuffSoundPitch(),
-                config.getUncuffSound(),
-                config.getUncuffSoundVolume(),
-                config.getUncuffSoundPitch(),
-                config.getSlownessLevel(),
-                config.isCuffedAttacksAllowed(),
-                config.getCuffedAttackBlockedMiniMessage(),
-                config.getCuffedActionBarMiniMessage(),
-                config.getEscapeSuccessMiniMessage(),
-                config.getEscapeFailMiniMessage(),
-                config.getEscapeCooldownMiniMessage(),
-                config.getEscapeOfficerAlertMiniMessage()
+                settings.nexoIdentifier(),
+                settings.itemMaterial(),
+                settings.itemNameMiniMessage(),
+                settings.itemLoreMiniMessage(),
+                settings.enchanted(),
+                settings.customModelDataComponentStrings(),
+                settings.namespace(),
+                settings.key(),
+                settings.effectDurationMillis(),
+                settings.handCuffFollowDistance(),
+                settings.escapeProbabilityPercent(),
+                settings.attemptEscapeCooldownSeconds(),
+                settings.pullTaskPeriodTicks(),
+                settings.tautDistance(),
+                settings.springStrength(),
+                settings.maxPullSpeed(),
+                settings.stepAssistDisabled(),
+                settings.teleportDistance(),
+                settings.stuckTicks(),
+                settings.particle(),
+                settings.particlePeriodTicks(),
+                settings.cuffSound(),
+                settings.cuffSoundVolume(),
+                settings.cuffSoundPitch(),
+                settings.uncuffSound(),
+                settings.uncuffSoundVolume(),
+                settings.uncuffSoundPitch(),
+                settings.slownessLevel(),
+                settings.cuffedAttacksAllowed(),
+                settings.cuffedAttackBlockedMiniMessage(),
+                settings.cuffedActionBarMiniMessage(),
+                settings.escapeSuccessMiniMessage(),
+                settings.escapeFailMiniMessage(),
+                settings.escapeCooldownMiniMessage(),
+                settings.escapeOfficerAlertMiniMessage()
         );
     }
 

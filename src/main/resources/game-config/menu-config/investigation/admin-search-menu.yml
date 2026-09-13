@@ -1,0 +1,52 @@
+# Title of the search screens. Placeholders: %type% (the current search type), %query% (the entered player, on the results screen)
+menu-title-minimessage: '<dark_gray>Case Search'
+# Label of the player text field. A name or a UUID is accepted.
+player-input-label-minimessage: '<gray>Player (name or UUID)'
+# Width of the player text field in pixels
+player-input-width: 300
+# Maximum characters of the player field
+player-input-max-length: 40
+# Label of the search-type option cycle
+type-input-label-minimessage: '<gray>Search by'
+# Width of the type option cycle in pixels
+type-input-width: 300
+# Option label: search cases where the player is a suspect
+type-suspect-label-minimessage: '<red>Suspect'
+# Option label: search cases where the player is the victim
+type-victim-label-minimessage: '<aqua>Victim'
+# Option label: search cases the player is a detective on
+type-detective-label-minimessage: '<green>Detective'
+# Label of the resolution option cycle, narrowing results by how the case was resolved
+resolution-input-label-minimessage: '<gray>Resolution'
+# Width of the resolution option cycle in pixels
+resolution-input-width: 300
+# Option label: every case, whatever its resolution
+resolution-default-label-minimessage: '<white>All'
+# Option label: only cases the rules found to be self-defence
+resolution-self-defence-label-minimessage: '<yellow>Self-defence'
+# The submit button that runs the search
+search-button-minimessage: '<gold>Search'
+# Width of the search button in pixels
+search-button-width: 150
+# One result row, its name tinted with the status colour. Placeholders: %status_color%, %status% (styled), %title%, %reference% (literal)
+result-row-minimessage: '%status_color%%title%'
+# Width of a result row in pixels
+result-row-width: 160
+# Shown when the search matched no cases
+no-results-minimessage: '<gray><i>No cases match that search.'
+# Page information. Placeholders: %current_page%, %total_pages%
+page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
+# Width of the page info text in pixels
+page-info-width: 160
+# Text for the previous page button
+previous-page-button-minimessage: '<dark_aqua>« Previous'
+# Text for the next page button
+next-page-button-minimessage: '<dark_aqua>Next »'
+# Width of a page button in pixels
+page-button-width: 116
+# Button on the results screen that opens a fresh search input
+new-search-button-minimessage: '<gray>New Search'
+# Width of the new search button in pixels
+new-search-button-width: 150
+# Result rows shown per page
+items-per-page: 7

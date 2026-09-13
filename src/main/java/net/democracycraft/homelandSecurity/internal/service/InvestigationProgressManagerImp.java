@@ -187,7 +187,7 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 	public @NotNull CompletableFuture<Boolean> addClue(@NotNull UUID investigationId, @NotNull UUID playerId, @NotNull UUID clueId) {
 		try {
 			ProgressSession session = getOrCreateSession(investigationId, playerId);
-			boolean added = session.addClue(clueId, processedCluesByInvestigation.computeIfAbsent(investigationId, ignored -> ConcurrentHashMap.newKeySet()));
+			boolean added = session.addClue(clueId, processedCluesByInvestigation.computeIfAbsent(investigationId, _ -> ConcurrentHashMap.newKeySet()));
 			if (added) {
 				persistAsync(session);
 			}
@@ -215,7 +215,7 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 	public @NotNull CompletableFuture<Boolean> addClue(@NotNull UUID sessionId, @NotNull UUID clueId) {
 		try {
 			ProgressSession session = requireSession(sessionId);
-			boolean added = session.addClue(clueId, processedCluesByInvestigation.computeIfAbsent(session.investigationId, ignored -> ConcurrentHashMap.newKeySet()));
+			boolean added = session.addClue(clueId, processedCluesByInvestigation.computeIfAbsent(session.investigationId, _ -> ConcurrentHashMap.newKeySet()));
 			if (added) {
 				persistAsync(session);
 			}
@@ -265,8 +265,8 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 		pendingSaves.compute(sessionId, (_, previous) -> {
 			CompletableFuture<Void> chainedAfter = previous != null ? previous : CompletableFuture.completedFuture(null);
 			return chainedAfter
-					.exceptionally(ignored -> null) // don't let a prior failure block the next save
-					.thenCompose(ignored -> progressRepository.saveSession(session.snapshot()))
+					.exceptionally(_ -> null) // don't let a prior failure block the next save
+					.thenCompose(_ -> progressRepository.saveSession(session.snapshot()))
 					.exceptionally(ex -> {
 						HomelandSecurity.getInstance().getLogger()
 								.warning("Failed to auto-persist progress session " + sessionId + ": " + ex.getMessage());
@@ -327,7 +327,7 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 		sessionsById.put(session.sessionId, session);
 		activeSessionsByKey.put(new SessionKey(session.investigationId, session.playerId), session.sessionId);
 		processedCluesByInvestigation
-				.computeIfAbsent(session.investigationId, ignored -> ConcurrentHashMap.newKeySet())
+				.computeIfAbsent(session.investigationId, _ -> ConcurrentHashMap.newKeySet())
 				.addAll(session.processedClueIds);
 		syncInvestigationProgress(session.investigationId, session.playerId, session.getPoints());
 	}
@@ -619,10 +619,6 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 			this.points.set(next);
 			touch();
 			return next;
-		}
-
-		private synchronized boolean hasProcessedClue(@NotNull UUID clueId) {
-			return processedClueIds.contains(clueId);
 		}
 
 		private synchronized boolean hasScannedClue(@NotNull UUID clueId) {

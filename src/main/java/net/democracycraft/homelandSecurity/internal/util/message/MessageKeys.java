@@ -78,7 +78,19 @@ public final class MessageKeys {
     public static final String ADMIN_SCAN_REMOVE_FAILED = "admin.scanner.remove-failed";
 
     // admin: wanted
-    public static final String ADMIN_WANTED_AMOUNT_NEGATIVE = "admin.wanted.amount-negative";
+    public static final String ADMIN_WANTED_POINTS_TOO_LOW = "admin.wanted.charge-needs-a-point";
+    public static final String ADMIN_WANTED_MINUTES_NEGATIVE = "admin.wanted.minutes-negative";
+    public static final String ADMIN_WANTED_CHARGES_HEADER = "admin.wanted.charge-list-header";
+    public static final String ADMIN_WANTED_CHARGE_LINE = "admin.wanted.charge-list-line";
+    public static final String ADMIN_WANTED_NO_CHARGES = "admin.wanted.charge-list-empty";
+    public static final String ADMIN_WANTED_CHARGE_NOT_FOUND = "admin.wanted.charge-reason-not-found";
+    public static final String ADMIN_WANTED_CHARGE_TOOLTIP = "admin.wanted.charge-list-tooltip";
+    public static final String ADMIN_WANTED_CHARGE_DELETE_PREVIEW = "admin.wanted.charge-delete-preview";
+    public static final String ADMIN_WANTED_CHARGE_DELETE_CONFIRM_HINT = "admin.wanted.charge-delete-confirm";
+    public static final String ADMIN_WANTED_CHARGE_DELETED = "admin.wanted.charge-deleted";
+    public static final String ADMIN_WANTED_KEPT_JAILING = "admin.wanted.kept-jailing";
+    public static final String ADMIN_WANTED_KEPT_JAILING_REASON_NOT_FOUND = "admin.wanted.kept-jailing-reason-not-found";
+    public static final String ADMIN_WANTED_ERASER_UNAVAILABLE = "admin.wanted.eraser-unavailable";
     public static final String ADMIN_WANTED_LEVEL_UPDATED = "admin.wanted.level-updated";
     public static final String ADMIN_WANTED_SAVE_FAILED = "admin.wanted.save-failed";
     public static final String ADMIN_WANTED_RECORD_LOAD_FAILED = "admin.wanted.record-load-failed";
@@ -157,9 +169,15 @@ public final class MessageKeys {
     public static final String ADMIN_CFG_FILE_MISSING = "admin.config.file-missing";
     public static final String ADMIN_CFG_SYNTAX_OK = "admin.config.syntax-ok";
     public static final String ADMIN_CFG_SYNTAX_FAILED = "admin.config.syntax-failed";
-    public static final String ADMIN_CFG_NO_FIELD_METADATA = "admin.config.no-field-metadata";
     public static final String ADMIN_CFG_FIELDS_HEADER = "admin.config.fields-header";
     public static final String ADMIN_CFG_UNKNOWN_KEYS = "admin.config.unknown-keys";
+
+    // admin.shots
+    public static final String ADMIN_SHOTS_HEADER = "admin.shots.header";
+    public static final String ADMIN_SHOTS_FIREARMS = "admin.shots.firearms";
+    public static final String ADMIN_SHOTS_JUDGED = "admin.shots.judged";
+    public static final String ADMIN_SHOTS_DROPPED = "admin.shots.dropped";
+    public static final String ADMIN_SHOTS_IN_FLIGHT = "admin.shots.in-flight";
 
     // admin: investigation
     public static final String ADMIN_INV_STATUS_NO_PERMISSION = "admin.investigation.status-no-permission";
@@ -168,6 +186,11 @@ public final class MessageKeys {
     public static final String ADMIN_INV_DELETE_CONFIRM_HINT = "admin.investigation.delete-confirm-hint";
     public static final String ADMIN_INV_DELETED = "admin.investigation.deleted";
     public static final String ADMIN_INV_DELETE_ROWS_FAILED = "admin.investigation.delete-rows-failed";
+    public static final String ADMIN_INV_DELETE_RECORDS_PREVIEW = "admin.investigation.delete-records-preview";
+    public static final String ADMIN_INV_DELETE_KEPT_JAILING = "admin.investigation.delete-kept-jailing";
+    public static final String ADMIN_INV_RECORDS_ERASED = "admin.investigation.records-erased";
+    public static final String ADMIN_INV_KEPT_JAILING_REASON_NOT_FOUND = "admin.investigation.kept-jailing-reason-not-found";
+    public static final String ADMIN_INV_RECORDS_ERASE_FAILED = "admin.investigation.records-erase-failed";
     public static final String ADMIN_INV_PROGRESS_UPDATED = "admin.investigation.progress-updated";
     public static final String ADMIN_INV_DETECTIVE_NOT_ON_CASE = "admin.investigation.detective-not-on-case";
     public static final String ADMIN_INV_DETECTIVE_ALREADY_ON_CASE = "admin.investigation.detective-already-on-case";
@@ -243,12 +266,14 @@ public final class MessageKeys {
     public static final String JAIL_NO_TELEPORT_PROCESSING = "jail.no-teleport-processing";
 
     // investigation
-    public static final String INVESTIGATION_TELEPORTED_TO_SCENE = "investigation.teleported-to-scene";
+    public static final String INVESTIGATION_GUIDED_TO_SCENE = "investigation.guided-to-scene";
+    public static final String INVESTIGATION_SCENE_GUIDANCE_UNAVAILABLE = "investigation.scene-guidance-unavailable";
     public static final String INVESTIGATION_CLOSED = "investigation.closed";
     public static final String INVESTIGATION_ALREADY_REPORTED = "investigation.already-reported";
 
     // steps
     public static final String STEPS_NOW_FOLLOWING_THIS = "steps.now-following-this";
+    public static final String STEPS_NEXT_UNSEARCHED = "steps.next-unsearched";
 
     // tool
     public static final String TOOL_TASER_NO_PERMISSION = "tool.taser-no-permission";
@@ -272,6 +297,7 @@ public final class MessageKeys {
     public static final String SEARCH_NOT_SEARCHABLE_SOLVED = "search.not-searchable-solved";
     public static final String SEARCH_NOT_SEARCHABLE_COLD = "search.not-searchable-cold";
     public static final String SEARCH_NOT_SEARCHABLE_OTHER = "search.not-searchable-other";
+    public static final String SEARCH_CLUES_UNREACHABLE_GRANTED = "search.clues-unreachable-granted";
 
     // scanner
     public static final String SCANNER_UNAVAILABLE = "scanner.unavailable";
@@ -302,6 +328,38 @@ public final class MessageKeys {
     public static final String KILL_LIMIT_PAIR_BLOCKED = "killlimit.pair-blocked";
     public static final String KILL_LIMIT_TOTAL_BLOCKED = "killlimit.total-blocked";
 
+    // replay
+    public static final String REPLAY_PREPARING = "replay.preparing";
+    public static final String REPLAY_STARTED = "replay.started";
+    public static final String REPLAY_JOINED = "replay.joined";
+    public static final String REPLAY_NOT_ALLOWED = "replay.not-allowed";
+    public static final String REPLAY_LEFT = "replay.left";
+    public static final String REPLAY_FINISHED = "replay.finished";
+    public static final String REPLAY_PAUSED = "replay.paused";
+    public static final String REPLAY_RESUMED = "replay.resumed";
+    public static final String REPLAY_REVERSED = "replay.reversed";
+    public static final String REPLAY_SPEED_SET = "replay.speed-set";
+    public static final String REPLAY_NOT_VIEWING = "replay.not-viewing";
+    public static final String REPLAY_ALREADY_VIEWING = "replay.already-viewing";
+    public static final String REPLAY_NOTHING_TO_REPLAY = "replay.nothing-to-replay";
+    public static final String REPLAY_UNSUPPORTED_TYPE = "replay.unsupported-type";
+    public static final String REPLAY_NO_TELEPORT = "replay.no-teleport";
+    public static final String REPLAY_RESTORED = "replay.restored";
+    public static final String REPLAY_FAILED = "replay.failed";
+    public static final String REPLAY_PAUSES_ON = "replay.pauses-on";
+    public static final String REPLAY_PAUSES_OFF = "replay.pauses-off";
+    public static final String REPLAY_RELOADED = "replay.reloaded";
+    public static final String REPLAY_CAMERA_SEATED = "replay.camera-seated";
+    public static final String REPLAY_CAMERA_UNAVAILABLE = "replay.camera-unavailable";
+    public static final String REPLAY_CAMERA_FREECAM = "replay.camera-freecam";
+    public static final String REPLAY_CAMERA_LOCKED = "replay.camera-locked";
+    public static final String REPLAY_CAMERA_SPECTATING = "replay.camera-spectating";
+    public static final String REPLAY_CAMERA_SPECTATE_ENDED = "replay.camera-spectate-ended";
+    public static final String REPLAY_CAMERA_NOT_SEATED = "replay.camera-not-seated";
+    public static final String REPLAY_CAMERA_UNKNOWN_ACTOR = "replay.camera-unknown-actor";
+    public static final String REPLAY_CAMERA_ACTOR_OFF_STAGE = "replay.camera-actor-off-stage";
+    public static final String REPLAY_SETTINGS_ADJUSTING = "replay.settings-adjusting";
+
     // performance
     public static final String PERFORMANCE_ON = "performance.on";
     public static final String PERFORMANCE_OFF = "performance.off";
@@ -312,8 +370,46 @@ public final class MessageKeys {
     public static final String CONSENT_OFF = "consent.off";
     public static final String CONSENT_STATUS_ON = "consent.status-on";
     public static final String CONSENT_STATUS_OFF = "consent.status-off";
+    public static final String CONSENT_STATUS_ON_OTHER = "consent.status-on-other";
+    public static final String CONSENT_STATUS_OFF_OTHER = "consent.status-off-other";
+    public static final String CONSENT_TARGET_OFFLINE = "consent.target-offline";
     public static final String CONSENT_IN_COMBAT = "consent.in-combat";
     public static final String CONSENT_PLAYERS_ONLY = "consent.players-only";
+
+    // fight
+    public static final String FIGHT_STARTED_ATTACKER = "fight.started-attacker";
+    public static final String FIGHT_STARTED_ATTACKER_SHOT = "fight.started-attacker-shot";
+    public static final String FIGHT_STARTED_ATTACKER_UNARMED = "fight.started-attacker-unarmed";
+    public static final String FIGHT_STARTED_VICTIM = "fight.started-victim";
+    public static final String FIGHT_STARTED_VICTIM_SHOT = "fight.started-victim-shot";
+    public static final String FIGHT_STARTED_VICTIM_UNARMED = "fight.started-victim-unarmed";
+    public static final String FIGHT_DEFEND_OTHERS = "fight.defend-others";
+
+    // duel
+    public static final String DUEL_CHALLENGE_SENT = "duel.challenge-sent";
+    public static final String DUEL_CHALLENGED = "duel.challenged";
+    public static final String DUEL_ACCEPT_BUTTON = "duel.accept-button";
+    public static final String DUEL_DECLINE_BUTTON = "duel.decline-button";
+    public static final String DUEL_STARTED = "duel.started";
+    public static final String DUEL_DECLINED = "duel.declined";
+    public static final String DUEL_DECLINED_BY = "duel.declined-by";
+    public static final String DUEL_ENDING_SOON = "duel.ending-soon";
+    public static final String DUEL_ENDED_TIME = "duel.ended-time";
+    public static final String DUEL_ENDED_DEATH = "duel.ended-death";
+    public static final String DUEL_ENDED_BY = "duel.ended-by";
+    public static final String DUEL_ENDED_BY_YOU = "duel.ended-by-you";
+    public static final String DUEL_ENDED_QUIT = "duel.ended-quit";
+    public static final String DUEL_STATUS_NONE = "duel.status-none";
+    public static final String DUEL_STATUS_DUELLING = "duel.status-duelling";
+    public static final String DUEL_NO_CHALLENGE = "duel.no-challenge";
+    public static final String DUEL_TARGET_OFFLINE = "duel.target-offline";
+    public static final String DUEL_SELF = "duel.self";
+    public static final String DUEL_ALREADY_DUELLING = "duel.already-duelling";
+    public static final String DUEL_TARGET_DUELLING = "duel.target-duelling";
+    public static final String DUEL_IN_COMBAT = "duel.in-combat";
+    public static final String DUEL_TARGET_IN_COMBAT = "duel.target-in-combat";
+    public static final String DUEL_NOT_DUELLING = "duel.not-duelling";
+    public static final String DUEL_PLAYERS_ONLY = "duel.players-only";
 
     // tracking
     public static final String TRACKING_STARTED = "tracking.started";

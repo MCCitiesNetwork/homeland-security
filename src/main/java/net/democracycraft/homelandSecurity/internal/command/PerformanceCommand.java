@@ -3,14 +3,12 @@ package net.democracycraft.homelandSecurity.internal.command;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.paper.util.sender.Source;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -46,7 +44,7 @@ public record PerformanceCommand(@NotNull HomelandSecurity plugin) implements Ho
     }
 
     private void toggle(@NotNull CommandContext<Source> context, boolean on) {
-        Player player = player(context);
+        Player player = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.PERFORMANCE_PLAYERS_ONLY);
         if (player == null) {
             return;
         }
@@ -54,14 +52,5 @@ public record PerformanceCommand(@NotNull HomelandSecurity plugin) implements Ho
         plugin.getPerformanceModeManager().setEnabled(player, on);
         // Confirms the state either way: repeating the command is an idempotent no-op, not an error.
         Messages.send(player, on ? MessageKeys.PERFORMANCE_ON : MessageKeys.PERFORMANCE_OFF);
-    }
-
-    private @Nullable Player player(@NotNull CommandContext<Source> context) {
-        CommandSender sender = context.sender().source();
-        if (sender instanceof Player player) {
-            return player;
-        }
-        Messages.send(sender, MessageKeys.PERFORMANCE_PLAYERS_ONLY);
-        return null;
     }
 }

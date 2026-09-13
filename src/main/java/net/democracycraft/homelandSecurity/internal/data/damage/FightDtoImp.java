@@ -3,6 +3,7 @@ package net.democracycraft.homelandSecurity.internal.data.damage;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.DamageManager;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.DamageManagerImp;
@@ -17,6 +18,7 @@ import java.util.*;
  * This implementation is intentionally mutable to allow an "ongoing fight" to be accumulated
  * and then closed by setting the end timestamp. Public getters still expose read-only views.
  */
+@SuppressWarnings("serial")
 public class FightDtoImp implements FightDto {
 
     private final TimestampDto fightStart;
@@ -25,6 +27,15 @@ public class FightDtoImp implements FightDto {
     private final DamageManager damageManager;
     private final Set<UUID> involvedPlayers;
     private final UUID fightUniqueIdentifier;
+
+    /**
+     * Every attacker/victim pair that has exchanged an attack (a hit or a miss) so far, unordered.
+     * Kept alongside {@link #attacks} rather than derived from it on demand: routing asks "have these
+     * two ever come at each other" on every single attack this fight ever sees, including every shot
+     * of a gunfight, and a large brawl can carry far more attacks than a duel does - a scan over the
+     * whole list for each new pair would grow with it.
+     */
+    private final Set<UnorderedPair> exchangedPairs = new HashSet<>();
 
     /**
      * When this fight last saw a hit, on the wall clock ({@link System#currentTimeMillis()}).
@@ -60,6 +71,7 @@ public class FightDtoImp implements FightDto {
         this.damageManager = new DamageManagerImp();
         for (AttackDto attack : this.attacks) {
             this.damageManager.addDamage(attack);
+            recordExchangedPair(attack);
         }
         this.involvedPlayers = new HashSet<>(Objects.requireNonNull(involvedPlayers, "involvedPlayers"));
         this.fightUniqueIdentifier = Objects.requireNonNull(fightUniqueIdentifier, "fightUniqueIdentifier");
@@ -82,8 +94,35 @@ public class FightDtoImp implements FightDto {
         Objects.requireNonNull(attackDto, "damageDto");
         this.attacks.add(attackDto);
         this.damageManager.addDamage(attackDto);
+        recordExchangedPair(attackDto);
         this.lastActivityAtEpochMs = System.currentTimeMillis();
         this.lastAttackLocation = attackDto.getLocation();
+    }
+
+    /**
+     * Whether this attacker and victim have exchanged an attack before, either direction, hit or
+     * miss - an O(1) lookup against {@link #exchangedPairs} rather than a scan of every attack this
+     * fight has ever recorded.
+     */
+    public boolean hasExchanged(@NotNull UUID attackerId, @NotNull UUID victimId) {
+        return exchangedPairs.contains(UnorderedPair.of(attackerId, victimId));
+    }
+
+    private void recordExchangedPair(@NotNull AttackDto attackDto) {
+        if (attackDto instanceof AttackerAttackDto attackerAttack) {
+            UUID attackerId = attackerAttack.getAttackerUniqueIdentifier();
+            UUID victimId = attackDto.getVictimUniqueIdentifier();
+            if (!attackerId.equals(victimId)) {
+                exchangedPairs.add(UnorderedPair.of(attackerId, victimId));
+            }
+        }
+    }
+
+    /** Two player ids, equal regardless of which one is named first. */
+    private record UnorderedPair(@NotNull UUID first, @NotNull UUID second) {
+        static @NotNull UnorderedPair of(@NotNull UUID a, @NotNull UUID b) {
+            return a.compareTo(b) <= 0 ? new UnorderedPair(a, b) : new UnorderedPair(b, a);
+        }
     }
 
     /**

@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
@@ -8,9 +7,7 @@ import java.util.Map;
 
 public abstract class ItemClueMenuConfig extends OwnedClueMenuConfig{
 
-    @ConfigValue(fieldName = "item-clue-display-width", comment = "The width of the item clue display in the clue menu")
     private final int itemClueDisplayWidth;
-    @ConfigValue(fieldName = "item-clue-display-height", comment = "The height of the item clue display in the clue menu")
     private final int itemClueDisplayHeight;
 
     public ItemClueMenuConfig(

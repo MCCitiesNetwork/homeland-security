@@ -49,7 +49,7 @@ public final class MiniMessageUtil {
      * for one - an action bar re-renders several times a second.
      */
     private static final TagResolver PREFIX = TagResolver.resolver(
-            "prefix", (arguments, context) -> Tag.selfClosingInserting(Messages.prefix()));
+            "prefix", (_, _) -> Tag.selfClosingInserting(Messages.prefix()));
 
     /** Adventure's own rule for a tag name; a key that cannot be one is handled without a tag. */
     private static final Pattern TAG_NAME = Pattern.compile("[a-z0-9_-]+");

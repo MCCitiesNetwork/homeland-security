@@ -114,10 +114,10 @@ public class JailHistoryMenu extends HomelandSecurityMenu<JailHistoryMenuConfig>
 							resolvedActorNames.put(actorIdentifier, name);
 						}
 					})
-					.exceptionally(ex -> null)); // unresolved actors fall back to the raw identifier
+					.exceptionally(_ -> null)); // unresolved actors fall back to the raw identifier
 		}
 
-		CompletableFuture.allOf(nameLookups.toArray(new CompletableFuture[0]))
+		CompletableFuture.allOf(nameLookups.toArray(new CompletableFuture<?>[0]))
 				.thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
 					if (!viewer.isOnline()) {
 						return;
@@ -207,7 +207,7 @@ public class JailHistoryMenu extends HomelandSecurityMenu<JailHistoryMenuConfig>
 			// detail view of that event, with all its data pre-bound as config placeholders.
 			buttons.add(ActionButton.builder(config.getJailEvent(eventPlaceholders))
 					.width(config.getJailEventWidth())
-					.action(DialogAction.customClick((response, audience) -> {
+					.action(DialogAction.customClick((_, audience) -> {
 						if (!(audience instanceof Player clicking)) return;
 						openEntryDetail(clicking, entry, eventPlaceholders);
 					}, ClickCallback.Options.builder().build()))

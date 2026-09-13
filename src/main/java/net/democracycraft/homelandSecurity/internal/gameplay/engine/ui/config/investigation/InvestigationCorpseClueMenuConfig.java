@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue.CorpseClueMenuConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -27,13 +25,10 @@ import java.util.Map;
  * The owner info line is the exception: {@code %owner_name%} is bound by the menu itself when the
  * body is rendered, not by these placeholders.
  */
-@Configurable(name = "GeneratedInvestigationCorpseClueMenuConfig")
 public class InvestigationCorpseClueMenuConfig extends CorpseClueMenuConfig {
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button that returns to the clue list. Placeholders: %investigation_title%, %victim_name%, %clue_name%, %clue_description%, %clue_type%, %location%")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of the back button in pixels")
     private final int backButtonWidth;
 
     public InvestigationCorpseClueMenuConfig(
@@ -64,20 +59,20 @@ public class InvestigationCorpseClueMenuConfig extends CorpseClueMenuConfig {
         this.backButtonWidth = backButtonWidth;
     }
 
-    public InvestigationCorpseClueMenuConfig(@NotNull GeneratedInvestigationCorpseClueMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public InvestigationCorpseClueMenuConfig(@NotNull InvestigationCorpseClueMenuSettings settings, @NotNull Map<String, String> placeholders) {
         super(
-                config.getClueNameMiniMessage(),
-                config.getClueDescriptionMiniMessage(),
-                config.getClueTitleWidth(),
-                config.getClueDescriptionWidth(),
-                config.getOwnerInfoMiniMessage(),
-                config.getClueMenuTitleMiniMessage(),
-                config.getCorpseHeadDisplayHeight(),
-                config.getCorpseHeadDisplayWidth(),
+                settings.clueNameMiniMessage(),
+                settings.clueDescriptionMiniMessage(),
+                settings.clueTitleWidth(),
+                settings.clueDescriptionWidth(),
+                settings.ownerInfoMiniMessage(),
+                settings.clueMenuTitleMiniMessage(),
+                settings.corpseHeadDisplayHeight(),
+                settings.corpseHeadDisplayWidth(),
                 placeholders
         );
-        this.backButtonMiniMessage = config.getBackButtonMiniMessage();
-        this.backButtonWidth = config.getBackButtonWidth();
+        this.backButtonMiniMessage = settings.backButtonMiniMessage();
+        this.backButtonWidth = settings.backButtonWidth();
     }
 
     public @NotNull Component getBackButton() {

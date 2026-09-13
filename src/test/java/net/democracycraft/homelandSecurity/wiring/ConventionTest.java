@@ -54,32 +54,26 @@ class ConventionTest {
     }
 
     @Test
-    @DisplayName("no config comment contains a double quote")
-    void noConfigCommentContainsADoubleQuote() throws IOException {
-        // DemocracyLib's annotation processor writes each @ConfigValue comment straight into the
-        // generated loader as a Java string literal, without re-escaping it. A double quote in the
-        // comment therefore closes that literal and the generated file does not compile - with the
-        // error reported against generated code, several steps from the comment that caused it.
-        //
-        // Single quotes read the same in a config file and cost nothing.
-        Pattern comment = Pattern.compile(
-                "@ConfigValue\\([^)]*?comment\\s*=\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", Pattern.DOTALL);
-
+    @DisplayName("configs are Configurate types, not DemocracyLib's generated ones")
+    void noConfigUsesTheGeneratedLoader() throws IOException {
+        // Config files used to be read through DemocracyLib's @Configurable, which generated a loader
+        // per class that left a missing key null and wrote a fresh file with every template blank.
+        // They are @ConfigSerializable records now, read by Configurate from files shipped in the
+        // jar - see BundledYaml. One class back on the old loader would read its file the old way,
+        // silently, and none of the shipped-config tests would know to check it.
         List<String> offenders = new ArrayList<>();
         try (Stream<Path> walk = Files.walk(Path.of("src/main/java"))) {
             for (Path file : walk.filter(path -> path.toString().endsWith(".java")).toList()) {
-                Matcher matcher = comment.matcher(Files.readString(file));
-                while (matcher.find()) {
-                    if (matcher.group(1).contains("\\\"")) {
-                        offenders.add(file.getFileName() + ": " + matcher.group(1));
-                    }
+                String source = Files.readString(file);
+                if (source.contains("democracyLib.api.config.")) {
+                    offenders.add(file.getFileName().toString());
                 }
             }
         }
 
         assertThat(offenders)
-                .as("these @ConfigValue comments contain a double quote, which breaks the generated "
-                        + "config loader - use single quotes instead")
+                .as("these files use DemocracyLib's config annotations or loader; write a @ConfigSerializable "
+                        + "record and register it in registerConfigs() instead")
                 .isEmpty();
     }
 

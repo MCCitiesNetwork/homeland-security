@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.record;
 
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.KillLimitReachedEvent;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.data.config.game.KillLimitConfig;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
@@ -20,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -65,8 +66,11 @@ public class KillLimitManager {
 
     private @Nullable BukkitTask sweepTask;
 
-    public KillLimitManager(@NotNull HomelandSecurity plugin) {
+    private final @NotNull EventPublisher events;
+
+    public KillLimitManager(@NotNull HomelandSecurity plugin, @NotNull EventPublisher events) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.events = Objects.requireNonNull(events, "events");
         this.module = new PlayerKillsModule(
                 plugin.getDatabaseBootstrap().getPlayerKillPairDaoRepository(),
                 plugin.getDatabaseBootstrap().getPlayerKillTotalDaoRepository());
@@ -112,7 +116,7 @@ public class KillLimitManager {
                 expired++;
                 continue;
             }
-            pairCounters.computeIfAbsent(pair.getKillerUniqueIdentifier(), ignored -> new ConcurrentHashMap<>())
+            pairCounters.computeIfAbsent(pair.getKillerUniqueIdentifier(), _ -> new ConcurrentHashMap<>())
                     .put(pair.getVictimUniqueIdentifier(), counter);
         }
 
@@ -165,8 +169,8 @@ public class KillLimitManager {
 
         if (config.getPerVictimKillLimit() > 0) {
             Counter pair = pairCounters
-                    .computeIfAbsent(killer.getUniqueId(), ignored -> new ConcurrentHashMap<>())
-                    .computeIfAbsent(victimUniqueIdentifier, ignored -> new Counter(UUID.randomUUID(), 0, now));
+                    .computeIfAbsent(killer.getUniqueId(), _ -> new ConcurrentHashMap<>())
+                    .computeIfAbsent(victimUniqueIdentifier, _ -> new Counter(UUID.randomUUID(), 0, now));
             bump(pair, config.getPerVictimDecayMillis(), now);
             module.savePair(PlayerKillsModule.buildPairEntry(
                             pair.rowUuid, killer.getUniqueId(), victimUniqueIdentifier, pair.count, pair.checkpointAtEpochMs))
@@ -174,10 +178,11 @@ public class KillLimitManager {
             pair.dirty = false;
 
             if (pair.count == config.getPerVictimKillLimit()) {
+                long remaining = remainingMs(pair, config.getPerVictimKillLimit(), config.getPerVictimDecayMillis(), now);
                 Messages.send(killer, MessageKeys.KILL_LIMIT_PAIR_REACHED,
                         Messages.value("player", victimName),
-                        Messages.value("remaining", DurationUtil.format(
-                                remainingMs(pair, config.getPerVictimKillLimit(), config.getPerVictimDecayMillis(), now))));
+                        Messages.value("remaining", DurationUtil.format(remaining)));
+                events.publish(new KillLimitReachedEvent(killer, victimUniqueIdentifier, config.getPerVictimKillLimit(), remaining));
             }
         }
 
@@ -191,9 +196,10 @@ public class KillLimitManager {
             total.dirty = false;
 
             if (total.count == config.getTotalKillLimit()) {
+                long remaining = remainingMs(total, config.getTotalKillLimit(), config.getTotalDecayMillis(), now);
                 Messages.send(killer, MessageKeys.KILL_LIMIT_TOTAL_REACHED,
-                        Messages.value("remaining", DurationUtil.format(
-                                remainingMs(total, config.getTotalKillLimit(), config.getTotalDecayMillis(), now))));
+                        Messages.value("remaining", DurationUtil.format(remaining)));
+                events.publish(new KillLimitReachedEvent(killer, null, config.getTotalKillLimit(), remaining));
             }
         }
     }

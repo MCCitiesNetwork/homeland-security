@@ -1,34 +1,23 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.emergency;
 
-import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.democracycraft.democracyLib.api.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseClaim;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
-import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.events.investigation.DetectiveAssignedEvent;
 import net.democracycraft.homelandSecurity.api.service.dto.EmergencyReportDto;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.emergency.EmergencyDetailMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 @Dialog(canBeClosedWithEscape = false)
 public class EmergencyDetailMenu extends HomelandSecurityMenu<EmergencyDetailMenuConfig>
@@ -92,7 +81,7 @@ public class EmergencyDetailMenu extends HomelandSecurityMenu<EmergencyDetailMen
                 .tooltip(config.getSelectInvestigationButtonToolTip())
                 .width(config.getSelectInvestigationButtonWidth())
                 .action(DialogAction.customClick(
-                        (response, audience) -> {
+                        (_, audience) -> {
                             if(audience instanceof Player player){
                                 handleEmergencySelection(player);
                             }

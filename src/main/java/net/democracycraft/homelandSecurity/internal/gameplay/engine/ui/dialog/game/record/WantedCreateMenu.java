@@ -3,6 +3,8 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.g
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
+import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
+import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
 import net.democracycraft.democracyLib.api.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
@@ -13,6 +15,7 @@ import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedCreateMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
@@ -22,13 +25,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Files a wanted entry by hand: {@code /wanted create <player>}.
  * <p>
- * Asks for a reason, a victim and how many wanted points to add. The victim is typed as a name or a
+ * Asks for a reason, a victim and how many minutes of jail time the charge adds to the next
+ * sentence; every charge filed here is one wanted point. The victim is typed as a name or a
  * UUID - both work, and a name is what anyone will actually type - and is <em>resolved to a real
  * account</em> before anything is written: an entry naming somebody who does not exist is worse than
  * no entry, because it reads as evidence.
@@ -42,7 +48,43 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
 
     private static final String REASON_INPUT = "wanted_reason";
     private static final String VICTIM_INPUT = "wanted_victim";
-    private static final String POINTS_INPUT = "wanted_points";
+    private static final String SENTENCE_AMOUNT_INPUT = "wanted_sentence_amount";
+    private static final String SENTENCE_UNIT_INPUT = "wanted_sentence_unit";
+
+    /**
+     * The units a charge's jail time can be given in, with the minutes in each - the jail dialog's,
+     * less seconds: a charge carries whole minutes, and a unit that cannot be stored would round the
+     * officer's choice away.
+     */
+    private enum SentenceUnit {
+        MINUTES("minutes", 1),
+        HOURS("hours", 60),
+        DAYS("days", 60 * 24);
+
+        private final @NotNull String id;
+        private final int minutes;
+
+        SentenceUnit(@NotNull String id, int minutes) {
+            this.id = id;
+            this.minutes = minutes;
+        }
+
+        /** The picked unit, or minutes - the unit the dialog opens on - when nothing came back. */
+        static @NotNull SentenceUnit byId(@Nullable String id) {
+            for (SentenceUnit unit : values()) {
+                if (unit.id.equals(id)) {
+                    return unit;
+                }
+            }
+            return MINUTES;
+        }
+    }
+
+    /**
+     * What every hand-filed charge adds to the wanted level. How serious the charge is lives in its
+     * jail time, which the officer sets; the point only says the player is wanted for one more thing.
+     */
+    private static final int POINTS_PER_CHARGE = 1;
 
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull UUID targetUniqueIdentifier;
@@ -70,12 +112,12 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
     public io.papermc.paper.registry.data.dialog.input.DialogInput getReasonInput() {
         return io.papermc.paper.registry.data.dialog.input.DialogInput.text(
                 REASON_INPUT,
-                config.getReasonInputWidth(),
-                config.getReasonInputLabel(),
+                config.getInputWidth(),
+                config.getReasonLabel(),
                 true,
                 "",
                 config.getReasonInputMaxLength(),
-                null
+                TextDialogInput.MultilineOptions.create(config.getReasonInputLines(), config.getReasonInputHeight())
         );
     }
 
@@ -83,8 +125,8 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
     public io.papermc.paper.registry.data.dialog.input.DialogInput getVictimInput() {
         return io.papermc.paper.registry.data.dialog.input.DialogInput.text(
                 VICTIM_INPUT,
-                config.getVictimInputWidth(),
-                config.getVictimInputLabel(),
+                config.getInputWidth(),
+                config.getVictimLabel(),
                 true,
                 "",
                 config.getVictimInputMaxLength(),
@@ -92,21 +134,36 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
         );
     }
 
-    @DialogInput(id = POINTS_INPUT, order = 3)
-    public io.papermc.paper.registry.data.dialog.input.DialogInput getPointsInput() {
-        int minimum = config.getPointsMinimum();
-        int maximum = config.getPointsMaximum();
-
+    @DialogInput(id = SENTENCE_AMOUNT_INPUT, order = 3)
+    public io.papermc.paper.registry.data.dialog.input.DialogInput getSentenceAmountInput() {
+        // From zero: a charge may add no time at all, and saying so is a choice, not a mistake. One
+        // unit a notch, so any whole number of minutes, hours or days can be given exactly.
         return io.papermc.paper.registry.data.dialog.input.DialogInput.numberRange(
-                        POINTS_INPUT,
-                        config.getPointsInputLabel(),
-                        minimum,
-                        maximum
-                ).width(config.getPointsInputWidth())
+                        SENTENCE_AMOUNT_INPUT,
+                        config.getSentenceAmountInputLabel(),
+                        0.0f,
+                        (float) config.getSentenceAmountMax()
+                ).width(config.getInputWidth())
                 .labelFormat("%s: %s")
-                .initial((float) minimum)
+                .initial((float) config.getSentenceAmountInitial())
                 .step(1.0f)
                 .build();
+    }
+
+    @DialogInput(id = SENTENCE_UNIT_INPUT, order = 4)
+    public io.papermc.paper.registry.data.dialog.input.DialogInput getSentenceUnitInput() {
+        // Opens on minutes, the unit sentence-amount-initial is written in.
+        return io.papermc.paper.registry.data.dialog.input.DialogInput.singleOption(
+                SENTENCE_UNIT_INPUT,
+                config.getInputWidth(),
+                List.of(
+                        SingleOptionDialogInput.OptionEntry.create(SentenceUnit.MINUTES.id, config.getSentenceUnitMinutesLabel(), true),
+                        SingleOptionDialogInput.OptionEntry.create(SentenceUnit.HOURS.id, config.getSentenceUnitHoursLabel(), false),
+                        SingleOptionDialogInput.OptionEntry.create(SentenceUnit.DAYS.id, config.getSentenceUnitDaysLabel(), false)
+                ),
+                config.getSentenceUnitInputLabel(),
+                true
+        );
     }
 
     @DialogButton(id = "confirm", order = 1)
@@ -121,9 +178,10 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
                     // wherever it is later shown.
                     String reason = response.getText(REASON_INPUT);
                     String victimInput = response.getText(VICTIM_INPUT);
-                    Float points = response.getFloat(POINTS_INPUT);
+                    Float sentenceAmount = response.getFloat(SENTENCE_AMOUNT_INPUT);
+                    String sentenceUnit = response.getText(SENTENCE_UNIT_INPUT);
 
-                    submit(officer, reason, victimInput, points);
+                    submit(officer, reason, victimInput, sentenceAmount, sentenceUnit);
                 }, ClickCallback.Options.builder().build()));
     }
 
@@ -136,15 +194,24 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
     /**
      * Validates the form and files the entry.
      */
-    private void submit(@NotNull Player officer, @Nullable String reason, @Nullable String victimInput, @Nullable Float points) {
+    private void submit(
+            @NotNull Player officer,
+            @Nullable String reason,
+            @Nullable String victimInput,
+            @Nullable Float sentenceAmountInput,
+            @Nullable String sentenceUnitInput
+    ) {
         if (reason == null || reason.isBlank()) {
             officer.sendMessage(orFallback(config.getMissingReasonMessage(),
                     Component.text("A wanted entry needs a reason.", NamedTextColor.RED)));
             return;
         }
 
-        int amount = Math.clamp(points == null ? config.getPointsMinimum() : Math.round(points),
-                config.getPointsMinimum(), config.getPointsMaximum());
+        int amount = POINTS_PER_CHARGE;
+        int sentenceAmount = Math.clamp(sentenceAmountInput == null
+                        ? config.getSentenceAmountInitial() : Math.round(sentenceAmountInput),
+                0, config.getSentenceAmountMax());
+        int sentenceMinutes = sentenceAmount * SentenceUnit.byId(sentenceUnitInput).minutes;
 
         if (victimInput == null || victimInput.isBlank()) {
             officer.sendMessage(unknownVictimMessage(""));
@@ -162,7 +229,7 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
                         officer.sendMessage(unknownVictimMessage(victimInput.trim()));
                         return;
                     }
-                    file(officer, reason, victim, amount);
+                    file(officer, reason, victim, amount, sentenceMinutes);
                 }))
                 .exceptionally(throwable -> {
                     plugin.getServer().getScheduler().runTask(plugin, () -> officer.sendMessage(
@@ -175,7 +242,13 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
      * Writes the entry through the single wanted mutation path. Runs on the main thread: the change
      * fires {@code WantedLevelChangedEvent}.
      */
-    private void file(@NotNull Player officer, @NotNull String reason, @NotNull PlayerTargetResolver.ResolvedTarget victim, int amount) {
+    private void file(
+            @NotNull Player officer,
+            @NotNull String reason,
+            @NotNull PlayerTargetResolver.ResolvedTarget victim,
+            int amount,
+            int sentenceMinutes
+    ) {
         plugin.getPlayerRecordManager().getOrCreateCriminalRecord(targetUniqueIdentifier)
                 .thenAccept(record -> plugin.getServer().getScheduler().runTask(plugin, () -> {
                     record.recordWantedLevelChange(
@@ -183,7 +256,8 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
                             reason,
                             null,
                             amount,
-                            victimNote(victim.name())
+                            victimNote(victim.name()),
+                            sentenceMinutes
                     );
 
                     plugin.getPlayerRecordManager().saveCriminalRecord(record)
@@ -199,11 +273,13 @@ public class WantedCreateMenu extends HomelandSecurityMenu<WantedCreateMenuConfi
                     Map<String, String> replyPlaceholders = new HashMap<>();
                     replyPlaceholders.put("%victim_name%", victim.name());
                     replyPlaceholders.put("%amount%", String.valueOf(amount));
+                    String sentence = DurationUtil.format(TimeUnit.MINUTES.toMillis(sentenceMinutes));
+                    replyPlaceholders.put("%sentence%", sentence);
                     replyPlaceholders.put("%wanted_level%", String.valueOf(record.getWantedLevel()));
 
                     officer.sendMessage(orFallback(config.getCreatedMessage(replyPlaceholders),
                             Component.text("Filed a wanted entry on " + targetName + ": +" + amount
-                                    + " (now " + record.getWantedLevel() + ").", NamedTextColor.GREEN)));
+                                    + " and " + sentence + " (now " + record.getWantedLevel() + ").", NamedTextColor.GREEN)));
                 }))
                 .exceptionally(throwable -> {
                     plugin.getServer().getScheduler().runTask(plugin, () -> officer.sendMessage(

@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.service;
 
+import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.PayoutEvent;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
@@ -36,9 +38,11 @@ import java.util.UUID;
 public final class PolicePayouts {
 
     private final @NotNull HomelandSecurity plugin;
+    private final @NotNull EventPublisher events;
 
-    public PolicePayouts(@NotNull HomelandSecurity plugin) {
+    public PolicePayouts(@NotNull HomelandSecurity plugin, @NotNull EventPublisher events) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.events = Objects.requireNonNull(events, "events");
     }
 
     /**
@@ -70,7 +74,7 @@ public final class PolicePayouts {
         }
 
         PayoutsConfig config = payoutsConfig();
-        if (config == null || !config.isEnabled()) {
+        if (config == null || !config.enabled()) {
             return;
         }
 
@@ -84,7 +88,7 @@ public final class PolicePayouts {
         placeholders.put("%wanted_level%", String.valueOf(wantedLevel));
 
         String government = plugin.getPayingGovernment().of(jail)
-                .orElse(config.getDefaultArrestGovernment());
+                .orElse(config.defaultArrestGovernment());
 
         pay(government, officer, amount,
                 "Arrest of " + PlayerNames.displayName(prisoner) + " (wanted level " + wantedLevel + ")",
@@ -102,7 +106,7 @@ public final class PolicePayouts {
      */
     public void forSolvedCase(@NotNull Investigation<?, ?> investigation) {
         PayoutsConfig config = payoutsConfig();
-        if (config == null || !config.isEnabled()) {
+        if (config == null || !config.enabled()) {
             return;
         }
 
@@ -125,7 +129,7 @@ public final class PolicePayouts {
         String reference = CaseReference.of(investigation.getUniqueIdentifier());
 
         String government = plugin.getPayingGovernment().at(crimeScene)
-                .orElse(config.getDefaultSolvedCaseGovernment());
+                .orElse(config.defaultSolvedCaseGovernment());
 
         Map<String, String> placeholders = new HashMap<>(investigation.getPlaceholders());
 
@@ -184,6 +188,19 @@ public final class PolicePayouts {
             @NotNull Map<String, String> placeholders) {
 
         notify(result, recipient, amount, work, arrest, placeholders);
+
+        switch (result) {
+            // Announced from the main thread: the transfer completes on Treasury's, and a
+            // synchronous Bukkit event may not be fired from anywhere else.
+            case SUCCESS, INSUFFICIENT_FUNDS, NO_GOVERNMENT, REFUSED -> {
+                PayoutEvent event = new PayoutEvent(
+                        result, recipient, amount, plugin.getPayoutService().format(amount), work, arrest);
+                plugin.getServer().getScheduler().runTask(plugin, () -> events.publish(event));
+            }
+            case UNAVAILABLE, NOTHING_OWED -> {
+                // Configuration, not news: see below.
+            }
+        }
 
         switch (result) {
             case SUCCESS -> StyledLog.debug(plugin.getComponentLogger(), "Payout",

@@ -82,7 +82,7 @@ public class PlayerNotificationsOfflineMessageServiceImp implements OfflineMessa
         notifications.registerJsonRenderable(
                 DATA_TYPE,
                 HomelandSecurityNotification.class,
-                (payload, target) -> new RenderableNotification(
+                (payload, _) -> new RenderableNotification(
                         MINI_MESSAGE.deserialize(payload.title()),
                         MINI_MESSAGE.deserialize(payload.miniMessage())));
 

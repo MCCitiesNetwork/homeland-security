@@ -146,18 +146,18 @@ public class InvestigationManagerImp implements InvestigationManager {
         // Victim index
         investigation.getVictim();
         UUID victimId = investigation.getVictim().getUniqueIdentifier();
-        byVictim.computeIfAbsent(victimId, k -> ConcurrentHashMap.newKeySet()).add(investigation);
+        byVictim.computeIfAbsent(victimId, _ -> ConcurrentHashMap.newKeySet()).add(investigation);
 
         // Perpetrator index
         for (Object perpetratorObj : investigation.getPerpetrators()) {
             if (!(perpetratorObj instanceof Perpetrator perpetrator)) continue;
             UUID perpId = perpetrator.getUniqueIdentifier();
-            byPerpetrator.computeIfAbsent(perpId, k -> ConcurrentHashMap.newKeySet()).add(investigation);
+            byPerpetrator.computeIfAbsent(perpId, _ -> ConcurrentHashMap.newKeySet()).add(investigation);
         }
 
         // Type index: register under the whole hierarchy (class/superclasses/interfaces)
         for (Class<? extends Investigation<?, ?>> type : findAllInvestigationTypes(investigation.getClass())) {
-            byType.computeIfAbsent(type, k -> ConcurrentHashMap.newKeySet()).add(investigation);
+            byType.computeIfAbsent(type, _ -> ConcurrentHashMap.newKeySet()).add(investigation);
         }
 
         // Set mutation callback to auto-save on changes

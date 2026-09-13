@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
@@ -26,54 +24,38 @@ import java.util.Map;
  * </ul>
  * Chat templates left empty are skipped, the same convention the notification configs use.
  */
-@Configurable(name = "GeneratedBailMenuConfig")
 public class BailMenuConfig implements DialogConfig {
 
     private static final int DEFAULT_WIDTH = 200;
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "Title of the bail dialog (MiniMessage). Placeholders: %player_name%, %payer_name%, %remaining_time%, %amount%, %symbol%, %jail_name%, %reason%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "prisoner-line-minimessage", comment = "Body line naming the prisoner (MiniMessage). Same placeholders as the title.")
     private final String prisonerLineMiniMessage;
 
-    @ConfigValue(fieldName = "remaining-line-minimessage", comment = "Body line with the sentence still to serve (MiniMessage). Same placeholders as the title.")
     private final String remainingLineMiniMessage;
 
-    @ConfigValue(fieldName = "amount-line-minimessage", comment = "Body line with the price (MiniMessage). Same placeholders as the title.")
     private final String amountLineMiniMessage;
 
-    @ConfigValue(fieldName = "body-width", comment = "Width of the dialog body lines (1-1024)")
     private final int bodyWidth;
 
-    @ConfigValue(fieldName = "pay-button-minimessage", comment = "Pay button text (MiniMessage). Same placeholders as the title.")
     private final String payButtonMiniMessage;
 
-    @ConfigValue(fieldName = "pay-button-width", comment = "Width of the pay button (1-1024)")
     private final int payButtonWidth;
 
-    @ConfigValue(fieldName = "cancel-button-minimessage", comment = "Cancel button text (MiniMessage). Same placeholders as the title.")
     private final String cancelButtonMiniMessage;
 
-    @ConfigValue(fieldName = "cancel-button-width", comment = "Width of the cancel button (1-1024)")
     private final int cancelButtonWidth;
 
-    @ConfigValue(fieldName = "not-jailed-minimessage", comment = "Chat reply when the target has no sentence to buy out (MiniMessage). Placeholders: %player_name%, %payer_name%")
     private final String notJailedMiniMessage;
 
-    @ConfigValue(fieldName = "bails-disabled-minimessage", comment = "Chat reply when bails are switched off or unpriced (MiniMessage). Placeholders: %player_name%, %payer_name%")
     private final String bailsDisabledMiniMessage;
 
-    @ConfigValue(fieldName = "payment-success-minimessage", comment = "Chat reply to the payer once the bail is paid and the prisoner walks (MiniMessage). Same placeholders as the title.")
     private final String paymentSuccessMiniMessage;
 
-    @ConfigValue(fieldName = "insufficient-funds-minimessage", comment = "Chat reply when the payer does not have enough money for the bail (MiniMessage). Same placeholders as the title.")
     private final String insufficientFundsMiniMessage;
 
-    @ConfigValue(fieldName = "payment-failed-minimessage", comment = "Chat reply when the economy accepted the charge and then refused it - distinct from insufficient-funds, which is the payer simply not having enough (MiniMessage). Same placeholders as the title.")
     private final String paymentFailedMiniMessage;
 
-    @ConfigValue(fieldName = "payment-unavailable-minimessage", comment = "Chat reply when no payment system is connected to charge the bail (MiniMessage). Same placeholders as the title.")
     private final String paymentUnavailableMiniMessage;
 
     private final @NotNull Map<String, String> placeholders;
@@ -117,23 +99,23 @@ public class BailMenuConfig implements DialogConfig {
     /**
      * Adapter constructor pre-binding the placeholders for one screen.
      */
-    public BailMenuConfig(@NotNull GeneratedBailMenuConfig generated, @NotNull Map<String, String> placeholders) {
+    public BailMenuConfig(@NotNull BailMenuSettings settings, @NotNull Map<String, String> placeholders) {
         this(
-                generated.getMenuTitleMiniMessage(),
-                generated.getPrisonerLineMiniMessage(),
-                generated.getRemainingLineMiniMessage(),
-                generated.getAmountLineMiniMessage(),
-                generated.getBodyWidth(),
-                generated.getPayButtonMiniMessage(),
-                generated.getPayButtonWidth(),
-                generated.getCancelButtonMiniMessage(),
-                generated.getCancelButtonWidth(),
-                generated.getNotJailedMiniMessage(),
-                generated.getBailsDisabledMiniMessage(),
-                generated.getPaymentSuccessMiniMessage(),
-                generated.getInsufficientFundsMiniMessage(),
-                generated.getPaymentFailedMiniMessage(),
-                generated.getPaymentUnavailableMiniMessage(),
+                settings.menuTitleMiniMessage(),
+                settings.prisonerLineMiniMessage(),
+                settings.remainingLineMiniMessage(),
+                settings.amountLineMiniMessage(),
+                settings.bodyWidth(),
+                settings.payButtonMiniMessage(),
+                settings.payButtonWidth(),
+                settings.cancelButtonMiniMessage(),
+                settings.cancelButtonWidth(),
+                settings.notJailedMiniMessage(),
+                settings.bailsDisabledMiniMessage(),
+                settings.paymentSuccessMiniMessage(),
+                settings.insufficientFundsMiniMessage(),
+                settings.paymentFailedMiniMessage(),
+                settings.paymentUnavailableMiniMessage(),
                 placeholders
         );
     }

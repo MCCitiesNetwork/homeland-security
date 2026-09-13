@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game.scene;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.Bukkit;
@@ -11,14 +9,17 @@ import org.bukkit.Tag;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.Serial;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-@Configurable(name = "GeneratedMurderCrimeSceneConfig")
 public class MurderCrimeSceneConfig extends CrimeSceneConfig{
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     /**
      * Marks an entry of {@code clue-generation-excluded-blocks} as a block tag rather than a
@@ -26,15 +27,11 @@ public class MurderCrimeSceneConfig extends CrimeSceneConfig{
      */
     private static final String TAG_PREFIX = "#";
 
-    @ConfigValue(fieldName = "clue-generation-radius", comment = "The radius around the crime scene center in which clues can be generated.")
     private final int clueGenerationRadius;
-    @ConfigValue(fieldName = "clue-generation-y-tolerance", comment = "Blocks a burial spot may sit ABOVE the crime scene center. Upward only: below the ground the victim stood on means a cave under the scene, out of a surface detective's reach.")
     private final int clueGenerationYTolerance;
     // Transient, like the set it resolves into: a scene config is a Dto, and neither a list of
     // block names nor an EnumSet belongs in that serialized form.
-    @ConfigValue(fieldName = "clue-generation-excluded-blocks", comment = "Blocks a clue may never be buried in, on top of the shapes the plugin already refuses (containers, doors and other archeology blocks). Each entry is either a Bukkit Material name (e.g. ANVIL) or a vanilla block tag written with a leading # (e.g. #slabs), which covers every variant in one line. Unknown entries are warned about in console and ignored. Empty allows anything solid.")
     private final transient List<String> clueGenerationExcludedBlocks;
-    @ConfigValue(fieldName = "show-clues-to-perpetrators", comment = "Whether a killer standing in the scene of their own murder sees where the clues are buried - the weapons they used among them. Off keeps the scene looking the same to them as to anyone else.")
     private final boolean showCluesToPerpetrators;
 
     /**
@@ -56,13 +53,13 @@ public class MurderCrimeSceneConfig extends CrimeSceneConfig{
         this.excludedBurialMaterials = resolveExcludedMaterials(this.clueGenerationExcludedBlocks, logger);
     }
 
-    public MurderCrimeSceneConfig(@NotNull GeneratedMurderCrimeSceneConfig config, @NotNull ComponentLogger logger){
+    public MurderCrimeSceneConfig(@NotNull MurderCrimeSceneSettings settings, @NotNull ComponentLogger logger){
         this(
-                config.getSceneSize(),
-                config.getClueGenerationRadius(),
-                config.getClueGenerationYTolerance(),
-                config.getClueGenerationExcludedBlocks(),
-                config.isShowCluesToPerpetrators(),
+                settings.sceneSize(),
+                settings.clueGenerationRadius(),
+                settings.clueGenerationYTolerance(),
+                settings.clueGenerationExcludedBlocks(),
+                settings.showCluesToPerpetrators(),
                 logger
         );
     }

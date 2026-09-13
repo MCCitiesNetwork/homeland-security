@@ -1,0 +1,161 @@
+package net.democracycraft.homelandSecurity.internal.gameplay.jail;
+
+import static net.democracycraft.homelandSecurity.fixtures.Players.ALICE;
+import static net.democracycraft.homelandSecurity.fixtures.Players.named;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.UUID;
+import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
+import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
+import net.democracycraft.homelandSecurity.internal.data.record.JailHistoryDtoImp;
+import net.democracycraft.homelandSecurity.internal.data.record.WantedLevelHistoryEntryDtoImp;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Which charges a player still answers for, and what they cost.
+ * <p>
+ * This is the list an officer's jail dialog and a surrender both add a sentence up from, so a charge
+ * wrongly counted here is time served for nothing, and one wrongly dropped is a crime that cost none.
+ */
+class WantedChargeLedgerTest {
+
+    /** Far from zero and from now, so a time read back as 1970 or as the clock cannot pass. */
+    private static final long T0 = 1_712_345_678_000L;
+
+    /** The jail dialog's rate for a charge with no time of its own. Distinct from every charge's minutes. */
+    private static final int RATE = 7;
+
+    private static final UUID MURDER = named("charge-murder");
+    private static final UUID TRESPASS = named("charge-trespass");
+    private static final UUID ASSAULT = named("charge-assault");
+    private static final UUID OLD_THEFT = named("charge-old-theft");
+
+    @Test
+    @DisplayName("a charge with time adds its own minutes, whatever it is worth in points")
+    void aTimedChargeAddsItsOwnMinutes() {
+        WantedLevelHistoryEntryDto murder = charge(MURDER, T0 + 1_000, 0, 2, 15);
+
+        assertThat(WantedChargeLedger.sentenceMinutesOf(murder, RATE)).isEqualTo(15);
+    }
+
+    @Test
+    @DisplayName("a charge from before charges had time is priced at points times the rate")
+    void anUntimedChargeIsPricedAtTheRate() {
+        WantedLevelHistoryEntryDto oldTheft = charge(OLD_THEFT, T0 + 1_000, 0, 3, null);
+
+        assertThat(WantedChargeLedger.sentenceMinutesOf(oldTheft, RATE)).isEqualTo(3 * RATE);
+    }
+
+    @Test
+    @DisplayName("a charge filed with zero minutes adds no time, and is not priced at the rate")
+    void aZeroMinuteChargeAddsNothing() {
+        WantedLevelHistoryEntryDto escape = charge(ASSAULT, T0 + 1_000, 0, 1, 0);
+
+        assertThat(WantedChargeLedger.sentenceMinutesOf(escape, RATE)).isZero();
+    }
+
+    @Test
+    @DisplayName("a reduction is not a charge and costs nothing")
+    void aReductionCostsNothing() {
+        WantedLevelHistoryEntryDto pardon = new WantedLevelHistoryEntryDtoImp(
+                named("pardon"), ALICE, T0 + 2_000, 3, 1, "admin:console", "pardon", null, null, 40, null);
+
+        assertThat(WantedChargeLedger.sentenceMinutesOf(pardon, RATE)).isZero();
+    }
+
+    @Test
+    @DisplayName("the sentence is every outstanding charge added up, timed and untimed together")
+    void theSentenceAddsUpEveryOutstandingCharge() {
+        List<WantedLevelHistoryEntryDto> history = List.of(
+                charge(OLD_THEFT, T0 + 1_000, 0, 2, null),
+                charge(MURDER, T0 + 2_000, 2, 3, 15),
+                charge(TRESPASS, T0 + 3_000, 3, 4, 4));
+
+        List<WantedLevelHistoryEntryDto> outstanding = WantedChargeLedger.outstandingEntries(history, List.of());
+
+        assertThat(WantedChargeLedger.sentenceMinutes(outstanding, RATE)).isEqualTo(2 * RATE + 15 + 4);
+    }
+
+    @Test
+    @DisplayName("a removed charge leaves the list and its time leaves the sentence; the others stay")
+    void aRemovedChargeLeavesTheSentence() {
+        List<WantedLevelHistoryEntryDto> history = List.of(
+                charge(MURDER, T0 + 1_000, 0, 1, 15),
+                charge(TRESPASS, T0 + 2_000, 1, 3, 4),
+                removal(named("removal"), T0 + 3_000, 3, 2, MURDER));
+
+        List<WantedLevelHistoryEntryDto> outstanding = WantedChargeLedger.outstandingEntries(history, List.of());
+
+        assertThat(outstanding).extracting(WantedLevelHistoryEntryDto::changeUuid).containsExactly(TRESPASS);
+        assertThat(WantedChargeLedger.sentenceMinutes(outstanding, RATE)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("a jailing answers for every charge filed before it")
+    void aJailingSettlesEarlierCharges() {
+        List<WantedLevelHistoryEntryDto> history = List.of(
+                charge(OLD_THEFT, T0 + 1_000, 0, 1, 30),
+                charge(MURDER, T0 + 5_000, 0, 1, 15));
+        List<JailHistoryDto> jailings = List.of(jailEvent(T0 + 3_000, JailHistoryDto.JailHistoryType.JAIL));
+
+        assertThat(WantedChargeLedger.outstandingEntries(history, jailings))
+                .extracting(WantedLevelHistoryEntryDto::changeUuid)
+                .containsExactly(MURDER);
+    }
+
+    @Test
+    @DisplayName("a recapture answers for what came before it, as a jailing does")
+    void aRecaptureSettlesEarlierCharges() {
+        List<WantedLevelHistoryEntryDto> history = List.of(charge(ASSAULT, T0 + 1_000, 0, 1, 20));
+        List<JailHistoryDto> jailings = List.of(jailEvent(T0 + 2_000, JailHistoryDto.JailHistoryType.RECAPTURE));
+
+        assertThat(WantedChargeLedger.outstandingEntries(history, jailings)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a charge cleared to zero does not come back with the next one")
+    void aClearedChargeDoesNotReturn() {
+        // An admin clear leaves the charges in the history and the level at zero. Counted from the
+        // last jailing alone, the cleared charge's thirty minutes would ride in on the next charge.
+        List<WantedLevelHistoryEntryDto> history = List.of(
+                charge(OLD_THEFT, T0 + 1_000, 0, 2, 30),
+                new WantedLevelHistoryEntryDtoImp(named("clear"), ALICE, T0 + 2_000, 2, 0,
+                        "admin:console", "Admin wanted clear", null, null, null, null),
+                charge(TRESPASS, T0 + 3_000, 0, 1, 4));
+
+        List<WantedLevelHistoryEntryDto> outstanding = WantedChargeLedger.outstandingEntries(history, List.of());
+
+        assertThat(outstanding).extracting(WantedLevelHistoryEntryDto::changeUuid).containsExactly(TRESPASS);
+        assertThat(WantedChargeLedger.sentenceMinutes(outstanding, RATE)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("outstanding charges come back oldest first, whatever order the history was loaded in")
+    void outstandingChargesAreOldestFirst() {
+        List<WantedLevelHistoryEntryDto> loadedOutOfOrder = List.of(
+                charge(TRESPASS, T0 + 3_000, 2, 3, 4),
+                charge(OLD_THEFT, T0 + 1_000, 0, 1, 30),
+                charge(MURDER, T0 + 2_000, 1, 2, 15));
+
+        assertThat(WantedChargeLedger.outstandingEntries(loadedOutOfOrder, List.of()))
+                .extracting(WantedLevelHistoryEntryDto::changeUuid)
+                .containsExactly(OLD_THEFT, MURDER, TRESPASS);
+    }
+
+    private static WantedLevelHistoryEntryDto charge(UUID id, long at, int from, int to, Integer minutes) {
+        return new WantedLevelHistoryEntryDtoImp(id, ALICE, at, from, to, "system:case-solved",
+                "reason at " + at, null, null, minutes, null);
+    }
+
+    private static WantedLevelHistoryEntryDto removal(UUID id, long at, int from, int to, UUID removes) {
+        return new WantedLevelHistoryEntryDtoImp(id, ALICE, at, from, to, "player:Officer",
+                "filed in error", null, null, null, removes);
+    }
+
+    private static JailHistoryDto jailEvent(long at, JailHistoryDto.JailHistoryType type) {
+        return new JailHistoryDtoImp(named("jail-" + at), ALICE, type, at, "player:Officer", "arrest",
+                "jail-a", 600_000L, null, null, null, null);
+    }
+}

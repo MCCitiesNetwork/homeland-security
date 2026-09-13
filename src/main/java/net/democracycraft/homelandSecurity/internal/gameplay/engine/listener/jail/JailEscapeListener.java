@@ -133,7 +133,7 @@ public class JailEscapeListener implements Listener {
     @EventHandler
     public void onPlayerRespawn(@NotNull PlayerRespawnEvent event) {
         JailingConfig config = jailingConfig();
-        if (config == null || !config.isReturnToJailOnRespawn()) {
+        if (config == null || !config.returnToJailOnRespawn()) {
             return;
         }
 

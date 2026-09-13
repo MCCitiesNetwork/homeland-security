@@ -7,7 +7,6 @@ import net.democracycraft.homelandSecurity.api.gameplay.tool.item.MagnifiedGlass
 import net.democracycraft.homelandSecurity.internal.data.config.game.tool.item.MagnifiedGlassConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.MurderClueCaptureMinigame;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.ItemToolImp;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;

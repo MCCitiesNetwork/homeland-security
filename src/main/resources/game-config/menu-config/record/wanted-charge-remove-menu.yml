@@ -1,0 +1,29 @@
+# Asks before one wanted charge is removed. Removing it takes its wanted points off the level and its
+# time off the next sentence. The removal stays on the record under the reason typed here.
+
+# Title of the confirmation (MiniMessage). Placeholders: %player_name%, %reason% (what the charge was filed for), %points%, %sentence% (the jail time the charge adds)
+menu-title-minimessage: '<dark_gray>Remove Charge: <blue>%player_name%'
+# The question (MiniMessage). Same placeholders as the title.
+info-text-minimessage: '<gray>Remove <white>%reason%<gray> from <white>%player_name%<gray>?<newline><gray>This takes <red>%points%<gray> wanted off and <white>%sentence%<gray> off their next sentence.'
+# Width of the question in pixels (1-1024)
+info-text-width: 400
+# Label of the reason box (MiniMessage). A reason is required, and it is kept on the record with the removal.
+reason-input-label-minimessage: '<gray>Why is this charge being removed?'
+# Width of the reason box in pixels (1-1024)
+reason-input-width: 400
+# Longest reason that can be typed.
+reason-input-max-length: 128
+# Button that removes the charge (MiniMessage).
+confirm-button-minimessage: '<red><b>Remove Charge</b>'
+# Width of the confirm button in pixels (1-1024)
+confirm-button-width: 116
+# Button that goes back to the wanted history without removing anything (MiniMessage).
+cancel-button-minimessage: '<gray>Cancel'
+# Width of the cancel button in pixels (1-1024)
+cancel-button-width: 116
+# Chat reply once the charge is removed (MiniMessage). Placeholders: the title's, plus %wanted_level% (the level now).
+removed-minimessage: '<prefix> <gray>Removed <white>%reason%<gray> from <white>%player_name%<gray>: <green>-%points%<gray> points and <white>%sentence%<gray> of jail time, now at <red>%wanted_level%<gray>.'
+# Chat reply when the charge can no longer be removed, because it was already removed or a jailing has answered for it since (MiniMessage). Same placeholders as the title.
+not-outstanding-minimessage: '<prefix> <red>That charge is no longer outstanding, so nothing was removed.'
+# Chat reply when the reason was left empty (MiniMessage). Same placeholders as the title.
+missing-reason-minimessage: '<prefix> <red>A reason is required to remove a charge.'

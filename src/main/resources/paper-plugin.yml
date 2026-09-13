@@ -61,6 +61,17 @@ dependencies:
       load: BEFORE
       join-classpath: true
       required: false
+    # The guns. Its bullets are not entities, so it is the only way to learn that a hit was a
+    # shot, from where, and that a shot missed. Without it a shooting is recorded as a melee hit
+    # with whatever was in hand, and a miss is not recorded at all. MechanicsCore is its library.
+    WeaponMechanics:
+      load: BEFORE
+      join-classpath: true
+      required: false
+    MechanicsCore:
+      load: BEFORE
+      join-classpath: true
+      required: false
     # Publishes wanted level as %hs_wanted_stars%, %hs_wanted_points% and %hs_wanted%, so a
     # scoreboard or tab list can show that a player is wanted. Without it nothing is registered.
     PlaceholderAPI:
@@ -127,12 +138,20 @@ permissions:
         description: Allows turning yourself in at a police processing room (/hs surrender, or by walking into one while wanted)
         default: true
 
+    # Duel Permissions
+    homelandsecurity.duel:
+        description: Allows challenging players to a duel and answering challenges (/duel). A kill between two duellists opens no case.
+        default: true
+
     # DemocracyCrime Wanted Permissions
     homelandsecurity.wanted.view:
         description: Allows viewing the list of wanted players and their wanted history (/hs wanted). Grant to your police and detective groups.
         default: op
     homelandsecurity.wanted.create:
         description: Allows filing wanted entries by hand (/wanted create <player>). Independent of wanted.view - neither grants the other.
+        default: op
+    homelandsecurity.wanted.remove:
+        description: Allows removing one outstanding wanted charge from the wanted history screen, which takes its points off the wanted level and its time off the next sentence. Independent of wanted.create.
         default: op
 
     # DemocracyCrime Police Permissions
@@ -181,6 +200,26 @@ permissions:
     # HomelandSecurity Audit Permissions
     homelandsecurity.audit:
         description: Allows the audit search on jail and wanted entries (related investigations and attacks)
+        default: op
+    homelandsecurity.search:
+        description: Allows the case search command and menu (/hs search)
+        default: op
+
+    # HomelandSecurity Replay Permissions
+    homelandsecurity.replay:
+        description: Allows starting, joining and controlling fight replays (/hs replay and the replay button on a case), of the cases the holder worked as a detective or was part of the fight in
+        default: op
+    homelandsecurity.replay.any:
+        description: Allows watching the replay of any case, not only the ones the holder was part of. Needs homelandsecurity.replay as well
+        default: op
+    homelandsecurity.replay.camera:
+        description: Seats the holder behind the automatic replay camera when they join a replay (needs engage-on-join in camera-config.yml)
+        default: op
+    homelandsecurity.replay.camera.free:
+        description: Allows flying the replay camera freely and locking back onto its ride (/hs replay freecam, /hs replay lockcam)
+        default: op
+    homelandsecurity.replay.camera.spectate:
+        description: Allows watching a replay through a participant's eyes (/hs replay spectate <participant>)
         default: op
 
 

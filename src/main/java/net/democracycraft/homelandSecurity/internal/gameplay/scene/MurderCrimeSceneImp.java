@@ -6,6 +6,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackType;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
+import net.democracycraft.homelandSecurity.internal.util.weapon.Firearms;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.ItemClue;
@@ -13,6 +14,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brus
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameState;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
+import net.democracycraft.homelandSecurity.api.util.CaseReference;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.MurderClueCaptureMinigame;
 import net.democracycraft.homelandSecurity.internal.data.config.game.scene.MurderCrimeSceneConfig;
 import net.democracycraft.homelandSecurity.internal.util.namespace.HomelandSecurityNamespacedKey;
@@ -20,6 +22,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -40,9 +44,10 @@ import java.util.stream.Collectors;
 
 public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, MurderCrimeSceneConfig> implements MurderCrimeScene {
 
-    private final List<PacketBrushableAdapter> brushableAdapters;
+    private final List<PacketBrushableAdapter> brushableAdapters = new ArrayList<>();
 
     private boolean brushablesActivated = false;
+    private boolean cluesPlanned = false;
 
     public MurderCrimeSceneImp(
             @NotNull MurderInvestigation investigation,
@@ -50,14 +55,36 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
             @NotNull MurderCrimeSceneConfig config
     ) {
         super(investigation, api, config);
+        // Deliberately no world work here. A scene is built for every open case at boot, and the
+        // burial planning reads hundreds of blocks per scene - each one a synchronous chunk load
+        // when the chunk is cold, which at boot they all are. Planning waits for the first thing
+        // that can actually observe a buried clue; see ensureCluesPlanned.
+    }
+
+    /**
+     * Plans where this scene's clues are buried, the first time anything can observe them.
+     * <p>
+     * Exactly two things ever look at a burial spot: the search minigame activating the brushables,
+     * and a perpetrator being shown the clue displays on entry. Both happen with a player standing
+     * in the scene, so the chunks are loaded and the flood fill reads warm blocks. Planned any
+     * earlier - construction used to do it - the same work ran once per open case at every boot,
+     * against cold chunks the fill itself forced into memory, for spots nothing would look at and a
+     * restart would re-roll anyway, since burial locations are not persisted.
+     * <p>
+     * Once planned, the spots hold for the rest of this scene's life: repeated searches, exits and
+     * re-entries all see the same blocks.
+     */
+    private void ensureCluesPlanned() {
+        if (cluesPlanned) {
+            return;
+        }
+        cluesPlanned = true;
 
         List<ItemClue> itemClues = investigation.getClueManager()
                 .getCluesByType(ItemClue.class)
                 .stream()
                 .toList();
 
-        // Not logged: a scene is built for every open case at boot as well as on every death, and
-        // the clue counts it would print are already in the load summary and the death line.
         Map<ItemClue, Location> clueLocations = mapCluesToLocations(
                 itemClues,
                 investigation.getCrimeLocation(),
@@ -80,17 +107,28 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
                 .map(WeaponAttackDto::getItemStack)
                 .iterator();
 
+        // Bows and guns are both projectile attacks; a casing clue stands in for a gun and an
+        // arrow clue for a bow, so each kind draws from its own weapons.
         Iterator<ItemStack> rangedWeapons = attacks.stream()
                 .filter(ProjectileAttackDto.class::isInstance)
                 .map(ProjectileAttackDto.class::cast)
+                .filter(attack -> !Firearms.isFirearm(attack.getWeaponBytes()))
                 .map(ProjectileAttackDto::getItemStack)
                 .iterator();
 
-        this.brushableAdapters = new ArrayList<>(createPacketBrushableAdapters(
+        Iterator<ItemStack> firearms = attacks.stream()
+                .filter(ProjectileAttackDto.class::isInstance)
+                .map(ProjectileAttackDto.class::cast)
+                .filter(attack -> Firearms.isFirearm(attack.getWeaponBytes()))
+                .map(ProjectileAttackDto::getItemStack)
+                .iterator();
+
+        brushableAdapters.addAll(createPacketBrushableAdapters(
                 investigation,
                 clueLocations,
                 meleeWeapons,
-                rangedWeapons
+                rangedWeapons,
+                firearms
         ));
     }
 
@@ -118,7 +156,8 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
             @NotNull MurderInvestigation investigation,
             @NotNull Map<ItemClue, Location> clueLocations,
             @NotNull Iterator<ItemStack> meleeWeapons,
-            @NotNull Iterator<ItemStack> rangedWeapons
+            @NotNull Iterator<ItemStack> rangedWeapons,
+            @NotNull Iterator<ItemStack> firearms
     ) {
         return clueLocations.entrySet().stream()
                 .map(entry -> {
@@ -132,6 +171,8 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
                                 meleeWeapons.hasNext() ? meleeWeapons.next() : fallbackWeapon(AttackType.MELEE);
                         case PROJECTILE ->
                                 rangedWeapons.hasNext() ? rangedWeapons.next() : fallbackWeapon(AttackType.PROJECTILE);
+                        case FIREARM ->
+                                firearms.hasNext() ? firearms.next() : fallbackWeapon(AttackType.FIREARM);
                         default -> clue.getItem(); // fallback to the clue item itself
                     };
 
@@ -250,6 +291,9 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
 
     @Override
     public void showCluesDisplay(@NotNull Player player) {
+        // The other observer besides the search: a perpetrator shown the spots on entry. Whoever
+        // is asking, someone is about to see burial locations, so they must exist now.
+        ensureCluesPlanned();
         for (PacketBrushableAdapter brushableAdapter : brushableAdapters) {
             // Only show display for non-revealed clues
             if (brushableAdapter.isHidden()) {
@@ -260,6 +304,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
 
     @Override
     public void showCluesHints(@NotNull Player player) {
+        ensureCluesPlanned();
         for (PacketBrushableAdapter brushableAdapter : brushableAdapters) {
             // Only show hints for non-revealed clues
             if (brushableAdapter.isHidden()) {
@@ -271,6 +316,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
     @Override
     public void activateBrushables() {
         if (!brushablesActivated) {
+            ensureCluesPlanned();
             ensureBrushableLocationsValid();
             for (PacketBrushableAdapter brushableAdapter : brushableAdapters) {
                 // A fresh activation starts every clue unrevealed: the reveal pipeline ignores
@@ -289,8 +335,8 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
      * scatters replacements for the ones players tampered with since the scene was built - a clue
      * buried under blocks, its block swapped for a container, or dug out entirely would otherwise
      * become an unbrushable spot and an unwinnable search. Each spot passes through
-     * {@link #isValidBuriedLocation} exactly as at construction, and a relocated clue gets a fresh
-     * adapter so the snapshot, packet and display all describe the new block.
+     * {@link #isValidBuriedLocation} exactly as when it was planned, and a relocated clue gets a
+     * fresh adapter so the snapshot, packet and display all describe the new block.
      */
     private void ensureBrushableLocationsValid() {
         Location center = investigation.getCrimeLocation();
@@ -396,6 +442,9 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
 
     @Override
     public @NotNull List<BrushableAdapter> getBrushableAdapters() {
+        // The API promise is 'this scene's buried clues', not 'whatever has been planned so far' -
+        // a caller asking before any search would otherwise read an empty scene as a bare one.
+        ensureCluesPlanned();
         return this.brushableAdapters.stream().map(adapter -> (BrushableAdapter) adapter).toList();
     }
 
@@ -517,15 +566,22 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         List<Block> reachableFloors = findReachableFloors(center, radius, yTolerance);
         Collections.shuffle(reachableFloors, ThreadLocalRandom.current());
 
+        // Tallied rather than counted: the shortfall below is only actionable if it names which rule
+        // the terrain kept failing. Insertion-ordered so the log reads in the order the rules run.
+        Map<String, Integer> refusalsByReason = new LinkedHashMap<>();
+
         List<Location> results = new ArrayList<>();
         for (Block candidateBlock : reachableFloors) {
             if (results.size() >= amount) {
                 break;
             }
-            if (!isValidBuriedLocation(candidateBlock, center, yTolerance)) {
+            String refusal = buriedLocationRefusal(candidateBlock, center, yTolerance);
+            if (refusal != null) {
+                refusalsByReason.merge(refusal, 1, Integer::sum);
                 continue;
             }
             if (!occupiedBlocks.add(blockKey(candidateBlock))) {
+                refusalsByReason.merge("already_taken", 1, Integer::sum);
                 continue; // another clue already took this block
             }
 
@@ -536,7 +592,39 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
             results.add(finalLoc);
         }
 
+        // Whatever was found is handed back - a partial scene is still a scene - but a shortfall is
+        // said out loud. Coming up short was silent, so a case that buried nothing at all looked
+        // from the console exactly like a case that buried everything, and the only symptom was a
+        // detective finding an empty crime scene. The floor count separates the two causes worth
+        // telling apart: zero means the fill never started (a centre with no standable cell under
+        // it), non-zero means the terrain around it had nothing buriable.
+        if (results.size() < amount) {
+            StyledLog.entry("Investigations", "Fewer burial spots than clues at a crime scene")
+                    .field("case", CaseReference.of(investigation.getUniqueIdentifier()))
+                    .field("placed", results.size())
+                    .field("requested", amount)
+                    .field("reachable_floors", reachableFloors.size())
+                    .field("refused", describeRefusals(refusalsByReason))
+                    .field("center", formatBlock(center))
+                    .warn(api.getComponentLogger());
+        }
+
         return results;
+    }
+
+    /**
+     * The refusal tally as one log field, commonest first, e.g. {@code excluded_by_config=22,
+     * something_on_top=9, below_the_victims_ground=3}. Empty reads as {@code none}, which is itself
+     * the answer worth seeing: the floors were fine and the scene simply ran out of them.
+     */
+    private static @NotNull String describeRefusals(@NotNull Map<String, Integer> refusalsByReason) {
+        if (refusalsByReason.isEmpty()) {
+            return "none";
+        }
+        return refusalsByReason.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .map(refusal -> refusal.getKey() + "=" + refusal.getValue())
+                .collect(Collectors.joining(", "));
     }
 
     /**
@@ -631,11 +719,37 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         return null;
     }
 
-    /** Whether a player could stand in this cell: passable here and overhead, solid underfoot. */
+    /**
+     * Whether a player could stand in this cell: passable here and overhead, solid underfoot.
+     * <p>
+     * Water is air to all three: it is passable, so a cell full of it is occupiable, and it is not
+     * solid, so it is never mistaken for the floor. A scene on a seabed therefore floods out across
+     * the seabed exactly as one on dry land does.
+     */
     private boolean isStandableCell(@NotNull World world, int x, int y, int z) {
-        return world.getBlockAt(x, y, z).isPassable()
-                && world.getBlockAt(x, y + 1, z).isPassable()
+        return isWalkThrough(world.getBlockAt(x, y, z))
+                && isWalkThrough(world.getBlockAt(x, y + 1, z))
                 && world.getBlockAt(x, y - 1, z).getType().isSolid();
+    }
+
+    /**
+     * Whether a detective could walk through this block.
+     * <p>
+     * Passable, or something they would open on the way. A shut door is not passable, and without
+     * this the fill stops dead at every doorway: a death indoors then has its whole scene confined
+     * to the one room the body is in, however much of the building is open to whoever walks in.
+     * Iron is not included - without a redstone signal it really is a wall.
+     * <p>
+     * Only about walking through. A clue is never buried in an openable; {@code isValidBuriedLocation}
+     * refuses that separately, because the brushable overwrite would corrupt it.
+     */
+    private static boolean isWalkThrough(@NotNull Block block) {
+        if (block.isPassable()) {
+            return true;
+        }
+        Material material = block.getType();
+        return material != Material.IRON_DOOR
+                && (Tag.DOORS.isTagged(material) || Tag.FENCE_GATES.isTagged(material));
     }
 
     private static long cellKey(int x, int y, int z) {
@@ -643,16 +757,37 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
     }
 
     private boolean isValidBuriedLocation(@NotNull Block candidateBlock, @NotNull Location center, int yTolerance) {
+        return buriedLocationRefusal(candidateBlock, center, yTolerance) == null;
+    }
+
+    /**
+     * Why this block cannot hold a clue, or null when it can.
+     * <p>
+     * A reason rather than a boolean because the shortfall this feeds is otherwise unactionable: a
+     * scene can walk out to thirty-six floors and bury two, and 'not valid' thirty-four times over
+     * says nothing about whether the map is paved in slabs, sloping away downhill, or carpeted. The
+     * strings are log fields, not player text, so they stay terse and stable enough to grep.
+     */
+    private @Nullable String buriedLocationRefusal(
+            @NotNull Block candidateBlock,
+            @NotNull Location center,
+            int yTolerance
+    ) {
         // Upward only, relative to where the victim stood: -1 is the block under their feet, the
         // natural ground of the death spot. Anything deeper is a cave or hollow under the scene,
         // where a buried clue is out of reach for a detective walking the surface.
         int heightAboveOrigin = candidateBlock.getY() - center.getBlockY();
-        if (heightAboveOrigin < -1 || heightAboveOrigin > yTolerance) {
-            return false;
+        if (heightAboveOrigin < -1) {
+            return "below_the_victims_ground";
+        }
+        if (heightAboveOrigin > yTolerance) {
+            return "above_y_tolerance";
         }
 
+        // Solidity is also what keeps a clue out of water: water is not solid, so it can never
+        // become the block a clue is buried in, and neither can lava or a plant.
         if (!candidateBlock.getType().isSolid()) {
-            return false;
+            return "not_solid";
         }
 
         // Instance checks, never material lists. isSolid() stays deliberately permissive, so these
@@ -661,13 +796,13 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         // or a natural - archeology block.
         BlockData candidateData = candidateBlock.getBlockData();
         if (candidateData instanceof Brushable) {
-            return false;
+            return "already_archeology";
         }
         if (candidateData instanceof Openable) {
-            return false;
+            return "openable";
         }
         if (candidateBlock.getState() instanceof TileState) {
-            return false;
+            return "block_entity";
         }
 
         // Everything the shape rules allow but the server owner does not want dug up - a clue
@@ -675,11 +810,30 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         // Named per server rather than judged here, because which blocks look wrong is a matter of
         // how the map is built.
         if (config.isExcludedBurialBlock(candidateBlock.getType())) {
-            return false;
+            return "excluded_by_config";
         }
 
-        Block blockAbove = candidateBlock.getRelative(BlockFace.UP);
-        return blockAbove.isEmpty();
+        // A clue has to be visible from above to be brushed, so something must not be sitting on it.
+        // Water is nothing: an ocean floor is as diggable as a beach, and requiring bare air here
+        // meant a murder underwater passed no candidate at all and buried no clues whatsoever.
+        if (!isAirOrWater(candidateBlock.getRelative(BlockFace.UP))) {
+            return "something_on_top";
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether this block counts as nothing being there.
+     * <p>
+     * Named materials rather than {@code isLiquid()} or {@code !isSolid()}: lava is a liquid and
+     * must stay an obstacle, and half the non-solid blocks in the game are plants and carpets that
+     * really are sitting on the ground.
+     */
+    private static boolean isAirOrWater(@NotNull Block block) {
+        return block.isEmpty()
+                || block.getType() == Material.WATER
+                || block.getType() == Material.BUBBLE_COLUMN;
     }
 
     private @NotNull Map<ItemClue, Location> mapCluesToLocations(

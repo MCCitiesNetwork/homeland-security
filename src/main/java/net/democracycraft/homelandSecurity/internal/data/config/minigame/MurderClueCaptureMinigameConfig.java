@@ -1,7 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.data.config.minigame;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
+
 
 /**
  * Configuration for the Murder Clue Capture minigame.
@@ -16,40 +17,48 @@ import net.democracycraft.democracyLib.api.config.Configurable;
  *   <li>{@code %clue_name%} - Name of the clue (in announcements)</li>
  * </ul>
  */
-@Configurable(name = "GeneratedMurderClueCaptureMinigameConfig")
+@ConfigSerializable
 public class MurderClueCaptureMinigameConfig extends MinigameConfig implements ObjectMinigameConfig {
 
     // ObjectMinigameConfig fields (clue-specific overrides)
-    @ConfigValue(fieldName = "clue-actionbar-format", comment = "ActionBar format. Placeholders: %time%, %collected%, %total%, %remaining%, %announcement%")
+    @Setting("clue-actionbar-format")
     private String clueActionbarFormat;
 
-    @ConfigValue(fieldName = "announcement-clue-collected", comment = "Announcement shown in ActionBar when clue collected. Placeholders: %clue_name%, %collected%, %total%, %remaining%")
+    @Setting("announcement-clue-collected")
     private String announcementClueCollected;
 
-    @ConfigValue(fieldName = "announcement-duration-ticks", comment = "How long announcements show in ticks (20 = 1 second)")
+    @Setting("announcement-duration-ticks")
     private int announcementDurationTicks;
 
-    @ConfigValue(fieldName = "message-clue-collected", comment = "Message shown when a clue is collected (MiniMessage format)")
+    @Setting("message-clue-collected")
     private String messageClueCollected;
 
-    @ConfigValue(fieldName = "sound-clue-collected", comment = "Sound played when a clue is collected (empty to disable)")
+    @Setting("sound-clue-collected")
     private String soundClueCollected;
 
     // Clue-specific fields
-    @ConfigValue(fieldName = "show-clue-particles", comment = "Whether to show particles on clue locations")
+    @Setting("show-clue-particles")
     private boolean showClueParticles;
 
-    @ConfigValue(fieldName = "clue-particle-type", comment = "Particle type for clue indicators")
+    @Setting("clue-particle-type")
     private String clueParticleType;
 
-    @ConfigValue(fieldName = "show-crime-scene-borders", comment = "Whether to show crime scene borders during minigame")
+    @Setting("show-crime-scene-borders")
     private boolean showCrimeSceneBorders;
 
-    @ConfigValue(fieldName = "cancel-on-leave-scene", comment = "Whether leaving the crime scene cancels the minigame")
+    @Setting("cancel-on-leave-scene")
     private boolean cancelOnLeaveScene;
 
-    @ConfigValue(fieldName = "message-leave-warning", comment = "Warning message when player is near scene boundary")
+    @Setting("message-leave-warning")
     private String messageLeaveWarning;
+
+    // Reachability verification: the search opens by checking that every buried clue can be walked
+    // to, and hands over the ones that cannot instead of leaving an unwinnable search.
+    @Setting("actionbar-verifying-format")
+    private String actionbarVerifyingFormat;
+
+    @Setting("verification-timeout-ticks")
+    private int verificationTimeoutTicks;
 
     // ObjectMinigameConfig implementation
     @Override
@@ -77,4 +86,6 @@ public class MurderClueCaptureMinigameConfig extends MinigameConfig implements O
     public boolean isShowCrimeSceneBorders() { return showCrimeSceneBorders; }
     public boolean isCancelOnLeaveScene() { return cancelOnLeaveScene; }
     public String getMessageLeaveWarning() { return messageLeaveWarning; }
+    public String getActionbarVerifyingFormat() { return actionbarVerifyingFormat; }
+    public int getVerificationTimeoutTicks() { return verificationTimeoutTicks; }
 }

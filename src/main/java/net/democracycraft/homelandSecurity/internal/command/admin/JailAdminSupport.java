@@ -6,19 +6,13 @@ import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityP
 import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.incendo.cloud.paper.util.sender.Source;
 import org.incendo.cloud.permission.Permission;
-import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 /**
  * Shared plumbing for the admin jail commands.
@@ -92,44 +86,5 @@ final class JailAdminSupport {
             Messages.send(sender, MessageKeys.COMMON_JAIL_SYSTEM_LOADING);
             return null;
         }
-    }
-
-    /**
-     * Suggests online player names, optionally narrowed to those matching a condition.
-     * <p>
-     * Only online players are suggested even though the commands accept offline ones: the server
-     * cannot enumerate every account that ever played, and a suggestion list is a convenience, not
-     * the set of valid inputs - which is why the argument stays a plain string parser.
-     */
-    static @NotNull SuggestionProvider<Source> onlinePlayerSuggestions(@NotNull Predicate<Player> filter) {
-        return SuggestionProvider.blockingStrings((context, input) -> {
-            String prefix = input.peekString().toLowerCase(Locale.ROOT);
-            return Bukkit.getOnlinePlayers().stream()
-                    .filter(filter)
-                    .map(Player::getName)
-                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
-                    .toList();
-        });
-    }
-
-    /**
-     * Suggests the names of online players who are currently serving a sentence.
-     */
-    static @NotNull SuggestionProvider<Source> jailedPlayerSuggestions(@NotNull HomelandSecurity plugin) {
-        return SuggestionProvider.blockingStrings((context, input) -> {
-            JailingManager jailingManager;
-            try {
-                jailingManager = plugin.getJailingManager();
-            } catch (IllegalStateException notReady) {
-                return List.of(); // tab-completing before startup finished must not throw
-            }
-
-            String prefix = input.peekString().toLowerCase(Locale.ROOT);
-            return Bukkit.getOnlinePlayers().stream()
-                    .filter(player -> jailingManager.isJailed(player.getUniqueId()))
-                    .map(Player::getName)
-                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
-                    .toList();
-        });
     }
 }

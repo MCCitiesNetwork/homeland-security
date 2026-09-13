@@ -1,15 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -31,64 +29,50 @@ import java.util.Map;
  *   <li>{@code %investigation_title%} - Title of the parent investigation</li>
  * </ul>
  */
-@Configurable(name = "GeneratedWeaponAttackMenuConfig")
 public class WeaponAttackMenuConfig implements DialogConfig {
 
-    @ConfigValue(fieldName = "menu-title-minimessage", comment = "The title of the attack detail menu. Placeholders: %attack_id%")
     private final String menuTitleMiniMessage;
 
-    @ConfigValue(fieldName = "menu-title-width", comment = "Width of menu title in pixels")
     private final int menuTitleWidth;
 
-    @ConfigValue(fieldName = "attacker-info-minimessage", comment = "Label showing attacker info. Placeholders: %attacker_name%, %attacker_uuid%")
     private final String attackerInfoMiniMessage;
 
-    @ConfigValue(fieldName = "attacker-info-width", comment = "Width of attacker info label in pixels")
     private final int attackerInfoWidth;
 
-    @ConfigValue(fieldName = "victim-info-minimessage", comment = "Label showing victim info. Placeholders: %victim_name%, %victim_uuid%")
     private final String victimInfoMiniMessage;
 
-    @ConfigValue(fieldName = "victim-info-width", comment = "Width of victim info label in pixels")
     private final int victimInfoWidth;
 
-    @ConfigValue(fieldName = "damage-info-minimessage", comment = "Label showing damage details. Placeholders: %attack_damage%, %attack_was_hit%, %attack_was_lethal%")
     private final String damageInfoMiniMessage;
 
-    @ConfigValue(fieldName = "damage-info-width", comment = "Width of damage info label in pixels")
     private final int damageInfoWidth;
 
-    @ConfigValue(fieldName = "time-info-minimessage", comment = "Label showing attack time. Placeholders: %attack_time%")
     private final String timeInfoMiniMessage;
 
-    @ConfigValue(fieldName = "time-info-width", comment = "Width of time info label in pixels")
     private final int timeInfoWidth;
 
-    @ConfigValue(fieldName = "location-info-minimessage", comment = "Label showing attack location. Placeholders: %attack_location%")
     private final String locationInfoMiniMessage;
 
-    @ConfigValue(fieldName = "location-info-width", comment = "Width of location info label in pixels")
     private final int locationInfoWidth;
 
-    @ConfigValue(fieldName = "weapon-label-minimessage", comment = "Label above the weapon display")
+    private final String shotInfoMiniMessage;
+
+    private final int shotInfoWidth;
+
+    private final List<String> compassPoints;
+
     private final String weaponLabelMiniMessage;
 
-    @ConfigValue(fieldName = "weapon-label-width", comment = "Width of weapon label in pixels")
     private final int weaponLabelWidth;
 
-    @ConfigValue(fieldName = "weapon-item-height", comment = "Height of weapon item display in pixels")
     private final int weaponItemHeight;
 
-    @ConfigValue(fieldName = "weapon-item-width", comment = "Width of weapon item display in pixels")
     private final int weaponItemWidth;
 
-    @ConfigValue(fieldName = "no-weapon-minimessage", comment = "Message when no weapon data is available")
     private final String noWeaponMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of back button in pixels")
     private final int backButtonWidth;
 
     protected final Map<String, String> placeholders;
@@ -120,6 +104,9 @@ public class WeaponAttackMenuConfig implements DialogConfig {
             @NotNull String noWeaponMiniMessage,
             @NotNull String backButtonMiniMessage,
             @Range(from = 1, to = 1024) int backButtonWidth,
+            @NotNull String shotInfoMiniMessage,
+            @Range(from = 1, to = 1024) int shotInfoWidth,
+            @Nullable List<String> compassPoints,
             @NotNull Map<String, String> placeholders
     ) {
         this.menuTitleMiniMessage = menuTitleMiniMessage;
@@ -141,6 +128,9 @@ public class WeaponAttackMenuConfig implements DialogConfig {
         this.noWeaponMiniMessage = noWeaponMiniMessage;
         this.backButtonMiniMessage = backButtonMiniMessage;
         this.backButtonWidth = backButtonWidth;
+        this.shotInfoMiniMessage = shotInfoMiniMessage;
+        this.shotInfoWidth = shotInfoWidth;
+        this.compassPoints = compassPoints == null ? List.of() : List.copyOf(compassPoints);
         this.placeholders = placeholders;
         this.fragments = Map.of();
     }
@@ -148,38 +138,41 @@ public class WeaponAttackMenuConfig implements DialogConfig {
     /**
      * Creates a new config instance with resolved placeholders.
      */
-    public WeaponAttackMenuConfig(@NotNull GeneratedWeaponAttackMenuConfig generated, @NotNull Map<String, String> placeholders) {
-        this(generated, placeholders, Map.of());
+    public WeaponAttackMenuConfig(@NotNull WeaponAttackMenuSettings settings, @NotNull Map<String, String> placeholders) {
+        this(settings, placeholders, Map.of());
     }
 
     /**
      * Creates a new config instance with resolved placeholders and the markup fragments to inline.
      */
     public WeaponAttackMenuConfig(
-            @NotNull GeneratedWeaponAttackMenuConfig generated,
+            @NotNull WeaponAttackMenuSettings settings,
             @NotNull Map<String, String> placeholders,
             @NotNull Map<String, String> fragments
     ) {
         this(
-                generated.getMenuTitleMiniMessage(),
-                generated.getMenuTitleWidth(),
-                generated.getAttackerInfoMiniMessage(),
-                generated.getAttackerInfoWidth(),
-                generated.getVictimInfoMiniMessage(),
-                generated.getVictimInfoWidth(),
-                generated.getDamageInfoMiniMessage(),
-                generated.getDamageInfoWidth(),
-                generated.getTimeInfoMiniMessage(),
-                generated.getTimeInfoWidth(),
-                generated.getLocationInfoMiniMessage(),
-                generated.getLocationInfoWidth(),
-                generated.getWeaponLabelMiniMessage(),
-                generated.getWeaponLabelWidth(),
-                generated.getWeaponItemHeight(),
-                generated.getWeaponItemWidth(),
-                generated.getNoWeaponMiniMessage(),
-                generated.getBackButtonMiniMessage(),
-                generated.getBackButtonWidth(),
+                settings.menuTitleMiniMessage(),
+                settings.menuTitleWidth(),
+                settings.attackerInfoMiniMessage(),
+                settings.attackerInfoWidth(),
+                settings.victimInfoMiniMessage(),
+                settings.victimInfoWidth(),
+                settings.damageInfoMiniMessage(),
+                settings.damageInfoWidth(),
+                settings.timeInfoMiniMessage(),
+                settings.timeInfoWidth(),
+                settings.locationInfoMiniMessage(),
+                settings.locationInfoWidth(),
+                settings.weaponLabelMiniMessage(),
+                settings.weaponLabelWidth(),
+                settings.weaponItemHeight(),
+                settings.weaponItemWidth(),
+                settings.noWeaponMiniMessage(),
+                settings.backButtonMiniMessage(),
+                settings.backButtonWidth(),
+                settings.shotInfoMiniMessage() == null ? "" : settings.shotInfoMiniMessage(),
+                settings.shotInfoWidth() > 0 ? settings.shotInfoWidth() : 250,
+                settings.compassPoints(),
                 placeholders
         );
         this.fragments = fragments;
@@ -303,6 +296,22 @@ public class WeaponAttackMenuConfig implements DialogConfig {
 
     public @NotNull String getBackButtonMiniMessage() {
         return backButtonMiniMessage;
+    }
+
+    public @NotNull Component getShotInfo() {
+        return render(shotInfoMiniMessage);
+    }
+
+    public @NotNull String getShotInfoMiniMessage() {
+        return shotInfoMiniMessage;
+    }
+
+    public @Range(from = 1, to = 1024) int getShotInfoWidth() {
+        return shotInfoWidth;
+    }
+
+    public @NotNull List<String> getCompassPoints() {
+        return compassPoints;
     }
 
 }

@@ -1,5 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.event.CaseDetectiveAssignedEvent;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.CaseDetectiveUnassignedEvent;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.DetectiveDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.InvestigationDto;
@@ -129,14 +131,22 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
     @Override
     public void assignDetective(@NotNull PoliceRole detective) {
         Objects.requireNonNull(detective, "detective");
-        detectives.put(detective.getUniqueIdentifier(), detective);
+        // Announced from here, like a status change: a claim and an admin assignment both land
+        // here, and a case loaded from the database fills the map directly and announces nothing.
+        boolean added = detectives.put(detective.getUniqueIdentifier(), detective) == null;
+        if (added) {
+            new CaseDetectiveAssignedEvent(this, detective.getUniqueIdentifier()).callEvent();
+        }
         onMutate.run(); // Trigger persistence callback
     }
 
     @Override
     public void removeDetective(@NotNull UUID detectiveUniqueIdentifier) {
         Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
-        detectives.remove(detectiveUniqueIdentifier);
+        boolean removed = detectives.remove(detectiveUniqueIdentifier) != null;
+        if (removed) {
+            new CaseDetectiveUnassignedEvent(this, detectiveUniqueIdentifier).callEvent();
+        }
         onMutate.run(); // Trigger persistence callback
     }
 

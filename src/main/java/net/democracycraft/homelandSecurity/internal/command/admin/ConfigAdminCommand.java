@@ -26,8 +26,8 @@ import static net.democracycraft.homelandSecurity.internal.command.parser.Config
 
 /**
  * {@code /hs admin config <config>} - inspects any registered configuration: YAML syntax check,
- * a preview of every declared field (missing keys flagged, since they load silently as
- * null/0/false), and the parsed MiniMessage render of every string value that carries tags.
+ * a preview of every key its type reads (absent keys flagged - the shipped value is in effect for
+ * those), and the parsed MiniMessage render of every string value that carries tags.
  * Fully generic: the field list comes from the config registry, not from per-config code.
  * <p>
  * The field dump below is deliberately not templated in messages.yml: it is a developer's view of
@@ -83,7 +83,7 @@ public record ConfigAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
             return;
         }
 
-        new ConfigInspector(plugin).inspectAsync(registered.get())
+        new ConfigInspector(configManager.files()).inspectAsync(registered.get())
                 .thenAccept(inspection -> plugin.getServer().getScheduler().runTask(plugin,
                         () -> render(sender, inspection)))
                 .exceptionally(ex -> {
@@ -109,10 +109,6 @@ public record ConfigAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
             Messages.send(sender, MessageKeys.ADMIN_CFG_SYNTAX_OK);
         }
 
-        if (!inspection.fieldMetadataAvailable()) {
-            Messages.send(sender, MessageKeys.ADMIN_CFG_NO_FIELD_METADATA);
-        }
-
         Messages.send(sender, MessageKeys.ADMIN_CFG_FIELDS_HEADER, Messages.value("count", String.valueOf(inspection.fields().size())));
         for (ConfigInspector.FieldReport field : inspection.fields()) {
             renderField(sender, field);
@@ -133,7 +129,7 @@ public record ConfigAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
             sender.sendMessage(keyComponent
                     .append(Component.text(" [" + field.typeName() + "] ", NamedTextColor.DARK_GRAY))
                     .append(Component.text("MISSING", NamedTextColor.RED)
-                            .hoverEvent(Component.text("Absent keys load silently: null for objects, 0/false for primitives.", NamedTextColor.GRAY))));
+                            .hoverEvent(Component.text("Not in the file, so the shipped value is in effect. It is written into the file at the next reload.", NamedTextColor.GRAY))));
             return;
         }
 

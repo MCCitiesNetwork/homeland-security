@@ -1,7 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.data.config.notification;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+import org.spongepowered.configurate.objectmapping.meta.Setting;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -17,29 +17,11 @@ import java.util.Map;
  * a server that would rather not name a culprit to the person they killed can turn it off without
  * touching code.
  */
-@Configurable(name = "GeneratedVictimNotificationConfig")
-public class VictimNotificationConfig {
-
-    @ConfigValue(fieldName = "case-solved-minimessage", comment = "Sent to the victim of a solved case, once, when it is closed. Placeholders: %investigation_...%, %perpetrators% (the names of everyone held responsible, comma separated) and %perpetrator_count%. Leave empty to disable, e.g. if naming the culprit to the victim is not wanted in roleplay.")
-    private final String caseSolvedMiniMessage;
-
-    @ConfigValue(fieldName = "case-solved-no-perpetrator-minimessage", comment = "Sent instead when the case was closed with nobody held responsible. Placeholders: %investigation_...%. Leave empty to disable.")
-    private final String caseSolvedNoPerpetratorMiniMessage;
-
-    public VictimNotificationConfig(
-            @Nullable String caseSolvedMiniMessage,
-            @Nullable String caseSolvedNoPerpetratorMiniMessage
-    ) {
-        this.caseSolvedMiniMessage = caseSolvedMiniMessage;
-        this.caseSolvedNoPerpetratorMiniMessage = caseSolvedNoPerpetratorMiniMessage;
-    }
-
-    public VictimNotificationConfig(@NotNull GeneratedVictimNotificationConfig generated) {
-        this(
-                generated.getCaseSolvedMiniMessage(),
-                generated.getCaseSolvedNoPerpetratorMiniMessage()
-        );
-    }
+@ConfigSerializable
+public record VictimNotificationConfig(
+        @Setting("case-solved-minimessage") String caseSolvedMiniMessage,
+        @Setting("case-solved-no-perpetrator-minimessage") String caseSolvedNoPerpetratorMiniMessage
+) {
 
     /**
      * @param placeholders placeholder map to resolve

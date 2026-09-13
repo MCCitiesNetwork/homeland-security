@@ -6,6 +6,7 @@ import net.democracycraft.homelandSecurity.api.data.investigation.clues.ItemClue
 import net.democracycraft.homelandSecurity.internal.data.investigation.clues.OwnedClueDtoImp;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.Serial;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -13,6 +14,9 @@ import java.util.UUID;
  * Immutable DTO implementation for item clues.
  */
 public class ItemClueDtoImp extends OwnedClueDtoImp implements ItemClueDto {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final byte[] itemBytes;
 

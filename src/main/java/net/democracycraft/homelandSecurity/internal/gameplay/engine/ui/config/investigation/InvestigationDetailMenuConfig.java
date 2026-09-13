@@ -1,10 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.config.ConfigValue;
-import net.democracycraft.democracyLib.api.config.Configurable;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
@@ -28,49 +25,34 @@ import java.util.Map;
  *   <li>{@code %suspect_count%} - Number of suspects in the investigation</li>
  * </ul>
  */
-@Configurable(name = "GeneratedInvestigationDetailMenuConfig")
 public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
 
-    @ConfigValue(fieldName = "view-clues-button-minimessage", comment = "Text for the view clues button. Placeholders: %clue_count%")
     private final String viewCluesButtonMiniMessage;
 
-    @ConfigValue(fieldName = "view-clues-button-width", comment = "Width of view clues button in pixels")
     private final int viewCluesButtonWidth;
 
-    @ConfigValue(fieldName = "view-suspects-button-minimessage", comment = "Text for the view suspects button. Placeholders: %suspect_count%")
     private final String viewSuspectsButtonMiniMessage;
 
-    @ConfigValue(fieldName = "view-suspects-button-width", comment = "Width of view suspects button in pixels")
     private final int viewSuspectsButtonWidth;
 
-    @ConfigValue(fieldName = "view-crime-scene-button-minimessage", comment = "Text for the view crime scene button")
     private final String viewCrimeSceneButtonMiniMessage;
 
-    @ConfigValue(fieldName = "view-crime-scene-button-width", comment = "Width of view crime scene button in pixels")
     private final int viewCrimeSceneButtonWidth;
 
-    @ConfigValue(fieldName = "close-investigation-button-minimessage", comment = "Text for the close investigation button")
     private final String closeInvestigationButtonMiniMessage;
 
-    @ConfigValue(fieldName = "close-investigation-button-width", comment = "Width of close investigation button in pixels")
     private final int closeInvestigationButtonWidth;
 
-    @ConfigValue(fieldName = "close-investigation-button-tooltip-minimessage", comment = "Hover text on the solve button. Solving no longer asks for confirmation, so this is where it explains itself - say what it does and that it cannot be undone, before the click rather than after. Placeholders: %victim_name%, %investigation_id%, %suspect_count%, %clue_count%")
     private final String closeInvestigationButtonTooltipMiniMessage;
 
-    @ConfigValue(fieldName = "drop-investigation-button-minimessage", comment = "Text for the button that hands the case back to the reports queue. Shown only to a detective on an open case.")
     private final String dropInvestigationButtonMiniMessage;
 
-    @ConfigValue(fieldName = "drop-investigation-button-width", comment = "Width of the drop case button in pixels")
     private final int dropInvestigationButtonWidth;
 
-    @ConfigValue(fieldName = "drop-investigation-button-tooltip-minimessage", comment = "Hover text on the drop button. Say what dropping costs, since it does not ask first. Placeholders: %victim_name%, %investigation_id%, %clue_count%, %suspect_count%")
     private final String dropInvestigationButtonTooltipMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-minimessage", comment = "Text for the back button (returns to investigation list)")
     private final String backButtonMiniMessage;
 
-    @ConfigValue(fieldName = "back-button-width", comment = "Width of back button in pixels")
     private final int backButtonWidth;
 
     public InvestigationDetailMenuConfig(
@@ -109,32 +91,31 @@ public class InvestigationDetailMenuConfig extends InvestigationMenuConfig {
         this.backButtonWidth = backButtonWidth;
     }
 
-    public InvestigationDetailMenuConfig(@NotNull GeneratedInvestigationDetailMenuConfig config, @NotNull Map<String, String> placeholders) {
+    public InvestigationDetailMenuConfig(@NotNull InvestigationDetailMenuSettings settings, @NotNull Map<String, String> placeholders) {
         super(
-                config.getInvestigationTitleWidth(),
-                config.getInvestigationMenuTitleMiniMessage(),
-                config.getInvestigationNameMiniMessage(),
-                config.getInvestigationStatusMiniMessage(),
+                settings.investigationTitleWidth(),
+                settings.investigationMenuTitleMiniMessage(),
+                settings.investigationNameMiniMessage(),
+                settings.investigationStatusMiniMessage(),
                 placeholders
         );
-        this.viewCluesButtonMiniMessage = config.getViewCluesButtonMiniMessage();
-        this.viewCluesButtonWidth = config.getViewCluesButtonWidth();
-        this.viewSuspectsButtonMiniMessage = config.getViewSuspectsButtonMiniMessage();
-        this.viewSuspectsButtonWidth = config.getViewSuspectsButtonWidth();
-        this.viewCrimeSceneButtonMiniMessage = config.getViewCrimeSceneButtonMiniMessage();
-        this.viewCrimeSceneButtonWidth = config.getViewCrimeSceneButtonWidth();
-        this.closeInvestigationButtonMiniMessage = config.getCloseInvestigationButtonMiniMessage();
-        this.closeInvestigationButtonWidth = config.getCloseInvestigationButtonWidth();
-        this.closeInvestigationButtonTooltipMiniMessage = config.getCloseInvestigationButtonTooltipMiniMessage();
-        this.dropInvestigationButtonMiniMessage = config.getDropInvestigationButtonMiniMessage();
-        this.dropInvestigationButtonWidth = config.getDropInvestigationButtonWidth();
-        this.dropInvestigationButtonTooltipMiniMessage = config.getDropInvestigationButtonTooltipMiniMessage();
-        this.backButtonMiniMessage = config.getBackButtonMiniMessage();
-        this.backButtonWidth = config.getBackButtonWidth();
+        this.viewCluesButtonMiniMessage = settings.viewCluesButtonMiniMessage();
+        this.viewCluesButtonWidth = settings.viewCluesButtonWidth();
+        this.viewSuspectsButtonMiniMessage = settings.viewSuspectsButtonMiniMessage();
+        this.viewSuspectsButtonWidth = settings.viewSuspectsButtonWidth();
+        this.viewCrimeSceneButtonMiniMessage = settings.viewCrimeSceneButtonMiniMessage();
+        this.viewCrimeSceneButtonWidth = settings.viewCrimeSceneButtonWidth();
+        this.closeInvestigationButtonMiniMessage = settings.closeInvestigationButtonMiniMessage();
+        this.closeInvestigationButtonWidth = settings.closeInvestigationButtonWidth();
+        this.closeInvestigationButtonTooltipMiniMessage = settings.closeInvestigationButtonTooltipMiniMessage();
+        this.dropInvestigationButtonMiniMessage = settings.dropInvestigationButtonMiniMessage();
+        this.dropInvestigationButtonWidth = settings.dropInvestigationButtonWidth();
+        this.dropInvestigationButtonTooltipMiniMessage = settings.dropInvestigationButtonTooltipMiniMessage();
+        this.backButtonMiniMessage = settings.backButtonMiniMessage();
+        this.backButtonWidth = settings.backButtonWidth();
     }
 
     private static final int DEFAULT_BUTTON_WIDTH = 150;
-    private static final int DEFAULT_LABEL_WIDTH = 300;
 
     public @NotNull Component getViewCluesButton() {
         return MiniMessageUtil.parseOrPlain(viewCluesButtonMiniMessage, placeholders);

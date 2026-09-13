@@ -36,7 +36,6 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
     private final PoliceRecordDaoRepository policeRecordDaoRepository;
     private final CriminalRecordDaoRepository criminalRecordDaoRepository;
     private final WantedLevelHistoryDaoRepository wantedLevelHistoryDaoRepository;
-    private final CaptureHistoryDaoRepository captureHistoryDaoRepository;
 
     // In-memory caches
     private final Map<UUID, PoliceRecord> policeRecordCache = new ConcurrentHashMap<>();
@@ -49,14 +48,12 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
             @Nullable PoliceRecordDaoRepository policeRecordDaoRepository,
             @Nullable CriminalRecordDaoRepository criminalRecordDaoRepository,
             @Nullable WantedLevelHistoryDaoRepository wantedLevelHistoryDaoRepository,
-            @Nullable CaptureHistoryDaoRepository captureHistoryDaoRepository,
             @NotNull HomelandSecurity plugin
     ) {
         this.investigationManager = Objects.requireNonNull(investigationManager, "investigationManager");
         this.policeRecordDaoRepository = policeRecordDaoRepository;
         this.criminalRecordDaoRepository = criminalRecordDaoRepository;
         this.wantedLevelHistoryDaoRepository = wantedLevelHistoryDaoRepository;
-        this.captureHistoryDaoRepository = captureHistoryDaoRepository;
         this.plugin = plugin;
     }
 
@@ -87,7 +84,7 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
 
                     // Save and cache
                     return savePoliceRecord(newRecord)
-                            .thenApply(ignored -> {
+                            .thenApply(_ -> {
                                 policeRecordCache.put(playerUniqueIdentifier, newRecord);
                                 return newRecord;
                             });
@@ -122,7 +119,7 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
 
                     // Save and cache
                     return saveCriminalRecord(newRecord)
-                            .thenApply(ignored -> {
+                            .thenApply(_ -> {
                                 criminalRecordCache.put(playerUniqueIdentifier, newRecord);
                                 return newRecord;
                             });
@@ -233,12 +230,12 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                     }
                 });
 
-        return stored.thenCompose(ignored -> {
+        return stored.thenCompose(_ -> {
             List<CompletableFuture<Optional<CriminalRecord>>> lookups = candidates.stream()
                     .map(this::findCriminalRecord)
                     .toList();
 
-            return CompletableFuture.allOf(lookups.toArray(new CompletableFuture[0]))
+            return CompletableFuture.allOf(lookups.toArray(new CompletableFuture<?>[0]))
                     .thenApply(_ -> lookups.stream()
                             .map(lookup -> lookup.getNow(Optional.empty()))
                             .flatMap(Optional::stream)
@@ -287,7 +284,7 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                 .build();
 
         return policeRecordDaoRepository.saveAsync(entity)
-                .thenApply(ignored -> null);
+                .thenApply(_ -> null);
     }
 
     @Override
@@ -315,7 +312,7 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                 .build();
 
         return criminalRecordDaoRepository.saveAsync(entity)
-                .thenApply(ignored -> null);
+                .thenApply(_ -> null);
     }
 
     @Override
@@ -324,7 +321,7 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
 
         // Update cache
         wantedLevelHistoryCache
-                .computeIfAbsent(entry.criminalUniqueIdentifier(), k -> new ArrayList<>())
+                .computeIfAbsent(entry.criminalUniqueIdentifier(), _ -> new ArrayList<>())
                 .add(entry);
 
         // No database repository available
@@ -343,10 +340,41 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                 .investigationUniqueIdentifier(entry.investigationUniqueIdentifier())
                 .reason(entry.reason())
                 .metadata(entry.metadata())
+                .sentenceMinutes(entry.sentenceMinutes())
+                .removesChangeUuid(entry.removesChangeUuid())
                 .build();
 
         return wantedLevelHistoryDaoRepository.saveAsync(entity)
-                .thenApply(ignored -> null);
+                .thenApply(_ -> null);
+    }
+
+    /**
+     * Deletes wanted entries of a deleted case, from the history cache and from the database.
+     * <p>
+     * The record's own copy is the caller's to erase, through
+     * {@link CriminalRecordImp#eraseWantedEntries}, together with the level those entries made up.
+     *
+     * @param criminalUniqueIdentifier whose entries these are
+     * @param changeUuids              the entries to delete
+     * @return a future completing once every row has been deleted
+     */
+    public @NotNull CompletableFuture<Void> eraseWantedHistoryEntries(
+            @NotNull UUID criminalUniqueIdentifier,
+            @NotNull Set<UUID> changeUuids
+    ) {
+        List<WantedLevelHistoryEntryDto> cached = wantedLevelHistoryCache.get(criminalUniqueIdentifier);
+        if (cached != null) {
+            cached.removeIf(entry -> changeUuids.contains(entry.changeUuid()));
+        }
+
+        if (wantedLevelHistoryDaoRepository == null || changeUuids.isEmpty()) {
+            return CompletableFuture.completedFuture(null);
+        }
+
+        List<CompletableFuture<Boolean>> deletes = changeUuids.stream()
+                .map(wantedLevelHistoryDaoRepository::deleteByKeyAsync)
+                .toList();
+        return CompletableFuture.allOf(deletes.toArray(new CompletableFuture<?>[0]));
     }
 
     @Override
@@ -377,7 +405,9 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                                     dao.getActorIdentifier(),
                                     dao.getReason(),
                                     dao.getInvestigationUniqueIdentifier(),
-                                    dao.getMetadata()
+                                    dao.getMetadata(),
+                                    dao.getSentenceMinutes(),
+                                    dao.getRemovesChangeUuid()
                             ))
                             .toList();
 

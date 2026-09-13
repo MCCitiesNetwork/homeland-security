@@ -2,6 +2,7 @@ package net.democracycraft.homelandSecurity.internal.command.admin;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
@@ -78,7 +79,7 @@ public record ScannerAdminCommand(@NotNull HomelandSecurity plugin) implements H
         // the success message arrives. Re-fetching from the database here would race the insert
         // and reload the cache without the new row.
         plugin.getInvestigationScannerLocations().registerAsync(blockLocation)
-                .thenAccept(freshUuid ->
+                .thenAccept(_ ->
                         plugin.getServer().getScheduler().runTask(plugin, () ->
                                 Messages.send(sender, MessageKeys.ADMIN_SCAN_ADDED,
                                         Messages.value("x", String.valueOf(blockLocation.getBlockX())),
@@ -129,8 +130,8 @@ public record ScannerAdminCommand(@NotNull HomelandSecurity plugin) implements H
      * none - the console has no view, and a player may be aiming at open air.
      */
     private @Nullable Location targetedBlock(@NotNull CommandSender sender) {
-        if (!(sender instanceof Player player)) {
-            Messages.send(sender, MessageKeys.ADMIN_SCAN_PLAYERS_ONLY);
+        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_SCAN_PLAYERS_ONLY);
+        if (player == null) {
             return null;
         }
 

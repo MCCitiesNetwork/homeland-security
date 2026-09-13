@@ -48,7 +48,7 @@ public class MySqlInvestigationProgressRepository implements InvestigationProgre
         // delete-then-insert window in which a crash could lose the session.
         return databaseBootstrap.getInvestigationProgressSessionsDaoRepository()
                 .saveAsync(entity)
-                .thenCompose(ignored -> databaseBootstrap.getInvestigationSessionCluesDaoRepository()
+                .thenCompose(_ -> databaseBootstrap.getInvestigationSessionCluesDaoRepository()
                         .findByColumnAsync("session_id", session.sessionId()))
                 .thenCompose(existingClues -> {
                     // One fetch, diff in memory per type: brushing and scanning are separate acts,
@@ -67,7 +67,7 @@ public class MySqlInvestigationProgressRepository implements InvestigationProgre
                             inserts.add(insertClueRow(session.sessionId(), clueId, ClueDiscoveryType.SCANNED, session.updatedAt()));
                         }
                     }
-                    return CompletableFuture.allOf(inserts.toArray(new CompletableFuture[0]));
+                    return CompletableFuture.allOf(inserts.toArray(new CompletableFuture<?>[0]));
                 });
     }
 
@@ -146,9 +146,9 @@ public class MySqlInvestigationProgressRepository implements InvestigationProgre
                     for (var dao : clueDaos) {
                         futures.add(databaseBootstrap.getInvestigationSessionCluesDaoRepository().deleteAsync(dao));
                     }
-                    return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+                    return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
                 })
-                .thenCompose(ignored -> databaseBootstrap.getInvestigationSessionAwardsDaoRepository()
+                .thenCompose(_ -> databaseBootstrap.getInvestigationSessionAwardsDaoRepository()
                         .findByColumnAsync("session_id", sessionId))
                 .thenCompose(awardDaos -> {
                     List<CompletableFuture<Boolean>> futures = new ArrayList<>();
@@ -158,9 +158,9 @@ public class MySqlInvestigationProgressRepository implements InvestigationProgre
                                 .deleteAsync(dao)
                         );
                     }
-                    return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+                    return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
                 })
-                .thenCompose(ignored -> databaseBootstrap.getInvestigationProgressSessionsDaoRepository()
+                .thenCompose(_ -> databaseBootstrap.getInvestigationProgressSessionsDaoRepository()
                         .findByColumnAsync("session_id", sessionId))
                 .thenCompose(list -> {
                     if (list.isEmpty()) return CompletableFuture.completedFuture(null);
@@ -197,8 +197,8 @@ public class MySqlInvestigationProgressRepository implements InvestigationProgre
                                 });
                         futures.add(fut);
                     }
-                    return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
-                            .thenApply(v -> futures.stream().map(CompletableFuture::join).toList());
+                    return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]))
+                            .thenApply(_ -> futures.stream().map(CompletableFuture::join).toList());
                 });
     }
 
@@ -216,7 +216,7 @@ public class MySqlInvestigationProgressRepository implements InvestigationProgre
                     if (clueIdsOfType(list, discoveryType).contains(clueId)) {
                         return CompletableFuture.completedFuture(null);
                     }
-                    return insertClueRow(sessionId, clueId, discoveryType, discoveredAtEpochMs).thenApply(i -> null);
+                    return insertClueRow(sessionId, clueId, discoveryType, discoveredAtEpochMs).thenApply(_ -> null);
                 });
     }
 
@@ -232,7 +232,7 @@ public class MySqlInvestigationProgressRepository implements InvestigationProgre
 
         return databaseBootstrap.getInvestigationSessionAwardsDaoRepository()
                 .saveAsync(entity)
-                .thenApply(ignored -> null);
+                .thenApply(_ -> null);
     }
 
     @Override
@@ -245,7 +245,7 @@ public class MySqlInvestigationProgressRepository implements InvestigationProgre
                         UUID sessionId = dao.getSessionId();
                         futures.add(deleteSession(sessionId));
                     }
-                    return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+                    return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
                 });
     }
 }

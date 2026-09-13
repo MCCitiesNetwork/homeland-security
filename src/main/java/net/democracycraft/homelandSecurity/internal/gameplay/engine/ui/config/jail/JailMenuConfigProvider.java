@@ -5,115 +5,115 @@ import org.jetbrains.annotations.Nullable;
 
 public class JailMenuConfigProvider {
 
-    private @Nullable GeneratedJailListMenuConfig jailListMenuConfig;
-    private @Nullable GeneratedJailConfirmMenuConfig jailConfirmMenuConfig;
+    private @Nullable JailListMenuSettings jailListMenuConfig;
+    private @Nullable JailConfirmMenuSettings jailConfirmMenuConfig;
 
-    private @Nullable GeneratedProcessingRoomListMenuConfig processingRoomListMenuConfig;
-    private @Nullable GeneratedProcessingRoomConfirmMenuConfig processingRoomConfirmMenuConfig;
+    private @Nullable ProcessingRoomListMenuSettings processingRoomListMenuConfig;
+    private @Nullable ProcessingRoomConfirmMenuSettings processingRoomConfirmMenuConfig;
 
-    private @Nullable GeneratedJailSentenceMenuConfig jailSentenceMenuConfig;
+    private @Nullable JailSentenceMenuSettings jailSentenceMenuConfig;
 
-    private @Nullable GeneratedJailHistoryMenuConfig jailHistoryMenuConfig;
+    private @Nullable JailHistoryMenuSettings jailHistoryMenuConfig;
 
-    public void setJailListMenuConfig(@NotNull GeneratedJailListMenuConfig jailListMenuConfig) {
+    public void setJailListMenuConfig(@NotNull JailListMenuSettings jailListMenuConfig) {
         this.jailListMenuConfig = jailListMenuConfig;
     }
 
-    public @NotNull GeneratedJailListMenuConfig getJailListMenuConfig() {
+    public @NotNull JailListMenuSettings getJailListMenuConfig() {
         if (jailListMenuConfig == null) {
             throw new IllegalStateException("JailListMenuConfig is not loaded yet.");
         }
         return jailListMenuConfig;
     }
 
-    public void setJailConfirmMenuConfig(@NotNull GeneratedJailConfirmMenuConfig jailConfirmMenuConfig) {
+    public void setJailConfirmMenuConfig(@NotNull JailConfirmMenuSettings jailConfirmMenuConfig) {
         this.jailConfirmMenuConfig = jailConfirmMenuConfig;
     }
 
-    public @NotNull GeneratedJailConfirmMenuConfig getJailConfirmMenuConfig() {
+    public @NotNull JailConfirmMenuSettings getJailConfirmMenuConfig() {
         if (jailConfirmMenuConfig == null) {
             throw new IllegalStateException("JailConfirmMenuConfig is not loaded yet.");
         }
         return jailConfirmMenuConfig;
     }
 
-    public void setProcessingRoomListMenuConfig(@NotNull GeneratedProcessingRoomListMenuConfig processingRoomListMenuConfig) {
+    public void setProcessingRoomListMenuConfig(@NotNull ProcessingRoomListMenuSettings processingRoomListMenuConfig) {
         this.processingRoomListMenuConfig = processingRoomListMenuConfig;
     }
 
-    public @NotNull GeneratedProcessingRoomListMenuConfig getProcessingRoomListMenuConfig() {
+    public @NotNull ProcessingRoomListMenuSettings getProcessingRoomListMenuConfig() {
         if (processingRoomListMenuConfig == null) {
             throw new IllegalStateException("ProcessingRoomListMenuConfig is not loaded yet.");
         }
         return processingRoomListMenuConfig;
     }
 
-    public void setProcessingRoomConfirmMenuConfig(@NotNull GeneratedProcessingRoomConfirmMenuConfig processingRoomConfirmMenuConfig) {
+    public void setProcessingRoomConfirmMenuConfig(@NotNull ProcessingRoomConfirmMenuSettings processingRoomConfirmMenuConfig) {
         this.processingRoomConfirmMenuConfig = processingRoomConfirmMenuConfig;
     }
 
-    public @NotNull GeneratedProcessingRoomConfirmMenuConfig getProcessingRoomConfirmMenuConfig() {
+    public @NotNull ProcessingRoomConfirmMenuSettings getProcessingRoomConfirmMenuConfig() {
         if (processingRoomConfirmMenuConfig == null) {
             throw new IllegalStateException("ProcessingRoomConfirmMenuConfig is not loaded yet.");
         }
         return processingRoomConfirmMenuConfig;
     }
 
-    public void setJailSentenceMenuConfig(@NotNull GeneratedJailSentenceMenuConfig jailSentenceMenuConfig) {
+    public void setJailSentenceMenuConfig(@NotNull JailSentenceMenuSettings jailSentenceMenuConfig) {
         this.jailSentenceMenuConfig = jailSentenceMenuConfig;
     }
 
-    public @NotNull GeneratedJailSentenceMenuConfig getJailSentenceMenuConfig() {
+    public @NotNull JailSentenceMenuSettings getJailSentenceMenuConfig() {
         if (jailSentenceMenuConfig == null) {
             throw new IllegalStateException("JailSentenceMenuConfig is not loaded yet.");
         }
         return jailSentenceMenuConfig;
     }
 
-    private @Nullable GeneratedJailEntryMenuConfig jailEntryMenuConfig;
+    private @Nullable JailEntryMenuSettings jailEntryMenuConfig;
 
-    private @Nullable GeneratedBailMenuConfig bailMenuConfig;
+    private @Nullable BailMenuSettings bailMenuConfig;
 
-    public void setBailMenuConfig(@NotNull GeneratedBailMenuConfig bailMenuConfig) {
+    public void setBailMenuConfig(@NotNull BailMenuSettings bailMenuConfig) {
         this.bailMenuConfig = bailMenuConfig;
     }
 
-    public @NotNull GeneratedBailMenuConfig getBailMenuConfig() {
+    public @NotNull BailMenuSettings getBailMenuConfig() {
         if (bailMenuConfig == null) {
             throw new IllegalStateException("BailMenuConfig is not loaded yet.");
         }
         return bailMenuConfig;
     }
 
-    public void setJailEntryMenuConfig(@NotNull GeneratedJailEntryMenuConfig jailEntryMenuConfig) {
+    public void setJailEntryMenuConfig(@NotNull JailEntryMenuSettings jailEntryMenuConfig) {
         this.jailEntryMenuConfig = jailEntryMenuConfig;
     }
 
-    public @NotNull GeneratedJailEntryMenuConfig getJailEntryMenuConfig() {
+    public @NotNull JailEntryMenuSettings getJailEntryMenuConfig() {
         if (jailEntryMenuConfig == null) {
             throw new IllegalStateException("JailEntryMenuConfig is not loaded yet.");
         }
         return jailEntryMenuConfig;
     }
 
-    private @Nullable GeneratedSurrenderConfirmMenuConfig surrenderConfirmMenuConfig;
+    private @Nullable SurrenderConfirmMenuSettings surrenderConfirmMenuConfig;
 
-    public void setSurrenderConfirmMenuConfig(@NotNull GeneratedSurrenderConfirmMenuConfig surrenderConfirmMenuConfig) {
+    public void setSurrenderConfirmMenuConfig(@NotNull SurrenderConfirmMenuSettings surrenderConfirmMenuConfig) {
         this.surrenderConfirmMenuConfig = surrenderConfirmMenuConfig;
     }
 
-    public @NotNull GeneratedSurrenderConfirmMenuConfig getSurrenderConfirmMenuConfig() {
+    public @NotNull SurrenderConfirmMenuSettings getSurrenderConfirmMenuConfig() {
         if (surrenderConfirmMenuConfig == null) {
             throw new IllegalStateException("SurrenderConfirmMenuConfig is not loaded yet.");
         }
         return surrenderConfirmMenuConfig;
     }
 
-    public void setJailHistoryMenuConfig(@NotNull GeneratedJailHistoryMenuConfig jailHistoryMenuConfig) {
+    public void setJailHistoryMenuConfig(@NotNull JailHistoryMenuSettings jailHistoryMenuConfig) {
         this.jailHistoryMenuConfig = jailHistoryMenuConfig;
     }
 
-    public @NotNull GeneratedJailHistoryMenuConfig getJailHistoryMenuConfig() {
+    public @NotNull JailHistoryMenuSettings getJailHistoryMenuConfig() {
         if (jailHistoryMenuConfig == null) {
             throw new IllegalStateException("JailHistoryMenuConfig is not loaded yet.");
         }

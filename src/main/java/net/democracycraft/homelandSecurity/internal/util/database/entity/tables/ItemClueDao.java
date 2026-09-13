@@ -4,9 +4,6 @@ import net.democracycraft.democracyLib.api.database.annotations.Column;
 import net.democracycraft.democracyLib.api.database.annotations.SqlType;
 import net.democracycraft.democracyLib.api.database.annotations.Table;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.OwnedClueDao;
-import org.jetbrains.annotations.NotNull;
-
-import java.util.UUID;
 
 /**
  * Leaf DAO for item-based clues.

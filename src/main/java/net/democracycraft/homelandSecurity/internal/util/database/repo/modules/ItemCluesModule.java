@@ -48,13 +48,13 @@ public final class ItemCluesModule implements InvestigationSaveModule {
                             ItemClueDaoImpl entity = toEntity(dto.uniqueIdentifier(), itemClue);
                             return databaseBootstrap.getItemClueDaoRepository()
                                     .saveAsync(entity)
-                                    .thenApply(ignored -> null);
+                                    .thenApply(_ -> null);
                         });
                 futures.add(future);
             }
         }
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
     }
 
     /**
@@ -87,7 +87,7 @@ public final class ItemCluesModule implements InvestigationSaveModule {
             futures.add(future);
         }
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
     }
 
     private ItemClueDaoImpl toEntity(@NotNull UUID investigationUuid, @NotNull ItemClueDto dto) {

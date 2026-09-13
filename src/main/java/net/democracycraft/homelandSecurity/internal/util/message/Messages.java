@@ -3,17 +3,15 @@ package net.democracycraft.homelandSecurity.internal.util.message;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import com.minecraftcitiesnetwork.pluginInfrastructure.configurate.MessageContainer;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.data.config.ConfigManager;
+import net.democracycraft.homelandSecurity.internal.data.config.yaml.BundledYaml;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.ComponentLike;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.spongepowered.configurate.ConfigurationNode;
-import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
-import java.io.File;
-import java.nio.file.Path;
 
 /**
  * Every line this plugin says to a player.
@@ -48,16 +46,13 @@ public final class Messages {
      * Safe to call again for a reload: the container swaps its contents rather than emptying.
      */
     public static void load(@NotNull HomelandSecurity plugin) {
-        File file = new File(plugin.getDataFolder(), "messages.yml");
-        if (!file.exists()) {
-            plugin.saveResource("messages.yml", false);
-        }
-
-        Path path = file.toPath();
-        YamlConfigurationLoader loader = YamlConfigurationLoader.builder().path(path).build();
         try {
-            ConfigurationNode root = loader.load();
-            CONTAINER.load(root);
+            // Seeded from the jar when missing and kept complete like every config file, so a line
+            // added in a new release reaches a server whose messages.yml predates it - instead of
+            // rendering as its own key until somebody copies it in by hand.
+            BundledYaml.Loaded loaded = plugin.getBundledYaml().load("messages.yml");
+            ConfigManager.report(plugin.getComponentLogger(), loaded);
+            CONTAINER.load(loaded.node());
         } catch (Exception failedToLoad) {
             // A missing message renders as its own key, so the plugin stays usable and the broken
             // file is obvious in game rather than only in the log.

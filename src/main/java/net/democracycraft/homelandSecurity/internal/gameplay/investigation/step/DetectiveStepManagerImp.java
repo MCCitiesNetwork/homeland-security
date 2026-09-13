@@ -11,6 +11,8 @@ import net.democracycraft.homelandSecurity.api.service.DetectiveStepManager;
 import net.democracycraft.homelandSecurity.api.service.DirectionService;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationStepsConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.item.HandCuffsImp;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
@@ -151,7 +153,7 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
                     return CompletableFuture.completedFuture(found);
                 }
                 return step.isCompleted(detective, investigation)
-                        .exceptionally(throwable -> false) // a failed check reads as not done, never as skipped
+                        .exceptionally(_ -> false) // a failed check reads as not done, never as skipped
                         .thenApply(done -> done ? Optional.empty() : Optional.of(step));
             });
         }
@@ -162,7 +164,7 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
     @Override
     public void trackDetective(@NotNull Player player) {
         UUID playerId = player.getUniqueId();
-        TrackedDetective state = trackedDetectives.computeIfAbsent(playerId, ignored -> {
+        TrackedDetective state = trackedDetectives.computeIfAbsent(playerId, _ -> {
             TrackedDetective created = new TrackedDetective();
             created.actionBarEnabled = !isActionBarHiddenByDefault();
             return created;
@@ -193,7 +195,7 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
 
     @Override
     public void setActionBarEnabled(@NotNull Player player, boolean enabled) {
-        TrackedDetective state = trackedDetectives.computeIfAbsent(player.getUniqueId(), ignored -> new TrackedDetective());
+        TrackedDetective state = trackedDetectives.computeIfAbsent(player.getUniqueId(), _ -> new TrackedDetective());
         state.actionBarEnabled = enabled;
 
         if (!enabled) {
@@ -208,7 +210,7 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
 
     @Override
     public void pinInvestigation(@NotNull Player player, @NotNull UUID investigationUniqueIdentifier) {
-        TrackedDetective state = trackedDetectives.computeIfAbsent(player.getUniqueId(), ignored -> new TrackedDetective());
+        TrackedDetective state = trackedDetectives.computeIfAbsent(player.getUniqueId(), _ -> new TrackedDetective());
         state.pinnedInvestigationId = investigationUniqueIdentifier;
 
         Investigation<?, ?> investigation = plugin.getInvestigationManager().getInvestigation(investigationUniqueIdentifier);
@@ -219,7 +221,7 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
 
     @Override
     public void notifyJoinedInvestigation(@NotNull UUID playerUniqueIdentifier, @NotNull UUID investigationUniqueIdentifier) {
-        TrackedDetective state = trackedDetectives.computeIfAbsent(playerUniqueIdentifier, ignored -> {
+        TrackedDetective state = trackedDetectives.computeIfAbsent(playerUniqueIdentifier, _ -> {
             TrackedDetective created = new TrackedDetective();
             created.actionBarEnabled = !isActionBarHiddenByDefault();
             return created;
@@ -237,9 +239,58 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
                 .map(Investigation::getUniqueIdentifier);
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Only the stored choice moves; the rule that reads it is untouched, so a detective who has
+     * deliberately pinned some other case keeps it.
+     */
+    @Override
+    public void notifySearchCompleted(@NotNull Player detective, @NotNull UUID searchedInvestigationUniqueIdentifier) {
+        Objects.requireNonNull(searchedInvestigationUniqueIdentifier, "searchedInvestigationUniqueIdentifier");
+        UUID playerId = detective.getUniqueId();
+
+        TrackedDetective state = trackedDetectives.get(playerId);
+        if (state == null) {
+            return; // nothing follows anything for them; login resolution will pick a case up
+        }
+
+        // Resolved first, and it is what drops a dead pin - so a pin still standing below is live.
+        Investigation<?, ?> followed = resolveFollowedInvestigation(playerId, state);
+        UUID followedId = followed != null ? followed.getUniqueIdentifier() : null;
+
+        Investigation<?, ?> next = UnsearchedCaseSelection.nextCaseToSearch(
+                plugin.getInvestigationManager().getInvestigationsByDetectiveUniqueIdentifier(playerId),
+                playerId,
+                followedId
+        ).orElse(null);
+
+        if (next == null || next.getUniqueIdentifier().equals(followedId)) {
+            // Every case searched, or the steps already point at the one that is not: either way the
+            // sequence carries on by itself on the next refresh.
+            return;
+        }
+
+        // The pin that named the case just searched has done its job - that search is over. Left
+        // standing it outranks the switch and holds the steps on a scene with nothing left to do.
+        // A pin on any other case is a choice the detective made and this does not overrule it.
+        if (searchedInvestigationUniqueIdentifier.equals(state.pinnedInvestigationId)) {
+            state.pinnedInvestigationId = null;
+        } else if (state.pinnedInvestigationId != null) {
+            return;
+        }
+
+        state.defaultInvestigationId = next.getUniqueIdentifier();
+
+        // Straight away rather than on the next refresh tick: the switch is the news, and a bar that
+        // keeps naming the finished case for another second reads as the search not having counted.
+        refresh(detective, next);
+        Messages.send(detective, MessageKeys.STEPS_NEXT_UNSEARCHED, Messages.markup("title", next.getTitle()));
+    }
+
     @Override
     public @NotNull CompletableFuture<Void> refresh(@NotNull Player detective, @NotNull Investigation<?, ?> investigation) {
-        TrackedDetective state = trackedDetectives.computeIfAbsent(detective.getUniqueId(), ignored -> new TrackedDetective());
+        TrackedDetective state = trackedDetectives.computeIfAbsent(detective.getUniqueId(), _ -> new TrackedDetective());
 
         // One refresh in flight per detective: a second request while one runs would race the cache
         // for no benefit - the running one is about to write the same answer.
@@ -268,7 +319,7 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
                         });
                     }
                 })
-                .whenComplete((ignored, throwable) -> state.refreshing.set(false));
+                .whenComplete((_, _) -> state.refreshing.set(false));
     }
 
     private static boolean stepChanged(@Nullable CachedStep previous, @NotNull CachedStep updated) {

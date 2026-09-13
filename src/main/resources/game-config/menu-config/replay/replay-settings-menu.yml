@@ -1,0 +1,48 @@
+# Title of the replay settings dialog (MiniMessage).
+menu-title-minimessage: '<dark_gray>Replay Settings'
+# Line above the controls (MiniMessage). Placeholders: %state%, %direction%, %speed% - the current playback state, direction and speed multiplier.
+status-text-minimessage: '<gray>State: <white>%state% <dark_gray>| <gray>Direction: <white>%direction% <dark_gray>| <gray>Speed: <white>%speed%x'
+# Width of the status line (1-1024)
+status-text-width: 400
+# What %state% reads while the replay is still being built. Plain text: placeholder values are bound literally, so markup here would show as tags.
+state-preparing-label: 'Preparing'
+# What %state% reads while the playhead is moving. Plain text.
+state-playing-label: 'Playing'
+# What %state% reads while the replay is halted - which it is whenever this menu has just been opened, since opening it pauses the replay. Plain text.
+state-paused-label: 'Paused'
+# What %state% reads while the replay sits frozen on its final instant. Only reverse moves it again, so the resume button is not shown in this state. Plain text.
+state-finished-label: 'Finished'
+# What %direction% reads while the playhead moves forward. Plain text.
+direction-forward-label: 'Forward'
+# What %direction% reads while the playhead moves backward. Plain text.
+direction-reverse-label: 'Reverse'
+# Text of the button that resumes playback (MiniMessage). Not shown while the replay sits frozen at the end - only reverse leaves that state.
+resume-button-minimessage: '<green>Resume'
+# Width of the resume button (1-1024)
+resume-button-width: 116
+# Text of the button that flips playback direction (MiniMessage). Flipping also sets a paused replay playing, exactly like /hs replay reverse; the menu reopens showing the new direction.
+reverse-button-minimessage: '<aqua>Reverse'
+# Width of the reverse button (1-1024)
+reverse-button-width: 116
+# Text of the button that releases the replay camera into free flight (MiniMessage). Shown only to a viewer with the free-camera permission who is seated behind the camera and riding its path.
+freecam-button-minimessage: '<yellow>Freecam'
+# Width of the freecam button (1-1024)
+freecam-button-width: 116
+# Text of the button that snaps the camera back onto its ride (MiniMessage). Shown only to a viewer with the free-camera permission who is seated behind the camera and currently flying free.
+lockcam-button-minimessage: '<yellow>Lock Camera'
+# Width of the lockcam button (1-1024)
+lockcam-button-width: 116
+# Label of the playback speed slider (MiniMessage). The slider range is not set here: it always reads min-speed-multiplier and max-speed-multiplier from replay/replay-config.yml, so the menu and /hs replay speed accept exactly the same values.
+speed-input-label-minimessage: '<gray>Playback speed'
+# Width of the speed slider (1-1024)
+speed-input-width: 300
+# Distance between the values the speed slider can land on. Zero or negative falls back to 0.25.
+speed-input-step: 0.25
+# Text of the button that applies the slider value (MiniMessage). The value goes through the same clamp /hs replay speed uses, and the menu reopens showing the speed that actually stuck.
+apply-speed-button-minimessage: '<aqua><b>Apply Speed</b>'
+# Width of the apply button (1-1024)
+apply-speed-button-width: 116
+# Text of the button that closes the menu (MiniMessage). The replay stays paused; resume it from the menu or with /hs replay resume.
+close-button-minimessage: '<gray>Close'
+# Width of the close button (1-1024)
+close-button-width: 116
