@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
+import net.democracycraft.homelandSecurity.internal.service.Cents;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
@@ -49,8 +50,8 @@ public class WantedChargeRemoveMenu extends HomelandSecurityMenu<WantedChargeRem
     private final @NotNull CriminalRecord record;
     private final @NotNull String playerName;
     private final @NotNull WantedLevelHistoryEntryDto charge;
-    private final int returnPage;
-    private final @NotNull Runnable historyBackAction;
+    /** Reopens the list the charge was opened from, where it was left. */
+    private final @NotNull Runnable returnToList;
 
     private WantedChargeRemoveMenu(
             @NotNull WantedChargeRemoveMenuConfig config,
@@ -58,16 +59,14 @@ public class WantedChargeRemoveMenu extends HomelandSecurityMenu<WantedChargeRem
             @NotNull CriminalRecord record,
             @NotNull String playerName,
             @NotNull WantedLevelHistoryEntryDto charge,
-            int returnPage,
-            @NotNull Runnable historyBackAction
+            @NotNull Runnable returnToList
     ) {
         super(config);
         this.plugin = plugin;
         this.record = record;
         this.playerName = playerName;
         this.charge = charge;
-        this.returnPage = returnPage;
-        this.historyBackAction = historyBackAction;
+        this.returnToList = returnToList;
     }
 
     /**
@@ -78,8 +77,7 @@ public class WantedChargeRemoveMenu extends HomelandSecurityMenu<WantedChargeRem
      * @param record            the record the charge is on
      * @param playerName        the name of the player the record belongs to
      * @param charge            the charge to remove
-     * @param returnPage        the history page to return to
-     * @param historyBackAction the history menu's own way back
+     * @param returnToList      reopens the list the charge was opened from, where it was left
      */
     public static void open(
             @NotNull Player viewer,
@@ -87,8 +85,7 @@ public class WantedChargeRemoveMenu extends HomelandSecurityMenu<WantedChargeRem
             @NotNull CriminalRecord record,
             @NotNull String playerName,
             @NotNull WantedLevelHistoryEntryDto charge,
-            int returnPage,
-            @NotNull Runnable historyBackAction
+            @NotNull Runnable returnToList
     ) {
         int minutesPerUntimedPoint = WantedChargeLedger.minutesPerUntimedPoint(
                 () -> plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig());
@@ -100,12 +97,13 @@ public class WantedChargeRemoveMenu extends HomelandSecurityMenu<WantedChargeRem
         placeholders.put("%points%", String.valueOf(charge.newWantedLevel() - charge.previousWantedLevel()));
         placeholders.put("%sentence%", DurationUtil.format(TimeUnit.MINUTES.toMillis(
                 WantedChargeLedger.sentenceMinutesOf(charge, minutesPerUntimedPoint))));
+        placeholders.put("%fine%", Cents.format(plugin.getPayoutService(), WantedChargeLedger.fineCentsOf(charge)));
 
         WantedChargeRemoveMenuConfig config = new WantedChargeRemoveMenuConfig(
                 plugin.getWantedChargeRemoveMenuConfig(), placeholders);
 
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(new WantedChargeRemoveMenu(
-                config, plugin, record, playerName, charge, returnPage, historyBackAction));
+                config, plugin, record, playerName, charge, returnToList));
         if (dialog != null) {
             viewer.showDialog(dialog);
         }
@@ -145,8 +143,8 @@ public class WantedChargeRemoveMenu extends HomelandSecurityMenu<WantedChargeRem
         return ActionButton.builder(config.getCancelButton())
                 .width(config.getCancelButtonWidth())
                 .action(DialogAction.customClick((_, audience) -> {
-                    if (!(audience instanceof Player viewer)) return;
-                    WantedLevelHistoryMenu.open(viewer, plugin, record, playerName, returnPage, historyBackAction);
+                    if (!(audience instanceof Player)) return;
+                    returnToList.run();
                 }, ClickCallback.Options.builder().build()));
     }
 

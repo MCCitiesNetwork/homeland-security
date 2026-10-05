@@ -3,7 +3,10 @@ package net.democracycraft.homelandSecurity.fixtures;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AnonymousAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.EntityAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
+import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import net.democracycraft.homelandSecurity.internal.data.damage.FightDtoImp;
@@ -34,6 +37,7 @@ public final class Fights {
     private static final byte[] SWORD = {1, 2, 3};
     private static final byte[] BOW = {4, 5, 6};
     private static final byte[] ARROW = {7, 8, 9};
+    private static final byte[] ROD = {10, 11, 12};
 
     private final List<AttackDto> attacks = new ArrayList<>();
     private final Set<UUID> involved = new LinkedHashSet<>();
@@ -128,6 +132,36 @@ public final class Fights {
         return projectileFrom(attacker, victim, true, distance, yaw, pitch);
     }
 
+    /**
+     * A fishing rod pulling somebody, as production records it: a shot that did no damage, filed
+     * as not having hit. It does not count toward blame, and it does count as having started
+     * something with them.
+     */
+    public Fights pull(UUID attacker, UUID victim) {
+        attacks.add(ProjectileAttackDto.of(
+                tick(), attacker, victim, pen(), false, 0.0, false, ROD, new byte[0], 5.5, 120.0, -20.0));
+        involved.add(attacker);
+        involved.add(victim);
+        return this;
+    }
+
+    /** Damage a hazard dealt to somebody this attacker had put in its way, with the rod. */
+    public Fights hazard(UUID attacker, UUID victim, Hazard hazard, double damage) {
+        return hazard(attacker, victim, hazard, damage, false);
+    }
+
+    /** As {@link #hazard}, but the damage that killed them. */
+    public Fights hazardKill(UUID attacker, UUID victim, Hazard hazard, double damage) {
+        return hazard(attacker, victim, hazard, damage, true);
+    }
+
+    /** A fall nobody is answerable for, as production records damage with no attacker. */
+    public Fights fall(UUID victim, double damage) {
+        attacks.add(AnonymousAttackDto.of(tick(), victim, pen(), true, damage, false));
+        involved.add(victim);
+        return this;
+    }
+
     public Fights mobHit(UUID victim, String entityType) {
         return entity(victim, entityType, true, false);
     }
@@ -206,6 +240,11 @@ public final class Fights {
         return ARROW.clone();
     }
 
+    /** The bytes {@link #pull} and {@link #hazard} record as the fishing rod. */
+    public static byte[] rodBytes() {
+        return ROD.clone();
+    }
+
     /** The bytes every melee builder records as the sword, for asserting a reconstructed hand. */
     public static byte[] swordBytes() {
         return SWORD.clone();
@@ -214,6 +253,13 @@ public final class Fights {
     private Fights projectile(UUID attacker, UUID victim, boolean wasHit, boolean wasLethal) {
         attacks.add(ProjectileAttackDto.of(
                 tick(), attacker, victim, pen(), wasHit, 6.0, wasLethal, BOW, ARROW, 12.5, 45.0, -30.0));
+        involved.add(attacker);
+        involved.add(victim);
+        return this;
+    }
+
+    private Fights hazard(UUID attacker, UUID victim, Hazard hazard, double damage, boolean wasLethal) {
+        attacks.add(HazardAttackDto.of(tick(), attacker, victim, pen(), damage, wasLethal, hazard, ROD));
         involved.add(attacker);
         involved.add(victim);
         return this;

@@ -36,6 +36,7 @@ public final class DatabaseBootstrap {
     private final @NotNull JailInventoryDaoRepository jailInventoryDaoRepository;
 
     private final @NotNull FugitiveStatusDaoRepository fugitiveStatusDaoRepository;
+    private final @NotNull FineDebtDaoRepository fineDebtDaoRepository;
     private final @NotNull PlayerSettingsDaoRepository playerSettingsDaoRepository;
     private final @NotNull PlayerKillPairDaoRepository playerKillPairDaoRepository;
     private final @NotNull PlayerKillTotalDaoRepository playerKillTotalDaoRepository;
@@ -65,6 +66,7 @@ public final class DatabaseBootstrap {
         this.jailHistoryDaoRepository = new JailHistoryDaoRepository(mysql);
         this.jailInventoryDaoRepository = new JailInventoryDaoRepository(mysql);
         this.fugitiveStatusDaoRepository = new FugitiveStatusDaoRepository(mysql);
+        this.fineDebtDaoRepository = new FineDebtDaoRepository(mysql);
         this.playerSettingsDaoRepository = new PlayerSettingsDaoRepository(mysql);
         this.playerKillPairDaoRepository = new PlayerKillPairDaoRepository(mysql);
         this.playerKillTotalDaoRepository = new PlayerKillTotalDaoRepository(mysql);
@@ -146,6 +148,10 @@ public final class DatabaseBootstrap {
                 .thenCompose(_ -> {
                     // Create fugitive_status (stores fugitive status information)
                     return fugitiveStatusDaoRepository.createTableIfNotExistsAsync();
+                })
+                .thenCompose(_ -> {
+                    // Create fine_debts (fines levied at jailings, and what is left to pay)
+                    return fineDebtDaoRepository.createTableIfNotExistsAsync();
                 })
                 .thenCompose(_ -> {
                     // Create player_settings (per-player preferences, one row per player)
@@ -252,6 +258,10 @@ public final class DatabaseBootstrap {
 
     public @NotNull FugitiveStatusDaoRepository getFugitiveStatusDaoRepository() {
         return fugitiveStatusDaoRepository;
+    }
+
+    public @NotNull FineDebtDaoRepository getFineDebtDaoRepository() {
+        return fineDebtDaoRepository;
     }
 
     public @NotNull PlayerSettingsDaoRepository getPlayerSettingsDaoRepository() {

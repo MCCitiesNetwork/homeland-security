@@ -8,7 +8,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,8 +30,11 @@ import java.util.concurrent.TimeUnit;
  * searched for afterwards, because an investigation's own {@code createdAt} is not comparable to
  * wall-clock time.
  * <p>
- * State is session-scoped: a player who quits from the death screen and comes back has forfeited
- * the window, which at two minutes is very nearly expired anyway.
+ * A pending death is not forgotten when the victim quits. Rejoining is a common way off the death
+ * screen, and the offer was already sitting in their chat when they left: dropped at the quit, the
+ * victim came back, respawned, ran the command they had just been told to run, and was told to go
+ * and look at a body. The next death overwrites it, so the map holds one small entry per player at
+ * most.
  */
 public final class OwnDeathTargetResolver implements Listener {
 
@@ -64,10 +66,15 @@ public final class OwnDeathTargetResolver implements Listener {
     }
 
     /**
-     * Finds the case this player may report on the strength of having been its victim.
+     * Finds the case this player may call in on the strength of having been its victim.
+     * <p>
+     * Whatever its status, while the window is open. A body is usually reported by whoever stands
+     * over it - a click on the corpse files the report - and a victim whose case was taken that way
+     * was told "no body in view", which is not what happened. Handed on, the case reaches {@code
+     * EmergencyManager}, which says what did: already reported, already being investigated, closed.
      *
      * @param player the player running {@code /911}
-     * @return the case, or empty when they have no reportable death of their own in the window
+     * @return the case, or empty when they have no death of their own in the window
      */
     public @NotNull Optional<Investigation<?, ?>> resolve(@NotNull Player player) {
         Objects.requireNonNull(player, "player");
@@ -76,7 +83,7 @@ public final class OwnDeathTargetResolver implements Listener {
         if (pending == null || !pending.isWindowOpen(windowMillis())) {
             return Optional.empty();
         }
-        return reportableCase(pending);
+        return caseOf(pending);
     }
 
     /**
@@ -94,7 +101,10 @@ public final class OwnDeathTargetResolver implements Listener {
         PendingDeath pending = pendingDeaths.get(player.getUniqueId());
         return pending != null
                 && !pending.isWindowOpen(windowMillis())
-                && reportableCase(pending).isPresent();
+                && caseOf(pending)
+                        .map(Investigation::getStatus)
+                        .filter(InvestigationStatus.NOT_REPORTED::equals)
+                        .isPresent();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -112,29 +122,15 @@ public final class OwnDeathTargetResolver implements Listener {
                 (_, pending) -> new PendingDeath(pending.investigationId(), System.currentTimeMillis()));
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onPlayerQuit(@NotNull PlayerQuitEvent event) {
-        pendingDeaths.remove(event.getPlayer().getUniqueId());
-    }
-
     /**
-     * The case behind a pending death, if it is still there to be reported.
+     * The case behind a pending death, if it still exists.
      * <p>
      * Re-read from the manager on every call: the body may have been found and the case reported,
-     * claimed or closed since the death, and reporting it again is exactly what the status rules in
-     * {@code EmergencyManager} exist to refuse.
+     * claimed or closed since the death. The status is left to the caller.
      */
-    private @NotNull Optional<Investigation<?, ?>> reportableCase(@NotNull PendingDeath pending) {
-        UUID investigationId = pending.investigationId();
-        if (investigationId == null) {
-            return Optional.empty();
-        }
-
-        Investigation<?, ?> investigation = plugin.getInvestigationManager().getInvestigation(investigationId);
-        if (investigation == null || investigation.getStatus() != InvestigationStatus.NOT_REPORTED) {
-            return Optional.empty();
-        }
-        return Optional.of(investigation);
+    private @NotNull Optional<Investigation<?, ?>> caseOf(@NotNull PendingDeath pending) {
+        return Optional.ofNullable(pending.investigationId())
+                .map(plugin.getInvestigationManager()::getInvestigation);
     }
 
     private long windowMillis() {

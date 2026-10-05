@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.data.config.game;
 
+import net.democracycraft.homelandSecurity.internal.service.Cents;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
@@ -65,9 +66,9 @@ public record JailingConfig(
         @Setting("fugitive-grace-sound-third") String fugitiveGraceSoundThird,
         @Setting("fugitive-grace-final-sound") String fugitiveGraceFinalSound,
         @Setting("fugitive-wanted-reason") String fugitiveWantedReason,
-        @Setting("fugitive-wanted-sentence-multiplier") double fugitiveWantedSentenceMultiplier,
         @Setting("recapture-on-death-reason") String recaptureOnDeathReason,
         @Setting("fugitive-wanted-levels") int fugitiveWantedLevels,
+        @Setting("fugitive-wanted-fine") double fugitiveWantedFine,
         @Setting("forfeit-belongings-on-recapture") boolean forfeitBelongingsOnRecapture
 ) {
 
@@ -88,17 +89,8 @@ public record JailingConfig(
     }
 
     /**
-     * Multiplier applied to the sentence a prisoner escapes from. The time it adds goes onto that
-     * sentence, which is why a recapture can resume it instead of writing a new one. Floored at
-     * zero.
-     */
-    public double getFugitiveWantedSentenceMultiplier() {
-        return Math.max(0.0D, fugitiveWantedSentenceMultiplier);
-    }
-
-    /**
      * How wanted an escape makes a prisoner. The escape's cost in time is not read from here - it
-     * is added straight onto the sentence they ran from.
+     * is the time they spend at large, added to the sentence they ran from when they are caught.
      *
      * @return wanted levels filed on escape, never less than one
      */
@@ -110,12 +102,21 @@ public record JailingConfig(
 
     /**
      * How wanted an escape makes a prisoner. The escape's cost in time is not read from here - it
-     * is added straight onto the sentence they ran from.
+     * is the time they spend at large, added to the sentence they ran from when they are caught.
      *
      * @return wanted levels filed on escape, never less than one
      */
     public int getFugitiveWantedLevels() {
         return Math.max(1, fugitiveWantedLevels);
+    }
+
+    /**
+     * What the escape charge is fined, levied when the fugitive is recaptured.
+     *
+     * @return the fine in cents, never negative
+     */
+    public long getFugitiveWantedFineCents() {
+        return Cents.of(fugitiveWantedFine);
     }
 
     /**

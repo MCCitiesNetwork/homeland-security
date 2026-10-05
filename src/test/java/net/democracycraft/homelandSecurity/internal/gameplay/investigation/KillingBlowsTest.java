@@ -3,6 +3,8 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
+import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.LethalAttacks;
 import net.democracycraft.homelandSecurity.fixtures.Fights;
 import org.junit.jupiter.api.DisplayName;
@@ -80,5 +82,19 @@ class KillingBlowsTest {
         AttackDto killingBlow = LethalAttacks.lastLethalOn(fight, BOB);
         assertThat(killingBlow).isNotNull();
         assertThat(killingBlow.wasHit()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a fall somebody was launched into is the blow they died to")
+    void aHazardIsStampedAsTheKillingBlow() {
+        Fights launch = fight().pull(ALICE, BOB).hazard(ALICE, BOB, Hazard.FALL, 18.0);
+        TimestampDto diedAt = TimestampDto.of(launch.nextTimestampMs());
+        FightDto fight = launch.build();
+
+        KillingBlows.stamp(fight, BOB, RULE, diedAt);
+
+        assertThat(LethalAttacks.lastLethalOn(fight, BOB))
+                .as("the pull dealt nothing and is filed as not having hit, so it is never the blow")
+                .isInstanceOf(HazardAttackDto.class);
     }
 }

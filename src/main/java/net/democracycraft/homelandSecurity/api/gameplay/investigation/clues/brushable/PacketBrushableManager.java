@@ -14,11 +14,24 @@ import java.util.UUID;
 public interface PacketBrushableManager {
     void register(@NotNull PacketBrushableAdapter adapter);
 
+    /**
+     * Stops treating this position as a clue and puts its original block back, at once. Does
+     * nothing when no clue is registered there.
+     *
+     * @param location the clue's block
+     */
     void removeAdapter(@NotNull Location location);
 
-    @NotNull Optional<WrappedBlockState> get(@NotNull World world, @NotNull Vector3i pos);
+    /**
+     * Puts this clue's original block back if it is in the world, clears its displays, and stops
+     * treating its position as a clue - unless another clue has since been registered there.
+     * Safe for a clue that was never placed or is already restored.
+     *
+     * @param adapter the clue
+     */
+    void removeAdapter(@NotNull PacketBrushableAdapter adapter);
 
-    @NotNull Optional<Block> getBlock(@NotNull World world, @NotNull Vector3i pos);
+    @NotNull Optional<WrappedBlockState> get(@NotNull World world, @NotNull Vector3i pos);
 
     void setProgress(@NotNull Block pos, int stage);
 

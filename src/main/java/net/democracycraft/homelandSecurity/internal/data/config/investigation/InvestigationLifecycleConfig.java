@@ -5,8 +5,8 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * How long investigations and fights last, who a death is charged to, and how a missed shot is
- * judged. What each setting does is written above it in {@code investigation-lifecycle.yml}; the
+ * How long investigations and fights last, who a death is charged to, when a hazard is somebody's
+ * doing, and how a missed shot is judged. What each setting does is written above it in {@code investigation-lifecycle.yml}; the
  * near-miss settings become a rule, and are floored, in {@code ShotIntentRules}.
  *
  * @param investigationExpirationMinutes      minutes after which an investigation expires, or -1 if
@@ -19,6 +19,11 @@ import org.jetbrains.annotations.NotNull;
  *                                            case; 0 or less disables the award
  * @param sentenceMinutesPerSolvedCase        minutes of jail time the solved-case charge adds to the
  *                                            perpetrator's next sentence; negative reads as 0
+ * @param sentenceMinutesPerSolvedPetCase     the same, for a case whose victim was somebody's pet;
+ *                                            negative reads as 0
+ * @param finePerSolvedCasePoint              money the solved-case charge is fined per wanted point
+ *                                            it carries, levied when the perpetrator is jailed for
+ *                                            it; negative reads as 0
  * @param fightInactivityTimeoutSeconds       seconds without a hit before a later attack starts a new
  *                                            fight. Zero or less reads as the built-in 120: a zero
  *                                            window would put every hit of one brawl in its own fight,
@@ -37,6 +42,16 @@ import org.jetbrains.annotations.NotNull;
  *                                            a hit
  * @param defendOthersNoticeRadiusBlocks      how far from an attack other players are told they may
  *                                            defend the player attacked; zero or less tells nobody
+ * @param allowDefendingOthers                whether stepping in against an attacker to save the
+ *                                            player they are attacking counts as defence; off, only
+ *                                            defending yourself does, and nobody is told they may
+ * @param hazardKillWindowSeconds             seconds a hazard goes on counting as the hit of whoever
+ *                                            put somebody in it. Zero is a real setting, which
+ *                                            switches the rule off; negative reads as zero
+ * @param hazardKillStartSeconds              seconds within which the fall or the hazard has to
+ *                                            begin; zero or less reads as the built-in 1
+ * @param hazardKillMaxFlightSeconds          the longest a fall may last and still be charged; zero
+ *                                            or less reads as the built-in 10
  */
 @ConfigSerializable
 public record InvestigationLifecycleConfig(
@@ -46,6 +61,8 @@ public record InvestigationLifecycleConfig(
         @Setting("wanted-level-per-solved-case") int wantedLevelPerSolvedCase,
         @Setting("wanted-award-reason") String wantedAwardReason,
         @Setting("sentence-minutes-per-solved-case") int sentenceMinutesPerSolvedCase,
+        @Setting("sentence-minutes-per-solved-pet-case") int sentenceMinutesPerSolvedPetCase,
+        @Setting("fine-per-solved-case-point") double finePerSolvedCasePoint,
         @Setting("fight-inactivity-timeout-seconds") int fightInactivityTimeoutSeconds,
         @Setting("death-attribution-window-seconds") int deathAttributionWindowSeconds,
         @Setting("blame-fair-share-fraction") double blameFairShareFraction,
@@ -56,21 +73,33 @@ public record InvestigationLifecycleConfig(
         @Setting("near-miss-shooter-cooldown-ticks") int nearMissShooterCooldownTicks,
         @Setting("near-miss-max-evaluations-per-tick") int nearMissMaxEvaluationsPerTick,
         @Setting("near-miss-queue-size") int nearMissQueueSize,
-        @Setting("defend-others-notice-radius-blocks") double defendOthersNoticeRadiusBlocks
+        @Setting("defend-others-notice-radius-blocks") double defendOthersNoticeRadiusBlocks,
+        @Setting("allow-defending-others") boolean allowDefendingOthers,
+        @Setting("hazard-kill-window-seconds") int hazardKillWindowSeconds,
+        @Setting("hazard-kill-start-seconds") double hazardKillStartSeconds,
+        @Setting("hazard-kill-max-flight-seconds") int hazardKillMaxFlightSeconds
 ) {
 
     public InvestigationLifecycleConfig {
         sentenceMinutesPerSolvedCase = Math.max(0, sentenceMinutesPerSolvedCase);
+        sentenceMinutesPerSolvedPetCase = Math.max(0, sentenceMinutesPerSolvedPetCase);
+        finePerSolvedCasePoint = Double.isFinite(finePerSolvedCasePoint) ? Math.max(0.0D, finePerSolvedCasePoint) : 0.0D;
         fightInactivityTimeoutSeconds = fightInactivityTimeoutSeconds > 0 ? fightInactivityTimeoutSeconds : DEFAULT_FIGHT_INACTIVITY_SECONDS;
         fightMaxDistanceBlocks = fightMaxDistanceBlocks == 0 ? DEFAULT_FIGHT_MAX_DISTANCE_BLOCKS : fightMaxDistanceBlocks;
         deathAttributionWindowSeconds = deathAttributionWindowSeconds > 0 ? deathAttributionWindowSeconds : DEFAULT_DEATH_ATTRIBUTION_WINDOW_SECONDS;
         blameFairShareFraction = blameFairShareFraction < 0.0D ? DEFAULT_BLAME_FAIR_SHARE_FRACTION : blameFairShareFraction;
+        hazardKillWindowSeconds = Math.max(0, hazardKillWindowSeconds);
+        hazardKillStartSeconds = Double.isFinite(hazardKillStartSeconds) && hazardKillStartSeconds > 0.0D
+                ? hazardKillStartSeconds : DEFAULT_HAZARD_KILL_START_SECONDS;
+        hazardKillMaxFlightSeconds = hazardKillMaxFlightSeconds > 0 ? hazardKillMaxFlightSeconds : DEFAULT_HAZARD_KILL_MAX_FLIGHT_SECONDS;
     }
 
     /** Used when {@code fight-inactivity-timeout-seconds} is not positive. */
     private static final int DEFAULT_FIGHT_INACTIVITY_SECONDS = 120;
     private static final int DEFAULT_DEATH_ATTRIBUTION_WINDOW_SECONDS = 30;
     private static final double DEFAULT_BLAME_FAIR_SHARE_FRACTION = 0.8D;
+    private static final double DEFAULT_HAZARD_KILL_START_SECONDS = 1.0D;
+    private static final int DEFAULT_HAZARD_KILL_MAX_FLIGHT_SECONDS = 10;
 
     /** Used when {@code fight-max-distance-blocks} is zero. */
     private static final int DEFAULT_FIGHT_MAX_DISTANCE_BLOCKS = 100;
@@ -82,6 +111,14 @@ public record InvestigationLifecycleConfig(
         String template = wantedAwardReason == null || wantedAwardReason.isBlank()
                 ? "%case%" : wantedAwardReason;
         return template.replace("%case%", caseName);
+    }
+
+    /**
+     * Minutes of jail time a solved case's charge carries: a pet's death is its own crime, with its
+     * own sentence, and a player's is the other.
+     */
+    public int sentenceMinutesForSolvedCase(boolean petVictim) {
+        return petVictim ? sentenceMinutesPerSolvedPetCase : sentenceMinutesPerSolvedCase;
     }
 
     /**

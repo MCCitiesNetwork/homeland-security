@@ -12,6 +12,8 @@ cancel-button-width: 116
 info-text-minimessage: '<gray>Fill this form to <gold>jail <gray>the player'
 # Width of the info text in pixels
 info-text-width: 130
+# Shown instead of the jail time fields when the player is a fugitive. They go back to the sentence they escaped, plus a minute for each minute they spent at large, and the plugin works that out - there is nothing for the officer to set. Placeholders: %player_name%, %jail_name%, %owed% (left on the sentence they escaped), %at_large% (time at large, counted while online), %total% (what they will serve). Leave empty to show nothing, though the jail time fields stay hidden either way.
+fugitive-return-minimessage: '<gray>Fugitive: back to the sentence they escaped.<newline><white>%owed%</white> left + <white>%at_large%</white> at large = <gold>%total%</gold> to serve'
 # Most characters the jailing reason box accepts
 jailing-reason-input-max-length: 1200
 # Most lines the jailing reason box accepts
@@ -47,7 +49,7 @@ time-unit-days-label-minimessage: '<red>Days'
 # Reason the box starts filled with, which the officer may overwrite. Plain text, NOT MiniMessage: it goes into a text box, not a chat line. Placeholders: %player_name%, %jail_name%, %wanted_level%, %wanted_reasons% (every reason filed since their last jailing; earlier ones were already served for). Leave empty to start with an empty box.
 auto-reason: 'Detained at wanted level %wanted_level%: reasons: %wanted_reasons%'
 # Minutes of sentence per wanted point, for a charge that carries no time of its own - every charge filed before charges had time. A charge with time adds exactly that instead. The slider starts at what the target's outstanding charges add up to, and the officer may change it. Zero prices those untimed charges at nothing.
-minutes-per-wanted-point: 10
+minutes-per-wanted-point: 15
 # What goes between the reasons in %wanted_reasons%. Blank uses a comma and a space.
 wanted-reasons-separator: ' | '
 # What %wanted_reasons% reads as when nothing is outstanding. Blank uses 'no outstanding reports'.

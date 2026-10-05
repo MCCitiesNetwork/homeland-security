@@ -86,9 +86,9 @@ public final class SurrenderService {
     /**
      * What walking in will actually cost this player.
      * <p>
-     * A fugitive is not sentenced again - they go back to the sentence they ran from, which the
-     * escape has already lengthened - so what they owe is what is left of that, and no price read
-     * off their charges would be true.
+     * A fugitive is not sentenced again - they go back to the sentence they ran from, plus a minute
+     * for each minute at large - so what they owe is that, and no price read off their charges
+     * would be true.
      *
      * @param player the player thinking about it
      * @param record their criminal record
@@ -113,13 +113,11 @@ public final class SurrenderService {
         return resuming > 0L ? resuming : arrestSentenceMsFor(record);
     }
 
-    /** What a fugitive would resume, or zero for anybody who is not one. */
+    /** What a fugitive would go back to serving, or zero for anybody who is not one. */
     private long resumingSentenceMs(@NotNull Player player) {
-        JailingManager jailingManager = plugin.getJailingManager();
-        if (!jailingManager.getFugitiveManager().isFugitive(player)) {
-            return 0L;
-        }
-        return jailingManager.getRemainingSentenceMs(player.getUniqueId()).orElse(0L);
+        return RecaptureSentence.of(plugin.getJailingManager(), player)
+                .map(RecaptureSentence::totalMs)
+                .orElse(0L);
     }
 
     /**

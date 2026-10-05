@@ -41,6 +41,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -642,10 +643,11 @@ public final class JailingManagerImp implements JailingManager {
     /**
      * Brings a fugitive back into custody without sentencing them again.
      * <p>
-     * The sentence they escaped is the sentence they go back to serving: its remaining time was
-     * already increased when the escape was charged, so recapture resumes it rather than replacing
-     * it. That is also what keeps the property room honest - one jailing means one set of
-     * belongings, and there is never a second set to reconcile against the first.
+     * The sentence they escaped is the sentence they go back to serving, lengthened by the time
+     * they spent at large (see {@link #bookBackIntoSentence}). Nothing the officer typed is read:
+     * the law fixes the penalty, and the plugin works it out. Resuming the sentence is also what
+     * keeps the property room honest - one jailing means one set of belongings, and there is never
+     * a second set to reconcile against the first.
      * <p>
      * This is the arrest form: an officer brought them in, so it pays out and walks them to the
      * cell. {@link #recaptureFugitive} is the same booking without either.
@@ -673,6 +675,16 @@ public final class JailingManagerImp implements JailingManager {
 
         bookBackIntoSentence(jailed, officer.getUniqueId().toString(), recaptureReason, metadata,
                 officer.getUniqueId(), region, absent)
+                .thenAccept(atLargeMs -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    // Told once the time at large is on the sentence, so the total is the real one.
+                    if (!officer.getUniqueId().equals(jailedUniqueIdentifier) && officer.isOnline()) {
+                        Messages.send(officer, MessageKeys.JAIL_RECAPTURED_WITH_TIME_AT_LARGE,
+                                Messages.value("player", jailed.getName()),
+                                Messages.value("at_large", DurationUtil.format(atLargeMs)),
+                                Messages.value("remaining", DurationUtil.format(
+                                        getRemainingSentenceMs(jailedUniqueIdentifier).orElse(0L))));
+                    }
+                }))
                 .exceptionally(ex -> {
                     logRecaptureFailure(jailed, ex);
                     // The prisoner is already in the cell: the officer must know it did not
@@ -687,15 +699,6 @@ public final class JailingManagerImp implements JailingManager {
 
         deliverIntoCustody(jailed, teleportLocation, absent);
 
-        // The officer typed a sentence length and it was not used. Saying so is the difference
-        // between a rule and a bug, from where they are standing.
-        if (!officer.getUniqueId().equals(jailedUniqueIdentifier) && officer.isOnline()) {
-            Messages.send(officer, MessageKeys.JAIL_RECAPTURED_INTO_EXISTING_SENTENCE,
-                    Messages.value("player", jailed.getName()),
-                    Messages.value("remaining", DurationUtil.format(
-                            getRemainingSentenceMs(jailedUniqueIdentifier).orElse(0L))));
-        }
-
         return JailResult.success(region);
     }
 
@@ -706,6 +709,7 @@ public final class JailingManagerImp implements JailingManager {
             @NotNull String reason
     ) {
         return bookBackIntoSentence(prisoner, actorIdentifier, reason, null, null, null, !prisoner.isOnline())
+                .<Void>thenApply(_ -> null)
                 .exceptionally(ex -> {
                     logRecaptureFailure(prisoner, ex);
                     return null;
@@ -716,16 +720,17 @@ public final class JailingManagerImp implements JailingManager {
      * The recapture itself, however it happened - cuffed at the gate, or dead in a ditch and
      * respawned into solitary.
      * <p>
-     * Every recapture goes through here, because every one of them owes the same four things: the
+     * Every recapture goes through here, because every one of them owes the same five things: the
      * haul they were carrying at large is seized, the event is filed, the escape charge is answered
-     * for, and the clock they stopped starts again. Leaving any path to do its own subset is how a
-     * fugitive comes back into custody still wanted for having escaped - and is arrested for it
-     * again the moment they walk out of the gate.
+     * for, the time they spent at large goes onto the sentence, and the clock they stopped starts
+     * again. Leaving any path to do its own subset is how a fugitive comes back into custody still
+     * wanted for having escaped - and is arrested for it again the moment they walk out of the gate.
      *
      * @param absent whether the prisoner is not here to be moved or searched; their next login
      *               resumes the clock instead
+     * @return the time at large added to the sentence, once it is on it and the recapture is filed
      */
-    private @NotNull CompletableFuture<Void> bookBackIntoSentence(
+    private @NotNull CompletableFuture<Long> bookBackIntoSentence(
             @NotNull Player prisoner,
             @NotNull String actorIdentifier,
             @NotNull String reason,
@@ -737,7 +742,7 @@ public final class JailingManagerImp implements JailingManager {
         UUID prisonerUniqueIdentifier = prisoner.getUniqueId();
         JailHistoryDaoImpl sentenceRow = activeSentences.get(prisonerUniqueIdentifier);
         if (sentenceRow == null) {
-            return CompletableFuture.completedFuture(null); // nothing to be recaptured into
+            return CompletableFuture.completedFuture(0L); // nothing to be recaptured into
         }
 
         String jailRegionIdentifier = sentenceRow.getJailRegionIdentifier() != null
@@ -755,9 +760,19 @@ public final class JailingManagerImp implements JailingManager {
                 // Both the entry and the wanted clear fire synchronous Bukkit events, so main
                 // thread; an uncached record completes this future on a DB thread.
                 .thenAccept(criminalRecord -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    // Read before recordRecapture settles them: the escape charge and whatever was
+                    // filed while at large.
+                    long fineCents = WantedChargeLedger.outstandingFineCents(criminalRecord);
+
                     var dto = criminalRecord.recordRecapture(actorIdentifier, reason, jailRegionIdentifier, metadata);
                     jailHistoryDtos.add(dto);
                     saveHistoryRow(dto, "the recapture of " + prisonerUniqueIdentifier);
+
+                    // The jail booking them back in when an officer brings them, otherwise the one
+                    // they escaped from.
+                    Region finingJail = payoutRegion != null ? payoutRegion : findJail(jailRegionIdentifier).orElse(null);
+                    levyFines(prisonerUniqueIdentifier, finingJail, jailRegionIdentifier, fineCents,
+                            dto.changeUuid(), dto.reason());
                     events.publish(new PlayerRecapturedEvent(dto, prisoner, absent));
 
                     // Read before the clear below takes it to zero: what the capture was worth
@@ -770,8 +785,15 @@ public final class JailingManagerImp implements JailingManager {
                     clearWantedOnCustody(criminalRecord, actorIdentifier, reason, prisoner.getName());
                 }));
 
-        // Recapture is the only place fugitive status is cleared.
-        fugitiveManager.clearFugitive(prisoner);
+        // Recapture is the only place fugitive status is cleared. The escape's penalty is a minute
+        // in jail for each minute at large, so what the escape ran up goes onto the sentence now.
+        Executor mainThread = task -> plugin.getServer().getScheduler().runTask(plugin, task);
+        CompletableFuture<Long> timeAtLargeAdded = fugitiveManager.endEscape(prisonerUniqueIdentifier)
+                .thenApplyAsync(atLargeMs -> {
+                    adjustSentence(prisonerUniqueIdentifier, SentenceAdjustment.ADD, atLargeMs,
+                            FugitiveManagerImp.ESCAPE_ACTOR, "Time at large after escaping");
+                    return atLargeMs;
+                }, mainThread);
 
         // The clock only runs for somebody who is here to serve it; a login resumes the rest.
         if (!absent) {
@@ -783,7 +805,7 @@ public final class JailingManagerImp implements JailingManager {
         StyledLog.info(plugin.getComponentLogger(), jailLog("Recaptured " + prisonerUniqueIdentifier
                 + " into their existing sentence (" + actorIdentifier + ": " + reason + ")", NamedTextColor.GREEN));
 
-        return recorded;
+        return recorded.thenCombine(timeAtLargeAdded, (_, atLargeMs) -> atLargeMs);
     }
 
     private void logRecaptureFailure(@NotNull Player prisoner, @NotNull Throwable throwable) {
@@ -920,13 +942,6 @@ public final class JailingManagerImp implements JailingManager {
         // login, which delivers them to this region's teleport point and resumes the clock.
         boolean absent = !jailed.isOnline();
 
-        // The dialog slider already floors at 1, but the public API must refuse this too: a
-        // zero-length sentence expires on the next tick and zeroes the wanted level.
-        if (sentenceMs <= 0) {
-            Messages.send(officer, MessageKeys.JAIL_SENTENCE_TOO_SHORT);
-            return JailResult.invalidSentence();
-        }
-
         var isFugitive = this.fugitiveManager.isFugitive(jailed);
         long owedOnExistingSentenceMs = getRemainingSentenceMs(jailed.getUniqueId()).orElse(0L);
 
@@ -957,11 +972,19 @@ public final class JailingManagerImp implements JailingManager {
             return JailResult.noTeleportLocation();
         }
 
-        // A fugitive is not sentenced again. The sentence they ran from is still owed, and the
-        // escape already added to it, so being caught picks that sentence back up. The officer's
-        // sentence length is not read here - there is nothing for it to set.
+        // A fugitive is not sentenced again. The sentence they ran from is still owed, and being
+        // caught picks it back up with the time at large added. The officer's sentence length is
+        // not read here - the dialog does not even ask a fugitive's officer for one.
         if (owedOnExistingSentenceMs > 0L) {
             return recapture(entry, reason, metadata, teleportLocation.get(), absent);
+        }
+
+        // Checked only now, because a recapture reads no length. The dialog slider already floors
+        // at 1, but the public API must refuse this too: a zero-length sentence expires on the
+        // next tick and zeroes the wanted level.
+        if (sentenceMs <= 0) {
+            Messages.send(officer, MessageKeys.JAIL_SENTENCE_TOO_SHORT);
+            return JailResult.invalidSentence();
         }
 
         plugin.getPlayerRecordManager()
@@ -969,6 +992,10 @@ public final class JailingManagerImp implements JailingManager {
                 // recordJail fires PlayerJailedEvent, so it must run on the main thread: an uncached
                 // record completes this future on a DB thread.
                 .thenAccept(criminalRecord -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    // Read before recordJail, which settles every outstanding charge: after it there
+                    // is nothing left to add the fines up from.
+                    long fineCents = WantedChargeLedger.outstandingFineCents(criminalRecord);
+
                     var dto = criminalRecord.recordJail(
                             officer.getUniqueId().toString(),
                             reason != null ? reason : "N/A",
@@ -1007,6 +1034,9 @@ public final class JailingManagerImp implements JailingManager {
                     // prisoner is searched on their next login instead.
                     inventoryVault.confiscate(dto.changeUuid(), jailed.getUniqueId());
 
+                    levyFines(jailed.getUniqueId(), region, region.getIdentifier(), fineCents,
+                            dto.changeUuid(), dto.reason());
+
                     // Read before the release below clears it: what the arrest was worth depends
                     // on how wanted they were when they were brought in, and a moment later that
                     // is zero for everyone.
@@ -1041,6 +1071,40 @@ public final class JailingManagerImp implements JailingManager {
         applyJailedGroups(jailed.getUniqueId(), true);
 
         return JailResult.success(region);
+    }
+
+    /**
+     * Hands the fines of the charges a jailing answered for to {@link FineDebts}, which decides
+     * whether and to whom they are owed. Never a precondition for the jailing, which has happened.
+     *
+     * @param jail           the jail whose government is owed, or null when it cannot be found
+     * @param jailIdentifier the jail, for the console
+     */
+    private void levyFines(
+            @NotNull UUID prisoner,
+            @Nullable Region jail,
+            @NotNull String jailIdentifier,
+            long fineCents,
+            @NotNull UUID jailChangeUuid,
+            @Nullable String reason
+    ) {
+        if (fineCents <= 0L) {
+            return;
+        }
+        try {
+            plugin.getFineDebts().levy(prisoner, plugin.getPayingGovernment().of(jail), jailIdentifier,
+                    fineCents, jailChangeUuid, reason);
+        } catch (IllegalStateException notReady) {
+            StyledLog.warn(plugin.getComponentLogger(), "Fines", "A fine of " + fineCents + " cents on " + prisoner
+                    + " was not levied: fines were not loaded yet.");
+        }
+    }
+
+    /** The jail region with this id, matched the way every other jail lookup here matches it. */
+    private @NotNull Optional<Region> findJail(@NotNull String jailIdentifier) {
+        return policeRegionManager.getPoliceRegions(PoliceFlagType.JAIL).stream()
+                .filter(jail -> jailIdentifier.equalsIgnoreCase(jail.getIdentifier()))
+                .findFirst();
     }
 
     /**

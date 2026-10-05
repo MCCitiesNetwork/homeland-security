@@ -7,10 +7,12 @@ clue-generation-radius: 8
 # Blocks a burial spot may sit ABOVE the crime scene center. Upward only: below the ground the victim stood on means a cave under the scene, out of a surface detective's reach.
 clue-generation-y-tolerance: 3
 
-# Blocks a clue may never be buried in, on top of the shapes the plugin already refuses (containers,
-# doors and other archeology blocks). Each entry is either a Bukkit Material name (e.g. ANVIL) or a
-# vanilla block tag written with a leading # (e.g. #slabs), which covers every variant in one line.
-# Unknown entries are warned about in console and ignored. Empty allows anything solid.
+# Blocks a clue may never be buried in, on top of what the plugin already refuses: containers, doors,
+# other archeology blocks, and anything that is not a full cube (fences, walls, panes, stairs, slabs,
+# dirt paths). Use it for full cubes that look wrong dug up - #slabs stays here for double slabs.
+# Each entry is either a Bukkit Material name (e.g. ANVIL) or a vanilla block tag written with a
+# leading # (e.g. #slabs), which covers every variant in one line. Unknown entries are warned about
+# in console and ignored. Empty allows any solid full cube.
 clue-generation-excluded-blocks:
   - '#slabs'
   - '#anvil'

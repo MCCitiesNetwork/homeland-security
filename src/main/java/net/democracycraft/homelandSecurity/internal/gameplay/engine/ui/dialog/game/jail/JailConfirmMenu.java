@@ -16,12 +16,16 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailConfirmMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingEntryImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.RecaptureSentence;
+import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 
 @Dialog
 public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig> {
@@ -59,20 +63,18 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
      */
     private final long chargedMinutes;
 
-    public JailConfirmMenu(
-            @NotNull HomelandSecurity plugin,
-            @NotNull Player targetPlayer,
-            @NotNull Region targetJail,
-            @NotNull JailConfirmMenuConfig config
-    ) {
-        this(plugin, targetPlayer, targetJail, 0L, config);
-    }
+    /**
+     * What the target goes back to serving when they are a fugitive, or null when they are not.
+     * A fugitive's sentence is worked out by the plugin, so the jail time fields are not shown.
+     */
+    private final @Nullable RecaptureSentence recaptureSentence;
 
     public JailConfirmMenu(
             @NotNull HomelandSecurity plugin,
             @NotNull Player targetPlayer,
             @NotNull Region targetJail,
             long chargedMinutes,
+            @Nullable RecaptureSentence recaptureSentence,
             @NotNull JailConfirmMenuConfig config
     ) {
         super(config);
@@ -80,6 +82,7 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
         this.targetPlayer = targetPlayer;
         this.targetJail = targetJail;
         this.chargedMinutes = Math.max(0L, chargedMinutes);
+        this.recaptureSentence = recaptureSentence;
     }
 
     /**
@@ -153,6 +156,21 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
         return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getInfoText(), config.getInfoTextWidth());
     }
 
+    /** A fugitive's sentence, worked out, in place of the jail time fields. */
+    @DialogBody(id = "fugitive_return", order = 2)
+    public @Nullable PlainMessageDialogBody getFugitiveReturn() {
+        if (recaptureSentence == null) {
+            return null;
+        }
+        Component line = config.getFugitiveReturn(Map.of(
+                "%owed%", DurationUtil.format(recaptureSentence.owedMs()),
+                "%at_large%", DurationUtil.format(recaptureSentence.atLargeMs()),
+                "%total%", DurationUtil.format(recaptureSentence.totalMs())));
+        return line == null
+                ? null
+                : io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(line, config.getInfoTextWidth());
+    }
+
     @DialogInput(id = "jailing_reason", order = 1)
     public io.papermc.paper.registry.data.dialog.input.DialogInput getJailingReasonInput() {
         // Starts filled in from config, with the target's wanted level already resolved. It is a
@@ -172,7 +190,10 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
     }
 
     @DialogInput(id = "time_amount", order = 2)
-    public io.papermc.paper.registry.data.dialog.input.DialogInput getTimeAmountInput() {
+    public @Nullable io.papermc.paper.registry.data.dialog.input.DialogInput getTimeAmountInput() {
+        if (recaptureSentence != null) {
+            return null; // a fugitive's sentence is worked out, not typed
+        }
         // The minimum is 1, never 0: a zero-length sentence would expire on the next serving tick
         // and wipe the wanted level, turning a misclick into an instant pardon. The initial is the
         // sentence the target's outstanding charges add up to, which the officer is free to move.
@@ -189,7 +210,10 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
     }
 
     @DialogInput(id = "time_unit", order = 3)
-    public io.papermc.paper.registry.data.dialog.input.DialogInput getTimeUnitInput() {
+    public @Nullable io.papermc.paper.registry.data.dialog.input.DialogInput getTimeUnitInput() {
+        if (recaptureSentence != null) {
+            return null;
+        }
         // Pre-selected to match the suggested amount: the two fields are one sentence, and an
         // amount of 5 next to a unit of hours means nothing if the amount meant minutes.
         String suggestedUnit = suggestedSentence().unit();
@@ -218,6 +242,8 @@ public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig>
                             // it is later shown through a %reason% placeholder.
                             var reason = response.getText("jailing_reason");
 
+                            // Absent for a fugitive, whose dialog has no time fields: the length
+                            // stays zero, and jailPlayer's recapture reads no length.
                             var timeAmount = response.getFloat("time_amount");
                             var timeUnit = response.getText("time_unit");
 

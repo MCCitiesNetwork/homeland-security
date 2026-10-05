@@ -27,11 +27,15 @@ public record WantedCreateMenuSettings(
         @Setting("sentence-unit-minutes-label-minimessage") String sentenceUnitMinutesLabelMiniMessage,
         @Setting("sentence-unit-hours-label-minimessage") String sentenceUnitHoursLabelMiniMessage,
         @Setting("sentence-unit-days-label-minimessage") String sentenceUnitDaysLabelMiniMessage,
+        @Setting("fine-amount-input-label-minimessage") String fineAmountInputLabelMiniMessage,
+        @Setting("fine-amount-initial") int fineAmountInitial,
+        @Setting("fine-amount-max") int fineAmountMax,
+        @Setting("fine-amount-step") int fineAmountStep,
         @Setting("confirm-button-minimessage") String confirmButtonMiniMessage,
         @Setting("confirm-button-width") int confirmButtonWidth,
         @Setting("cancel-button-minimessage") String cancelButtonMiniMessage,
         @Setting("cancel-button-width") int cancelButtonWidth,
-        @Setting("created-minimessage") String createdMiniMessage,
+        @Setting("created-with-fine-minimessage") String createdMiniMessage,
         @Setting("unknown-victim-minimessage") String unknownVictimMiniMessage,
         @Setting("missing-reason-minimessage") String missingReasonMiniMessage
 ) {

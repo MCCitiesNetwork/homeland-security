@@ -1,0 +1,29 @@
+# Fines on wanted charges, and the debt a player is left with when they cannot pay.
+#
+# Each charge carries the fine it was filed with: the officer sets it in the charge dialog, a solved
+# case sets it per point (fine-per-solved-case-point in investigation-lifecycle.yml), and an escape
+# sets it with fugitive-wanted-fine in jailing-config.yml. Charges filed before fines existed carry
+# none and are never billed.
+#
+# The fines are levied when the player is jailed for the charges - by an officer, by surrendering or
+# at recapture - and paid to the government named by the government-account flag on the jail's
+# region, the same flag that funds arrests. As much as the player's balance holds is taken at once.
+# The rest is owed as a debt and taken from their balance whenever money is there: when they log in,
+# every collection-interval-seconds while they are online, and when they run /debt pay.
+#
+# Collecting needs Treasury. Without it, fines are still recorded as owed and nothing is taken until
+# Treasury is installed.
+
+# Master switch. Off means a jailing levies no fine, whatever its charges carry. Debts already owed
+# are still collected: turning fines off does not forgive them.
+enabled: true
+
+# Seconds between collections from online players who owe money. Each one reads one balance from
+# Treasury per debtor, off the main thread, and moves money only when there is some. Lower collects
+# sooner after money arrives; the least allowed is 10.
+collection-interval-seconds: 30
+
+# Who is owed a fine levied at a jail whose region names no government. Same two forms as the flag:
+# a Treasury account id (a number), or the UUID owning a government account. Empty means no fallback:
+# a jailing at an unflagged jail levies no fine, and the console says which jail needs the flag.
+default-fine-government: ''

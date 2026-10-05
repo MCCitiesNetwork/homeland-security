@@ -6,13 +6,17 @@ import net.democracycraft.homelandSecurity.internal.data.config.investigation.In
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.FightParticipants;
 import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerKilledEvent;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.AttributionRule;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.AttributionRules;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.Hazards;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.KillCredit;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.KillingBlows;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.FightRouting;
 import net.democracycraft.homelandSecurity.internal.gameplay.scene.DeathSiteGround;
@@ -22,7 +26,9 @@ import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Server;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -72,7 +78,7 @@ public class DeathInvestigationListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityDeath(@NotNull EntityDeathEvent event) {
         LivingEntity victimEntity = event.getEntity();
-        Entity killer = event.getDamageSource().getCausingEntity();
+        Entity killer = killerOf(event);
 
         // Silent: every zombie, cow and armor stand on the server dies through here, and none of
         // them is an investigation. Only what becomes a case is worth a line.
@@ -132,10 +138,9 @@ public class DeathInvestigationListener implements Listener {
 
         // Announced straight after the killing blow is marked, for whatever judges the killing - the
         // kill limit counts from it. Before the gate below, so a kill that opens no case still counts.
-        // The killer is Bukkit's, the player last credited with damaging the victim, as the kill limit
-        // has always counted it - named once here, so no listener picks its own.
+        // Who it counts for is named once here, so no listener picks its own.
         if (victimEntity instanceof Player victimPlayer) {
-            events.publish(new PlayerKilledEvent(victimPlayer, victimPlayer.getKiller(), fight, rule));
+            events.publish(killed(victimPlayer, fight, rule));
         }
 
         // A case opens exactly when blame can name somebody for it. Asked as its own question - is
@@ -242,6 +247,68 @@ public class DeathInvestigationListener implements Listener {
                     );
                     return null;
                 });
+    }
+
+    /**
+     * The killing, with everyone it counts for: whoever the case would name, by the rule it names
+     * them by. Only players who are still here, because a kill is counted against a player.
+     * <p>
+     * Where the record cannot say - nothing in it killed them, or a block of TNT did - the server's
+     * own killer stands, as it always did.
+     */
+    private @NotNull PlayerKilledEvent killed(@NotNull Player victim, @NotNull FightDto fight, @NotNull AttributionRule rule) {
+        Server server = plugin.getServer();
+        Optional<KillCredit.Credit> read = KillCredit.read(fight, victim.getUniqueId(), rule, this::playerBehind);
+        if (read.isEmpty()) {
+            Player killer = victim.getKiller();
+            return new PlayerKilledEvent(victim, killer, killer == null ? List.of() : List.of(killer), fight, rule);
+        }
+
+        KillCredit.Credit credit = read.get();
+        List<Player> killers = credit.killers().stream()
+                .map(server::getPlayer)
+                .filter(Objects::nonNull)
+                .toList();
+        Player killer = credit.killer() == null ? null : server.getPlayer(credit.killer());
+        return new PlayerKilledEvent(victim, killer, killers, fight, rule);
+    }
+
+    /**
+     * The player who answers for an attacker: themselves, or the owner of the pet that did it. A
+     * pet's hits are recorded under the pet, and the kill has always been its owner's.
+     */
+    private @Nullable UUID playerBehind(@NotNull UUID attacker) {
+        Server server = plugin.getServer();
+        if (server.getPlayer(attacker) == null && server.getEntity(attacker) instanceof Tameable pet) {
+            return pet.getOwnerUniqueId();
+        }
+        return attacker;
+    }
+
+    /**
+     * Who killed them: whoever dealt the blow, or whoever put them in the way of the hazard that
+     * did.
+     * <p>
+     * A fall has no causing entity, so read off the damage alone a player launched to their death
+     * had no killer here. Two players in a duel were then not duelling as far as this death could
+     * tell, and one launching the other off a cliff opened a murder case.
+     * <p>
+     * Asked of the charge the recorder made for the damage that killed them, so this names whoever
+     * the fight's record of it names. Null when nobody did, and when whoever did has logged out.
+     */
+    private @Nullable Entity killerOf(@NotNull EntityDeathEvent event) {
+        Entity causing = event.getDamageSource().getCausingEntity();
+        if (causing != null) {
+            return causing;
+        }
+        Hazard hazard = Hazards.of(event.getDamageSource());
+        if (hazard == null) {
+            return null;
+        }
+        return plugin.getHazardBlame()
+                .chargedOn(event.getEntity().getUniqueId(), hazard, Bukkit.getCurrentTick())
+                .map(plugin.getServer()::getPlayer)
+                .orElse(null);
     }
 
     /**

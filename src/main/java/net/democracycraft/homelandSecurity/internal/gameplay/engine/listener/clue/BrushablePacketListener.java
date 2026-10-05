@@ -7,105 +7,142 @@ import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.world.states.WrappedBlockState;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBlockChange;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEffect;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerMultiBlockChange;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.events.clue.BrushableClueRevealEvent;
+import net.democracycraft.homelandSecurity.api.data.BlockPositionDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.clue.ClueBrushEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.Clue;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableManager;
-import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
-import net.democracycraft.homelandSecurity.internal.gameplay.minigame.clue.MurderClueCaptureMinigame;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.Material;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.BrushableMask;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Brushable;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.OptionalInt;
 
 public class BrushablePacketListener extends PacketListenerAbstract {
 
     private final HomelandSecurity plugin;
     private final PacketBrushableManager packetBrushableManagerImp;
+    private final BrushableSearches searches;
+
+    /** Vanilla's level event for a brushed block giving up its item: dust particles and a sound. */
+    private static final int BRUSH_COMPLETE_EVENT = 3008;
+
+    /** Clue blocks already queued for a read on the next tick. */
+    private final Set<BlockPositionDto> pendingChecks = ConcurrentHashMap.newKeySet();
 
     public BrushablePacketListener(@NotNull HomelandSecurity plugin, @NotNull PacketBrushableManager brushableManager) {
         super(PacketListenerPriority.HIGH);
         this.plugin = plugin;
         this.packetBrushableManagerImp = brushableManager;
+        this.searches = new BrushableSearches(plugin);
     }
 
     @Override
     public void onPacketSend(@NotNull PacketSendEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) return;
+
         if (event.getPacketType() == PacketType.Play.Server.BLOCK_CHANGE) {
-            handleBlockChange(event);
-            handleBlockChangeProgress(event);
-            handleBrushableRefresh(event);
+            maskBlockChange(event, player.getWorld());
+        } else if (event.getPacketType() == PacketType.Play.Server.MULTI_BLOCK_CHANGE) {
+            maskMultiBlockChange(event, player.getWorld());
+        } else if (event.getPacketType() == PacketType.Play.Server.EFFECT) {
+            maskCompletionEffect(event, player.getWorld());
         }
     }
 
-    private void handleBlockChange(@NotNull PacketSendEvent event) {
-        if (!(event.getPlayer() instanceof Player player)) return;
+    /**
+     * The dust a clue gives off when brushed out names the suspicious sand, so players saw sand
+     * burst out of a grass block. It is sent as the disguise block instead. The client plays the
+     * completion sound only for a suspicious block, so BrushCompletionListener plays it.
+     */
+    private void maskCompletionEffect(@NotNull PacketSendEvent event, @NotNull World world) {
+        WrapperPlayServerEffect packet = new WrapperPlayServerEffect(event);
+        if (packet.getType() != BRUSH_COMPLETE_EVENT) return;
 
+        Optional<WrappedBlockState> fake = packetBrushableManagerImp.get(world, packet.getPosition());
+        if (fake.isEmpty()) return;
+
+        packet.setData(fake.get().getGlobalId());
+        event.markForReEncode(true);
+    }
+
+    private void maskBlockChange(@NotNull PacketSendEvent event, @NotNull World world) {
         WrapperPlayServerBlockChange packet = new WrapperPlayServerBlockChange(event);
         Vector3i pos = packet.getBlockPosition();
 
-        Optional<WrappedBlockState> fake = packetBrushableManagerImp.get(player.getWorld(), pos);
+        Optional<WrappedBlockState> fake = packetBrushableManagerImp.get(world, pos);
         if (fake.isEmpty()) return;
 
         packet.setBlockState(fake.get());
         event.markForReEncode(true);
+        checkClueBlock(world, pos);
     }
 
-    private void handleBlockChangeProgress(@NotNull PacketSendEvent event) {
-        if (!(event.getPlayer() instanceof Player player)) return;
+    /**
+     * Two or more changes in one chunk section in one tick reach the client as a single batch - and
+     * a search places all its clues in one tick, close together. See {@link BrushableMask}.
+     */
+    private void maskMultiBlockChange(@NotNull PacketSendEvent event, @NotNull World world) {
+        WrapperPlayServerMultiBlockChange packet = new WrapperPlayServerMultiBlockChange(event);
+        Vector3i section = packet.getChunkPosition();
 
-        WrapperPlayServerBlockChange packet = new WrapperPlayServerBlockChange(event);
-        Vector3i pos = packet.getBlockPosition();
-
-        Optional<Block> originalBlockOpt = packetBrushableManagerImp.getBlock(player.getWorld(), pos);
-        if (originalBlockOpt.isPresent()) {
-            Block originalBlock = originalBlockOpt.get();
-            Optional<PacketBrushableAdapter> adapterOpt = packetBrushableManagerImp.getAdapter(player.getWorld(), pos);
-
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    setProgress(originalBlock, adapterOpt.orElse(null));
-                }
-            }.runTask(plugin);
-        }
-
-        Optional<WrappedBlockState> fake = packetBrushableManagerImp.get(player.getWorld(), pos);
-        if (fake.isEmpty()) return;
-
-        packet.setBlockState(fake.get());
-        event.markForReEncode(true);
-    }
-
-    private void handleBrushableRefresh(@NotNull PacketSendEvent event) {
-        if (!(event.getPlayer() instanceof Player player)) return;
-
-        WrapperPlayServerBlockChange packet = new WrapperPlayServerBlockChange(event);
-        Vector3i pos = packet.getBlockPosition();
-        Block block = player.getWorld().getBlockAt(pos.getX(), pos.getY(), pos.getZ());
-
-        if (block.getType() == Material.SAND || block.getType() == Material.GRAVEL) {
-            packetBrushableManagerImp.removeAdapter(block.getLocation());
-        }
-
-        event.markForReEncode(true);
-    }
-
-    private void setProgress(@NotNull Block originalBlock, PacketBrushableAdapter adapter) {
-        if (!(originalBlock.getBlockData() instanceof Brushable brushable)) {
+        // Batches are common and clues are few: skip the per-entry work for every chunk without one.
+        if (packetBrushableManagerImp.getAdaptersInChunk(world.getUID(), section.getX(), section.getZ()).isEmpty()) {
             return;
         }
-        if (adapter == null) {
+
+        List<Vector3i> masked = BrushableMask.maskBatch(
+                packet.getBlocks(),
+                pos -> packetBrushableManagerImp.get(world, pos)
+                        .map(state -> OptionalInt.of(state.getGlobalId()))
+                        .orElseGet(OptionalInt::empty));
+        if (masked.isEmpty()) return;
+
+        event.markForReEncode(true);
+        for (Vector3i pos : masked) {
+            checkClueBlock(world, pos);
+        }
+    }
+
+    /**
+     * Reads what happened to a clue's real block, on the main thread. Packets are sent from network
+     * threads, where the world must not be read.
+     */
+    private void checkClueBlock(@NotNull World world, @NotNull Vector3i pos) {
+        // One change is sent to everyone watching it, so it arrives here once per viewer. Read the
+        // block once: read per viewer, every stroke fired its brushing progress once per viewer.
+        BlockPositionDto key = BlockPositionDto.of(world, pos.getX(), pos.getY(), pos.getZ());
+        if (!pendingChecks.add(key)) return;
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                pendingChecks.remove(key);
+
+                Optional<PacketBrushableAdapter> adapterOpt = packetBrushableManagerImp.getAdapter(world, pos);
+                if (adapterOpt.isEmpty()) return;
+
+                // A clue brushed all the way out is BrushCompletionListener's; by now the block is
+                // plain sand, which setProgress passes over.
+                setProgress(world.getBlockAt(pos.getX(), pos.getY(), pos.getZ()), adapterOpt.get());
+            }
+        }.runTask(plugin);
+    }
+
+    private void setProgress(@NotNull Block originalBlock, @NotNull PacketBrushableAdapter adapter) {
+        if (!(originalBlock.getBlockData() instanceof Brushable brushable)) {
             return;
         }
 
@@ -114,13 +151,13 @@ public class BrushablePacketListener extends PacketListenerAbstract {
 
         // Both of these fire on every dust packet of a block nobody is searching, which is most of
         // them: the adapters of a scene stay registered while it is open.
-        Optional<Investigation<?, ?>> investigationOpt = this.resolveRelatedInvestigation(adapter);
+        Optional<Investigation<?, ?>> investigationOpt = searches.owningInvestigation(adapter);
         if (investigationOpt.isEmpty()) {
             return;
         }
         var relatedInvestigation = investigationOpt.get();
 
-        Optional<Player> playerOpt = this.resolveActiveBrusher(relatedInvestigation);
+        Optional<Player> playerOpt = searches.searcher(relatedInvestigation);
         if (playerOpt.isEmpty()) {
             return;
         }
@@ -128,41 +165,12 @@ public class BrushablePacketListener extends PacketListenerAbstract {
 
         packetBrushableManagerImp.setProgress(originalBlock, dustedStage);
 
+        // The last stage is not the reveal. Vanilla brushes on past it for four more strokes before
+        // the item comes out, and revealing here cut the animation off two seconds early; the reveal
+        // waits for the block to turn, in BrushCompletionListener.
         if (dustedStage > 0 && dustedStage < maxDusted) {
             this.fireBrushProgress(adapter, player);
         }
-
-        if (dustedStage >= maxDusted && !adapter.isRevealed()) {
-            this.fireReveal(originalBlock, adapter, player);
-        }
-    }
-
-    /**
-     * Finds the investigation whose MurderCrimeScene actually owns this brushable adapter.
-     */
-    private @NotNull Optional<Investigation<?, ?>> resolveRelatedInvestigation(
-            @NotNull PacketBrushableAdapter adapter
-    ) {
-        return plugin.getInvestigationManager().getInvestigations()
-                .stream()
-                .filter(inv -> inv.getCrimeScene()
-                        .filter(MurderCrimeScene.class::isInstance)
-                        .map(MurderCrimeScene.class::cast)
-                        .map(scene -> scene.isBrushable(adapter))
-                        .orElse(false))
-                .findFirst();
-    }
-
-    /**
-     * Finds the player currently running the clue-capture minigame for this investigation.
-     */
-    private @NotNull Optional<Player> resolveActiveBrusher(@NotNull Investigation<?, ?> relatedInvestigation) {
-        return plugin.getMinigameManager().getAllMinigames().stream()
-                .filter(MurderClueCaptureMinigame.class::isInstance)
-                .map(MurderClueCaptureMinigame.class::cast)
-                .filter(minigame -> minigame.getInvestigation().equals(relatedInvestigation))
-                .map(MurderClueCaptureMinigame::getPlayer)
-                .findFirst();
     }
 
     private void fireBrushProgress(@NotNull PacketBrushableAdapter adapter, @NotNull Player player) {
@@ -173,50 +181,6 @@ public class BrushablePacketListener extends PacketListenerAbstract {
             return;
         }
 
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                ClueBrushEvent brushEvent = new ClueBrushEvent(player, clueOpt.get(), investigationOpt.get());
-                Bukkit.getPluginManager().callEvent(brushEvent);
-            }
-        }.runTask(plugin);
-    }
-
-    private void fireReveal(@NotNull Block originalBlock, @NotNull PacketBrushableAdapter adapter, @NotNull Player player) {
-        Optional<Clue<?>> clueOpt = adapter.getClue();
-        if (clueOpt.isEmpty()) {
-            return;
-        }
-
-        adapter.setRevealed(true);
-
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                BrushableClueRevealEvent revealEvent = new BrushableClueRevealEvent(
-                        player,
-                        adapter,
-                        originalBlock.getLocation()
-                );
-
-                revealEvent.callEvent();
-
-                dropClueItem(adapter, originalBlock.getLocation());
-                packetBrushableManagerImp.removeAdapter(originalBlock.getLocation());
-            }
-        }.runTask(plugin);
-    }
-
-    /**
-     * Drops the clue item at the specified location when brushing is complete.
-     */
-    private void dropClueItem(@NotNull PacketBrushableAdapter adapter, @NotNull Location location) {
-        ItemStack item = adapter.getItem().clone();
-        item.setAmount(1);
-        if (!item.isEmpty()) {
-            // Drop the item slightly above the block
-            Location dropLocation = location.clone().add(0.5, 1.0, 0.5);
-            location.getWorld().dropItemNaturally(dropLocation, item.clone());
-        }
+        new ClueBrushEvent(player, clueOpt.get(), investigationOpt.get()).callEvent();
     }
 }

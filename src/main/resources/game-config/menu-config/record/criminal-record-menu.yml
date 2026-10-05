@@ -22,6 +22,10 @@ wanted-level-label-width: 280
 involved-investigations-label-minimessage: '<gray>Linked Investigations: <blue>%involved_count%'
 # Width of the involved investigations label in pixels
 involved-investigations-label-width: 280
+# Label showing the fines the player still owes: levied at a jailing and not yet collected from their balance. Placeholders: %debt% (written the way the server's economy writes money; zero when nothing is owed)
+outstanding-debt-label-minimessage: '<gray>Unpaid Fines: <red>%debt%'
+# Width of the unpaid fines label in pixels
+outstanding-debt-label-width: 280
 # Text for the view investigations button
 view-investigations-button-minimessage: '<blue><b>Case History</b>'
 # Width of the view investigations button in pixels

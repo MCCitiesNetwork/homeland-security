@@ -75,6 +75,16 @@ public class WeaponAttackMenuConfig implements DialogConfig {
 
     private final int backButtonWidth;
 
+    /**
+     * Set from the settings, like {@link #fragments}, rather than through the positional
+     * constructor: that one already takes twenty-three arguments in runs of the same type.
+     */
+    private String hazardInfoMiniMessage = "";
+
+    private int hazardInfoWidth = DEFAULT_HAZARD_INFO_WIDTH;
+
+    private static final int DEFAULT_HAZARD_INFO_WIDTH = 250;
+
     protected final Map<String, String> placeholders;
 
     /**
@@ -176,6 +186,8 @@ public class WeaponAttackMenuConfig implements DialogConfig {
                 placeholders
         );
         this.fragments = fragments;
+        this.hazardInfoMiniMessage = settings.hazardInfoMiniMessage() == null ? "" : settings.hazardInfoMiniMessage();
+        this.hazardInfoWidth = settings.hazardInfoWidth() > 0 ? settings.hazardInfoWidth() : DEFAULT_HAZARD_INFO_WIDTH;
     }
 
     /**
@@ -296,6 +308,14 @@ public class WeaponAttackMenuConfig implements DialogConfig {
 
     public @NotNull String getBackButtonMiniMessage() {
         return backButtonMiniMessage;
+    }
+
+    public @NotNull Component getHazardInfo() {
+        return render(hazardInfoMiniMessage);
+    }
+
+    public @Range(from = 1, to = 1024) int getHazardInfoWidth() {
+        return hazardInfoWidth;
     }
 
     public @NotNull Component getShotInfo() {

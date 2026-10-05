@@ -19,7 +19,7 @@ others-button-minimessage: '<aqua><b>Other active cases</b> <dark_gray>(<white>%
 # homelandsecurity.investigation.closed.all. Placeholders: %count%
 closed-button-minimessage: '<gray><b>Closed</b> <dark_gray>(<white>%count%<dark_gray>)'
 # Width of a hub button in pixels
-section-button-width: 116
+section-button-width: 300
 
 # Title of the unclaimed screen (MiniMessage). Placeholders: %count%
 unclaimed-title-minimessage: '<dark_gray>Unclaimed <dark_gray>(<white>%count%<dark_gray>)'
@@ -46,16 +46,16 @@ others-entry-minimessage: '%status_color%%title% <dark_gray>| <gray>with <white>
 # A finished case. Placeholders: %reference%, %title%, %status%, %status_color%
 closed-entry-minimessage: '%status_color%%title%'
 # Width of a case row in pixels
-entry-width: 160
+entry-width: 300
 
 # Cases shown per page in a section screen
-entries-per-page: 7
+entries-per-page: 8
 # Text for the previous page button
 previous-page-button-minimessage: '<dark_aqua>« Previous'
 # Text for the next page button
 next-page-button-minimessage: '<dark_aqua>Next »'
 # Width of a page button in pixels
-page-button-width: 116
+page-button-width: 300
 # Page information. Placeholders: %current_page%, %total_pages%
 page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
 
@@ -64,4 +64,4 @@ back-button-minimessage: '<gray>« Back'
 # Text for the close button on the hub
 close-button-minimessage: '<gray>Close'
 # Width of the back and close buttons in pixels
-close-button-width: 116
+close-button-width: 300

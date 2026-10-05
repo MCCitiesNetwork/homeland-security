@@ -63,11 +63,11 @@ release-teleport-yaw: 0
 release-teleport-pitch: 0
 # Reason written on the wanted charge filed the moment a prisoner is flagged fugitive. Leave empty for a plain default.
 fugitive-wanted-reason: 'Escaped custody while serving a sentence'
-# Decimal multiplier applied to the sentence a prisoner escapes from: 1.5 adds half again to the time they still owed, 1.0 adds nothing. The extra time goes onto the sentence itself, so a recapture resumes that sentence rather than starting a new one.
-fugitive-wanted-sentence-multiplier: 1.5
 # Reason written onto the record when a fugitive is recaptured by dying at large rather than being brought in by an officer. Shown as it is on the jail history screen. Leave empty for a plain default.
 recapture-on-death-reason: 'Recaptured after dying at large'
-# Wanted levels filed against a prisoner the moment they are flagged fugitive. This only decides how wanted the escape makes them - the time it costs is separate, see fugitive-wanted-sentence-multiplier. Floored to 1.
+# Wanted levels filed against a prisoner the moment they are flagged fugitive. This only decides how wanted the escape makes them. The time it costs is not set here: a recaptured fugitive serves the rest of the sentence they escaped plus a minute for each minute they spent at large, counted only while they were online. Floored to 1.
 fugitive-wanted-levels: 1
+# Money the escape charge is fined, levied when the fugitive is recaptured and paid to the government of the jail that books them back in - the one they escaped from, when they die at large. Whatever they cannot pay becomes a debt collected from their balance later (see fines-config.yml). 0 files the escape with no fine; negative reads as 0.
+fugitive-wanted-fine: 0
 # Whether what a recaptured fugitive is carrying is destroyed. Either way it does not go into the cell with them: false drops it where they were caught instead. It is never added to what the property room already holds for them - one jailing holds one set of belongings, and merging two is how a prisoner loses half of what they own.
 forfeit-belongings-on-recapture: true

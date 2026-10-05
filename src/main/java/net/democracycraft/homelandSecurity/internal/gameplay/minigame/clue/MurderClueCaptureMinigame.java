@@ -462,11 +462,9 @@ public final class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue
      * of suspicious sand hiding evidence that is already in the detective's inventory.
      */
     private void removeBrushable(@NotNull PacketBrushableAdapter adapter) {
-        // Revealed first, so the reveal pipeline stops treating the block as a clue, and unregistered
-        // before the restore, so the restore packet is not rewritten back into fake sand.
+        // Revealed first, so the reveal pipeline stops treating the block as a clue.
         adapter.setRevealed(true);
-        plugin.getPacketBrushableManager().removeAdapter(adapter.getLocation());
-        adapter.restore();
+        plugin.getPacketBrushableManager().removeAdapter(adapter);
     }
 
     @Override

@@ -64,6 +64,11 @@ public class CriminalRecordMenu extends HomelandSecurityMenu<CriminalRecordMenuC
         return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getInvolvedInvestigationsLabel(), config.getInvolvedInvestigationsLabelWidth());
     }
 
+    @DialogBody(id = "outstanding_debt", order = 5)
+    public PlainMessageDialogBody getOutstandingDebtBody() {
+        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getOutstandingDebtLabel(), config.getOutstandingDebtLabelWidth());
+    }
+
     @DialogButton(id = "view_investigations", order = 1)
     public ActionButton.Builder getViewInvestigationsButton() {
         return ActionButton.builder(config.getViewInvestigationsButton()).width(config.getViewInvestigationsButtonWidth());

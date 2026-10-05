@@ -8,6 +8,7 @@ import static net.democracycraft.homelandSecurity.fixtures.Players.DANA;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
 import net.democracycraft.homelandSecurity.fixtures.Fights;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,8 +20,12 @@ import org.junit.jupiter.api.Test;
  */
 class SelfDefenceResolverTest {
 
-    /** The shipped rule, so these verdicts are the ones production reaches. */
-    private static final AttributionRule RULE = AttributionRule.DEFAULT;
+    /**
+     * The shipped window and share, with defending others switched on so the step-in rule is
+     * exercised. It ships off; {@link #NO_DEFENDING_OTHERS} is the shipped rule as it is.
+     */
+    private static final AttributionRule RULE =
+            new AttributionRule(AttributionRule.DEFAULT.windowMs(), AttributionRule.DEFAULT.fairShareFraction(), true);
 
     @Test
     void theDeceasedStruckTheirKillerFirst() {
@@ -273,6 +278,33 @@ class SelfDefenceResolverTest {
         assertThat(SelfDefenceResolver.wasDefending(afterwards, BOB, ALICE, RULE)).isTrue();
     }
 
+    // ---- a server that does not let players step in for somebody else ----
+
+    /** The shipped rule, which does not let players step in for somebody else. */
+    private static final AttributionRule NO_DEFENDING_OTHERS = AttributionRule.DEFAULT;
+
+    @Test
+    @DisplayName("with defending others off, stepping in to save somebody is not defence, and nobody is told they may")
+    void steppingInIsNotDefenceWhenDefendingOthersIsOff() {
+        FightDto opening = fight().melee(BOB, CARL).build();
+        FightDto afterwards = fight().melee(BOB, CARL).melee(ALICE, BOB).kill(ALICE, BOB).build();
+
+        assertThat(SelfDefenceResolver.mayStepIn(opening, BOB, ALICE, NO_DEFENDING_OTHERS))
+                .as("a notice promising cover the rule will not give")
+                .isFalse();
+        assertThat(SelfDefenceResolver.wasDefending(afterwards, BOB, ALICE, NO_DEFENDING_OTHERS)).isFalse();
+        assertThat(SelfDefenceResolver.isSelfDefence(afterwards, BOB, NO_DEFENDING_OTHERS)).isFalse();
+    }
+
+    @Test
+    @DisplayName("with defending others off, defending yourself still counts")
+    void defendingYourselfStillCountsWhenDefendingOthersIsOff() {
+        FightDto brawl = fight().melee(BOB, ALICE).kill(ALICE, BOB).build();
+
+        assertThat(SelfDefenceResolver.isSelfDefence(brawl, BOB, NO_DEFENDING_OTHERS)).isTrue();
+        assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, ALICE, NO_DEFENDING_OTHERS)).isTrue();
+    }
+
     @Test
     void theKillingBlowItselfIsInsideTheWindow() {
         // BOB's only strike on ALICE is simultaneous with nothing else: the whole window is the
@@ -374,5 +406,32 @@ class SelfDefenceResolverTest {
         assertThat(SelfDefenceResolver.wasDefending(brawl, BOB, ALICE, RULE))
                 .as("nobody died, so there is no killing for the verdict to be about")
                 .isFalse();
+    }
+
+    @Test
+    @DisplayName("launching somebody and being hit back in the air is not self-defence")
+    void theLauncherIsNotClearedByASwingOnTheWayDown() {
+        // The pull deals nothing, so the first damage between the two is BOB hitting back. Were the
+        // pull not on record, BOB would read as having struck first and ALICE would walk.
+        FightDto launch = fight()
+                .pull(ALICE, BOB)
+                .melee(BOB, ALICE)
+                .hazardKill(ALICE, BOB, Hazard.FALL, 18.0)
+                .build();
+
+        assertThat(SelfDefenceResolver.isSelfDefence(launch, BOB, RULE)).isFalse();
+        assertThat(SelfDefenceResolver.wasDefending(launch, BOB, ALICE, RULE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("knocking your attacker off a ledge is still defending yourself")
+    void knockingYourAttackerIntoAHazardIsDefence() {
+        FightDto brawl = fight()
+                .melee(BOB, ALICE)
+                .melee(ALICE, BOB)
+                .hazardKill(ALICE, BOB, Hazard.FALL, 18.0)
+                .build();
+
+        assertThat(SelfDefenceResolver.isSelfDefence(brawl, BOB, RULE)).isTrue();
     }
 }

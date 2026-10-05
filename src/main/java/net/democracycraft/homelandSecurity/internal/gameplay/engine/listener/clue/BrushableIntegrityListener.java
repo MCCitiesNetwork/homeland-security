@@ -29,10 +29,10 @@ import java.util.Objects;
  * the only progress signal the brushing pipeline has, so the block must keep updating where it
  * stands.
  * <p>
- * A position counts as ours while its adapter is registered or while the restore journal still
- * tracks it - the journal outlives the adapter by the few ticks between the brushing completion
- * (which converts to plain sand, gravity and all) and the delayed restore. Once restored, the
- * original block returns to normal physics.
+ * A position counts as ours while its adapter is registered. That covers the tick between the
+ * brushing completion (which converts to plain sand, gravity and all) and the restore, since the
+ * adapter is unregistered only as its block is put back. Once restored, the original block
+ * returns to normal physics.
  */
 public class BrushableIntegrityListener implements Listener {
 
@@ -88,7 +88,6 @@ public class BrushableIntegrityListener implements Listener {
     private boolean isOurs(@NotNull Block block) {
         return plugin.getPacketBrushableManager()
                 .getAdapter(block.getWorld(), new Vector3i(block.getX(), block.getY(), block.getZ()))
-                .isPresent()
-                || plugin.getBrushableRestoreJournal().isTracking(block.getLocation());
+                .isPresent();
     }
 }

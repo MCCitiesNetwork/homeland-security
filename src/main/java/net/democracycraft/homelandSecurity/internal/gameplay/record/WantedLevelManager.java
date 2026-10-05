@@ -13,6 +13,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 
@@ -126,8 +127,31 @@ public class WantedLevelManager {
             @Nullable String metadata,
             @Nullable Integer sentenceMinutes
     ) {
+        recordWantedLevelChange(actorIdentifier, reason, investigationUniqueIdentifier, amount, metadata,
+                sentenceMinutes, 0L);
+    }
+
+    /**
+     * Applies a signed wanted level change, attaching metadata, the minutes of sentence it adds and
+     * the fine it costs.
+     * <p>
+     * The fine belongs to the charge the way the time does, and like the time it is kept only when
+     * the change raises the level. It is levied when the player is jailed for the charge, not here.
+     *
+     * @param fineCents the fine this charge costs in cents; zero files a charge that costs nothing
+     */
+    public void recordWantedLevelChange(
+            @NotNull String actorIdentifier,
+            @Nullable String reason,
+            @Nullable UUID investigationUniqueIdentifier,
+            int amount,
+            @Nullable String metadata,
+            @Nullable Integer sentenceMinutes,
+            long fineCents
+    ) {
         apply(actorIdentifier, reason, investigationUniqueIdentifier, amount, metadata,
-                amount > 0 ? sentenceMinutes : null, null);
+                amount > 0 ? sentenceMinutes : null,
+                amount > 0 && fineCents > 0L ? OptionalLong.of(fineCents) : OptionalLong.empty(), null);
     }
 
     /**
@@ -164,7 +188,7 @@ public class WantedLevelManager {
 
         int points = charge.newWantedLevel() - charge.previousWantedLevel();
         return apply(actorIdentifier, reason, charge.investigationUniqueIdentifier(), -points, null,
-                null, chargeChangeUuid);
+                null, OptionalLong.empty(), chargeChangeUuid);
     }
 
     /**
@@ -179,6 +203,7 @@ public class WantedLevelManager {
             int amount,
             @Nullable String metadata,
             @Nullable Integer sentenceMinutes,
+            @NotNull OptionalLong fineCents,
             @Nullable UUID removesChangeUuid
     ) {
         int oldWanted = wantedLevel;
@@ -197,7 +222,8 @@ public class WantedLevelManager {
                 investigationUniqueIdentifier,
                 metadata,
                 sentenceMinutes,
-                removesChangeUuid
+                removesChangeUuid,
+                fineCents
         );
 
         wantedLevelHistory.add(entry);

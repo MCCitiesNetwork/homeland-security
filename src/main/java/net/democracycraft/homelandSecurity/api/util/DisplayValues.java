@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.api.util;
 
+import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationSection;
@@ -46,6 +47,7 @@ public final class DisplayValues {
     private static volatile Map<InvestigationStatus, String> statusLabels = Map.of();
     private static volatile Map<InvestigationStatus, String> statusColors = Map.of();
     private static volatile Map<DeathCause, String> deathCauseLabels = Map.of();
+    private static volatile Map<Hazard, String> hazardLabels = Map.of();
     private static volatile String yesText = "Yes";
     private static volatile String noText = "No";
     private static volatile DateTimeFormatter dateFormat = DEFAULT_DATE_FORMAT;
@@ -113,6 +115,23 @@ public final class DisplayValues {
         }
         String color = statusColors.get(status);
         return isBlank(color) ? "<white>" : color;
+    }
+
+    /**
+     * Applies the hazard names in display-config.yml. Apart from {@link #configure} so that adding
+     * them changed no signature another plugin may already call.
+     */
+    public static void configureHazards(@NotNull Map<Hazard, String> configuredHazardLabels) {
+        hazardLabels = new EnumMap<>(configuredHazardLabels);
+    }
+
+    /** What a hazard is called, without any colour the label carries. */
+    public static @NotNull String hazard(@Nullable Hazard hazard) {
+        if (hazard == null) {
+            return humanise("UNKNOWN");
+        }
+        String label = hazardLabels.get(hazard);
+        return plain(isBlank(label) ? humanise(hazard.name()) : label);
     }
 
     public static @NotNull String deathCause(@Nullable DeathCause deathCause) {

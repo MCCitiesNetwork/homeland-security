@@ -8,6 +8,7 @@ import static net.democracycraft.homelandSecurity.fixtures.Players.DANA;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -139,5 +140,30 @@ class DeathCauseTest {
         FightDto brawl = fight().shotKill(CARL, DANA).mobKill(BOB, "ZOMBIE").build();
 
         assertThat(DeathCause.fromFight(brawl, BOB)).isEqualTo(DeathCause.ENTITY);
+    }
+
+    @Test
+    @DisplayName("a fall somebody was launched into is a hazard, not a creature and not a shot")
+    void aHazardKillingBlowIsAHazard() {
+        // A hazard attack is an entity attack by inheritance, and the pull that launched them is a
+        // projectile record. Matched in the wrong order this read as "killed by a creature".
+        FightDto launch = fight()
+                .pull(ALICE, BOB)
+                .hazardKill(ALICE, BOB, Hazard.FALL, 18.0)
+                .build();
+
+        assertThat(DeathCause.fromFight(launch, BOB)).isEqualTo(DeathCause.HAZARD);
+    }
+
+    @Test
+    @DisplayName("hazard damage they survived does not outrank the blow that killed them")
+    void aSurvivedHazardDoesNotDecideTheCause() {
+        FightDto brawl = fight()
+                .hazard(ALICE, BOB, Hazard.LAVA, 4.0)
+                .hazard(ALICE, BOB, Hazard.FIRE, 1.0)
+                .kill(CARL, BOB)
+                .build();
+
+        assertThat(DeathCause.fromFight(brawl, BOB)).isEqualTo(DeathCause.MELEE);
     }
 }

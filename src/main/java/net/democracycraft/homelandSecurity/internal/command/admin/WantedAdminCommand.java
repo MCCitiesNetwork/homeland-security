@@ -4,12 +4,14 @@ import io.papermc.paper.command.brigadier.MessageComponentSerializer;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
+import net.democracycraft.homelandSecurity.api.service.PayoutService;
 import net.democracycraft.homelandSecurity.api.util.DisplayValues;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
 import net.democracycraft.homelandSecurity.internal.gameplay.record.CaseRecordEraser;
+import net.democracycraft.homelandSecurity.internal.service.Cents;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
@@ -24,6 +26,8 @@ import org.incendo.cloud.brigadier.suggestion.TooltipSuggestion;
 import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.paper.util.sender.Source;
+import org.incendo.cloud.parser.flag.CommandFlag;
+import org.incendo.cloud.parser.standard.LongParser;
 import org.incendo.cloud.parser.standard.IntegerParser;
 import org.incendo.cloud.parser.standard.StringParser;
 import org.incendo.cloud.suggestion.Suggestion;
@@ -47,9 +51,12 @@ import java.util.function.Consumer;
 /**
  * {@code /hs admin wanted <player> ...} - files, deletes and clears wanted charges.
  * <ul>
- *   <li>{@code add <points> <minutes> [reason]} files a charge. The minutes are required: a charge
- *       with no time of its own is priced at the jail dialog's minutes-per-wanted-point, which is
- *       there for charges filed before charges had time, not for new ones.</li>
+ *   <li>{@code add <points> <minutes> [reason] [--fine <amount>]} files a charge, the fine in whole
+ *       units of money. The minutes are
+ *       required: a charge with no time of its own is priced at the jail dialog's
+ *       minutes-per-wanted-point, which is there for charges filed before charges had time, not for
+ *       new ones. The fine is optional and levied when the player is jailed for the charge; the
+ *       reason stops where the flag starts, so it can go anywhere after the minutes.</li>
  *   <li>{@code delete} lists every charge on the record by reason; {@code delete <reason>} says what
  *       deleting that one would take, and {@code delete <reason> confirm} - or
  *       {@code delete confirm <reason>} - deletes it as if it had never been filed. The reason
@@ -72,6 +79,7 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
     private static final String MINUTES = "minutes";
     private static final String CHARGE = "charge";
     private static final String REASON = "reason";
+    private static final String FINE = "fine";
 
     private static final String DEFAULT_ADD_REASON = "Admin wanted add";
 
@@ -102,7 +110,11 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
                         .required(MINUTES, IntegerParser.integerParser())
                         // Last, because it is free text and takes the rest of the line. It is what the
                         // charge reads as on the wanted history, the delete list and the next jailing.
-                        .optional(REASON, StringParser.greedyStringParser())
+                        // It yields to flags, so "--fine 500" is read as the fine and not as the end
+                        // of the reason.
+                        .optional(REASON, StringParser.greedyFlagYieldingStringParser())
+                        // Whole units, as the charge dialog's slider gives them.
+                        .flag(CommandFlag.<Source>builder(FINE).withComponent(LongParser.<Source>longParser(0)))
                         .handler(this::add)
                         .build(),
                 wanted.literal("delete")
@@ -135,6 +147,7 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
         int points = context.get(POINTS);
         int minutes = context.get(MINUTES);
         String reason = context.<String>optional(REASON).orElse(DEFAULT_ADD_REASON);
+        long fineCents = Cents.ofWholeUnits(context.flags().<Long>getValue(FINE).orElse(0L));
 
         if (points < 1) {
             Messages.send(sender, MessageKeys.ADMIN_WANTED_POINTS_TOO_LOW);
@@ -148,7 +161,7 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
         String actor = actorIdentifier(sender);
         withRecord(sender, playerArg, record -> {
             int oldLevel = record.getWantedLevel();
-            record.recordWantedLevelChange(actor, reason, null, points, null, minutes);
+            record.recordWantedLevelChange(actor, reason, null, points, null, minutes, fineCents);
             reportLevel(sender, record, playerArg, oldLevel);
         });
     }
@@ -167,7 +180,7 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
             int minutesPerUntimedPoint = minutesPerUntimedPoint();
             Messages.send(sender, MessageKeys.ADMIN_WANTED_CHARGES_HEADER, Messages.value("player", playerArg));
             for (NamedCharge charge : charges) {
-                Messages.send(sender, MessageKeys.ADMIN_WANTED_CHARGE_LINE, chargeValues(charge, minutesPerUntimedPoint));
+                Messages.send(sender, MessageKeys.ADMIN_WANTED_CHARGE_LINE, chargeValues(charge, minutesPerUntimedPoint, plugin.getPayoutService()));
             }
         });
     }
@@ -257,7 +270,7 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
                 continue;
             }
             Component tooltip = Messages.of(MessageKeys.ADMIN_WANTED_CHARGE_TOOLTIP,
-                    chargeValues(charge, minutesPerUntimedPoint));
+                    chargeValues(charge, minutesPerUntimedPoint, plugin.getPayoutService()));
             suggestions.add(TooltipSuggestion.suggestion(charge.name(), MessageComponentSerializer.message().serialize(tooltip)));
         }
         return suggestions;
@@ -320,6 +333,10 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
                         Messages.value("date", DisplayValues.since(charge.changedAtEpochMs())),
                         Messages.value("jailings", String.valueOf(preview.jailings())),
                         Messages.value("released", String.valueOf(preview.released())));
+                if (preview.fineCents() > 0L) {
+                    Messages.send(sender, MessageKeys.ADMIN_WANTED_CHARGE_DELETE_FINES,
+                            Messages.value("amount", Cents.format(plugin.getPayoutService(), preview.fineCents())));
+                }
                 for (var plan : preview.plans()) {
                     for (var kept : plan.keptJailings()) {
                         sendKeptJailing(sender, kept.jailing().eventAtEpochMs(), kept.minutesToRemove());
@@ -367,13 +384,15 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
      * What a charge's list line and its tab-completion tooltip resolve, so the two cannot describe
      * the same charge differently.
      */
-    private static @NotNull TagResolver[] chargeValues(@NotNull NamedCharge named, int minutesPerUntimedPoint) {
+    private static @NotNull TagResolver[] chargeValues(
+            @NotNull NamedCharge named, int minutesPerUntimedPoint, @NotNull PayoutService payouts) {
         WantedLevelHistoryEntryDto charge = named.charge();
         return new TagResolver[] {
                 Messages.value("reason", named.name()),
                 Messages.value("points", pointsOf(charge)),
                 Messages.value("sentence", DurationUtil.format(TimeUnit.MINUTES.toMillis(
                         WantedChargeLedger.sentenceMinutesOf(charge, minutesPerUntimedPoint)))),
+                Messages.value("fine", Cents.format(payouts, WantedChargeLedger.fineCentsOf(charge))),
                 Messages.value("date", DisplayValues.since(charge.changedAtEpochMs()))
         };
     }

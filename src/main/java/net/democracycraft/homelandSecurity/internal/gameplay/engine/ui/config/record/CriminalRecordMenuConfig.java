@@ -28,6 +28,10 @@ public class CriminalRecordMenuConfig extends RecordMenuConfig {
 
     private final int involvedInvestigationsLabelWidth;
 
+    private final String outstandingDebtLabelMiniMessage;
+
+    private final int outstandingDebtLabelWidth;
+
     private final String viewInvestigationsButtonMiniMessage;
 
     private final int viewInvestigationsButtonWidth;
@@ -39,6 +43,7 @@ public class CriminalRecordMenuConfig extends RecordMenuConfig {
             @NotNull String closeButtonMiniMessage, @Range(from = 1, to = 1024) int closeButtonWidth,
             @NotNull String wantedLevelLabelMiniMessage, @Range(from = 1, to = 1024) int wantedLevelLabelWidth,
             @NotNull String involvedInvestigationsLabelMiniMessage, @Range(from = 1, to = 1024) int involvedInvestigationsLabelWidth,
+            @NotNull String outstandingDebtLabelMiniMessage, @Range(from = 1, to = 1024) int outstandingDebtLabelWidth,
             @NotNull String viewInvestigationsButtonMiniMessage, @Range(from = 1, to = 1024) int viewInvestigationsButtonWidth,
             @NotNull Map<String, String> placeholders) {
         super(menuTitleMiniMessage, menuTitleWidth, playerNameMiniMessage, playerNameWidth,
@@ -47,6 +52,8 @@ public class CriminalRecordMenuConfig extends RecordMenuConfig {
         this.wantedLevelLabelWidth = wantedLevelLabelWidth;
         this.involvedInvestigationsLabelMiniMessage = involvedInvestigationsLabelMiniMessage;
         this.involvedInvestigationsLabelWidth = involvedInvestigationsLabelWidth;
+        this.outstandingDebtLabelMiniMessage = outstandingDebtLabelMiniMessage;
+        this.outstandingDebtLabelWidth = outstandingDebtLabelWidth;
         this.viewInvestigationsButtonMiniMessage = viewInvestigationsButtonMiniMessage;
         this.viewInvestigationsButtonWidth = viewInvestigationsButtonWidth;
     }
@@ -67,6 +74,8 @@ public class CriminalRecordMenuConfig extends RecordMenuConfig {
         this.wantedLevelLabelWidth = settings.wantedLevelLabelWidth();
         this.involvedInvestigationsLabelMiniMessage = settings.involvedInvestigationsLabelMiniMessage();
         this.involvedInvestigationsLabelWidth = settings.involvedInvestigationsLabelWidth();
+        this.outstandingDebtLabelMiniMessage = settings.outstandingDebtLabelMiniMessage();
+        this.outstandingDebtLabelWidth = settings.outstandingDebtLabelWidth();
         this.viewInvestigationsButtonMiniMessage = settings.viewInvestigationsButtonMiniMessage();
         this.viewInvestigationsButtonWidth = settings.viewInvestigationsButtonWidth();
     }
@@ -85,6 +94,14 @@ public class CriminalRecordMenuConfig extends RecordMenuConfig {
 
     public @Range(from = 1, to = 1024) int getInvolvedInvestigationsLabelWidth() {
         return involvedInvestigationsLabelWidth;
+    }
+
+    public @NotNull Component getOutstandingDebtLabel() {
+        return MiniMessageUtil.parseOrPlain(outstandingDebtLabelMiniMessage, placeholders);
+    }
+
+    public @Range(from = 1, to = 1024) int getOutstandingDebtLabelWidth() {
+        return outstandingDebtLabelWidth >= 1 && outstandingDebtLabelWidth <= 1024 ? outstandingDebtLabelWidth : 280;
     }
 
     public @NotNull Component getViewInvestigationsButton() {

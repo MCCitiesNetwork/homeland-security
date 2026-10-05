@@ -10,8 +10,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Configuration for the wanted level history menu.
- * Shows paginated history of captures with wanted levels.
+ * Configuration for the wanted level history menu, in one of its two views: the charges a player
+ * still answers for, or the ones they no longer do. The view picks the title, the empty message and
+ * the row template; everything else is shared.
  * <p>
  * Available placeholders:
  * <ul>
@@ -20,8 +21,8 @@ import java.util.Map;
  *   <li>{@code %total_pages%} - The total number of pages</li>
  * </ul>
  * <p>
- * Note: History entry buttons are generated dynamically and display:
- * wanted level at capture, date of capture, and officer name.
+ * Each row is one charge, rendered with the placeholders and the status fragment of
+ * {@code WantedEntryPlaceholders}.
  */
 public class WantedLevelHistoryMenuConfig implements DialogConfig {
 
@@ -59,6 +60,10 @@ public class WantedLevelHistoryMenuConfig implements DialogConfig {
 
     private final int trackButtonWidth;
 
+    private final String switchButtonMiniMessage;
+
+    private final int switchButtonWidth;
+
     protected final Map<String, String> placeholders;
 
     public WantedLevelHistoryMenuConfig(
@@ -70,6 +75,7 @@ public class WantedLevelHistoryMenuConfig implements DialogConfig {
             @NotNull String nextPageButtonMiniMessage, @Range(from = 1, to = 1024) int nextPageButtonWidth,
             @NotNull String backButtonMiniMessage, @Range(from = 1, to = 1024) int backButtonWidth,
             @NotNull String trackButtonMiniMessage, @NotNull String cancelTrackButtonMiniMessage, @Range(from = 1, to = 1024) int trackButtonWidth,
+            @NotNull String switchButtonMiniMessage, @Range(from = 1, to = 1024) int switchButtonWidth,
             @NotNull Map<String, String> placeholders
     ) {
         this.menuTitleMiniMessage = menuTitleMiniMessage;
@@ -88,15 +94,23 @@ public class WantedLevelHistoryMenuConfig implements DialogConfig {
         this.trackButtonMiniMessage = trackButtonMiniMessage;
         this.cancelTrackButtonMiniMessage = cancelTrackButtonMiniMessage;
         this.trackButtonWidth = trackButtonWidth;
+        this.switchButtonMiniMessage = switchButtonMiniMessage;
+        this.switchButtonWidth = switchButtonWidth;
         this.placeholders = placeholders;
     }
 
-    public WantedLevelHistoryMenuConfig(@NotNull WantedLevelHistoryMenuSettings settings, @NotNull Map<String, String> placeholders) {
+    /**
+     * Builds the config for one view.
+     *
+     * @param past true for the charges the player no longer answers for, false for the outstanding ones
+     */
+    public WantedLevelHistoryMenuConfig(
+            @NotNull WantedLevelHistoryMenuSettings settings, @NotNull Map<String, String> placeholders, boolean past) {
         this(
-                settings.menuTitleMiniMessage(),
+                past ? settings.pastMenuTitleMiniMessage() : settings.menuTitleMiniMessage(),
                 settings.menuTitleWidth(),
-                settings.noHistoryMessageMiniMessage(),
-                settings.historyEntryMiniMessage(),
+                past ? settings.noPastMessageMiniMessage() : settings.noHistoryMessageMiniMessage(),
+                past ? settings.pastEntryMiniMessage() : settings.historyEntryMiniMessage(),
                 settings.historyEntryWidth(),
                 settings.pageInfoMiniMessage(),
                 settings.pageInfoWidth(),
@@ -109,6 +123,9 @@ public class WantedLevelHistoryMenuConfig implements DialogConfig {
                 settings.trackButtonMiniMessage(),
                 settings.cancelTrackButtonMiniMessage(),
                 settings.trackButtonWidth(),
+                // The button leads to the other view, so it names that one.
+                past ? settings.outstandingButtonMiniMessage() : settings.pastButtonMiniMessage(),
+                settings.switchButtonWidth(),
                 placeholders
         );
     }
@@ -128,19 +145,15 @@ public class WantedLevelHistoryMenuConfig implements DialogConfig {
         return MiniMessageUtil.parseOrPlain(noHistoryMessageMiniMessage, placeholders);
     }
 
-    public @NotNull Component getHistoryEntry() {
-        return MiniMessageUtil.parseOrPlain(historyEntryMiniMessage, placeholders);
-    }
-
     /**
-     * Renders one history entry row, merging the menu-level placeholders with the per-entry ones
-     * ({@code %wanted_level%}, {@code %previous_wanted_level%}, {@code %date%}, {@code %officer%},
-     * {@code %reason%}).
+     * Renders one row, merging the menu-level placeholders with the charge's own, and composing the
+     * charge's configured fragments - its status line - in before parsing.
      */
-    public @NotNull Component getHistoryEntry(@NotNull Map<String, String> entryPlaceholders) {
+    public @NotNull Component getHistoryEntry(
+            @NotNull Map<String, String> entryPlaceholders, @NotNull Map<String, String> fragments) {
         Map<String, String> merged = new HashMap<>(placeholders);
         merged.putAll(entryPlaceholders);
-        return MiniMessageUtil.parseOrPlain(historyEntryMiniMessage, merged);
+        return MiniMessageUtil.parseOrPlain(MiniMessageUtil.composeTemplate(historyEntryMiniMessage, fragments), merged);
     }
 
     public @Range(from = 1, to = 1024) int getHistoryEntryWidth() {
@@ -198,14 +211,12 @@ public class WantedLevelHistoryMenuConfig implements DialogConfig {
         return trackButtonWidth;
     }
 
-    // Getters for raw values
-    public String getMenuTitleMiniMessage() { return menuTitleMiniMessage; }
-    public String getNoHistoryMessageMiniMessage() { return noHistoryMessageMiniMessage; }
-    public String getHistoryEntryMiniMessage() { return historyEntryMiniMessage; }
-    public String getPageInfoMiniMessage() { return pageInfoMiniMessage; }
-    public String getPreviousPageButtonMiniMessage() { return previousPageButtonMiniMessage; }
-    public String getNextPageButtonMiniMessage() { return nextPageButtonMiniMessage; }
-    public String getBackButtonMiniMessage() { return backButtonMiniMessage; }
-    public String getTrackButtonMiniMessage() { return trackButtonMiniMessage; }
+    /** The button that switches to the other view, named for where it leads. */
+    public @NotNull Component getSwitchButton() {
+        return MiniMessageUtil.parseOrPlain(switchButtonMiniMessage, placeholders);
+    }
 
+    public @Range(from = 1, to = 1024) int getSwitchButtonWidth() {
+        return switchButtonWidth;
+    }
 }

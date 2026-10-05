@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.CriminalRecordPlaceholders;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
@@ -307,11 +308,7 @@ public class JailHistoryMenu extends HomelandSecurityMenu<JailHistoryMenuConfig>
 	public void handleBack(@NotNull DialogContext context) {
 		if (!(context.getAudience() instanceof Player player)) return;
 
-		Map<String, String> placeholders = new HashMap<>();
-		placeholders.put("%player_name%", playerName);
-		placeholders.put("%created_at%", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date(criminalRecord.getCreatedAtEpochMs())));
-		placeholders.put("%wanted_level%", String.valueOf(criminalRecord.getWantedLevel()));
-		placeholders.put("%involved_count%", String.valueOf(criminalRecord.getInvolvedInvestigations().size()));
+		Map<String, String> placeholders = CriminalRecordPlaceholders.of(criminalRecord, playerName, plugin);
 
 		CriminalRecordMenuConfig recordConfig = new CriminalRecordMenuConfig(
 				HomelandSecurityApi.getInstance().getCriminalRecordMenuConfig(), placeholders);

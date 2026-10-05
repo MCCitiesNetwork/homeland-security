@@ -1,5 +1,12 @@
 package net.democracycraft.homelandSecurity;
 
+import net.democracycraft.homelandSecurity.internal.service.FineCollectionService;
+import net.democracycraft.homelandSecurity.internal.gameplay.debt.ChatFineNotices;
+import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebts;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.debt.DebtCollectionListener;
+import net.democracycraft.homelandSecurity.internal.service.TreasuryFineCollection;
+import net.democracycraft.homelandSecurity.internal.service.UnavailableFineCollection;
+import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.FineDebtModule;
 import net.democracycraft.homelandSecurity.api.service.DirectionService;
 import net.democracycraft.homelandSecurity.api.service.PermissionService;
 import net.democracycraft.homelandSecurity.api.service.ProfileService;
@@ -54,8 +61,11 @@ import net.democracycraft.homelandSecurity.internal.command.ReloadCommand;
 import net.democracycraft.homelandSecurity.internal.command.HelpCommand;
 import net.democracycraft.homelandSecurity.internal.command.ToolCommand;
 import net.democracycraft.homelandSecurity.internal.command.ConsentCommand;
+import net.democracycraft.homelandSecurity.internal.command.DebtCommand;
 import net.democracycraft.homelandSecurity.internal.command.DuelCommand;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CrimeScope;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.HazardBlame;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.Hazards;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.FightStartNotifications;
 import net.democracycraft.homelandSecurity.internal.data.config.game.DuelConfig;
 import net.democracycraft.homelandSecurity.internal.service.DuelManager;
@@ -77,6 +87,7 @@ import net.democracycraft.homelandSecurity.internal.command.admin.MinigameAdminC
 import net.democracycraft.homelandSecurity.internal.command.admin.ConfigAdminCommand;
 import net.democracycraft.homelandSecurity.internal.command.admin.ShotsAdminCommand;
 import net.democracycraft.homelandSecurity.internal.command.admin.ScannerAdminCommand;
+import net.democracycraft.homelandSecurity.internal.command.admin.DebtAdminCommand;
 import net.democracycraft.homelandSecurity.internal.command.admin.WantedAdminCommand;
 import net.democracycraft.homelandSecurity.internal.command.admin.SentenceAdminCommand;
 import net.democracycraft.homelandSecurity.internal.command.admin.JailAdminCommand;
@@ -156,6 +167,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.too
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.tool.ToolActivationListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.*;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushableChunkLoadListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushCompletionListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushableIntegrityListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushablePacketListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushableProtectionBypassListener;
@@ -221,14 +233,18 @@ import net.democracycraft.homelandSecurity.api.service.EmergencyManager;
 import net.democracycraft.homelandSecurity.api.service.InvestigationProgressManager;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.InvestigationScannerLocations;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.weapon.ItemBytes;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.event.Listener;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import net.democracycraft.homelandSecurity.api.service.FirearmIntegration;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.HazardBlameListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.PendingWeaponHits;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.ShotIntentTicker;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.intent.ShotIntentPipeline;
@@ -247,6 +263,9 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi {
 
@@ -371,6 +390,9 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     private PayoutNotificationServiceImp payoutNotificationService;
     private PayoutNotificationConfig payoutNotificationConfig;
     private PayoutsConfig payoutsConfig;
+    private @NotNull FineCollectionService fineCollectionService = new UnavailableFineCollection();
+    private FineDebts fineDebts;
+    private FinesConfig finesConfig;
     private WantedWorldsConfig wantedWorldsConfig;
     private OfficerNotificationConfig officerNotificationConfig;
     private OfficerNotificationServiceImp officerNotificationService;
@@ -384,7 +406,16 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
      */
     private @NotNull FirearmIntegration firearmIntegration = new UnavailableFirearmIntegrationImp();
     private final PendingWeaponHits pendingWeaponHits = new PendingWeaponHits();
+    private final HazardBlame hazardBlame = new HazardBlame();
     private ExecutorService shotIntentWorker;
+
+    /** Threads for Treasury's blocking calls: a collection sweep reads one balance per online debtor. */
+    private static final int TREASURY_THREADS = 2;
+
+    /** How long a restart waits for Treasury calls already running before cutting them off. */
+    private static final long TREASURY_SHUTDOWN_SECONDS = 5L;
+
+    private ExecutorService treasuryWorker;
     private ShotIntentPipeline shotIntentPipeline;
 
     private CaseBoardMenuConfig caseBoardMenuConfig;
@@ -586,9 +617,22 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         // absent - what is lost is the record of why, not the payout.
         IntegrationResolver integrations = new IntegrationResolver(this::isApiAvailable);
 
+        // Treasury does database I/O on every call. It runs on threads this plugin owns rather than
+        // the JVM's common pool, so onDisable can wait for a transfer in flight. Shut down there.
+        treasuryWorker = Executors.newFixedThreadPool(TREASURY_THREADS, new ThreadFactory() {
+            private final AtomicInteger next = new AtomicInteger(1);
+
+            @Override
+            public Thread newThread(@NotNull Runnable task) {
+                Thread thread = new Thread(task, "HomelandSecurity-treasury-" + next.getAndIncrement());
+                thread.setDaemon(true);
+                return thread;
+            }
+        });
+
         switch (integrations.payoutBacking()) {
             case TREASURY -> {
-                this.payoutService = new TreasuryPayoutServiceImp(this);
+                this.payoutService = new TreasuryPayoutServiceImp(this, treasuryWorker);
                 StyledLog.info(getComponentLogger(), "Boot", "Treasury detected, police work will be paid out of government accounts and recorded in their ledgers.");
             }
             case VAULT -> {
@@ -598,6 +642,13 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             case NONE -> {
                 this.payoutService = new UnavailablePayoutServiceImp();
                 StyledLog.info(getComponentLogger(), "Boot", "Neither Treasury nor Vault detected. Arrest and case payouts are off.");
+            }
+        }
+        switch (integrations.fineCollectionBacking()) {
+            case TREASURY -> this.fineCollectionService = new TreasuryFineCollection(this, treasuryWorker);
+            case NONE -> {
+                this.fineCollectionService = new UnavailableFineCollection();
+                StyledLog.info(getComponentLogger(), "Boot", "Treasury not detected. Fines are recorded as owed, and nothing is collected until it is installed.");
             }
         }
         this.payingGovernment = new PayingGovernment(this);
@@ -829,14 +880,17 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 .register(
                         ConfigFolder.GAME_CONFIGS, "display-config.yml",
                         DisplayConfig.class,
-                        config -> DisplayValues.configure(
-                                config.statusLabels(),
-                                config.statusColors(),
-                                config.deathCauseLabels(),
-                                config.yesText(),
-                                config.noText(),
-                                config.dateFormat()
-                        ),
+                        config -> {
+                            DisplayValues.configure(
+                                    config.statusLabels(),
+                                    config.statusColors(),
+                                    config.deathCauseLabels(),
+                                    config.yesText(),
+                                    config.noText(),
+                                    config.dateFormat()
+                            );
+                            DisplayValues.configureHazards(config.hazardLabels());
+                        },
                         "Display"
                 )
                 .register(
@@ -938,6 +992,12 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                         PayoutsConfig.class,
                         config -> this.payoutsConfig = config,
                         "Payouts"
+                )
+                .register(
+                        ConfigFolder.GAME_CONFIGS, "fines-config.yml",
+                        FinesConfig.class,
+                        config -> this.finesConfig = config,
+                        "Fines"
                 )
                 .register(
                         ConfigFolder.GAME_CONFIGS, "permissions.yml",
@@ -1400,6 +1460,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         WantedCommand wanted = new WantedCommand(this);
         ConsentCommand consent = new ConsentCommand(this);
         DuelCommand duel = new DuelCommand(this);
+        DebtCommand debt = new DebtCommand(this);
 
         List<HomelandSecurityCommandBean> beans = List.of(
                 new HelpCommand(this, manager),
@@ -1419,6 +1480,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 new BailCommand(this),
                 new SurrenderCommand(this),
                 new SentenceCommand(this),
+                debt,
                 emergency,
 
                 new InvestigationAdminCommand(this),
@@ -1427,6 +1489,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 new ShotsAdminCommand(this),
                 new ScannerAdminCommand(this),
                 new WantedAdminCommand(this),
+                new DebtAdminCommand(this),
                 new SentenceAdminCommand(this),
                 new JailAdminCommand(this),
                 new ReleaseAdminCommand(this)
@@ -1450,6 +1513,9 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             manager.command(shortcut);
         }
         for (Command<? extends Source> shortcut : duel.shortcutCommands(manager)) {
+            manager.command(shortcut);
+        }
+        for (Command<? extends Source> shortcut : debt.shortcutCommands(manager)) {
             manager.command(shortcut);
         }
     }
@@ -1523,6 +1589,16 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 fightManager, fightStartNotifications, shotIntentPipeline, projectileShotListener, getServer(),
                 this::getInvestigationLifecycleConfig, this::isMissRecordableWorld, Bukkit::getCurrentTick), 1L, 1L);
 
+        // The recorder is told of every hit and tells the hazard rule; the listener beside it sees the
+        // pulls and blasts that are not damage, and once a tick looks at whoever is in the air.
+        DamageRecordListener damageRecordListener = new DamageRecordListener(
+                fightManager, fightStartNotifications, projectileShotListener, pendingWeaponHits, Bukkit::getCurrentTick,
+                hazardBlame, Hazards::of, this::getInvestigationLifecycleConfig);
+        HazardBlameListener hazardBlameListener = new HazardBlameListener(
+                getServer(), hazardBlame, damageRecordListener, this::getInvestigationLifecycleConfig, Bukkit::getCurrentTick,
+                () -> ItemBytes.of(new ItemStack(Material.WIND_CHARGE)), Hazards::of);
+        getServer().getScheduler().runTaskTimer(this, hazardBlameListener, 1L, 1L);
+
         // Warns duellists before their duel runs out, then ends it: after that a kill is a crime again.
         getServer().getScheduler().runTaskTimer(this, duelManager::tick, 20L, 20L);
 
@@ -1534,7 +1610,8 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         // the late batch instead, once the components they need exist.
         registerListeners(
                 projectileShotListener,
-                new DamageRecordListener(fightManager, fightStartNotifications, projectileShotListener, pendingWeaponHits, Bukkit::getCurrentTick),
+                damageRecordListener,
+                hazardBlameListener,
                 new BatonDamageListener(this),
                 new NPCInteractionListener(this),
                 new CorpseInteractListener(this),
@@ -1549,6 +1626,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 new BrushableProtectionBypassListener(this),
                 new BrushableChunkLoadListener(this),
                 new BrushableIntegrityListener(this),
+                new BrushCompletionListener(this),
                 new PacketNPCDisplayListener(this),
                 new MenuTrailCleanupListener(),
                 directionService
@@ -1603,6 +1681,28 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                                     EventPublisher.bukkit()
                             );
                             jailingManager.load();
+
+                            // Beside the jailing manager: a jailing levies the fines, so the debts
+                            // must be held before the first one can happen.
+                            fineDebts = new FineDebts(
+                                    new FineDebtModule(databaseBootstrap.getFineDebtDaoRepository()),
+                                    fineCollectionService,
+                                    payoutService,
+                                    new ChatFineNotices(getServer(), HomelandSecurity.this::getPayoutNotificationService, payoutService),
+                                    EventPublisher.bukkit(),
+                                    HomelandSecurity.this::getFinesConfig,
+                                    player -> getServer().getPlayer(player) != null,
+                                    // Dropped once disabled: a result arriving during shutdown is
+                                    // left for the next boot, which resends a pending amount as is.
+                                    task -> {
+                                        if (isEnabled()) {
+                                            getServer().getScheduler().runTask(HomelandSecurity.this, task);
+                                        }
+                                    },
+                                    System::currentTimeMillis,
+                                    getComponentLogger());
+                            fineDebts.load();
+                            getServer().getScheduler().runTaskTimer(HomelandSecurity.this, fineDebts::tick, 20L, 20L);
 
                             // Same persistence model as sentences: rows plus elapsed time
                             // reconstruct the exact counters, so it loads beside them.
@@ -1724,6 +1824,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                     new ToolActivationListener(HomelandSecurity.this),
                     new InvestigationScannerLocationListener(HomelandSecurity.this),
                     new JailSentenceListener(HomelandSecurity.this),
+                    new DebtCollectionListener(HomelandSecurity.this::getFineDebts),
                     new RestraintEscapeListener(HomelandSecurity.this),
                     new HandcuffEscapeListener(HomelandSecurity.this),
                     new CuffedAttackListener(HomelandSecurity.this),
@@ -1977,6 +2078,23 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         // miss that was never going to open a fight before the restart.
         if (shotIntentWorker != null) {
             shotIntentWorker.shutdownNow();
+        }
+
+        // A fine or payout already sent to Treasury gets a few seconds to finish, no more. One cut off
+        // mid-transfer is the crash case FineDebts already recovers from: its amount was written
+        // down before it was sent, and the next boot resends exactly that under the same key.
+        if (treasuryWorker != null) {
+            treasuryWorker.shutdown();
+            try {
+                if (!treasuryWorker.awaitTermination(TREASURY_SHUTDOWN_SECONDS, TimeUnit.SECONDS)) {
+                    StyledLog.warn(getComponentLogger(), "Boot", "Treasury calls still running after "
+                            + TREASURY_SHUTDOWN_SECONDS + "s were cut off; any fine among them is resent on the next boot.");
+                    treasuryWorker.shutdownNow();
+                }
+            } catch (InterruptedException interrupted) {
+                treasuryWorker.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
         }
 
         // A post about the last arrest before the restart gets a few seconds to go out, no more.
@@ -2771,6 +2889,25 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
         return wantedWorldsConfig;
     }
 
+    /** Fines levied at jailings, and the debts left unpaid. */
+    public @NotNull FineDebts getFineDebts() {
+        if (fineDebts == null) {
+            throw new IllegalStateException("FineDebts is not initialized yet.");
+        }
+        return fineDebts;
+    }
+
+    public @NotNull FineCollectionService getFineCollectionService() {
+        return fineCollectionService;
+    }
+
+    public @NotNull FinesConfig getFinesConfig() {
+        if (finesConfig == null) {
+            throw new IllegalStateException("FinesConfig is not initialized yet.");
+        }
+        return finesConfig;
+    }
+
     public @NotNull PayoutsConfig getPayoutsConfig() {
         if (payoutsConfig == null) {
             throw new IllegalStateException("PayoutsConfig is not initialized yet.");
@@ -3128,6 +3265,11 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
             throw new IllegalStateException("ShotIntentPipeline is not initialized yet.");
         }
         return shotIntentPipeline;
+    }
+
+    /** Whose doing a hazard is: who last knocked, pulled or launched each player. */
+    public @NotNull HazardBlame getHazardBlame() {
+        return hazardBlame;
     }
 
     /** Hits a weapon plugin has reported and the damage event has not yet consumed. */

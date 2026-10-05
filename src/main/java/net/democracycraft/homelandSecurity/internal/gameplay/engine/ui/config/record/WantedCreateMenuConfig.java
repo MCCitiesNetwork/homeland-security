@@ -16,8 +16,8 @@ import java.util.Map;
  * Screen-wide placeholders: {@code %player_name%} (who the entry is for) and
  * {@code %officer_name%} (who is filing it).
  * <p>
- * The chat replies also resolve {@code %victim_name%}, {@code %amount%}, {@code %sentence%} and
- * {@code %wanted_level%} where they make sense. A blank chat template falls back to plain text at the
+ * The chat replies also resolve {@code %victim_name%}, {@code %amount%}, {@code %sentence%},
+ * {@code %fine%} and {@code %wanted_level%} where they make sense. A blank chat template falls back to plain text at the
  * call site, so an unfilled file never answers with silence.
  */
 public class WantedCreateMenuConfig implements DialogConfig {
@@ -27,6 +27,9 @@ public class WantedCreateMenuConfig implements DialogConfig {
 
     /** The top of the jail time slider when {@code sentence-amount-max} is zero or less, as the jail dialog's is. */
     private static final int DEFAULT_SENTENCE_AMOUNT_MAX = 200;
+
+    /** The top of the fine slider when {@code fine-amount-max} is zero or less. */
+    private static final int DEFAULT_FINE_AMOUNT_MAX = 10_000;
 
     /** What the client allows a multi-line text box: at most this many lines, at most this tall. */
     private static final int MOST_REASON_LINES = 100;
@@ -66,6 +69,14 @@ public class WantedCreateMenuConfig implements DialogConfig {
 
     private final String sentenceUnitDaysLabelMiniMessage;
 
+    private final String fineAmountInputLabelMiniMessage;
+
+    private final int fineAmountInitial;
+
+    private final int fineAmountMax;
+
+    private final int fineAmountStep;
+
     private final String confirmButtonMiniMessage;
 
     private final int confirmButtonWidth;
@@ -100,6 +111,10 @@ public class WantedCreateMenuConfig implements DialogConfig {
         this.sentenceUnitMinutesLabelMiniMessage = settings.sentenceUnitMinutesLabelMiniMessage();
         this.sentenceUnitHoursLabelMiniMessage = settings.sentenceUnitHoursLabelMiniMessage();
         this.sentenceUnitDaysLabelMiniMessage = settings.sentenceUnitDaysLabelMiniMessage();
+        this.fineAmountInputLabelMiniMessage = settings.fineAmountInputLabelMiniMessage();
+        this.fineAmountInitial = settings.fineAmountInitial();
+        this.fineAmountMax = settings.fineAmountMax();
+        this.fineAmountStep = settings.fineAmountStep();
         this.confirmButtonMiniMessage = settings.confirmButtonMiniMessage();
         this.confirmButtonWidth = settings.confirmButtonWidth();
         this.cancelButtonMiniMessage = settings.cancelButtonMiniMessage();
@@ -189,6 +204,25 @@ public class WantedCreateMenuConfig implements DialogConfig {
 
     public @NotNull Component getSentenceUnitDaysLabel() {
         return MiniMessageUtil.parseOrPlain(sentenceUnitDaysLabelMiniMessage, placeholders);
+    }
+
+    public @NotNull Component getFineAmountInputLabel() {
+        return MiniMessageUtil.parseOrPlain(fineAmountInputLabelMiniMessage, placeholders);
+    }
+
+    /** The top of the fine slider, in whole units of money. Zero or less reads as 10,000. */
+    public int getFineAmountMax() {
+        return fineAmountMax > 0 ? fineAmountMax : DEFAULT_FINE_AMOUNT_MAX;
+    }
+
+    /** Where the fine slider starts, inside its range: a start outside it will not render. */
+    public int getFineAmountInitial() {
+        return Math.clamp(fineAmountInitial, 0, getFineAmountMax());
+    }
+
+    /** How far one notch of the fine slider moves it. Zero or less reads as 1. */
+    public int getFineAmountStep() {
+        return Math.clamp(fineAmountStep, 1, getFineAmountMax());
     }
 
     public @NotNull Component getConfirmButton() {

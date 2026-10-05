@@ -52,7 +52,9 @@ public final class HomelandSecuritySchemaMigrator extends SchemaMigrator {
             new MigrationStep(4, "Rename murder-investigations.is_selfe_defense on databases the broken V2 already passed",
                     "V4__fix_self_defence_column_again.sql"),
             new MigrationStep(5, "Give wanted charges their own sentence minutes and let a removal name its charge",
-                    "V5__add_wanted_charge_time_and_removal.sql"));
+                    "V5__add_wanted_charge_time_and_removal.sql"),
+            new MigrationStep(6, "Give wanted charges a fine",
+                    "V6__add_wanted_charge_fine.sql"));
 
     @Override
     protected String bootstrapDdl() {

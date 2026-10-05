@@ -8,6 +8,8 @@ import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.democracyLib.api.dialog.DialogButton;
 import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.WeaponAttackMenuConfig;
@@ -24,10 +26,14 @@ import org.jetbrains.annotations.Nullable;
 @Dialog
 public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfig> implements NavigableMenu {
 
-    private final WeaponAttackDto attack;
+    private final AttackerAttackDto attack;
 
+    /**
+     * @param attack a weapon attack, or damage a hazard dealt after the attacker put the victim in
+     *               its way; anything else shows no weapon
+     */
     public WeaponAttackMenu(
-            @NotNull WeaponAttackDto attack,
+            @NotNull AttackerAttackDto attack,
             @NotNull WeaponAttackMenuConfig config) {
         super(config);
         this.attack = attack;
@@ -81,6 +87,19 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
                 .plainMessage(config.getShotInfo(), config.getShotInfoWidth());
     }
 
+    /**
+     * What the world hurt them with. Only a hazard attack has one, so a swing or a shot shows
+     * nothing here.
+     */
+    @DialogBody(id = "hazard_info", order = 6)
+    public @Nullable PlainMessageDialogBody getHazardInfoBody() {
+        if (!(attack instanceof HazardAttackDto)) {
+            return null;
+        }
+        return io.papermc.paper.registry.data.dialog.body.DialogBody
+                .plainMessage(config.getHazardInfo(), config.getHazardInfoWidth());
+    }
+
     // Weapon display section
 
     @DialogBody(id = "weapon_label", order = 7)
@@ -94,7 +113,7 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
      */
     @DialogBody(id = "weapon_item_display", order = 8)
     public @Nullable ItemDialogBody getWeaponItemDisplay() {
-        ItemStack weaponStack = attack.getItemStack();
+        ItemStack weaponStack = weaponStack();
 
         if (weaponStack.getType() == Material.AIR) {
             return null;
@@ -114,7 +133,7 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
      */
     @DialogBody(id = "no_weapon_message", order = 8)
     public @Nullable PlainMessageDialogBody getNoWeaponMessageBody() {
-        ItemStack weaponStack = attack.getItemStack();
+        ItemStack weaponStack = weaponStack();
 
         if (weaponStack.getType() != Material.AIR) {
             return null; // Don't show text if we have an item
@@ -122,6 +141,18 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
 
         return io.papermc.paper.registry.data.dialog.body.DialogBody
                 .plainMessage(config.getNoWeaponMessage(), config.getWeaponLabelWidth()); // Reuse width or add new config
+    }
+
+    /**
+     * The item this attack was made with. For a hazard that is what put the victim in its way - the
+     * fishing rod, the wind charge - since the hazard itself is not an item.
+     */
+    private @NotNull ItemStack weaponStack() {
+        return switch (attack) {
+            case WeaponAttackDto weaponAttack -> weaponAttack.getItemStack();
+            case HazardAttackDto hazardAttack -> hazardAttack.getCauseItemStack();
+            default -> new ItemStack(Material.AIR);
+        };
     }
 
     // --- NAVIGATION ---

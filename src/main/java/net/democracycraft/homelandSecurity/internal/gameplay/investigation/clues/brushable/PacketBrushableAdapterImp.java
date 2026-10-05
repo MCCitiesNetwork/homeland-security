@@ -103,9 +103,12 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
         Block block = location.getBlock();
 
         block.setType(Material.SUSPICIOUS_SAND, false);
+        applied = true;
 
         BrushableBlock brushable = (BrushableBlock) block.getState();
-        brushable.setItem(brushItem);
+        // Exactly one: vanilla drops the whole stack when the brushing completes, and that drop is
+        // the clue coming out.
+        brushable.setItem(brushItem.asOne());
         brushable.update(true, false);
 
         plugin.getServer().getScheduler().runTaskLater(api, () -> {
@@ -133,10 +136,8 @@ public class PacketBrushableAdapterImp extends BrushableAdapterImp implements Pa
 
     @Override
     public @NotNull PacketBrushableAdapter rebuildAt(@NotNull Location newLocation) {
-        // Display-only disposal - never restore(): apply has not run, and writing the stale
-        // snapshot would stomp whatever the player built at the old spot.
-        itemDisplay.remove();
-        animator.remove();
+        // Apply has not run here, so this only clears the displays and leaves the old spot alone.
+        restore();
         return new PacketBrushableAdapterImp(newLocation, brushItem, originalItem, config, clue, investigation, plugin);
     }
 

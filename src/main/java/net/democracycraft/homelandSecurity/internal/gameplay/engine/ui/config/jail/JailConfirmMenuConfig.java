@@ -5,8 +5,10 @@ import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessage
 import net.kyori.adventure.text.Component;
 import org.checkerframework.checker.index.qual.Positive;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -67,6 +69,8 @@ public class JailConfirmMenuConfig implements DialogConfig {
 
     private final String autoReason;
 
+    private final String fugitiveReturnMiniMessage;
+
     private final int minutesPerWantedPoint;
 
     private final Map<String, String> placeholders;
@@ -116,6 +120,7 @@ public class JailConfirmMenuConfig implements DialogConfig {
         this.timeUnitDaysLabelMiniMessage = timeUnitDaysLabelMiniMessage;
         this.autoReason = autoReason;
         this.minutesPerWantedPoint = minutesPerWantedPoint;
+        this.fugitiveReturnMiniMessage = "";
         this.placeholders = Map.of();
         this.jailingReasonInputLabelMiniMessage = jailingReasonInputLabelMiniMessage;
         this.jailingReasonInputWidth = jailingReasonInputWidth;
@@ -134,6 +139,7 @@ public class JailConfirmMenuConfig implements DialogConfig {
         this.cancelButtonWidth = settings.cancelButtonWidth();
         this.infoTextMiniMessage = settings.infoTextMiniMessage();
         this.infoTextWidth = settings.infoTextWidth();
+        this.fugitiveReturnMiniMessage = settings.fugitiveReturnMiniMessage();
         this.placeholders = placeholders;
 
         // Jailing reason input
@@ -243,6 +249,22 @@ public class JailConfirmMenuConfig implements DialogConfig {
 
     public @NotNull Component getInfoText() {
         return MiniMessageUtil.parseOrPlain(infoTextMiniMessage, placeholders);
+    }
+
+    /**
+     * The line that stands in for the jail time fields when the target is a fugitive: what they go
+     * back to serving, worked out by the plugin.
+     *
+     * @param sentence placeholders {@code %owed%}, {@code %at_large%} and {@code %total%}, formatted
+     * @return the line, or null when the template is blank
+     */
+    public @Nullable Component getFugitiveReturn(@NotNull Map<String, String> sentence) {
+        if (fugitiveReturnMiniMessage == null || fugitiveReturnMiniMessage.isBlank()) {
+            return null;
+        }
+        Map<String, String> all = new HashMap<>(placeholders);
+        all.putAll(sentence);
+        return MiniMessageUtil.parseOrPlain(fugitiveReturnMiniMessage, all);
     }
 
     public int getInfoTextWidth() {

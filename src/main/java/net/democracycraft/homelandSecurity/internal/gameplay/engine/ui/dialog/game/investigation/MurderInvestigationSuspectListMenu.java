@@ -14,6 +14,7 @@ import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import net.democracycraft.homelandSecurity.internal.util.weapon.WeaponLabels;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
@@ -203,11 +204,15 @@ public class MurderInvestigationSuspectListMenu extends InvestigationMenu<Murder
      */
     private static @NotNull String resolveWeapon(@NotNull List<AttackDto> attacks) {
         for (int index = attacks.size() - 1; index >= 0; index--) {
-            if (attacks.get(index) instanceof WeaponAttackDto weaponAttack) {
-                Optional<String> weapon = WeaponLabels.name(weaponAttack.getItemStack());
-                if (weapon.isPresent()) {
-                    return weapon.get();
-                }
+            // A hazard's item is what put the victim in its way. It is the nearest thing a fall has
+            // to a weapon, and without it somebody launched with a fishing rod reads as bare hands.
+            Optional<String> weapon = switch (attacks.get(index)) {
+                case WeaponAttackDto weaponAttack -> WeaponLabels.name(weaponAttack.getItemStack());
+                case HazardAttackDto hazardAttack -> WeaponLabels.name(hazardAttack.getCauseItemStack());
+                default -> Optional.empty();
+            };
+            if (weapon.isPresent()) {
+                return weapon.get();
             }
         }
         return "bare hands";

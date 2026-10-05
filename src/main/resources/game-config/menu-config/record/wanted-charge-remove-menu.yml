@@ -1,7 +1,7 @@
 # Asks before one wanted charge is removed. Removing it takes its wanted points off the level and its
 # time off the next sentence. The removal stays on the record under the reason typed here.
 
-# Title of the confirmation (MiniMessage). Placeholders: %player_name%, %reason% (what the charge was filed for), %points%, %sentence% (the jail time the charge adds)
+# Title of the confirmation (MiniMessage). Placeholders: %player_name%, %reason% (what the charge was filed for), %points%, %sentence% (the jail time the charge adds), %fine% (what the charge is fined at jailing)
 menu-title-minimessage: '<dark_gray>Remove Charge: <blue>%player_name%'
 # The question (MiniMessage). Same placeholders as the title.
 info-text-minimessage: '<gray>Remove <white>%reason%<gray> from <white>%player_name%<gray>?<newline><gray>This takes <red>%points%<gray> wanted off and <white>%sentence%<gray> off their next sentence.'

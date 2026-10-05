@@ -9,7 +9,9 @@ import static net.democracycraft.homelandSecurity.fixtures.Players.CARL;
 import static net.democracycraft.homelandSecurity.fixtures.Players.DANA;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
 import net.democracycraft.homelandSecurity.fixtures.Fights;
 import java.util.ArrayList;
 import java.util.List;
@@ -249,5 +251,69 @@ class CaseAttributionTest {
         assertThat(CaseAttribution.resolvePerpetratorIds(brawl, BOB, RULE))
                 .as("landing the blow that killed them is never too small a part to answer for")
                 .containsExactlyInAnyOrder(ALICE, CARL);
+    }
+
+    @Test
+    @DisplayName("somebody launched to their death names whoever launched them")
+    void aFallSomebodyWasLaunchedIntoNamesTheLauncher() {
+        // The bug report: a fishing rod does no damage, so the fall was the only hit and it had
+        // nobody behind it. The case named no one and the kill went to whoever last punched BOB.
+        FightDto launch = fight()
+                .pull(ALICE, BOB)
+                .hazardKill(ALICE, BOB, Hazard.FALL, 18.0)
+                .build();
+
+        assertThat(CaseAttribution.resolvePerpetratorIds(launch, BOB, RULE)).containsExactly(ALICE);
+    }
+
+    @Test
+    @DisplayName("a fall nobody caused still names nobody")
+    void aFallNobodyCausedNamesNobody() {
+        Fights recorded = fight().melee(ALICE, BOB).fall(BOB, 18.0);
+        TimestampDto diedAt = TimestampDto.of(recorded.nextTimestampMs());
+        FightDto brawl = recorded.build();
+        KillingBlows.stamp(brawl, BOB, RULE, diedAt);
+
+        assertThat(CaseAttribution.resolvePerpetratorIds(brawl, BOB, RULE))
+                .as("ALICE hit BOB, but the fall that killed him was his own")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("the damage of a fall belongs to whoever launched them, not to a tap on the way down")
+    void hazardDamageCountsTowardTheLaunchersShare() {
+        // ALICE launches BOB. CARL taps him in the air for one. The fall does eighteen. A share is
+        // read off damage dealt or caused, so the fall is ALICE's: an even split is 9.5, the bar is
+        // 7.6, and CARL's one is nowhere near it.
+        FightDto launch = fight()
+                .pull(ALICE, BOB)
+                .meleeFor(CARL, BOB, 1.0)
+                .hazardKill(ALICE, BOB, Hazard.FALL, 18.0)
+                .build();
+
+        assertThat(CaseAttribution.resolvePerpetratorIds(launch, BOB, RULE)).containsExactly(ALICE);
+    }
+
+    @Test
+    @DisplayName("somebody who did their share before the launch is still named beside the launcher")
+    void aFairShareBesideTheLauncherIsStillNamed() {
+        FightDto launch = fight()
+                .meleeFor(CARL, BOB, 12.0)
+                .pull(ALICE, BOB)
+                .hazardKill(ALICE, BOB, Hazard.FALL, 8.0)
+                .build();
+
+        assertThat(CaseAttribution.resolvePerpetratorIds(launch, BOB, RULE))
+                .containsExactlyInAnyOrder(ALICE, CARL);
+    }
+
+    @Test
+    @DisplayName("pulling somebody with a rod is not a share of anything by itself")
+    void aPullAloneNamesNobody() {
+        // The pull is on record so that self-defence can see who started it. It dealt nothing, and
+        // when CARL then kills BOB the fisher is no more a party to it than an archer who missed.
+        FightDto brawl = fight().pull(ALICE, BOB).kill(CARL, BOB).build();
+
+        assertThat(CaseAttribution.resolvePerpetratorIds(brawl, BOB, RULE)).containsExactly(CARL);
     }
 }

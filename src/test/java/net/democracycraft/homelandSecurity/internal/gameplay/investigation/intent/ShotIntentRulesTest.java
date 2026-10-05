@@ -33,7 +33,7 @@ class ShotIntentRulesTest {
 
     private static InvestigationLifecycleConfig config(double radius, double muzzle,
                                                        int cooldown, int perTick, int queue) {
-        return new InvestigationLifecycleConfig(30, 2, 1, 1, "%case%", 15, 30, 30, 0.8D, false, 100,
-                radius, muzzle, cooldown, perTick, queue, 32.0D);
+        return new InvestigationLifecycleConfig(30, 2, 1, 1, "%case%", 15, 10, 0.0D, 30, 30, 0.8D, false, 100,
+                radius, muzzle, cooldown, perTick, queue, 32.0D, true, 5, 1.0D, 10);
     }
 }

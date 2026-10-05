@@ -59,6 +59,12 @@ final class AttackRowMapper {
             builder.weaponBytes(weaponAttack.getWeaponBytes());
         }
 
+        // A hazard's name is its entity type, written above. The item that put them in the hazard
+        // takes the weapon column: a hazard attack is never a weapon attack, so nothing else does.
+        if (attack instanceof HazardAttackDto hazardAttack) {
+            builder.weaponBytes(hazardAttack.getCauseBytes());
+        }
+
         // Projectile attack specific fields
         if (attack instanceof ProjectileAttackDto projectileAttack) {
             builder.projectileBytes(projectileAttack.getProjectileBytes());
@@ -106,6 +112,7 @@ final class AttackRowMapper {
                     dao.wasLethal(),
                     dao.getWeaponBytes() != null ? dao.getWeaponBytes() : new byte[0]
             );
+            case HAZARD -> hazardOrAnonymous(dao, location);
             case ENTITY -> EntityAttackDto.of(
                     dao.getUniqueIdentifier(),
                     TimestampDto.of(dao.getTimestampEpochMs()),
@@ -126,5 +133,35 @@ final class AttackRowMapper {
                     dao.wasLethal()
             );
         };
+    }
+
+    /**
+     * A hazard row without an attacker says nothing a hazard attack can carry, so it reads as the
+     * anonymous damage it would otherwise have been: the fall still happened, and nobody is named
+     * for it.
+     */
+    private static @NotNull AttackDto hazardOrAnonymous(@NotNull AttacksTableDao dao, @NotNull LocationDto location) {
+        if (dao.getAttackerUniqueIdentifier() == null) {
+            return new AnonymousAttackDtoImp(
+                    dao.getUniqueIdentifier(),
+                    TimestampDto.of(dao.getTimestampEpochMs()),
+                    dao.getVictimUniqueIdentifier(),
+                    location,
+                    dao.wasHit(),
+                    dao.getDamage(),
+                    dao.wasLethal()
+            );
+        }
+        return HazardAttackDto.of(
+                dao.getUniqueIdentifier(),
+                TimestampDto.of(dao.getTimestampEpochMs()),
+                dao.getAttackerUniqueIdentifier(),
+                dao.getVictimUniqueIdentifier(),
+                location,
+                dao.getDamage(),
+                dao.wasLethal(),
+                Hazard.ofStored(dao.getDamagerEntityType()),
+                dao.getWeaponBytes() != null ? dao.getWeaponBytes() : new byte[0]
+        );
     }
 }

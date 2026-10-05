@@ -72,6 +72,9 @@ public final class SelfDefenceResolver {
      * themselves, and joining in against them is joining the attack. And that exchange must still
      * have been going when the participant's first blow landed - no lull longer than the window
      * between the deceased's last blow on that person and the participant stepping in.
+     * <p>
+     * A server can switch stepping in off ({@link AttributionRule#defendOthers}). Then only the first
+     * form counts: the deceased struck this participant first.
      */
     public static boolean wasDefending(
             @NotNull FightDto fight,
@@ -109,6 +112,11 @@ public final class SelfDefenceResolver {
         Objects.requireNonNull(attackerUniqueIdentifier, "attackerUniqueIdentifier");
         Objects.requireNonNull(bystanderUniqueIdentifier, "bystanderUniqueIdentifier");
         Objects.requireNonNull(rule, "rule");
+
+        // Nobody is promised what the rule would not keep.
+        if (!rule.defendOthers()) {
+            return false;
+        }
 
         List<AttackDto> attacks = List.copyOf(fight.getAttacks());
         if (attacks.isEmpty()) {
@@ -155,6 +163,9 @@ public final class SelfDefenceResolver {
         }
         if (withParticipant.deceasedStruckFirst()) {
             return true;
+        }
+        if (!rule.defendOthers()) {
+            return false; // the server does not count stepping in for somebody else as defence
         }
 
         // The participant struck first, so the only defence left is of somebody else: somebody the

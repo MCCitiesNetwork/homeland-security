@@ -17,6 +17,7 @@ public record JailConfirmMenuSettings(
         @Setting("cancel-button-width") int cancelButtonWidth,
         @Setting("info-text-minimessage") String infoTextMiniMessage,
         @Setting("info-text-width") int infoTextWidth,
+        @Setting("fugitive-return-minimessage") String fugitiveReturnMiniMessage,
         @Setting("jailing-reason-input-max-length") int jailingReasonInputMaxLength,
         @Setting("jailing-reason-input-max-lines") int jailingReasonInputMaxLines,
         @Setting("jailing-reason-input-max-height") int jailingReasonInputMaxHeight,

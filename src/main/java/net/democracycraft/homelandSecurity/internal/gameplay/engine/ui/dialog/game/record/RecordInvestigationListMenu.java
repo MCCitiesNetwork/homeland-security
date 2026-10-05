@@ -244,7 +244,7 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
         if (recordType == RecordType.CRIMINAL && record instanceof CriminalRecord criminalRecord) {
-            openCriminalRecordMenu(player, criminalRecord, dateFormat);
+            openCriminalRecordMenu(player, criminalRecord);
         } else if (recordType == RecordType.POLICE && record instanceof PoliceRecord policeRecord) {
             openPoliceRecordMenu(player, policeRecord, dateFormat);
         }
@@ -252,14 +252,9 @@ public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInve
 
     private void openCriminalRecordMenu(
             @NotNull Player player,
-            @NotNull CriminalRecord criminalRecord,
-            @NotNull SimpleDateFormat dateFormat
+            @NotNull CriminalRecord criminalRecord
     ) {
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%player_name%", playerName);
-        placeholders.put("%created_at%", dateFormat.format(new Date(criminalRecord.getCreatedAtEpochMs())));
-        placeholders.put("%wanted_level%", String.valueOf(criminalRecord.getWantedLevel()));
-        placeholders.put("%involved_count%", String.valueOf(criminalRecord.getInvolvedInvestigations().size()));
+        Map<String, String> placeholders = CriminalRecordPlaceholders.of(criminalRecord, playerName, plugin);
 
         CriminalRecordMenuConfig recordConfig = new CriminalRecordMenuConfig(
                 plugin.getCriminalRecordMenuConfig(),

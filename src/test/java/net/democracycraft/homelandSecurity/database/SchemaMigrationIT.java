@@ -509,4 +509,45 @@ class SchemaMigrationIT {
                     .contains("sentence_minutes", "removes_change_uuid");
         }
     }
+
+    @Test
+    @DisplayName("V6 gives an existing wanted history its fine column, empty, so no old charge is ever billed")
+    void v6AddsTheFineColumn() throws Exception {
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            createWantedHistoryWithoutChargeTime(statement);
+            statement.execute("INSERT INTO `wanted_level_history` VALUES"
+                    + " ('change-1', 'criminal-1', 1712345678000, 0, 2, 'system:case-solved', 'Murder of Steve', NULL, NULL)");
+        }
+
+        migrate();
+
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            assertThat(columnNames(connection, "wanted_level_history")).contains("fine_cents");
+
+            try (ResultSet rows = statement.executeQuery(
+                    "SELECT `new_wanted_level`, `fine_cents` FROM `wanted_level_history`")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getInt(1)).as("the existing row survives").isEqualTo(2);
+                rows.getLong(2);
+                assertThat(rows.wasNull())
+                        .as("a charge filed before fines existed has none, and is never billed after the fact")
+                        .isTrue();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("V6 leaves a wanted history that already has the fine column alone")
+    void v6DoesNothingWhenTheColumnIsThere() throws Exception {
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            createWantedHistoryWithoutChargeTime(statement);
+            statement.execute("ALTER TABLE `wanted_level_history` ADD COLUMN `fine_cents` BIGINT NULL");
+        }
+
+        assertThatCode(SchemaMigrationIT::migrate).doesNotThrowAnyException();
+
+        try (Connection connection = connect()) {
+            assertThat(columnNames(connection, "wanted_level_history")).contains("fine_cents");
+        }
+    }
 }

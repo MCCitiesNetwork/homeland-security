@@ -2,18 +2,29 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clue
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.BrushableAnimator;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Transformation;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Optional;
 
 /**
- * Raises the clue item out of the ground as it is brushed.
+ * Draws the clue item coming out of the block as it is brushed, the way vanilla draws it.
+ * <p>
+ * Players are shown the block a clue replaced, so their game never draws the item poking out of
+ * the suspicious sand. This display stands in for it: the same place, size and angle
+ * ({@link BrushPose}), out of the face being brushed, sliding out a stage at a time instead of
+ * jumping. It used to rise straight up from the middle of the block whatever face was brushed.
  * <p>
  * The display is owned entirely by this class: {@link #itemDisplay} is the only reference to it, so
  * anything that spawns one without recording it here is an entity nobody can ever remove. That is
@@ -26,7 +37,15 @@ public class BrushableAnimatorImp implements BrushableAnimator {
 
     private ItemDisplay itemDisplay;
 
-    private final Location displayOrigin;
+    private final Location blockOrigin;
+
+    /** The face the next display comes out of. See {@link #setBrushedFace}. */
+    private volatile BlockFace brushedFace = BlockFace.UP;
+
+    /** The face the current display came out of. */
+    private BlockFace displayFace = BlockFace.UP;
+
+    private int spawnedAtTick;
 
     private float stage = 0.0f;
 
@@ -40,9 +59,20 @@ public class BrushableAnimatorImp implements BrushableAnimator {
      */
     private volatile boolean shouldExist = false;
 
-    public BrushableAnimatorImp(@NotNull ItemStack item, @NotNull Location displayOrigin) {
+    /**
+     * How long the item takes to slide to its next stage: one brush stroke.
+     */
+    private static final int SLIDE_TICKS = 10;
+
+    /**
+     * How long a new display waits before its first slide. A move in the tick it spawns reaches the
+     * client as part of the spawn, so the item would appear already out instead of sliding out.
+     */
+    private static final int SETTLE_TICKS = 2;
+
+    public BrushableAnimatorImp(@NotNull ItemStack item, @NotNull Location blockLocation) {
         this.itemStack = item;
-        this.displayOrigin = displayOrigin.toCenterLocation();
+        this.blockOrigin = blockLocation.toBlockLocation();
         // Don't create ItemDisplay here - wait for spawn() to be called
     }
 
@@ -59,8 +89,15 @@ public class BrushableAnimatorImp implements BrushableAnimator {
             if (!shouldExist || itemDisplay != null) {
                 return;
             }
+            displayFace = brushedFace;
             itemDisplay = createItemDisplay();
+            spawnedAtTick = Bukkit.getCurrentTick();
         });
+    }
+
+    @Override
+    public void setBrushedFace(@NotNull BlockFace face) {
+        this.brushedFace = face;
     }
 
     @Override
@@ -84,40 +121,68 @@ public class BrushableAnimatorImp implements BrushableAnimator {
         });
     }
 
+    /**
+     * Spawned at stage 0, still inside the block, so the first stroke slides it out.
+     */
     private @NotNull ItemDisplay createItemDisplay() {
+        ItemDisplay display = blockOrigin.getWorld().spawn(poseLocation(0), ItemDisplay.class, spawned -> {
+            spawned.setItemStack(itemStack);
+            spawned.setPersistent(false);
+            spawned.setNoPhysics(true);
+            spawned.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            spawned.setTeleportDuration(SLIDE_TICKS);
+            spawned.setBrightness(brightnessOfBrushedFace());
 
-        ItemDisplay display = displayOrigin.getWorld().spawn(displayOrigin, ItemDisplay.class);
-
-        display.setItemStack(itemStack);
-
-        display.setPersistent(false);
-
-        display.setNoPhysics(true);
-        Display.Brightness brightness = new Display.Brightness(15, 15);
-        display.setBrightness(brightness);
-
-        display.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
-
+            // An item display turns its item half a turn on top of its transformation, so the turn
+            // given here is vanilla's less 180 degrees.
+            float yaw = (float) Math.toRadians(BrushPose.yawDegrees(displayFace) - 180);
+            spawned.setTransformation(new Transformation(
+                    new Vector3f(),
+                    new Quaternionf().rotateY(yaw),
+                    new Vector3f(BrushPose.SCALE, BrushPose.SCALE, BrushPose.SCALE),
+                    new Quaternionf()
+            ));
+        });
         return display;
     }
 
     public void setStage(int stage) {
         this.stage = stage;
+        onMainThread(this::slideToStage);
+    }
 
-        onMainThread(() -> {
-            if (itemDisplay == null) {
-                return;
+    private void slideToStage() {
+        if (itemDisplay == null) {
+            return;
+        }
+
+        int wait = spawnedAtTick + SETTLE_TICKS - Bukkit.getCurrentTick();
+        if (wait > 0) {
+            HomelandSecurity plugin = HomelandSecurity.getInstance();
+            if (plugin.isEnabled()) {
+                Bukkit.getScheduler().runTaskLater(plugin, this::slideToStage, wait);
             }
+            return;
+        }
 
-            if (this.stage == 0) {
-                itemDisplay.teleport(displayOrigin);
-                return;
-            }
+        itemDisplay.teleport(poseLocation((int) stage));
+        itemDisplay.setBrightness(brightnessOfBrushedFace());
+    }
 
-            double yOffset = (this.stage * 0.25) - 0.2;
+    private @NotNull Location poseLocation(int stage) {
+        Location location = blockOrigin.clone().add(BrushPose.offset(displayFace, stage));
+        location.setYaw(0);
+        location.setPitch(0);
+        return location;
+    }
 
-            itemDisplay.teleport(displayOrigin.clone().add(0, yOffset, 0));
-        });
+    /**
+     * The light of the block in front of the brushed face, as vanilla lights the item. The display
+     * stands partly inside the clue's block, which is dark, and would otherwise be drawn black.
+     */
+    private @NotNull Display.Brightness brightnessOfBrushedFace() {
+        Block inFront = blockOrigin.getBlock().getRelative(displayFace);
+        return new Display.Brightness(inFront.getLightFromBlocks(), inFront.getLightFromSky());
     }
 
     public @NonNull Optional<ItemDisplay> getItemDisplay() {

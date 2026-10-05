@@ -4,6 +4,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -30,6 +31,16 @@ public interface FugitiveManager {
     boolean isFugitive(@NotNull Player player);
 
     /**
+     * How long this fugitive has been at large, counted only while they were online. A recapture
+     * adds exactly this to the sentence they escaped: a minute in jail for each minute outside
+     * custody.
+     *
+     * @param playerUniqueIdentifier the fugitive
+     * @return the time at large in milliseconds, or empty when they are not an online fugitive
+     */
+    @NotNull OptionalLong getTimeAtLargeMs(@NotNull UUID playerUniqueIdentifier);
+
+    /**
      * Restores the player's persisted fugitive status into the in-memory cache, used when they
      * join so a relog cannot launder the flag.
      *
@@ -41,7 +52,8 @@ public interface FugitiveManager {
     /**
      * Clears fugitive status for real — cache and persistence. Two legitimate paths: recapture
      * (being jailed again, or dying and respawning back into custody) and release — a freed player
-     * has no sentence to be a fugitive from. The accumulated time-as-fugitive ledger is preserved.
+     * has no sentence to be a fugitive from. The time at large goes back to zero, so the next escape
+     * is charged for itself alone.
      *
      * @param player the recaptured or released player
      * @return a future completing once the cleared status is persisted

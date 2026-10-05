@@ -117,6 +117,19 @@ public class CriminalRecordImp extends PlayerRecordImp implements CriminalRecord
     }
 
     @Override
+    public void recordWantedLevelChange(
+            @NotNull String actorIdentifier,
+            @Nullable String reason,
+            @Nullable UUID investigationUniqueIdentifier,
+            int amount,
+            @Nullable String metadata,
+            @Nullable Integer sentenceMinutes,
+            long fineCents
+    ) {
+        wantedLevelManager.recordWantedLevelChange(actorIdentifier, reason, investigationUniqueIdentifier, amount, metadata, sentenceMinutes, fineCents);
+    }
+
+    @Override
     public boolean removeCharge(@NotNull String actorIdentifier, @Nullable String reason, @NotNull UUID chargeChangeUuid) {
         // Only a charge still counted against them: one a jailing already answered for is not theirs
         // to be let off, and taking its points would lower a level it no longer makes up.

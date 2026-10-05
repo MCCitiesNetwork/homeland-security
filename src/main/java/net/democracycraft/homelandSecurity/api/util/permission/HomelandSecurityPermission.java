@@ -92,6 +92,18 @@ public enum HomelandSecurityPermission {
      */
     JAIL_SURRENDER("homelandsecurity.jail.surrender"),
 
+    // Fine Permissions
+
+    /**
+     * Allows seeing and paying your own unpaid fines via {@code /debt} and {@code /debt pay}.
+     */
+    DEBT("homelandsecurity.debt"),
+
+    /**
+     * Allows seeing anybody's unpaid fines via {@code /debt <player>}.
+     */
+    DEBT_OTHERS("homelandsecurity.debt.others"),
+
     // Duel Permissions
     /**
      * Allows challenging other players to a duel and answering their challenges, via {@code /duel}.

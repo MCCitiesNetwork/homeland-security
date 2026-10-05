@@ -2,7 +2,6 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clue
 
 import com.github.retrooper.packetevents.protocol.world.states.WrappedBlockState;
 import com.github.retrooper.packetevents.util.Vector3i;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.BlockPositionDto;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.BrushableAnimator;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brushable.PacketBrushableAdapter;
@@ -11,7 +10,6 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -47,13 +45,6 @@ public class PacketBrushableManagerImp implements PacketBrushableManager {
     public @NotNull Optional<WrappedBlockState> get(@NotNull World world, @NotNull Vector3i pos) {
         return findAdapterOptional(world, pos)
                 .map(adapter -> adapter.getBlockChangePacket().getBlockState());
-    }
-
-    // Get the original Block by world + position
-    @Override
-    public @NotNull Optional<Block> getBlock(@NotNull World world, @NotNull Vector3i pos) {
-        return findAdapterOptional(world, pos)
-                .map(adapter -> adapter.location().getBlock());
     }
 
     @Override
@@ -116,12 +107,15 @@ public class PacketBrushableManagerImp implements PacketBrushableManager {
 
     @Override
     public @NotNull Collection<PacketBrushableAdapter> getAdaptersInChunk(@NotNull UUID worldUniqueIdentifier, int chunkX, int chunkZ) {
+        if (adapters.isEmpty()) {
+            return List.of();
+        }
         List<PacketBrushableAdapter> inChunk = new ArrayList<>();
         for (Map.Entry<BlockPositionDto, PacketBrushableAdapter> entry : adapters.entrySet()) {
             BlockPositionDto position = entry.getKey();
-            if (position.world().equals(worldUniqueIdentifier)
-                    && (position.x() >> 4) == chunkX
-                    && (position.z() >> 4) == chunkZ) {
+            if ((position.x() >> 4) == chunkX
+                    && (position.z() >> 4) == chunkZ
+                    && position.world().equals(worldUniqueIdentifier)) {
                 inChunk.add(entry.getValue());
             }
         }
@@ -140,28 +134,26 @@ public class PacketBrushableManagerImp implements PacketBrushableManager {
         return adapters.get(targetLocation);
     }
 
-    private void removeAdapter(@NotNull PacketBrushableAdapter adapter) {
-        adapters.remove(BlockPositionDto.of(adapter.getLocation()));
-        adapter.getAnimator().remove();
-
-        HomelandSecurity plugin = HomelandSecurity.getInstance();
-        if (!plugin.isEnabled()) {
-            // Scheduling is forbidden while disabling; restore inline
-            adapter.restore();
-            return;
-        }
-
-        new BukkitRunnable() {
-
-            @Override
-            public void run() {
-                adapter.restore();
-
-            }
-        }.runTaskLater(plugin, 5L);
+    /**
+     * Puts the original block back, then stops masking it - in that order and in the same tick.
+     * <p>
+     * The restore used to run five ticks after the adapter was unregistered. For those ticks the
+     * real block was there with nothing masking it, so any update to it showed players the sand.
+     * And a scene that cleared its clues restored them itself as well, so the late restore came
+     * second - and if a new search had placed the clue again in between, it put the old block back
+     * under a live clue that could then never be brushed.
+     */
+    @Override
+    public void removeAdapter(@NotNull PacketBrushableAdapter adapter) {
+        adapter.restore();
+        adapters.remove(BlockPositionDto.of(adapter.getLocation()), adapter);
     }
 
     private @NotNull Optional<PacketBrushableAdapter> findAdapterOptional(@NotNull World world, @NotNull Vector3i pos) {
+        // Asked for every block update sent to every player; most servers have no open scene.
+        if (adapters.isEmpty()) {
+            return Optional.empty();
+        }
         BlockPositionDto targetLocation = BlockPositionDto.of(world, pos.getX(), pos.getY(), pos.getZ());
         return Optional.ofNullable(adapters.get(targetLocation));
     }

@@ -3,9 +3,11 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.g
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import net.democracycraft.homelandSecurity.api.util.CaseReference;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
 import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.WeaponAttackMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
@@ -33,9 +35,12 @@ public final class AttackDetailMenus {
     private AttackDetailMenus() {
     }
 
-    /** Whether this attack has a detail menu - only attacks with a known attacker and weapon do. */
+    /**
+     * Whether this attack has a detail menu - only attacks with a known attacker and something
+     * they did it with do: a weapon attack, or a hazard somebody was put in the way of.
+     */
     public static boolean hasDetail(@NotNull AttackDto attack) {
-        return attack instanceof WeaponAttackDto;
+        return attack instanceof WeaponAttackDto || attack instanceof HazardAttackDto;
     }
 
     /**
@@ -43,7 +48,7 @@ public final class AttackDetailMenus {
      * no detail menu (anonymous or non-weapon), so callers can pass any attack.
      */
     public static void open(@NotNull HomelandSecurity plugin, @NotNull Player viewer, @NotNull AttackDto attack) {
-        if (!(attack instanceof WeaponAttackDto weaponAttack)) {
+        if (!hasDetail(attack) || !(attack instanceof AttackerAttackDto weaponAttack)) {
             return;
         }
 
@@ -76,7 +81,8 @@ public final class AttackDetailMenus {
     /**
      * The same, with the compass labels the server configured for {@code %shot_direction%}.
      * A weapon attack also binds {@code %weapon_name%}; a projectile attack binds
-     * {@code %shot_distance%} in blocks and {@code %shot_direction%} as a compass point.
+     * {@code %shot_distance%} in blocks and {@code %shot_direction%} as a compass point; a hazard
+     * attack binds {@code %hazard%}, and {@code %weapon_name%} as what put them in its way.
      */
     public static @NotNull Map<String, String> attackPlaceholders(@NotNull AttackDto attack, @NotNull List<String> compassPoints) {
         Map<String, String> placeholders = new HashMap<>();
@@ -94,6 +100,10 @@ public final class AttackDetailMenus {
         }
         if (attack instanceof WeaponAttackDto weapon) {
             placeholders.put("%weapon_name%", WeaponLabels.name(weapon.getItemStack()).orElse(""));
+        }
+        if (attack instanceof HazardAttackDto hazard) {
+            placeholders.put("%weapon_name%", WeaponLabels.name(hazard.getCauseItemStack()).orElse(""));
+            placeholders.put("%hazard%", DisplayValues.hazard(hazard.getHazard()));
         }
         if (attack instanceof ProjectileAttackDto shot) {
             placeholders.put("%shot_distance%", String.format(Locale.ROOT, "%.1f", shot.distanceFromTarget()));

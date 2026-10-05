@@ -5,6 +5,7 @@ import static net.democracycraft.homelandSecurity.fixtures.Players.named;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
@@ -110,7 +111,7 @@ class CaseRecordErasureTest {
         JailHistoryDto jailed = jail("jailed", JailHistoryType.JAIL, T0 + 5_000, OFFICER, "Murder of Steve");
         WantedLevelHistoryEntryDto custody = clear("custody", T0 + 5_000, 1, OFFICER, "Murder of Steve");
         WantedLevelHistoryEntryDto escape = new WantedLevelHistoryEntryDtoImp(named("escape"), ALICE, T0 + 20_000, 0, 1,
-                FugitiveManagerImp.ESCAPE_ACTOR, "Escaped custody", null, null, 0, null);
+                FugitiveManagerImp.ESCAPE_ACTOR, "Escaped custody", null, null, 0, null, OptionalLong.empty());
         JailHistoryDto released = jail("released", JailHistoryType.RELEASE, T0 + 30_000, "system:expiry", "Sentence served");
         // Freed while still wanted for the escape, then jailed again for it alone.
         JailHistoryDto jailedForEscape = jail("jailed-escape", JailHistoryType.JAIL, T0 + 60_000, OFFICER, "Escaped custody");
@@ -134,7 +135,7 @@ class CaseRecordErasureTest {
         JailHistoryDto jailed = jail("jailed", JailHistoryType.JAIL, T0 + 5_000, OFFICER, "Murder of Steve");
         WantedLevelHistoryEntryDto custody = clear("custody", T0 + 5_000, 1, OFFICER, "Murder of Steve");
         WantedLevelHistoryEntryDto escape = new WantedLevelHistoryEntryDtoImp(named("escape"), ALICE, T0 + 20_000, 0, 1,
-                FugitiveManagerImp.ESCAPE_ACTOR, "Escaped custody", null, null, 0, null);
+                FugitiveManagerImp.ESCAPE_ACTOR, "Escaped custody", null, null, 0, null, OptionalLong.empty());
         JailHistoryDto recaptured = jail("recaptured", JailHistoryType.RECAPTURE, T0 + 40_000, "system:recapture", "Died at large");
         WantedLevelHistoryEntryDto recaptureClear = clear("recapture-clear", T0 + 40_000, 1, "system:recapture", "Died at large");
 
@@ -168,7 +169,7 @@ class CaseRecordErasureTest {
         WantedLevelHistoryEntryDto murder = charge("murder", T0 + 1_000, 0, 1, CASE, 15, "Murder of Steve");
         WantedLevelHistoryEntryDto trespass = charge("trespass", T0 + 2_000, 1, 2, null, 4, "Trespass");
         WantedLevelHistoryEntryDto removal = new WantedLevelHistoryEntryDtoImp(named("removal"), ALICE, T0 + 3_000, 2, 1,
-                "player:Sergeant", "wrong suspect", CASE, null, null, murder.changeUuid());
+                "player:Sergeant", "wrong suspect", CASE, null, null, murder.changeUuid(), OptionalLong.empty());
 
         CaseRecordErasure.Plan plan = CaseRecordErasure.plan(CASE, ALICE, List.of(murder, trespass, removal), List.of());
 
@@ -250,14 +251,56 @@ class CaseRecordErasureTest {
         assertThat(stripped.notFound()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("a kept jailing takes off only the case's fines, and the plan counts only fines already levied")
+    void aMixedJailingTakesOffOnlyTheCaseFines() {
+        WantedLevelHistoryEntryDto murder = finedCharge("murder", T0 + 1_000, 0, 1, CASE, 25_000L, "Murder of Steve");
+        WantedLevelHistoryEntryDto trespass = finedCharge("trespass", T0 + 2_000, 1, 2, null, 700L, "Trespass");
+        JailHistoryDto jailed = jail("jailed", JailHistoryType.JAIL, T0 + 5_000, OFFICER, "Murder of Steve | Trespass");
+        WantedLevelHistoryEntryDto custodyClear = clear("custody", T0 + 5_001, 2, OFFICER, "Murder of Steve | Trespass");
+        // Filed after the jailing, so never fined: erasing it cancels nothing.
+        WantedLevelHistoryEntryDto later = finedCharge("later", T0 + 9_000, 0, 1, CASE, 3_300L, "Perjury");
+
+        CaseRecordErasure.Plan plan = CaseRecordErasure.plan(CASE, ALICE,
+                List.of(murder, trespass, custodyClear, later), List.of(jailed));
+
+        assertThat(plan.keptJailings()).singleElement()
+                .extracting(CaseRecordErasure.KeptJailing::fineCentsToRemove)
+                .isEqualTo(25_000L);
+        assertThat(plan.fineCentsCancelled()).isEqualTo(25_000L);
+    }
+
+    @Test
+    @DisplayName("a jailing erased whole counts every fine it levied, the escape's included")
+    void aWholeJailingCountsEveryFine() {
+        WantedLevelHistoryEntryDto murder = finedCharge("murder", T0 + 1_000, 0, 1, CASE, 25_000L, "Murder of Steve");
+        JailHistoryDto jailed = jail("jailed", JailHistoryType.JAIL, T0 + 5_000, OFFICER, "Murder of Steve");
+        WantedLevelHistoryEntryDto custodyClear = clear("custody", T0 + 5_001, 1, OFFICER, "Murder of Steve");
+        WantedLevelHistoryEntryDto escape = new WantedLevelHistoryEntryDtoImp(named("escape"), ALICE, T0 + 20_000, 0, 1,
+                FugitiveManagerImp.ESCAPE_ACTOR, "Escaped custody", null, null, 0, null, OptionalLong.of(4_400L));
+        JailHistoryDto recaptured = jail("recaptured", JailHistoryType.RECAPTURE, T0 + 40_000, "system:recapture", "Died at large");
+
+        CaseRecordErasure.Plan plan = CaseRecordErasure.plan(CASE, ALICE,
+                List.of(murder, custodyClear, escape), List.of(jailed, recaptured));
+
+        assertThat(plan.jailEntriesToDelete()).contains(jailed.changeUuid(), recaptured.changeUuid());
+        assertThat(plan.fineCentsCancelled()).isEqualTo(25_000L + 4_400L);
+    }
+
+    private static WantedLevelHistoryEntryDto finedCharge(
+            String name, long at, int from, int to, UUID caseId, long fineCents, String reason) {
+        return new WantedLevelHistoryEntryDtoImp(named(name), ALICE, at, from, to, "player:Officer",
+                reason, caseId, null, 10, null, OptionalLong.of(fineCents));
+    }
+
     private static WantedLevelHistoryEntryDto charge(
             String name, long at, int from, int to, UUID caseId, Integer minutes, String reason) {
         return new WantedLevelHistoryEntryDtoImp(named(name), ALICE, at, from, to, "system:case-solved",
-                reason, caseId, null, minutes, null);
+                reason, caseId, null, minutes, null, OptionalLong.empty());
     }
 
     private static WantedLevelHistoryEntryDto clear(String name, long at, int from, String actor, String reason) {
-        return new WantedLevelHistoryEntryDtoImp(named(name), ALICE, at, from, 0, actor, reason, null, null, null, null);
+        return new WantedLevelHistoryEntryDtoImp(named(name), ALICE, at, from, 0, actor, reason, null, null, null, null, OptionalLong.empty());
     }
 
     private static JailHistoryDto jail(String name, JailHistoryType type, long at, String actor, String reason) {

@@ -48,6 +48,11 @@ public final class CaseAttribution {
      * Nobody is named at all when the killing blow was not a player's. Beating somebody to their
      * last heart is not killing them if a cactus does it.
      * <p>
+     * Unless a player put them on the cactus. A hazard that hurt them just after somebody knocked,
+     * pulled or launched them is recorded as that player's attack, so it is a killing blow with an
+     * attacker and damage with an owner, and needs nothing said about it here. When a hazard is
+     * somebody's doing is {@link HazardBlame}'s to decide, at the time, and not this rule's.
+     * <p>
      * A miss is not enough either. A projectile that landed near somebody is recorded against them so
      * that the arrow can become evidence, and an arrow at the scene is not a killing.
      *
@@ -77,7 +82,7 @@ public final class CaseAttribution {
     ) {
         if (!(LethalAttacks.lastLethalOn(attacksOnVictim, victimUniqueIdentifier, attacksOnVictim.size())
                 instanceof AttackerAttackDto killingBlow)) {
-            return Set.of(); // a fall, a mob, a cactus: nobody killed them
+            return Set.of(); // a fall nobody sent them on, a mob, a cactus: nobody killed them
         }
         UUID killer = killingBlow.getAttackerUniqueIdentifier();
 

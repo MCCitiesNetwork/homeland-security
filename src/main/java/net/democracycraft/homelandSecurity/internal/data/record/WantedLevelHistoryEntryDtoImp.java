@@ -4,6 +4,7 @@ import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEnt
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.OptionalLong;
 import java.util.UUID;
 
 /**
@@ -20,7 +21,8 @@ public record WantedLevelHistoryEntryDtoImp(
         @Nullable UUID investigationUniqueIdentifier,
         @Nullable String metadata,
         @Nullable Integer sentenceMinutes,
-        @Nullable UUID removesChangeUuid
+        @Nullable UUID removesChangeUuid,
+        @NotNull OptionalLong fineCents
 ) implements WantedLevelHistoryEntryDto {
 
 
@@ -28,6 +30,9 @@ public record WantedLevelHistoryEntryDtoImp(
         previousWantedLevel = Math.max(0, previousWantedLevel);
         newWantedLevel = Math.max(0, newWantedLevel);
         sentenceMinutes = sentenceMinutes == null ? null : Math.max(0, sentenceMinutes);
+        // No fine has one form: empty. A zero or negative one is no fine at all.
+        fineCents = fineCents == null || fineCents.isEmpty() || fineCents.getAsLong() <= 0L
+                ? OptionalLong.empty() : fineCents;
     }
 
     public static @NotNull WantedLevelHistoryEntryDto create(
@@ -40,7 +45,7 @@ public record WantedLevelHistoryEntryDtoImp(
             @Nullable String metadata
     ){
         return create(criminalUUID, previousLevel, newLevel, actorIdentifier, reason, investigationUUID,
-                metadata, null, null);
+                metadata, null, null, OptionalLong.empty());
     }
 
     public static @NotNull WantedLevelHistoryEntryDto create(
@@ -52,7 +57,8 @@ public record WantedLevelHistoryEntryDtoImp(
             @Nullable UUID investigationUUID,
             @Nullable String metadata,
             @Nullable Integer sentenceMinutes,
-            @Nullable UUID removesChangeUuid
+            @Nullable UUID removesChangeUuid,
+            @NotNull OptionalLong fineCents
     ){
         return new WantedLevelHistoryEntryDtoImp(
                 UUID.randomUUID(),
@@ -65,7 +71,8 @@ public record WantedLevelHistoryEntryDtoImp(
                 investigationUUID,
                 metadata,
                 sentenceMinutes,
-                removesChangeUuid
+                removesChangeUuid,
+                fineCents
         );
     }
 }

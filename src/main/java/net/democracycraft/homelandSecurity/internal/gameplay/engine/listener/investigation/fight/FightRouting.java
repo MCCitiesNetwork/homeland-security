@@ -5,6 +5,7 @@ import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.internal.data.damage.FightDtoImp;
@@ -55,7 +56,11 @@ public final class FightRouting {
         Objects.requireNonNull(firstExchanges, "firstExchanges");
 
         UUID victimId = attackDto.getVictimUniqueIdentifier();
-        LocationDto where = attackDto.getLocation();
+
+        // A hazard is the end of something the fight already holds - the landing after a launch -
+        // and it lands wherever that threw them. Held to the distance limit, a long fall opened a
+        // fight of its own at the bottom, holding the landing and nothing that led to it.
+        LocationDto where = attackDto instanceof HazardAttackDto ? null : attackDto.getLocation();
 
         FightDtoImp fight = findOpenFightForParticipant(fightManager, victimId, where);
 

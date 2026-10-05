@@ -97,7 +97,7 @@ events:
     body: "Case **%case_reference%** has gone cold."
     # Embed colour, a hex colour like '#34495e'. Leave empty for none.
     color: '#34495e'
-  # A prisoner has escaped and is a fugitive. Placeholders: %player_name%, %remaining_time% (what they still had to serve, escape penalty included).
+  # A prisoner has escaped and is a fugitive. Placeholders: %player_name%, %remaining_time% (what they still had to serve; their time at large is added when they are caught).
   player-escaped:
     # Embed title.
     title: 'Escape'

@@ -28,6 +28,13 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
     protected ItemDisplay itemDisplay;
     protected BrushableAdapterConfig config;
 
+    /**
+     * Whether the suspicious sand is in the world right now: set by apply, cleared by restore. Only
+     * a placed clue has anything to put back, and writing the saved block over a spot that was never
+     * dug, or was already restored, stomps whatever a player built there since.
+     */
+    protected boolean applied;
+
     protected final HomelandSecurity plugin;
 
     public BrushableAdapterImp(
@@ -60,8 +67,11 @@ public abstract class BrushableAdapterImp implements BrushableAdapter {
     @Override
     public void restore() {
         itemDisplay.remove();
-        original.setBlockData(snapshot, false);
-        // Every restore path converges here - dispose, delayed unregister, reveal, shutdown - so
+        if (applied) {
+            original.setBlockData(snapshot, false);
+            applied = false;
+        }
+        // Every restore path converges here - dispose, removal, reveal, shutdown - so
         // this is the one place the crash journal forgets the block.
         plugin.getBrushableRestoreJournal().remove(location);
     }

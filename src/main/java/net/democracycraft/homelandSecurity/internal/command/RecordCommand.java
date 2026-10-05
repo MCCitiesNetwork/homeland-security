@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.CriminalRecordPlaceholders;
 import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
@@ -190,11 +191,7 @@ public record RecordCommand(@NotNull HomelandSecurity plugin) implements Homelan
         plugin.getPlayerRecordManager().getOrCreateCriminalRecord(uniqueId)
                 .thenAccept(criminalRecord -> Bukkit.getScheduler().runTask(plugin, () -> {
                     if (sender instanceof Player player) {
-                        Map<String, String> placeholders = new HashMap<>();
-                        placeholders.put("%player_name%", playerName);
-                        placeholders.put("%created_at%", formatTimestamp(criminalRecord.getCreatedAtEpochMs()));
-                        placeholders.put("%wanted_level%", String.valueOf(criminalRecord.getWantedLevel()));
-                        placeholders.put("%involved_count%", String.valueOf(criminalRecord.getInvolvedInvestigations().size()));
+                        Map<String, String> placeholders = CriminalRecordPlaceholders.of(criminalRecord, playerName, plugin);
 
                         CriminalRecordMenuConfig config = new CriminalRecordMenuConfig(
                                 plugin.getCriminalRecordMenuConfig(), placeholders);

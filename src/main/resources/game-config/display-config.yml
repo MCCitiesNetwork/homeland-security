@@ -25,6 +25,32 @@ death-cause-shot: '<red>Shot'
 death-cause-entity: '<gold>Killed by a creature'
 # Cause of death: could not be determined
 death-cause-unknown: '<gray>Undetermined'
+# Cause of death: killed by the world - a fall, lava, a cactus - after a player knocked, pulled or
+# launched them into it. Which hazard it was is on the attack's own screen.
+death-cause-hazard: '<red>Knocked into a hazard'
+
+# What a hazard is called wherever a case names one: a fall, and landing on a dripstone spike
+hazard-fall: 'A fall'
+# Hazard: falling out of the world
+hazard-void: 'The void'
+# Hazard: lava
+hazard-lava: 'Lava'
+# Hazard: fire, burning, a campfire or a magma block
+hazard-fire: 'Fire'
+# Hazard: a cactus
+hazard-cactus: 'A cactus'
+# Hazard: a sweet berry bush
+hazard-berry-bush: 'A berry bush'
+# Hazard: suffocating inside a block
+hazard-suffocation: 'Suffocation'
+# Hazard: drowning
+hazard-drowning: 'Drowning'
+# Hazard: freezing in powder snow
+hazard-freezing: 'Freezing'
+# Hazard: flying into a wall on an elytra
+hazard-impact: 'Flying into a wall'
+# Hazard: one recorded by a newer version of the plugin that this version cannot name
+hazard-unknown: 'A hazard'
 
 # Shown where a yes/no fact is true, e.g. self-defence confirmed
 yes-text: '<green>Yes'

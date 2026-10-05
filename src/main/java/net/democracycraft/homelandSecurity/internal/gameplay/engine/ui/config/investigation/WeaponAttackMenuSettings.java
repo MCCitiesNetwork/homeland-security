@@ -25,6 +25,8 @@ public record WeaponAttackMenuSettings(
         @Setting("location-info-width") int locationInfoWidth,
         @Setting("shot-info-minimessage") String shotInfoMiniMessage,
         @Setting("shot-info-width") int shotInfoWidth,
+        @Setting("hazard-info-minimessage") String hazardInfoMiniMessage,
+        @Setting("hazard-info-width") int hazardInfoWidth,
         @Setting("compass-points") List<String> compassPoints,
         @Setting("weapon-label-minimessage") String weaponLabelMiniMessage,
         @Setting("weapon-label-width") int weaponLabelWidth,

@@ -14,9 +14,7 @@ import java.util.concurrent.TimeUnit;
  * slider, so it is the arrest length - the wanted level times the minutes-per-wanted-point of
  * {@code jail-confirm-menu.yml} - scaled by {@link #getSentenceMultiplier()}.
  * <p>
- * That multiplier is the mirror of {@code fugitive-wanted-sentence-multiplier} in
- * {@code jailing-config.yml}: the same lever, pointing the other way. Running files more time,
- * walking in files less. It ships at {@code 1.0} - the mechanism exists, the discount does not,
+ * The multiplier ships at {@code 1.0} - the mechanism exists, the discount does not,
  * until somebody decides what cooperation is worth here.
  */
 public class SurrenderConfig {

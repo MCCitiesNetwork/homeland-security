@@ -91,6 +91,23 @@ public interface CriminalRecord extends PlayerRecord {
     void recordWantedLevelChange(@NotNull String actorIdentifier, @Nullable String reason, @Nullable UUID investigationUniqueIdentifier, int amount, @Nullable String metadata, @Nullable Integer sentenceMinutes);
 
     /**
+     * Files a wanted level change carrying the minutes of sentence it adds and the fine it costs.
+     * <p>
+     * The same single mutation path. Like the minutes, the fine is kept only when the change raises
+     * the level. It is levied when the player is jailed for the charge, not when it is filed.
+     *
+     * @param actorIdentifier               text identifier of who caused the change
+     * @param reason                        the reason for the change, or null
+     * @param investigationUniqueIdentifier the related investigation, or null when none
+     * @param amount                        the signed amount to apply
+     * @param metadata                      a readable, labelled note about this change, or null
+     * @param sentenceMinutes               the minutes this charge adds to a sentence, or null for
+     *                                      one priced at the jail dialog's minutes per wanted point
+     * @param fineCents                     the fine this charge costs in cents; zero for none
+     */
+    void recordWantedLevelChange(@NotNull String actorIdentifier, @Nullable String reason, @Nullable UUID investigationUniqueIdentifier, int amount, @Nullable String metadata, @Nullable Integer sentenceMinutes, long fineCents);
+
+    /**
      * Removes one outstanding charge: its points leave the wanted level and its time leaves the
      * sentence. Recorded through the same mutation path, as an entry naming the charge it removes.
      * <p>

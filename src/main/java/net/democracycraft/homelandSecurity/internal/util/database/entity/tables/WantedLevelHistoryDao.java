@@ -52,4 +52,11 @@ public interface WantedLevelHistoryDao {
     /** The charge this entry removes, or null when it removes none. */
     @Column(name = "removes_change_uuid", nullable = true, type = SqlType.VARCHAR, length = 36)
     UUID getRemovesChangeUuid();
+
+    /**
+     * Cents this charge is fined when the player is jailed for it. Null on a charge filed before
+     * charges carried a fine, which costs nothing, and on every entry that is not a charge.
+     */
+    @Column(name = "fine_cents", nullable = true, type = SqlType.BIGINT)
+    Long getFineCents();
 }

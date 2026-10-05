@@ -81,6 +81,22 @@ public final class IntegrationResolver {
         return PayoutBacking.NONE;
     }
 
+    /** Who collects fines. */
+    public enum FineCollectionBacking {
+        /** Takes the money from the player's personal account into the government's. */
+        TREASURY,
+        /** Fines are recorded as owed and nothing is collected. */
+        NONE
+    }
+
+    /**
+     * Treasury or nothing. A fine is owed to a particular government, and only Treasury has a
+     * government account to pay it into.
+     */
+    public @NotNull FineCollectionBacking fineCollectionBacking() {
+        return apiAvailable.test(TREASURY_API) ? FineCollectionBacking.TREASURY : FineCollectionBacking.NONE;
+    }
+
     /** Vault or nothing. Without it a bail cannot be charged and is refused. */
     public @NotNull EconomyBacking economyBacking() {
         return apiAvailable.test(VAULT_ECONOMY) ? EconomyBacking.VAULT : EconomyBacking.NONE;

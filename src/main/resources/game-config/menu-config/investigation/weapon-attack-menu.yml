@@ -41,6 +41,14 @@ shot-info-minimessage: '<gray>Fired from:</gray> <white>%shot_distance% blocks</
 # Width of shot info label in pixels
 shot-info-width: 250
 
+# Label naming the hazard, shown only for damage the world dealt after the perpetrator knocked,
+# pulled or launched the target into it - a fall, lava, a cactus. The item shown under Weapon on
+# that screen is what they did it with. Placeholders: %hazard%
+hazard-info-minimessage: '<gray>Hurt by:</gray> <white>%hazard%</white>'
+
+# Width of hazard info label in pixels
+hazard-info-width: 250
+
 # The eight compass points %shot_direction% can read as, north first and then clockwise, the same
 # order as the compass lists in the guide configs: N, NE, E, SE, S, SW, W, NW. A list of any other
 # length is refused and the built-in labels are used.

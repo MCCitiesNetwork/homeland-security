@@ -5,13 +5,12 @@ import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEnt
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailConfirmMenuSettings;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -58,31 +57,32 @@ public final class WantedChargeLedger {
             @NotNull Collection<WantedLevelHistoryEntryDto> wantedHistory,
             @NotNull Collection<JailHistoryDto> jailHistory
     ) {
-        long settledAt = Math.max(lastJailedAtEpochMs(jailHistory), lastClearedAtEpochMs(wantedHistory));
+        return charges(wantedHistory, jailHistory, true);
+    }
 
-        Set<UUID> removed = new HashSet<>();
-        for (WantedLevelHistoryEntryDto entry : wantedHistory) {
-            if (entry.removesChangeUuid() != null) {
-                removed.add(entry.removesChangeUuid());
-            }
-        }
+    /**
+     * The charges the criminal no longer answers for - served, removed or cleared - oldest first.
+     *
+     * @param record the criminal's record
+     * @return the past charges, oldest first
+     */
+    public static @NotNull List<WantedLevelHistoryEntryDto> pastEntries(@NotNull CriminalRecord record) {
+        return pastEntries(record.getWantedLevelHistory(), record.getJailHistory());
+    }
 
-        List<WantedLevelHistoryEntryDto> outstanding = new ArrayList<>();
-        for (WantedLevelHistoryEntryDto entry : wantedHistory) {
-            if (entry.changedAtEpochMs() <= settledAt) {
-                continue; // already answered for
-            }
-            if (!entry.isCharge()) {
-                continue; // a reduction is not a charge
-            }
-            if (removed.contains(entry.changeUuid())) {
-                continue; // taken back by name
-            }
-            outstanding.add(entry);
-        }
-
-        outstanding.sort(Comparator.comparingLong(WantedLevelHistoryEntryDto::changedAtEpochMs));
-        return outstanding;
+    /**
+     * The charges a criminal with this history no longer answers for, oldest first: exactly the ones
+     * {@link #outstandingEntries} leaves out.
+     *
+     * @param wantedHistory every wanted change on the record, in any order
+     * @param jailHistory   every jail event on the record, in any order
+     * @return the past charges, oldest first
+     */
+    public static @NotNull List<WantedLevelHistoryEntryDto> pastEntries(
+            @NotNull Collection<WantedLevelHistoryEntryDto> wantedHistory,
+            @NotNull Collection<JailHistoryDto> jailHistory
+    ) {
+        return charges(wantedHistory, jailHistory, false);
     }
 
     /**
@@ -95,6 +95,116 @@ public final class WantedChargeLedger {
     public static boolean isOutstanding(@NotNull CriminalRecord record, @NotNull UUID chargeChangeUuid) {
         return outstandingEntries(record).stream()
                 .anyMatch(charge -> charge.changeUuid().equals(chargeChangeUuid));
+    }
+
+    /**
+     * How a charge stands: still owed, or how it stopped being owed.
+     */
+    public enum Outcome {
+        /** Filed since the last jailing and the last clear, and not removed. */
+        OUTSTANDING,
+        /** A jailing or a recapture answered for it. */
+        SERVED,
+        /** Taken back by name. */
+        REMOVED,
+        /** The level went to zero some other way - an admin clear, say - before anyone was jailed for it. */
+        CLEARED
+    }
+
+    /**
+     * How one charge stands, and when it got there.
+     *
+     * @param outcome   how it stands
+     * @param atEpochMs when it was served, removed or cleared; 0 while it is outstanding
+     * @param by        the removal or clear entry that ended it, or null when a jailing did or nothing has
+     */
+    public record ChargeOutcome(
+            @NotNull Outcome outcome,
+            long atEpochMs,
+            @Nullable WantedLevelHistoryEntryDto by
+    ) {
+    }
+
+    /**
+     * How one charge stands. This is the whole rule: the outstanding and past lists are both read
+     * off it, so they cannot disagree about a charge.
+     * <p>
+     * A charge is taken back by a removal naming it, and otherwise settled by the first jailing,
+     * recapture or drop to zero at or after the moment it was filed. A jailing wins a tie with a zero
+     * entry, because a jailing writes its own clear at custody and that clear is the jailing, not a
+     * pardon.
+     *
+     * @param charge        the charge; anything that is not a charge reads as outstanding
+     * @param wantedHistory every wanted change on the record, in any order
+     * @param jailHistory   every jail event on the record, in any order
+     * @return how it stands
+     */
+    public static @NotNull ChargeOutcome outcomeOf(
+            @NotNull WantedLevelHistoryEntryDto charge,
+            @NotNull Collection<WantedLevelHistoryEntryDto> wantedHistory,
+            @NotNull Collection<JailHistoryDto> jailHistory
+    ) {
+        long filedAt = charge.changedAtEpochMs();
+
+        for (WantedLevelHistoryEntryDto entry : wantedHistory) {
+            if (charge.changeUuid().equals(entry.removesChangeUuid())) {
+                return new ChargeOutcome(Outcome.REMOVED, entry.changedAtEpochMs(), entry);
+            }
+        }
+
+        JailHistoryDto jailing = jailHistory.stream()
+                .filter(event -> settlesEarlierCharges(event) && event.eventAtEpochMs() >= filedAt)
+                .min(Comparator.comparingLong(JailHistoryDto::eventAtEpochMs))
+                .orElse(null);
+        WantedLevelHistoryEntryDto clear = wantedHistory.stream()
+                .filter(entry -> entry.newWantedLevel() == 0 && entry.changedAtEpochMs() >= filedAt)
+                .min(Comparator.comparingLong(WantedLevelHistoryEntryDto::changedAtEpochMs))
+                .orElse(null);
+
+        if (jailing != null && (clear == null || jailing.eventAtEpochMs() <= clear.changedAtEpochMs())) {
+            return new ChargeOutcome(Outcome.SERVED, jailing.eventAtEpochMs(), null);
+        }
+        if (clear != null) {
+            // Without this a charge an admin cleared would come back: the level would say the player
+            // owes nothing, and the next charge filed would bring the cleared one's time with it.
+            return new ChargeOutcome(Outcome.CLEARED, clear.changedAtEpochMs(), clear);
+        }
+        return new ChargeOutcome(Outcome.OUTSTANDING, 0L, null);
+    }
+
+    /**
+     * The charges on the record that are, or are not, outstanding, oldest first.
+     */
+    private static @NotNull List<WantedLevelHistoryEntryDto> charges(
+            @NotNull Collection<WantedLevelHistoryEntryDto> wantedHistory,
+            @NotNull Collection<JailHistoryDto> jailHistory,
+            boolean outstanding
+    ) {
+        List<WantedLevelHistoryEntryDto> charges = new ArrayList<>();
+        for (WantedLevelHistoryEntryDto entry : wantedHistory) {
+            if (!entry.isCharge()) {
+                continue; // a reduction is not a charge
+            }
+            boolean owed = outcomeOf(entry, wantedHistory, jailHistory).outcome() == Outcome.OUTSTANDING;
+            if (owed == outstanding) {
+                charges.add(entry);
+            }
+        }
+
+        charges.sort(Comparator.comparingLong(WantedLevelHistoryEntryDto::changedAtEpochMs));
+        return charges;
+    }
+
+    /**
+     * Whether a jail event answers for the charges filed before it.
+     * <p>
+     * A recapture counts as much as a jailing: it is the moment a fugitive answered for the escape,
+     * and without it the escape charge would stay outstanding for good - they would finish the
+     * sentence and be arrested for it again at the gate.
+     */
+    private static boolean settlesEarlierCharges(@NotNull JailHistoryDto event) {
+        return event.eventType() == JailHistoryDto.JailHistoryType.JAIL
+                || event.eventType() == JailHistoryDto.JailHistoryType.RECAPTURE;
     }
 
     /**
@@ -184,36 +294,43 @@ public final class WantedChargeLedger {
     }
 
     /**
-     * When the criminal was last jailed, or 0 when they never were.
+     * The fine the outstanding charges add up to, in cents: what jailing the criminal now levies.
+     *
+     * @param record the criminal's record
+     * @return the total fine in cents, never negative
      */
-    private static long lastJailedAtEpochMs(@NotNull Collection<JailHistoryDto> jailHistory) {
-        // A recapture counts as much as a jailing here: it is the moment a fugitive answered for
-        // the escape, and without it the escape charge would stay outstanding for good - they
-        // would finish the sentence and be arrested for it again at the gate.
-        long lastJailedAt = 0L;
-        for (JailHistoryDto entry : jailHistory) {
-            boolean answersForWhatCameBefore = entry.eventType() == JailHistoryDto.JailHistoryType.JAIL
-                    || entry.eventType() == JailHistoryDto.JailHistoryType.RECAPTURE;
-            if (answersForWhatCameBefore && entry.eventAtEpochMs() > lastJailedAt) {
-                lastJailedAt = entry.eventAtEpochMs();
-            }
-        }
-        return lastJailedAt;
+    public static long outstandingFineCents(@NotNull CriminalRecord record) {
+        return fineCents(outstandingEntries(record));
     }
 
     /**
-     * When the wanted level last reached zero, or 0 when it never did.
-     * <p>
-     * Without this cut a charge an admin cleared would come back. The level would say the player
-     * owes nothing, and the next charge filed would bring the cleared one's time along with it.
+     * The fine these charges add up to, in cents.
+     *
+     * @param charges the charges to add up
+     * @return the total fine in cents, never negative
      */
-    private static long lastClearedAtEpochMs(@NotNull Collection<WantedLevelHistoryEntryDto> wantedHistory) {
-        long lastClearedAt = 0L;
-        for (WantedLevelHistoryEntryDto entry : wantedHistory) {
-            if (entry.newWantedLevel() == 0 && entry.changedAtEpochMs() > lastClearedAt) {
-                lastClearedAt = entry.changedAtEpochMs();
-            }
+    public static long fineCents(@NotNull Collection<WantedLevelHistoryEntryDto> charges) {
+        long total = 0L;
+        for (WantedLevelHistoryEntryDto charge : charges) {
+            total += fineCentsOf(charge);
         }
-        return lastClearedAt;
+        return total;
+    }
+
+    /**
+     * What one charge is fined, in cents.
+     * <p>
+     * Unlike its time, a charge with no fine of its own is not priced at some rate: it was filed
+     * before charges carried fines, and billing it now would charge somebody for what they were
+     * already jailed for under different rules.
+     *
+     * @param charge the charge
+     * @return the fine in cents, never negative; zero for an entry that is not a charge or has no fine
+     */
+    public static long fineCentsOf(@NotNull WantedLevelHistoryEntryDto charge) {
+        if (!charge.isCharge()) {
+            return 0L;
+        }
+        return charge.fineCents().orElse(0L);
     }
 }

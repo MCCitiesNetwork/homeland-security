@@ -419,8 +419,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
     @Override
     public void disposeBrushables() {
         for (PacketBrushableAdapter brushableAdapter : brushableAdapters) {
-            api.getPacketBrushableManager().removeAdapter(brushableAdapter.getLocation()); // unregister first so the restore packet is not rewritten back to fake sand
-            brushableAdapter.restore();
+            api.getPacketBrushableManager().removeAdapter(brushableAdapter);
         }
 
         brushablesActivated = false;
@@ -682,6 +681,7 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
             int z = cell[2];
 
             floors.add(world.getBlockAt(x, y - 1, z));
+            double standingHeight = standingHeight(world, x, y, z);
 
             for (int[] dir : horizontal) {
                 int nx = x + dir[0];
@@ -696,6 +696,12 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
                         continue;
                     }
                     if (isStandableCell(world, nx, ny, nz)) {
+                        // Solid is not enough to step onto. A fence or wall is solid and a block
+                        // and a half tall, so without this the fill climbed over every fence line
+                        // - into gardens and plots a detective cannot walk into.
+                        if (standingHeight(world, nx, ny, nz) - standingHeight > BlockShapes.MAX_STEP_UP) {
+                            break;
+                        }
                         if (visited.add(cellKey(nx, ny, nz))) {
                             queue.add(new int[]{nx, ny, nz});
                         }
@@ -705,6 +711,12 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
             }
         }
         return floors;
+    }
+
+    /** How high a player in this cell stands: the top of the floor block under it. */
+    private static double standingHeight(@NotNull World world, int x, int y, int z) {
+        Block floor = world.getBlockAt(x, y - 1, z);
+        return (y - 1) + BlockShapes.topHeight(floor.getCollisionShape().getBoundingBoxes());
     }
 
     /** The standable cell of the origin column: highest one in the band a player could occupy. */
@@ -788,6 +800,12 @@ public class MurderCrimeSceneImp extends CrimeSceneImp<MurderInvestigation, Murd
         // become the block a clue is buried in, and neither can lava or a plant.
         if (!candidateBlock.getType().isSolid()) {
             return "not_solid";
+        }
+
+        // The clue is a full cube on the server whatever players are shown, so only a full cube can
+        // hold one. See BlockShapes.fillsBlock for what a fence, a wall or a pane does otherwise.
+        if (!BlockShapes.fillsBlock(candidateBlock.getCollisionShape().getBoundingBoxes())) {
+            return "not_a_full_block";
         }
 
         // Instance checks, never material lists. isSolid() stays deliberately permissive, so these

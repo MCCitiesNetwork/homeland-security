@@ -17,7 +17,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,15 +29,15 @@ import java.util.Objects;
  * Lets a detective brush their own minigame's clues inside regions whose protection would deny it.
  * <p>
  * Protection touches brushing at two moments. The initial right-click arrives as a use and a build
- * action; and when the brushing completes, Paper fires a block break for the conversion - which is
- * why an unprotected brush works but the clue never comes out inside a region: the final break is
- * refused as if the detective were mining the block.
+ * action; and every stroke that changes the block - each new stage, and the last one that turns it
+ * to sand - is reported as the detective changing the block. A refused change undoes the stroke,
+ * which is why an unprotected brush works but the clue never comes out inside a region.
  * <p>
  * WorldGuard is handled at its own abstraction: its region listeners skip any internal event that
  * arrives pre-allowed, so marking the use, place and break events allowed at lowest (before
  * WorldGuard's own handlers at normal) means it neither denies nor sends its deny message. Two
  * generic Bukkit-level handlers cover any other protection plugin: re-allowing the interact
- * results, and un-cancelling the completion break.
+ * results, and un-cancelling the block change.
  * <p>
  * Every path shares one gate, and anything outside it - another player's brushable, a natural
  * archeology site, a paused minigame, a pickaxe instead of a brush - is left exactly as the
@@ -103,15 +103,19 @@ public class BrushableProtectionBypassListener implements Listener {
     }
 
     /**
-     * The completion break: brushing a suspicious block to the end converts it, and Paper reports
-     * that conversion as this player breaking the block.
+     * A stroke changing the block. Paper 1.21.8 reports each stage and the final turn to sand as
+     * the brushing player changing the block; this used to listen for a block break, which Paper
+     * no longer fires for brushing.
      */
     @EventHandler(priority = EventPriority.HIGHEST)
-    public void onBrushCompletionBreak(@NotNull BlockBreakEvent event) {
+    public void onBrushChangesBlock(@NotNull EntityChangeBlockEvent event) {
         if (!event.isCancelled()) {
             return;
         }
-        if (!isSanctionedBrushing(event.getPlayer(), event.getBlock())) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        if (!isSanctionedBrushing(player, event.getBlock())) {
             return;
         }
 

@@ -180,7 +180,8 @@ Scope to the victim and to the exchange, through `internal/gameplay/investigatio
 
 - `CaseAttribution.resolvePerpetratorIds(fight, victim, rule)` — who the case names. The
   killer always; anyone else who dealt at least a fair share of the damage; nobody at all
-  when the killing blow was not a player's.
+  when the killing blow was not a player's. A hazard a player put them in the way of is that
+  player's blow - see Hazards below.
 - `CaseAttribution.attacksOnVictim(fight, victim, rule)` — hits that landed on them inside
   the window. What a suspect screen counts and reads a weapon off.
 - `attacksInvolving(fight, victim)` — the case file. Hits with them on either end, so a
@@ -194,9 +195,10 @@ Scope to the victim and to the exchange, through `internal/gameplay/investigatio
 **not** in `api/`: they are the policy deciding who gets arrested, and it is policy the
 server tunes, so publishing the formula would make every adjustment a breaking change.
 
-A **fair share** is the player damage dealt in the window divided by the number of players
-who dealt it. Measured as a share and not a fixed amount, because eight people killing
-somebody together are an eighth each and any fixed bar excuses all of them.
+A **fair share** is the damage players dealt or caused in the window, divided by the number
+of players behind it. Measured as a share and not a fixed amount, because eight people killing
+somebody together are an eighth each and any fixed bar excuses all of them. Caused counts: the
+damage of a fall belongs to whoever launched them, so a tap on the way down is not a share of it.
 
 `wasLethal` is stamped by `KillingBlows` when the victim actually dies, and by nothing
 else. It used to be guessed at damage time from `health - finalDamage <= 0`, before the
@@ -226,11 +228,29 @@ opening blow are told they may step in, and who is told is `SelfDefenceResolver.
 the rule, walking the same exchanges — so the notice cannot promise what the rule will not keep.
 The kill limit reads `wasDefending` as well.
 
+Defending somebody else is a server setting, `allow-defending-others` in
+`investigation-lifecycle.yml`, and it ships **off**. It rides on `AttributionRule.defendOthers`, so
+`wasDefending` stops clearing a participant who stepped in and `mayStepIn` tells nobody - the two
+answer together or the notice lies. Defending yourself counts either way.
+
 The kill limit counts from `PlayerKilledEvent`, which `DeathInvestigationListener` fires right after
 `KillingBlows`, because whether a kill counts is read off the killing blow. Counted from a death
 handler of its own, the answer depended on which handler ran first. Anything else that needs to
 judge a killing listens for the same event rather than handling the death itself. The event names
-the killer as well, so no listener picks its own.
+who the kill counts for as well, so no listener picks its own.
+
+**A kill counts for everyone the case would name**, not for one killer. `KillCredit` reads them off
+the fight by the rule `CaseAttribution` names suspects by, and `KillLimitListener` counts each one
+it does not clear as defending. It used to count the server's own killer - whoever last hurt the
+victim in the five seconds before they died - which is a different rule from the case's, so the two
+told different stories: somebody punched who then walked off a cliff was nobody's murder and the
+puncher's kill, and eight people killing somebody together were eight suspects and one kill. The
+server's killer still stands where the record cannot say: nothing in it killed them, or a block of
+TNT did. `getKiller()` on the event is whoever dealt the killing blow, for what can name only one.
+
+The limit blocks what moves somebody as well as what damages them: a blocked player's fishing rod
+pulls nobody and their wind charge throws nobody. A fall somebody is sent on is a killing, so with
+only damage blocked a blocked player could go on killing by launching.
 
 `FightRouting` only decides that two players have first come to blows; it tells a
 `FirstExchangeObserver`, and `FightStartNotifications` is the one production builds. A test routes
@@ -241,6 +261,50 @@ between the two, a WorldGuard region denying `murder-cases-flag` — is answered
 alone. A death, the kill limit's block and the fight notices all ask it there; asked separately,
 each with its own list of exceptions, the notices promised "no wanted point" in worlds that never
 open a case.
+
+## Hazards
+
+A fishing rod pull and a wind charge deal no damage, and a punch that sends somebody off a ledge
+deals a punch's worth. The landing kills, and a landing has no attacker. So the case named nobody
+and the kill went to whoever punched them last. **A hazard that hurts somebody just after a player
+knocked, pulled or launched them is recorded as that player's hit** - a `HazardAttackDto`, which
+blame, the killing blow and self-defence read like any other attacker's attack.
+
+`HazardBlame` decides, in ticks, because an attack's timestamp resolves to a whole second:
+
+- **A fall they were sent on.** They left the ground within `hazard-kill-start-seconds` of the hit.
+  Whatever hurts them until they land is the hitter's, for up to `hazard-kill-max-flight-seconds`.
+- **A hazard that starts at once.** On the ground, a hazard has to start within
+  `hazard-kill-start-seconds` of the hit or the landing. Once started it counts for
+  `hazard-kill-window-seconds`. Lava and fire are one hazard for this.
+- **The short start is the point.** With one flat window, somebody tapped could walk into lava a few
+  seconds later and have the other player charged. Do not merge the two numbers.
+- **A fall belongs to whoever started it.** A hit on somebody already in the air is its own damage
+  and takes nothing over.
+- **Being moved by anything else wipes the slate:** a creature's hit, their own wind charge or
+  projectile, an ender pearl, a teleport command.
+
+`Hazard` says what counts, read off the damage **type**, never the damage cause: landing an ender
+pearl reports its cause as a fall. Hunger, poison, the border and `/kill` are not hazards.
+
+Three things that look like simplifications and are not:
+
+- **`HazardAttackDto` is not a `WeaponAttackDto`**, though it carries the item. Read as a weapon
+  attack, a fall is reported as a melee killing, replayed with the attacker swinging at the landing
+  spot, and laid at the scene as a melee weapon. Stored in the columns the table already had.
+- **A hit that dealt nothing is written, as a miss.** A pull, a blast, a snowball: a
+  `ProjectileAttackDto` with `wasHit` false, the shape `MissedShots` writes. It is never a share or a
+  killing blow, and it is what lets self-defence see who started it. Without it the first record
+  between a fisher and their victim was the victim hitting back on the way down.
+- **`HazardBlame` holds no attacks, and is told of each hit by `DamageRecordListener`** in the call
+  that writes it to the fight. `HazardBlameListener` sees the pull and the blast, which are not
+  damage, and hands them to the recorder to write. One recording path, still.
+
+A wind charge's blast names only its thrower, and so does TNT they lit. `HazardBlameListener` takes
+a blast for a wind charge only when that player's wind charge burst on the same tick.
+
+The kill credit on the entity is set as the hazard hurts them, to whoever it was charged to. The
+death reads the same charge to find a killer, which is what lets `CrimeScope` see a duel.
 
 Every rule above reads attack-list order as the order the hits were dealt. That is true
 at recording time and a lie after a reload — rows come back in engine order, UUID keys
@@ -304,6 +368,32 @@ Handlers copy strings off the event and hand the rendered JSON to a `WebhookSend
 `HttpWebhookSender` is the only thing that talks to Discord, from its own thread, honouring the
 rate-limit headers and retrying a 429. Player-typed values go through `DiscordMarkdown.escape`
 and every post carries an empty `allowed_mentions`, the Discord form of the unparsed-tag rule.
+
+## Fines and debt
+
+A charge carries a fine the way it carries time: `fine_cents` on `wanted_level_history`, set by the
+officer in the charge dialog, per point for a solved case, and by `fugitive-wanted-fine` for an escape.
+It is **levied at jailing**, not at filing - `JailingManagerImp` reads
+`WantedChargeLedger.outstandingFineCents` *before* `recordJail`/`recordRecapture`, because recording
+the jailing settles the charges and leaves nothing to add up. A charge with no fine costs nothing;
+it is never priced at a rate, so nothing filed before fines existed is billed after the fact.
+
+The money goes to the jail's government (the same flag that funds arrests, then
+`default-fine-government`) through `FineCollectionService`, which is Treasury or nothing. Whatever the
+balance cannot cover becomes a row in `fine_debts`, held in memory by `FineDebts` while unsettled.
+Treasury is read-only to us and announces nothing when money arrives, so debts are collected by
+asking: at the levy, on join, every `collection-interval-seconds` for online debtors, and on
+`/debt pay`. Money is `long` cents everywhere (`Cents`) and becomes `BigDecimal` only at Treasury.
+
+**Never twice.** A collection writes its amount to the row (`pending_attempt_cents`) and waits for
+the save *before* transferring, under a key naming the debt and the attempt. A crash leaves the
+amount there, and the retry sends exactly that amount under exactly that key - never a fresh one
+worked out from the balance. A retry that still fails is left alone until a restart rather than
+guessed at. All state in `FineDebts` changes on the main thread; Treasury results hop back first.
+
+Erasing a case takes its fines with it (`CaseRecordErasure` works out the share, `CaseRecordEraser`
+applies it): the share cancels what is unpaid first, and only what was over-collected is refunded, by
+the government that received it, through `PayoutService`.
 
 ## Imports
 

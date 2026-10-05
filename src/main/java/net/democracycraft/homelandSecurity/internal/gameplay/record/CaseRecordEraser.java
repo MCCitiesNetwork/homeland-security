@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.record;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebts;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
@@ -18,8 +19,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -39,7 +42,9 @@ import java.util.function.Supplier;
  * nothing to take back.
  * <p>
  * What it cannot reach, it does not pretend to: payouts already made and Discord posts already sent
- * stay where they went.
+ * stay where they went. Fines are the exception, because the player paid them: what is still owed
+ * for the erased charges is cancelled, and what was already collected is paid back by the government
+ * that received it.
  */
 public final class CaseRecordEraser {
 
@@ -50,6 +55,7 @@ public final class CaseRecordEraser {
     private final @NotNull Supplier<JailConfirmMenuSettings> jailConfirmMenu;
     private final @NotNull Supplier<PermissionsConfig> permissions;
     private final @NotNull PermissionService permissionService;
+    private final @NotNull Supplier<FineDebts> fineDebts;
 
     public CaseRecordEraser(
             @NotNull Plugin plugin,
@@ -58,7 +64,8 @@ public final class CaseRecordEraser {
             @NotNull WantedLevelHistoryDaoRepository wantedHistory,
             @NotNull Supplier<JailConfirmMenuSettings> jailConfirmMenu,
             @NotNull Supplier<PermissionsConfig> permissions,
-            @NotNull PermissionService permissionService
+            @NotNull PermissionService permissionService,
+            @NotNull Supplier<FineDebts> fineDebts
     ) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.records = Objects.requireNonNull(records, "records");
@@ -67,6 +74,7 @@ public final class CaseRecordEraser {
         this.jailConfirmMenu = Objects.requireNonNull(jailConfirmMenu, "jailConfirmMenu");
         this.permissions = Objects.requireNonNull(permissions, "permissions");
         this.permissionService = Objects.requireNonNull(permissionService, "permissionService");
+        this.fineDebts = Objects.requireNonNull(fineDebts, "fineDebts");
     }
 
     /**
@@ -87,7 +95,8 @@ public final class CaseRecordEraser {
                     plugin.getDatabaseBootstrap().getWantedLevelHistoryDaoRepository(),
                     () -> plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig(),
                     plugin::getPermissionsConfig,
-                    plugin.getPermissionService()));
+                    plugin.getPermissionService(),
+                    plugin::getFineDebts));
         } catch (IllegalStateException notReady) {
             return Optional.empty();
         }
@@ -115,6 +124,11 @@ public final class CaseRecordEraser {
 
         public int jailings() {
             return plans.stream().mapToInt(CaseRecordErasure.Plan::jailingsDeleted).sum();
+        }
+
+        /** The most in fines the erasure can cancel or refund, in cents. */
+        public long fineCents() {
+            return plans.stream().mapToLong(CaseRecordErasure.Plan::fineCentsCancelled).sum();
         }
     }
 
@@ -264,6 +278,8 @@ public final class CaseRecordEraser {
         records.saveCriminalRecord(record)
                 .exceptionally(ex -> logFailure("wanted level of " + player, ex));
 
+        eraseFines(plan);
+
         // No event fired, so the wanted groups do not follow the level on their own.
         if (levelBefore > 0 && record.getWantedLevel() == 0) {
             removeWantedGroups(player);
@@ -271,6 +287,34 @@ public final class CaseRecordEraser {
 
         tally.charges += plan.chargesDeleted();
         tally.jailings += plan.jailingsDeleted();
+    }
+
+    /**
+     * Cancels the fines a plan's erased charges were levied, refunding what was already paid.
+     * <p>
+     * A jailing erased whole takes its whole fine with it, and so does each recapture inside it. A
+     * jailing kept loses only the erased charges' share of its fine.
+     */
+    private void eraseFines(@NotNull CaseRecordErasure.Plan plan) {
+        Map<UUID, Long> shares = new HashMap<>();
+        for (UUID jailEntry : plan.jailEntriesToDelete()) {
+            shares.put(jailEntry, FineDebts.WHOLE_DEBT);
+        }
+        for (CaseRecordErasure.KeptJailing kept : plan.keptJailings()) {
+            if (kept.fineCentsToRemove() > 0L) {
+                shares.put(kept.jailing().changeUuid(), kept.fineCentsToRemove());
+            }
+        }
+        if (shares.isEmpty()) {
+            return;
+        }
+
+        try {
+            fineDebts.get().eraseShares(plan.criminal(), shares, "Refund of a fine for an erased charge");
+        } catch (IllegalStateException notReady) {
+            StyledLog.warn(plugin.getComponentLogger(), Component.text("The fines of " + plan.criminal()
+                    + " for the erased charges were not cancelled: fines were not loaded yet.", NamedTextColor.RED));
+        }
     }
 
     /**

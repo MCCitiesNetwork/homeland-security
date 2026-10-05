@@ -4,6 +4,7 @@ import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.LethalAttacks;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
@@ -132,12 +133,19 @@ public class MurderReplayTimelineFactory implements ReplayTimelineFactory<Murder
         for (AttackDto attack : attacks) {
             long timeMs = attack.getTimestamp().toEpochMilliUtc() - originMs + leadInMs;
             Point attackerAt = null;
-            if (attack instanceof ProjectileAttackDto projectile) {
+            if (attack instanceof HazardAttackDto) {
+                // Whoever put them in the hazard's way was not beside them when it hurt them: the
+                // fisher stood at the foot of the cliff, not at the landing. Staged as a melee hit
+                // they would be shown swinging there. Their part is the pull or the blow recorded
+                // earlier, and that is staged from its own record.
+                attackerAt = null;
+            } else if (attack instanceof ProjectileAttackDto projectile) {
                 attackerAt = scriptShot(projectile, timeMs, config, keyframesByActor);
             } else if (attack instanceof AttackerAttackDto attackerAttack) {
                 attackerAt = scriptMelee(attackerAttack, timeMs, config, keyframesByActor);
             }
-            // An anonymous attack - a mob, a cactus - has no attacker to stage, only a victim.
+            // An anonymous attack - a mob, a cactus - has no attacker to stage, only a victim, and
+            // neither does a hazard.
             scriptVictim(attack, timeMs, attackerAt, killing, keyframesByActor);
         }
 

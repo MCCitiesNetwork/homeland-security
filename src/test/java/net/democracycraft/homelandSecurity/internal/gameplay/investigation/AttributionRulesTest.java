@@ -58,6 +58,8 @@ class AttributionRulesTest {
                 1,
                 "%case%",
                 15,
+                10,
+                0.0D,
                 30,
                 windowSeconds,
                 fairShareFraction,
@@ -68,6 +70,10 @@ class AttributionRulesTest {
                 10,
                 64,
                 1024,
-                32.0D);
+                32.0D,
+                false,
+                5,
+                1.0D,
+                10);
     }
 }

@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.OptionalLong;
 import java.util.UUID;
 
 /**
@@ -103,6 +104,16 @@ public interface WantedLevelHistoryEntryDto extends Dto {
      * @return the {@link #changeUuid()} of the removed charge, or null when this entry removes none
      */
     @Nullable UUID removesChangeUuid();
+
+    /**
+     * Gets the fine this charge costs, in cents.
+     * <p>
+     * Levied when the player is jailed for the charge. Empty on a charge filed before charges carried
+     * a fine, which costs nothing, and on every entry that is not a charge.
+     *
+     * @return the fine in cents, or empty when the charge has none
+     */
+    @NotNull OptionalLong fineCents();
 
     /**
      * Whether this entry raised the wanted level, which is what makes it a charge.

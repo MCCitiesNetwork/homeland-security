@@ -32,6 +32,14 @@ sentence-unit-minutes-label-minimessage: '<gray>Minutes'
 sentence-unit-hours-label-minimessage: '<yellow>Hours'
 # Label of the days option (MiniMessage).
 sentence-unit-days-label-minimessage: '<red>Days'
+# Label of the fine slider (MiniMessage): what this charge costs the player when they are next jailed for it, in whole units of money. It is paid to the government of the jail they are taken to, and whatever they cannot pay becomes a debt collected from their balance later. Same placeholders as the title.
+fine-amount-input-label-minimessage: '<gray>Fine'
+# Where the fine slider starts. Clamped between 0 and fine-amount-max.
+fine-amount-initial: 0
+# Highest fine the slider goes up to. 0 or less uses 10000.
+fine-amount-max: 10000
+# How much one notch of the fine slider moves it. Clamped between 1 and fine-amount-max.
+fine-amount-step: 50
 # Text of the button that files the entry (MiniMessage).
 confirm-button-minimessage: '<aqua><b>File Charges</b>'
 # Width of the confirm button (1-1024)
@@ -40,8 +48,8 @@ confirm-button-width: 116
 cancel-button-minimessage: '<gray>Cancel'
 # Width of the cancel button (1-1024)
 cancel-button-width: 116
-# Chat reply once the entry is filed (MiniMessage). Placeholders: %player_name%, %officer_name%, %victim_name%, %amount% (always 1), %sentence% (the jail time the charge adds), %wanted_level%
-created-minimessage: '<prefix> <gray>Charges filed against <white>%player_name%<gray>: <red>+%amount%<gray> points and <white>%sentence%<gray> of jail time, now at <red>%wanted_level%<gray>.'
+# Chat reply once the entry is filed (MiniMessage). Placeholders: %player_name%, %officer_name%, %victim_name%, %amount% (always 1), %sentence% (the jail time the charge adds), %fine% (what the charge will be fined), %wanted_level%
+created-with-fine-minimessage: '<prefix> <gray>Charges filed against <white>%player_name%<gray>: <red>+%amount%<gray> points, <white>%sentence%<gray> of jail time and a <white>%fine%<gray> fine, now at <red>%wanted_level%<gray>.'
 # Chat reply when the typed victim does not belong to any account (MiniMessage). Placeholders: %player_name%, %officer_name%, %victim_name%
 unknown-victim-minimessage: '<prefix> <red>No account named <white>%victim_name%<red>, so no charges were filed.'
 # Chat reply when the reason was left empty (MiniMessage). Same placeholders as the title.

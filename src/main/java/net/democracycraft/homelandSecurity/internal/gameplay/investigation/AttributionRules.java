@@ -47,6 +47,7 @@ public final class AttributionRules {
         }
         return new AttributionRule(
                 TimeUnit.SECONDS.toMillis(config.deathAttributionWindowSeconds()),
-                config.blameFairShareFraction());
+                config.blameFairShareFraction(),
+                config.allowDefendingOthers());
     }
 }

@@ -9,7 +9,11 @@ import java.util.UUID;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.AnonymousAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.EntityAttackDto;
+import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
+import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
+import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDaoImpl;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import org.junit.jupiter.api.DisplayName;
@@ -136,6 +140,70 @@ class AttackRowMapperTest {
         assertThat(entity.getDamage()).isEqualTo(5.5);
         assertThat(entity.wasLethal()).isTrue();
         assertLocationSurvived(entity);
+    }
+
+    @Test
+    @DisplayName("a hazard attack survives the round trip")
+    void hazardSurvivesTheRoundTrip() {
+        HazardAttackDto original = HazardAttackDto.of(
+                UUID.randomUUID(),
+                TimestampDto.of(TIMESTAMP_MS),
+                ALICE,
+                BOB,
+                LOCATION,
+                18.5,
+                true,
+                Hazard.LAVA,
+                WEAPON);
+
+        AttackDto read = roundTrip(original);
+
+        assertThat(read)
+                .as("read back as a weapon attack, a fall would be reported as a melee killing")
+                .isInstanceOf(HazardAttackDto.class)
+                .isNotInstanceOf(WeaponAttackDto.class);
+        HazardAttackDto hazard = (HazardAttackDto) read;
+
+        assertThat(hazard.getUniqueIdentifier()).isEqualTo(original.getUniqueIdentifier());
+        assertThat(hazard.getTimestamp().toEpochMilliUtc()).isEqualTo(TIMESTAMP_MS);
+        assertThat(hazard.getAttackerUniqueIdentifier()).as("attacker").isEqualTo(ALICE);
+        assertThat(hazard.getVictimUniqueIdentifier()).as("victim").isEqualTo(BOB);
+        assertThat(hazard.wasHit()).isTrue();
+        assertThat(hazard.getDamage()).isEqualTo(18.5);
+        assertThat(hazard.wasLethal()).isTrue();
+        assertThat(hazard.getHazard()).isEqualTo(Hazard.LAVA);
+        assertThat(hazard.getCauseBytes()).isEqualTo(WEAPON);
+        assertLocationSurvived(hazard);
+    }
+
+    @Test
+    @DisplayName("a hazard row that names nobody reads as damage nobody dealt")
+    void aHazardRowWithoutAnAttackerIsAnonymous() {
+        AttacksTableDaoImpl row = AttackRowMapper.toEntity(INVESTIGATION, HazardAttackDto.of(
+                UUID.randomUUID(), TimestampDto.of(TIMESTAMP_MS), ALICE, BOB, LOCATION,
+                18.5, true, Hazard.FALL, WEAPON));
+        AttacksTableDaoImpl withoutAttacker = AttacksTableDaoImpl.builder()
+                .uniqueIdentifier(row.getUniqueIdentifier())
+                .investigationUniqueIdentifier(row.getInvestigationUniqueIdentifier())
+                .damageType(row.getDamageType())
+                .timestampEpochMs(row.getTimestampEpochMs())
+                .victimUniqueIdentifier(row.getVictimUniqueIdentifier())
+                .world(row.getWorld())
+                .x(row.getX())
+                .y(row.getY())
+                .z(row.getZ())
+                .wasHit(row.wasHit())
+                .damage(row.getDamage())
+                .wasLethal(row.wasLethal())
+                .damagerEntityType(row.getDamagerEntityType())
+                .build();
+
+        AttackDto read = AttackRowMapper.fromEntity(withoutAttacker);
+
+        assertThat(read).isInstanceOf(AnonymousAttackDto.class);
+        assertThat(read.getDamage()).isEqualTo(18.5);
+        assertThat(read.wasLethal()).isTrue();
+        assertLocationSurvived(read);
     }
 
     @Test

@@ -1,10 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
 import static net.democracycraft.homelandSecurity.fixtures.Players.ALICE;
+import static net.democracycraft.homelandSecurity.fixtures.Players.named;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebt;
+import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FineDebtDaoRepository;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FugitiveStatusDaoRepository;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PlayerKillPairDaoRepository;
 import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PlayerKillTotalDaoRepository;
@@ -30,6 +33,7 @@ class ModuleConstructionTest {
     void modulesConstructWithoutAPlugin() {
         assertThatCode(() -> {
             new FugitiveStatusModule(new FugitiveStatusDaoRepository(null));
+            new FineDebtModule(new FineDebtDaoRepository(null));
             new PlayerSettingsModule(new PlayerSettingsDaoRepository(null));
             new PlayerKillsModule(new PlayerKillPairDaoRepository(null), new PlayerKillTotalDaoRepository(null));
         }).doesNotThrowAnyException();
@@ -55,5 +59,17 @@ class ModuleConstructionTest {
                 .isEqualTo(ALICE);
         assertThat(status.getTimeAsFugitive()).isEqualTo(1_234L);
         assertThat(status.isFugitive()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a fine debt survives the round trip through its row, field for field")
+    void aFineDebtSurvivesTheRoundTrip() {
+        // Every field distinct, and the times far from zero and now: two transposed arguments must
+        // not be able to pass.
+        FineDebt debt = new FineDebt(
+                named("debt"), ALICE, "4021", named("jailing"), "Murder of Steve",
+                80_011L, 30_022L, 5_033L, 1_712_345_678_000L, 1_712_345_999_000L, 7, 12_044L);
+
+        assertThat(FineDebtModule.fromRow(FineDebtModule.toRow(debt))).isEqualTo(debt);
     }
 }

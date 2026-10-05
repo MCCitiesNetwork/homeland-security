@@ -86,6 +86,7 @@ public final class MessageKeys {
     public static final String ADMIN_WANTED_CHARGE_NOT_FOUND = "admin.wanted.charge-reason-not-found";
     public static final String ADMIN_WANTED_CHARGE_TOOLTIP = "admin.wanted.charge-list-tooltip";
     public static final String ADMIN_WANTED_CHARGE_DELETE_PREVIEW = "admin.wanted.charge-delete-preview";
+    public static final String ADMIN_WANTED_CHARGE_DELETE_FINES = "admin.wanted.charge-delete-fines";
     public static final String ADMIN_WANTED_CHARGE_DELETE_CONFIRM_HINT = "admin.wanted.charge-delete-confirm";
     public static final String ADMIN_WANTED_CHARGE_DELETED = "admin.wanted.charge-deleted";
     public static final String ADMIN_WANTED_KEPT_JAILING = "admin.wanted.kept-jailing";
@@ -140,7 +141,7 @@ public final class MessageKeys {
     public static final String JAIL_MARKED_FUGITIVE = "jail.marked-fugitive";
     public static final String JAIL_SOLITARY_WELCOME = "jail.solitary-welcome";
     public static final String JAIL_FUGITIVE_STILL_WANTED = "jail.fugitive-still-wanted";
-    public static final String JAIL_RECAPTURED_INTO_EXISTING_SENTENCE = "jail.recaptured-into-existing-sentence";
+    public static final String JAIL_RECAPTURED_WITH_TIME_AT_LARGE = "jail.recaptured-with-time-at-large";
 
     // surrender
     public static final String SURRENDER_PLAYERS_ONLY = "surrender.players-only";
@@ -187,6 +188,7 @@ public final class MessageKeys {
     public static final String ADMIN_INV_DELETED = "admin.investigation.deleted";
     public static final String ADMIN_INV_DELETE_ROWS_FAILED = "admin.investigation.delete-rows-failed";
     public static final String ADMIN_INV_DELETE_RECORDS_PREVIEW = "admin.investigation.delete-records-preview";
+    public static final String ADMIN_INV_DELETE_RECORDS_FINES = "admin.investigation.delete-records-fines";
     public static final String ADMIN_INV_DELETE_KEPT_JAILING = "admin.investigation.delete-kept-jailing";
     public static final String ADMIN_INV_RECORDS_ERASED = "admin.investigation.records-erased";
     public static final String ADMIN_INV_KEPT_JAILING_REASON_NOT_FOUND = "admin.investigation.kept-jailing-reason-not-found";
@@ -430,4 +432,23 @@ public final class MessageKeys {
     public static final String ADMIN_RELEASE_NOT_SERVING = "admin.release.not-serving";
     public static final String ADMIN_RELEASE_RELEASED = "admin.release.released";
     public static final String ADMIN_RELEASE_FAILED = "admin.release.failed";
+
+    // debt
+    public static final String DEBT_LEVIED_PAID = "debt.levied-paid";
+    public static final String DEBT_LEVIED_OWING = "debt.levied-owing";
+    public static final String DEBT_COLLECTED = "debt.collected";
+    public static final String DEBT_COLLECTED_CLEARED = "debt.collected-cleared";
+    public static final String DEBT_REFUNDED = "debt.refunded";
+    public static final String DEBT_NONE = "debt.none";
+    public static final String DEBT_NONE_OTHER = "debt.none-other";
+    public static final String DEBT_LIST_HEADER = "debt.list-header";
+    public static final String DEBT_LIST_HEADER_OTHER = "debt.list-header-other";
+    public static final String DEBT_LIST_LINE = "debt.list-line";
+    public static final String DEBT_UNNAMED_GOVERNMENT = "debt.unnamed-government";
+    public static final String DEBT_NO_REASON = "debt.no-reason";
+    public static final String DEBT_PAY_NOTHING_TAKEN = "debt.pay-nothing-taken";
+    public static final String DEBT_UNAVAILABLE = "debt.unavailable";
+    public static final String DEBT_PLAYERS_ONLY = "debt.players-only";
+    public static final String DEBT_OTHERS_NO_PERMISSION = "debt.others-no-permission";
+    public static final String DEBT_FORGIVEN = "debt.forgiven";
 }

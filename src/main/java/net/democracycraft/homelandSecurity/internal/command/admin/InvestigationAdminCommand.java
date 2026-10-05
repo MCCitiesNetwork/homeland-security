@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.command.admin;
 
+import net.democracycraft.homelandSecurity.internal.service.Cents;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
@@ -212,6 +213,10 @@ public record InvestigationAdminCommand(@NotNull HomelandSecurity plugin) implem
                                 Messages.value("jailings", String.valueOf(preview.jailings())),
                                 Messages.value("players", String.valueOf(preview.plans().size())),
                                 Messages.value("released", String.valueOf(preview.released())));
+                        if (preview.fineCents() > 0L) {
+                            Messages.send(sender, MessageKeys.ADMIN_INV_DELETE_RECORDS_FINES,
+                                    Messages.value("amount", Cents.format(plugin.getPayoutService(), preview.fineCents())));
+                        }
                         for (CaseRecordErasure.Plan plan : preview.plans()) {
                             for (CaseRecordErasure.KeptJailing kept : plan.keptJailings()) {
                                 sendKeptJailing(sender, plan.criminal(), kept.jailing().eventAtEpochMs(), kept.minutesToRemove());

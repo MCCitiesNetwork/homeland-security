@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.command.admin;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
@@ -52,20 +53,7 @@ final class JailAdminSupport {
             @NotNull String input,
             @NotNull Consumer<PlayerTargetResolver.ResolvedTarget> action
     ) {
-        PlayerTargetResolver.resolve(plugin, input)
-                .thenAccept(target -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (target == null) {
-                        Messages.send(sender, MessageKeys.COMMON_PLAYER_NOT_FOUND, Messages.value("player", input));
-                        return;
-                    }
-                    action.accept(target);
-                }))
-                .exceptionally(throwable -> {
-                    plugin.getServer().getScheduler().runTask(plugin, () -> Messages.send(sender, MessageKeys.WANTED_RESOLVE_FAILED,
-                            Messages.value("player", input),
-                            Messages.value("error", throwable.getMessage())));
-                    return null;
-                });
+        CommandPlayers.withTarget(plugin, sender, input, action);
     }
 
     /**

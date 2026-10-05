@@ -3,21 +3,18 @@ package net.democracycraft.homelandSecurity.internal.service;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.treasury.api.TreasuryApi;
 import net.democracycraft.treasury.model.economy.Account;
-import net.democracycraft.treasury.model.economy.AccountType;
 import net.democracycraft.treasury.model.economy.TransferRequest;
 import net.democracycraft.homelandSecurity.api.service.PayoutService;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import org.bukkit.plugin.RegisteredServiceProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /**
  * Payouts through Treasury.
@@ -29,9 +26,9 @@ import java.util.concurrent.CompletableFuture;
  *
  * <h2>Off the main thread</h2>
  * Treasury performs I/O on every call - account lookups and the transfer itself - so all of it runs
- * on the common pool and the result comes back as a future. Nothing here touches Bukkit state, so
- * there is nothing that needs the main thread; callers that want to say something to a player
- * schedule that themselves.
+ * on the executor handed in, one the plugin owns and shuts down on disable, and the result comes back
+ * as a future. Nothing here touches Bukkit state, so there is nothing that needs the main thread;
+ * callers that want to say something to a player schedule that themselves.
  */
 public class TreasuryPayoutServiceImp implements PayoutService {
 
@@ -39,9 +36,15 @@ public class TreasuryPayoutServiceImp implements PayoutService {
     private static final String PLUGIN_SYSTEM = "homelandsecurity";
 
     private final @NotNull HomelandSecurity plugin;
+    private final @NotNull Executor treasuryWork;
 
-    public TreasuryPayoutServiceImp(@NotNull HomelandSecurity plugin) {
+    /**
+     * @param plugin       the plugin, for its server and logger
+     * @param treasuryWork where Treasury's blocking calls run
+     */
+    public TreasuryPayoutServiceImp(@NotNull HomelandSecurity plugin, @NotNull Executor treasuryWork) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.treasuryWork = Objects.requireNonNull(treasuryWork, "treasuryWork");
     }
 
     @Override
@@ -65,7 +68,8 @@ public class TreasuryPayoutServiceImp implements PayoutService {
             return CompletableFuture.completedFuture(PayoutResult.UNAVAILABLE);
         }
 
-        return CompletableFuture.supplyAsync(() -> transfer(treasury, government, recipient, amount, ledgerMessage));
+        return CompletableFuture.supplyAsync(() -> transfer(treasury, government, recipient, amount, ledgerMessage),
+                treasuryWork);
     }
 
     @Override
@@ -127,57 +131,17 @@ public class TreasuryPayoutServiceImp implements PayoutService {
     }
 
     /**
-     * The treasury account a region's flag names, or null when it names nothing that exists.
-     *
-     * <h2>Two ways to name a government, because there are two kinds</h2>
-     * A whole number is an account id, taken straight to the account. This is the form to use for a
-     * government that is not a player: its account exists without any real owner behind it, so
-     * there is no owner UUID to look it up by.
-     * <p>
-     * A UUID is instead the <em>owner</em> of a government account, for the legacy entities that
-     * are real accounts owning both a personal and a government balance. Those resolve
-     * GOVERNMENT-only and never fall back to personal, so police pay leaves the treasury rather
-     * than the balance of whoever holds the office.
+     * The treasury account a region's flag names, or null when it names nothing that exists. See
+     * {@link TreasuryGovernmentAccounts#find}, which fines resolve through as well.
      */
     private @Nullable Account governmentAccount(
             @NotNull TreasuryApi treasury,
             @NotNull String government) {
-        try {
-            return treasury.getAccountById(Integer.parseInt(government));
-        } catch (NumberFormatException notAnAccountId) {
-            // Not an id, so it should be an owner UUID.
-        }
-
-        UUID owner;
-        try {
-            owner = UUID.fromString(government);
-        } catch (IllegalArgumentException notAUuid) {
-            StyledLog.warn(plugin.getComponentLogger(), "Payout",
-                    "A region names its paying government as '" + government + "', which is neither a "
-                            + "Treasury account id nor a UUID. Nobody is paid for work there until it is fixed.");
-            return null;
-        }
-
-        List<Account> accounts = treasury.getAccountsByTypeAndOwner(AccountType.GOVERNMENT, owner);
-
-        return accounts == null ? null : accounts.stream().findFirst().orElse(null);
+        return TreasuryGovernmentAccounts.find(treasury, government, plugin.getComponentLogger(), "Payout");
     }
 
-    /**
-     * Treasury's registered service, or null when the plugin is absent.
-     * <p>
-     * Looked up per call rather than cached at boot: Treasury registers while the server is still
-     * enabling, and a service resolved once at startup would be null for the rest of the session.
-     * This class is only ever constructed when Treasury is enabled, which is what lets it import
-     * Treasury types directly instead of naming them inline.
-     */
+    /** Treasury's registered service, or null when the plugin is absent. */
     private @Nullable TreasuryApi treasury() {
-        if (!plugin.getServer().getPluginManager().isPluginEnabled("Treasury")) {
-            return null;
-        }
-        return Optional.ofNullable(plugin.getServer().getServicesManager()
-                        .getRegistration(TreasuryApi.class))
-                .map(RegisteredServiceProvider::getProvider)
-                .orElse(null);
+        return TreasuryGovernmentAccounts.treasury(plugin);
     }
 }

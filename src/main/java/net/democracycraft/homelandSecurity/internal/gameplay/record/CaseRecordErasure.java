@@ -51,6 +51,9 @@ public final class CaseRecordErasure {
      * @param wantedPointsToRemove     points to take off the current wanted level: the deleted charges still outstanding
      * @param chargesDeleted           how many of the deleted wanted entries were charges
      * @param jailingsDeleted          how many of the deleted jail rows were jailings
+     * @param fineCentsCancelled       the fines of the deleted charges a jailing already levied, in
+     *                                 cents: the most the erasure can cancel or refund. Charges still
+     *                                 outstanding were never fined, so they are not counted
      */
     public record Plan(
             @NotNull UUID criminal,
@@ -59,7 +62,8 @@ public final class CaseRecordErasure {
             @NotNull List<KeptJailing> keptJailings,
             int wantedPointsToRemove,
             int chargesDeleted,
-            int jailingsDeleted
+            int jailingsDeleted,
+            long fineCentsCancelled
     ) {
 
         public Plan {
@@ -81,11 +85,13 @@ public final class CaseRecordErasure {
      * @param reasonsToStrip  the reasons of the case's charges it answered for, to take out of its reason
      * @param minutesToRemove the case charges' own minutes, to take off its sentence; charges with no
      *                        time of their own add nothing here
+     * @param fineCentsToRemove the case charges' fines, to take off the fine the jailing levied
      */
     public record KeptJailing(
             @NotNull JailHistoryDto jailing,
             @NotNull List<String> reasonsToStrip,
-            long minutesToRemove
+            long minutesToRemove,
+            long fineCentsToRemove
     ) {
 
         public KeptJailing {
@@ -222,9 +228,19 @@ public final class CaseRecordErasure {
         wantedToDelete.addAll(custodyClears);
 
         int pointsToRemove = 0;
+        Set<UUID> outstanding = new HashSet<>();
         for (WantedLevelHistoryEntryDto charge : WantedChargeLedger.outstandingEntries(wanted, jail)) {
+            outstanding.add(charge.changeUuid());
             if (wantedToDelete.contains(charge.changeUuid())) {
                 pointsToRemove += charge.newWantedLevel() - charge.previousWantedLevel();
+            }
+        }
+
+        // A charge somebody was jailed for had its fine levied then; one still outstanding has not.
+        long fineCentsCancelled = 0L;
+        for (WantedLevelHistoryEntryDto entry : wanted) {
+            if (wantedToDelete.contains(entry.changeUuid()) && !outstanding.contains(entry.changeUuid())) {
+                fineCentsCancelled += WantedChargeLedger.fineCentsOf(entry);
             }
         }
 
@@ -236,7 +252,8 @@ public final class CaseRecordErasure {
                         && jailToDelete.contains(event.changeUuid()))
                 .count();
 
-        return new Plan(criminal, wantedToDelete, jailToDelete, kept, pointsToRemove, chargesDeleted, jailingsDeleted);
+        return new Plan(criminal, wantedToDelete, jailToDelete, kept, pointsToRemove, chargesDeleted, jailingsDeleted,
+                fineCentsCancelled);
     }
 
     /**
@@ -342,6 +359,7 @@ public final class CaseRecordErasure {
     ) {
         List<String> reasons = new ArrayList<>();
         long minutes = 0L;
+        long fineCents = 0L;
         for (WantedLevelHistoryEntryDto charge : caseCharges) {
             if (charge.reason() != null && !charge.reason().isBlank()) {
                 reasons.add(charge.reason().trim());
@@ -349,7 +367,8 @@ public final class CaseRecordErasure {
             if (charge.sentenceMinutes() != null) {
                 minutes += Math.max(0, charge.sentenceMinutes());
             }
+            fineCents += WantedChargeLedger.fineCentsOf(charge);
         }
-        return new KeptJailing(jailing, reasons, minutes);
+        return new KeptJailing(jailing, reasons, minutes, fineCents);
     }
 }

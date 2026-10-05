@@ -22,7 +22,12 @@ import java.util.Map;
  *   <li>{@code %date%} - When the change happened</li>
  *   <li>{@code %officer%} - Who caused the change (resolved username or system identifier)</li>
  *   <li>{@code %reason%} - The recorded reason</li>
- *   <li>{@code %investigation%} - The linked investigation title or identifier, N/A when none</li>
+ *   <li>{@code %investigation%} - The linked case's title, or the unknown-case text when it is no
+ *       longer on file</li>
+ *   <li>{@code %case_reference%} - The linked case's reference, N/A when none</li>
+ *   <li>{@code %status%} - Whether the charge is outstanding, or how it was served, removed or
+ *       cleared: a configured fragment, composed in before parsing</li>
+ *   <li>{@code %when%}, {@code %by%}, {@code %why%} - What the status line fills in</li>
  *   <li>{@code %metadata%} - The note recorded with the change, already labelled (for example
  *       {@code Victim: Steve}), N/A when the entry has none</li>
  * </ul>
@@ -31,7 +36,9 @@ public class WantedEntryMenuConfig implements DialogConfig {
 
     private final String menuTitleMiniMessage;
 
-    private final String entryDetailMiniMessage;
+    private final String entryDetailCaseMiniMessage;
+
+    private final String entryDetailNoCaseMiniMessage;
 
     private final int entryDetailWidth;
 
@@ -49,16 +56,22 @@ public class WantedEntryMenuConfig implements DialogConfig {
 
     protected final Map<String, String> placeholders;
 
+    /** Configured MiniMessage composed into the body before it is parsed: the status line. */
+    private final Map<String, String> fragments;
+
     public WantedEntryMenuConfig(
             @NotNull String menuTitleMiniMessage,
-            @NotNull String entryDetailMiniMessage, @Range(from = 1, to = 1024) int entryDetailWidth,
+            @NotNull String entryDetailCaseMiniMessage, @NotNull String entryDetailNoCaseMiniMessage,
+            @Range(from = 1, to = 1024) int entryDetailWidth,
             @NotNull String auditButtonMiniMessage, @Range(from = 1, to = 1024) int auditButtonWidth,
             @NotNull String removeButtonMiniMessage, @Range(from = 1, to = 1024) int removeButtonWidth,
             @NotNull String backButtonMiniMessage, @Range(from = 1, to = 1024) int backButtonWidth,
-            @NotNull Map<String, String> placeholders
+            @NotNull Map<String, String> placeholders,
+            @NotNull Map<String, String> fragments
     ) {
         this.menuTitleMiniMessage = menuTitleMiniMessage;
-        this.entryDetailMiniMessage = entryDetailMiniMessage;
+        this.entryDetailCaseMiniMessage = entryDetailCaseMiniMessage;
+        this.entryDetailNoCaseMiniMessage = entryDetailNoCaseMiniMessage;
         this.entryDetailWidth = entryDetailWidth;
         this.auditButtonMiniMessage = auditButtonMiniMessage;
         this.auditButtonWidth = auditButtonWidth;
@@ -67,12 +80,17 @@ public class WantedEntryMenuConfig implements DialogConfig {
         this.backButtonMiniMessage = backButtonMiniMessage;
         this.backButtonWidth = backButtonWidth;
         this.placeholders = placeholders;
+        this.fragments = fragments;
     }
 
-    public WantedEntryMenuConfig(@NotNull WantedEntryMenuSettings settings, @NotNull Map<String, String> placeholders) {
+    public WantedEntryMenuConfig(
+            @NotNull WantedEntryMenuSettings settings,
+            @NotNull Map<String, String> placeholders,
+            @NotNull Map<String, String> fragments) {
         this(
                 settings.menuTitleMiniMessage(),
-                settings.entryDetailMiniMessage(),
+                settings.entryDetailCaseMiniMessage(),
+                settings.entryDetailNoCaseMiniMessage(),
                 settings.entryDetailWidth(),
                 settings.auditButtonMiniMessage(),
                 settings.auditButtonWidth(),
@@ -80,7 +98,8 @@ public class WantedEntryMenuConfig implements DialogConfig {
                 settings.removeButtonWidth(),
                 settings.backButtonMiniMessage(),
                 settings.backButtonWidth(),
-                placeholders
+                placeholders,
+                fragments
         );
     }
 
@@ -89,8 +108,14 @@ public class WantedEntryMenuConfig implements DialogConfig {
         return MiniMessageUtil.parseOrPlain(menuTitleMiniMessage, placeholders);
     }
 
-    public @NotNull Component getEntryDetail() {
-        return MiniMessageUtil.parseOrPlain(entryDetailMiniMessage, placeholders);
+    /**
+     * The body, in the form for a charge that came from a case or the form for one filed by hand.
+     *
+     * @param fromCase whether the charge names a case
+     */
+    public @NotNull Component getEntryDetail(boolean fromCase) {
+        String template = fromCase ? entryDetailCaseMiniMessage : entryDetailNoCaseMiniMessage;
+        return MiniMessageUtil.parseOrPlain(MiniMessageUtil.composeTemplate(template, fragments), placeholders);
     }
 
     public @Range(from = 1, to = 1024) int getEntryDetailWidth() {

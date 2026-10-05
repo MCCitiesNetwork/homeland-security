@@ -12,6 +12,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
+import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.replay.timeline.ReplayActorTrack;
 import net.democracycraft.homelandSecurity.api.gameplay.replay.timeline.ReplayKeyframe;
@@ -842,5 +843,27 @@ class MurderReplayTimelineFactoryTest {
         @Nullable World resolveWorld(@NotNull UUID worldUniqueIdentifier) {
             return world;
         }
+    }
+
+    @Test
+    @DisplayName("whoever launched the victim is not staged at the landing")
+    void aHazardStagesNoAttacker() {
+        // A hazard names an attacker, and an attacker who is not a shooter used to be stood a
+        // sword's length from the victim, swinging. The fisher was at the foot of the cliff.
+        FightDto launch = fight().at(40.5, 90.0, -12.5)
+                .pull(ALICE, BOB)
+                .at(44.5, 64.0, -12.5)
+                .hazardKill(ALICE, BOB, Hazard.FALL, 18.0)
+                .build();
+
+        ReplayTimeline timeline = timelineOf(launch, BOB);
+
+        assertThat(effectTimesOf(timeline, ALICE))
+                .as("the pull is ALICE's only moment; the landing a second later is BOB's alone")
+                .doesNotContain(1_000L);
+        ReplayKeyframe landing = trackOf(timeline, BOB).getKeyframes().getLast();
+        assertThat(landing.getTimeMs()).isEqualTo(1_000L);
+        assertThat(landing.getY()).isEqualTo(64.0);
+        assertThat(landing.getEffects()).contains(ReplayKeyframeEffect.HURT, ReplayKeyframeEffect.DEATH);
     }
 }

@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -342,6 +343,7 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                 .metadata(entry.metadata())
                 .sentenceMinutes(entry.sentenceMinutes())
                 .removesChangeUuid(entry.removesChangeUuid())
+                .fineCents(entry.fineCents().isPresent() ? entry.fineCents().getAsLong() : null)
                 .build();
 
         return wantedLevelHistoryDaoRepository.saveAsync(entity)
@@ -407,7 +409,9 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                                     dao.getInvestigationUniqueIdentifier(),
                                     dao.getMetadata(),
                                     dao.getSentenceMinutes(),
-                                    dao.getRemovesChangeUuid()
+                                    dao.getRemovesChangeUuid(),
+                                    dao.getFineCents() == null
+                                            ? OptionalLong.empty() : OptionalLong.of(dao.getFineCents())
                             ))
                             .toList();
 

@@ -138,6 +138,14 @@ permissions:
         description: Allows turning yourself in at a police processing room (/hs surrender, or by walking into one while wanted)
         default: true
 
+    # Fine Permissions
+    homelandsecurity.debt:
+        description: Allows seeing and paying your own unpaid fines (/debt, /debt pay)
+        default: true
+    homelandsecurity.debt.others:
+        description: Allows seeing any player's unpaid fines (/debt <player>)
+        default: op
+
     # Duel Permissions
     homelandsecurity.duel:
         description: Allows challenging players to a duel and answering challenges (/duel). A kill between two duellists opens no case.

@@ -40,7 +40,7 @@ public class FugitiveManagerImp implements FugitiveManager {
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull EventPublisher events;
     private final @NotNull FugitiveStatusModule fugitiveStatusModule;
-    private final @NotNull Map<UUID, Long> lastTimeCheck;
+    private final @NotNull TimeAtLarge timeAtLarge = new TimeAtLarge(System::currentTimeMillis);
 
     /** Running grace countdowns of prisoners currently outside their jail, keyed by player. */
     private final @NotNull Map<UUID, FugitiveGraceCountdown> graceCountdowns = new ConcurrentHashMap<>();
@@ -58,29 +58,12 @@ public class FugitiveManagerImp implements FugitiveManager {
         this.fugitiveStatus = new CopyOnWriteArrayList<>();
         this.fugitiveStatusModule = new FugitiveStatusModule(
                 this.plugin.getDatabaseBootstrap().getFugitiveStatusDaoRepository());
-        this.lastTimeCheck = new ConcurrentHashMap<>();
     }
 
     private @NotNull Optional<FugitiveStatusDao> getCachedStatus(@NotNull UUID playerUniqueIdentifier) {
         return this.fugitiveStatus.stream()
                 .filter(status -> status.getPlayerUniqueIdentifier().equals(playerUniqueIdentifier))
                 .findFirst();
-    }
-
-    /**
-     * Single point where timeAsFugitive is advanced. Must be called on every
-     * scan while a player is (or is about to stop being) a fugitive, not only
-     * on transitions, otherwise elapsed time between transitions is lost.
-     */
-    private long tickTimeAsFugitive(@NotNull UUID playerUniqueIdentifier, long baseTimeAsFugitive) {
-        var now = System.currentTimeMillis();
-        var lastCheckedAt = this.lastTimeCheck.put(playerUniqueIdentifier, now);
-
-        if (lastCheckedAt == null) {
-            return baseTimeAsFugitive;
-        }
-
-        return baseTimeAsFugitive + (now - lastCheckedAt);
     }
 
     @Override
@@ -103,7 +86,8 @@ public class FugitiveManagerImp implements FugitiveManager {
     @Override
     public void removeFugitive(@NotNull Player player) {
         this.fugitiveStatus.removeIf(status -> status.getPlayerUniqueIdentifier().equals(player.getUniqueId()));
-        this.lastTimeCheck.remove(player.getUniqueId());
+        // Logged off: the count stops here and picks up from the saved total when they return.
+        this.timeAtLarge.stop(player.getUniqueId());
     }
 
     /**
@@ -119,13 +103,12 @@ public class FugitiveManagerImp implements FugitiveManager {
 
         if (knownStatus != null) {
             this.fugitiveStatus.add(knownStatus);
-            // Seed the ledger checkpoint: without it, at-large time between this restore and the
-            // first scan was silently uncounted.
-            this.lastTimeCheck.putIfAbsent(player.getUniqueId(), System.currentTimeMillis());
+            // Carries on from what earlier sessions of this escape counted.
+            this.timeAtLarge.start(player.getUniqueId(), knownStatus.getTimeAsFugitive());
             return;
         }
 
-        this.lastTimeCheck.put(player.getUniqueId(), System.currentTimeMillis());
+        this.timeAtLarge.start(player.getUniqueId(), 0L);
         this.fugitiveStatus.add(FugitiveStatusModule.buildStatusEntry(
                 player.getUniqueId(),
                 0L,
@@ -239,44 +222,26 @@ public class FugitiveManagerImp implements FugitiveManager {
     }
 
     /**
-     * Charges the escape itself, once, the moment the flag first lands: in time on the sentence
-     * they ran from, and in wanted levels on their record.
+     * Files the escape on their record, once, the moment the flag first lands.
      * <p>
-     * The time goes on the sentence rather than being carried as wanted levels and converted back
-     * at the next arrest. That round trip is why a recapture used to hand down a <em>new</em>
-     * sentence - and a new sentence takes a second set of belongings off a prisoner whose first set
-     * is still in the property room, which is how somebody walks out having lost everything they
-     * were arrested with. Kept here, the sentence survives the escape and a recapture resumes it.
-     * <p>
-     * The wanted charge is now only a flag: it says they are wanted and what for, and sizes
-     * nothing.
+     * The charge is only a flag: it says they are wanted and what for, and carries no time. What
+     * the escape costs in time is the time they spend at large, which nobody knows until they are
+     * caught - so the recapture adds it to the sentence they ran from ({@link #endEscape}).
      */
     private void fileEscapeCharge(@NotNull Player player) {
-        // Read after pauseSentence: pausing advances the clock, so this is the exact time owed.
-        long remainingMs = this.jailingManager.getRemainingSentenceMs(player.getUniqueId()).orElse(0L);
         String reason = this.fugitiveWantedReason();
 
-        long penaltyMs = this.escapePenaltyMs(remainingMs);
-        if (penaltyMs > 0L) {
-            this.jailingManager.adjustSentence(player.getUniqueId(), JailingManager.SentenceAdjustment.ADD,
-                            penaltyMs, ESCAPE_ACTOR, reason)
-                    .exceptionally(ex -> {
-                        StyledLog.error(plugin.getComponentLogger(), "Jail",
-                                "Failed to add the escape penalty to the sentence of " + player.getName() + ": " + ex.getMessage());
-                        return null;
-                    });
-        }
-
         int levels = this.escapeWantedLevels();
+        long fineCents = this.escapeFineCents();
 
         this.plugin.getPlayerRecordManager()
                 .getOrCreateCriminalRecord(player.getUniqueId())
                 // recordWantedLevelChange fires a synchronous Bukkit event, so main thread; an
                 // uncached record completes this future on a DB thread.
                 .thenAccept(record -> this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
-                    // Zero minutes: the escape's time already went onto the sentence above, and a
-                    // recapture resumes that sentence rather than adding this charge up again.
-                    record.recordWantedLevelChange(ESCAPE_ACTOR, reason, null, levels, null, 0);
+                    // Zero minutes: the recapture adds the time at large to the sentence itself,
+                    // so this charge must not add any more.
+                    record.recordWantedLevelChange(ESCAPE_ACTOR, reason, null, levels, null, 0, fineCents);
                     this.plugin.getPlayerRecordManager().saveCriminalRecord(record)
                             .exceptionally(ex -> {
                                 StyledLog.error(plugin.getComponentLogger(), "Jail",
@@ -292,26 +257,18 @@ public class FugitiveManagerImp implements FugitiveManager {
     }
 
     /**
-     * What escaping adds to the sentence: the configured multiplier applied to the time still owed,
-     * minus the time itself, since that is already on the row. A multiplier of 1.5 on eight minutes
-     * owed adds four, leaving twelve to serve. Anything at or below 1.0 adds nothing.
-     */
-    private long escapePenaltyMs(long remainingMs) {
-        JailingConfig config = this.jailingConfig();
-        double multiplier = config == null ? 1.0D : config.getFugitiveWantedSentenceMultiplier();
-        if (multiplier <= 1.0D || remainingMs <= 0L) {
-            return 0L;
-        }
-        return Math.round(remainingMs * (multiplier - 1.0D));
-    }
-
-    /**
      * How wanted an escape makes somebody. A flag, not an amount of time - what it costs them is
      * already on their sentence.
      */
     private int escapeWantedLevels() {
         JailingConfig config = this.jailingConfig();
         return config == null ? 1 : config.getFugitiveWantedLevels();
+    }
+
+    /** What the escape charge is fined, levied at recapture. */
+    private long escapeFineCents() {
+        JailingConfig config = this.jailingConfig();
+        return config == null ? 0L : config.getFugitiveWantedFineCents();
     }
 
     private @NotNull String fugitiveWantedReason() {
@@ -468,12 +425,15 @@ public class FugitiveManagerImp implements FugitiveManager {
                 });
     }
 
+    @Override
+    public @NotNull OptionalLong getTimeAtLargeMs(@NotNull UUID playerUniqueIdentifier) {
+        return this.timeAtLarge.current(playerUniqueIdentifier);
+    }
+
     /**
-     * Clears fugitive status for real — cache and persistence. Called by the recapture paths
-     * ({@code JailingManagerImp#jailPlayer}'s fugitive branch, the death-respawn recapture in
-     * {@code JailEscapeListener}) and by every release through
-     * {@code JailingManagerImp#releaseSentence}. The accumulated {@code timeAsFugitive} ledger is
-     * preserved.
+     * Clears fugitive status for real — cache and persistence. Called by every release through
+     * {@code JailingManagerImp#releaseSentence}. A recapture calls {@link #endEscape} instead,
+     * because it needs the time at large as well.
      */
     @Override
     public @NotNull CompletableFuture<Void> clearFugitive(@NotNull Player player) {
@@ -482,8 +442,8 @@ public class FugitiveManagerImp implements FugitiveManager {
 
     @Override
     public @NotNull CompletableFuture<Void> clearFugitive(@NotNull UUID playerUniqueIdentifier) {
+        this.timeAtLarge.stop(playerUniqueIdentifier);
         this.fugitiveStatus.removeIf(status -> status.getPlayerUniqueIdentifier().equals(playerUniqueIdentifier));
-        this.lastTimeCheck.remove(playerUniqueIdentifier);
         // A pending grace countdown makes no sense for someone no longer escapable from anything.
         this.cancelGraceCountdown(playerUniqueIdentifier);
 
@@ -491,14 +451,38 @@ public class FugitiveManagerImp implements FugitiveManager {
         // no-op, and gating on the cache would strand the groups of a fugitive cleared offline.
         this.applyFugitiveGroups(playerUniqueIdentifier, false);
 
-        return fugitiveStatusModule.getOrCreateFugitiveStatus(playerUniqueIdentifier)
-                .thenCompose(status -> fugitiveStatusModule.updateFugitiveStatus(
-                        FugitiveStatusModule.buildStatusEntry(
-                                playerUniqueIdentifier,
-                                status.getTimeAsFugitive(),
-                                false
-                        )))
-                .thenApply(_ -> null);
+        // The count goes back to zero, so a later escape is charged for itself alone.
+        return fugitiveStatusModule.updateFugitiveStatus(
+                FugitiveStatusModule.buildStatusEntry(playerUniqueIdentifier, 0L, false));
+    }
+
+    /**
+     * Ends the escape: reads how long they were at large, then clears the flag as
+     * {@link #clearFugitive(UUID)} does. The player stops being a fugitive at once; only the saved
+     * row waits on the database.
+     *
+     * @return the time at large this escape ran up, counted while they were online
+     */
+    public @NotNull CompletableFuture<Long> endEscape(@NotNull UUID playerUniqueIdentifier) {
+        // Read before the clear stops the count.
+        OptionalLong counted = this.timeAtLarge.current(playerUniqueIdentifier);
+        CompletableFuture<Long> atLargeMs = counted.isPresent()
+                ? CompletableFuture.completedFuture(counted.getAsLong())
+                : fugitiveStatusModule.getOrCreateFugitiveStatus(playerUniqueIdentifier)
+                        .thenApply(FugitiveManagerImp::savedTimeAtLargeMs);
+
+        CompletableFuture<Void> cleared = this.clearFugitive(playerUniqueIdentifier);
+        return atLargeMs.thenCombine(cleared, (ms, _) -> ms);
+    }
+
+    /**
+     * The time at large a saved row holds, for a fugitive who is not being counted in memory -
+     * offline, so the row is exact: it was brought up to date when they logged off. A row that is
+     * not fugitive holds nothing for this escape; rows written before the count was reset at
+     * recapture still carry every earlier escape's total.
+     */
+    private static long savedTimeAtLargeMs(@NotNull FugitiveStatusDao status) {
+        return status.isFugitive() ? status.getTimeAsFugitive() : 0L;
     }
 
     /**
@@ -506,23 +490,24 @@ public class FugitiveManagerImp implements FugitiveManager {
      * flag stays true until {@link #clearFugitive(Player)}. Non-fugitives are left untouched.
      */
     public @NotNull CompletableFuture<FugitiveStatusDao> updateStatus(@NotNull Player player) {
+        UUID playerUniqueIdentifier = player.getUniqueId();
+        // Taken now, not when the database answers, so the saved count is the count at this moment.
+        OptionalLong counted = this.timeAtLarge.checkpoint(playerUniqueIdentifier);
+        if (counted.isPresent()) {
+            // Only a fugitive is counted, so there is nothing to read first.
+            return this.saveFugitive(playerUniqueIdentifier, counted.getAsLong());
+        }
+
         var shouldBeFugitive = this.shouldBeFugitive(player);
+        return fugitiveStatusModule.getOrCreateFugitiveStatus(playerUniqueIdentifier)
+                .thenCompose(status -> status.isFugitive() || shouldBeFugitive
+                        // A fresh escape being flagged starts at zero.
+                        ? this.saveFugitive(playerUniqueIdentifier, savedTimeAtLargeMs(status))
+                        : CompletableFuture.completedFuture(status));
+    }
 
-        return fugitiveStatusModule.getOrCreateFugitiveStatus(player.getUniqueId())
-                .thenCompose(status -> {
-                    boolean fugitive = status.isFugitive() || shouldBeFugitive;
-                    if (!fugitive) {
-                        return CompletableFuture.completedFuture(status);
-                    }
-
-                    var newStatus = FugitiveStatusModule.buildStatusEntry(
-                            player.getUniqueId(),
-                            this.tickTimeAsFugitive(player.getUniqueId(), status.getTimeAsFugitive()),
-                            true
-                    );
-
-                    return fugitiveStatusModule.updateFugitiveStatus(newStatus)
-                            .thenApply(_ -> newStatus);
-                });
+    private @NotNull CompletableFuture<FugitiveStatusDao> saveFugitive(@NotNull UUID playerUniqueIdentifier, long atLargeMs) {
+        var newStatus = FugitiveStatusModule.buildStatusEntry(playerUniqueIdentifier, atLargeMs, true);
+        return fugitiveStatusModule.updateFugitiveStatus(newStatus).thenApply(_ -> newStatus);
     }
 }

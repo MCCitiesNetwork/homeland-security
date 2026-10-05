@@ -1,7 +1,10 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -13,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -110,5 +114,39 @@ public final class CommandPlayers {
                     .map(Player::getName)
                     .toList();
         });
+    }
+
+    /**
+     * Resolves a player argument - online, offline or never seen here - and hands the result to
+     * {@code action} on the main thread.
+     * <p>
+     * The hop is not optional: resolution can finish on a Mojang lookup thread, and what a command
+     * does next touches Bukkit or fires events.
+     *
+     * @param plugin the plugin, for the resolver and the scheduler
+     * @param sender who to tell when the name resolves to nobody, or the lookup fails
+     * @param input  the name or UUID as typed
+     * @param action what to do with the resolved target
+     */
+    public static void withTarget(
+            @NotNull HomelandSecurity plugin,
+            @NotNull CommandSender sender,
+            @NotNull String input,
+            @NotNull Consumer<PlayerTargetResolver.ResolvedTarget> action
+    ) {
+        PlayerTargetResolver.resolve(plugin, input)
+                .thenAccept(target -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    if (target == null) {
+                        Messages.send(sender, MessageKeys.COMMON_PLAYER_NOT_FOUND, Messages.value("player", input));
+                        return;
+                    }
+                    action.accept(target);
+                }))
+                .exceptionally(throwable -> {
+                    plugin.getServer().getScheduler().runTask(plugin, () -> Messages.send(sender, MessageKeys.WANTED_RESOLVE_FAILED,
+                            Messages.value("player", input),
+                            Messages.value("error", throwable.getMessage())));
+                    return null;
+                });
     }
 }

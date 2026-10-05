@@ -49,7 +49,7 @@ always testing the one arrangement you happen to have installed.
 |---|---|---|
 | Minimal | WorldGuard + packetevents only | Every soft-dependency gate degrades instead of breaking |
 | Full | All ten optional | The ordinary configuration |
-| No economy | No Vault, no Treasury | Payouts and bail refuse cleanly rather than erroring |
+| No economy | No Vault, no Treasury | Payouts and bail refuse cleanly rather than erroring; fines are still recorded as owed |
 | No PlaceholderAPI | Everything but PAPI | The class-loading guard around `registerPlaceholders()` |
 | Guns | WeaponMechanics + MechanicsCore | Shots record as shots, misses open fights, and a shootout does not cost a tick |
 
@@ -110,6 +110,41 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    once, `case-suspects-named` is the only post that names the killer, and nothing in the console
    says "Asynchronous event" - the payout and the admin assignment both complete off the main
    thread and hop back before announcing.
+13. **Fines.** Needs Treasury, and a jail region wearing the government-account flag. File a charge
+   with a fine through `/wanted`, give the player less money than the fine, and jail them: their
+   balance empties, the government's rises by the same, its Treasury ledger names the reason, and
+   the player is told what is still owed. `/debt` lists it by government name, never a number or a
+   UUID. `/eco give` them money: within `collection-interval-seconds` the rest is taken and they are
+   told. Repeat with the player offline for the jailing: the notice arrives by mail. Jail at a jail
+   with no flag and no `default-fine-government`: nothing is levied and the console names the jail.
+   Kill the server with `kill -9` straight after a collection starts, restart, and let it collect
+   again: the ledger shows the money taken once. That is also the place to write down what Treasury
+   does with a repeated key - a silent no-op or an exception - since `FineDebts` leaves a debt
+   alone rather than guess. Finally erase the case (`/hs admin investigation delete <case>`): the
+   preview names the fine, and afterwards the paid part comes back out of the same government.
+
+14. **Hazards.** Three players, somewhere high with lava nearby. Fish a player off a ledge so the
+   landing kills them: a case opens naming the fisher, its cause of death reads "Knocked into a
+   hazard", the attack log opens the landing and names the fall and the fishing rod, and the
+   fisher's kill-limit count goes up. In the fisher's pause menu, Statistics shows one more
+   player kill. Note what the chat death message says - it is Minecraft's own. Repeat with a wind
+   charge at their feet, and with a snowball into lava; let one burn to death a few seconds after
+   climbing out. Then the ones that must name nobody: punch somebody, wait three seconds, have them
+   walk into lava; fish somebody along flat ground and have them walk off a cliff ten seconds
+   later; punch somebody who then launches themselves with their own wind charge. A launches B and
+   C taps B in the air: the case names A. A rod-pulls B, B hits back in the air and dies of the
+   fall: the case opens and A is not cleared as self-defence. `/duel`, then launch the other
+   duellist to their death: no case, and the duel ends. Play a hazard case back: the launcher is
+   not shown at the landing. Once with a throttled connection, to see that somebody whose client
+   reports late is still followed. Set `hazard-kill-window-seconds: 0`, `/hs reload`, and fish
+   somebody to their death: nobody is named, as before.
+15. **Shared kills.** Two players beat a third to death, each doing about half: the case names
+   both and both kill-limit counts go up by one. Have one of them only tap the victim: that one's
+   count does not move. Have the victim start on one of the two first: that one's count does not
+   move and the other's does. Punch somebody, wait ten seconds, and have them walk off a cliff:
+   nobody's count moves. Kill somebody with TNT: the count of whoever lit it goes up, as it did.
+   Reach the limit against a player, then try a fishing rod and a wind charge on them: neither
+   moves them, and the blocked message shows.
 
 ### What is deliberately not automated
 

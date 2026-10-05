@@ -158,6 +158,7 @@ admin:
     charge-list-empty: '<prefix> <yellow><player> has no charges on record.'
     charge-reason-not-found: '<prefix> <red><player> has no charge called <white><reason><red>. Run <white>delete<red> on its own to list them.'
     charge-delete-preview: '<prefix> <red>This permanently deletes <white><reason></white> (+<points>, filed <date>) from <white><player></white>''s record, as if it was never filed. It also erases <white><jailings></white> jailing(s), and ends <white><released></white> running sentence(s).'
+    charge-delete-fines: '<yellow>The fines levied for it are cancelled, up to <white><amount></white>. Whatever was already paid toward them is refunded by the government that received it.'
     charge-delete-confirm: '<red>Run it again with <white>confirm<red> on the end to go ahead.'
     charge-deleted: '<prefix> <green>Deleted <white><reason></white> from <white><player></white>''s record: wanted level <white><from></white> to <white><to></white>, <white><jailings></white> jailing(s) erased, <white><released></white> sentence(s) ended.'
     kept-jailing: '<yellow>Kept: the jailing on <white><date></white> also answered for other charges. This charge''s reason comes out of its reason, and <white><minutes></white> minute(s) come off its sentence.'
@@ -211,6 +212,7 @@ admin:
     delete-warning: '<prefix> <red>This permanently deletes <white><title></white> (<status>, <detectives> detective(s), <clues> clue(s)) - scene, clues, corpse, history, everything.'
     delete-confirm-hint: '<red>Run it again with <white>confirm<red> on the end to go ahead.'
     delete-records-preview: '<red>It also erases <white><charges></white> wanted charge(s) and <white><jailings></white> jailing(s) from <white><players></white> player(s)''s records, as if the crime never happened. <white><released></white> of them would be released from a sentence on the spot.'
+    delete-records-fines: '<yellow>The fines levied for those charges are cancelled, up to <white><amount></white> in all. Whatever was already paid toward them is refunded by the government that received it.'
     delete-kept-jailing: '<yellow>Kept: <white><player></white>''s jailing on <white><date></white> also answered for other charges. The case''s reasons come out of its reason, and <white><minutes></white> minute(s) come off its sentence.'
     deleted: '<prefix> <green>Case deleted - world cleaned and database rows removed.'
     delete-rows-failed: '<prefix> <red>Removed the case from the world, but couldn''t delete its database rows: <white><error>'
@@ -251,7 +253,7 @@ jail:
   no-teleport-cuffed: '<prefix> <red>You can''t teleport while handcuffed.'
   no-teleport-processing: '<prefix> <red>You can''t teleport while being processed.'
   sentence-too-short: '<prefix> <red>The sentence has to be longer than zero.'
-  recaptured-into-existing-sentence: '<prefix> <white><player><gray> goes back to the sentence they escaped - <white><remaining><gray> still to serve. The length you set wasn''t used: escaping already added to it.'
+  recaptured-with-time-at-large: '<prefix> <white><player><gray> goes back to the sentence they escaped, plus <white><at_large><gray> for their time at large - <white><remaining><gray> to serve.'
   no-solitary: '<prefix> <red>Jail <white><jail><red> has no solitary confinement free, so <white><player><red> can''t be jailed there.'
   no-teleport-location: '<prefix> <red>Jail <white><jail><red> has no teleport location configured.'
   contact-staff: '<yellow>Ask staff for help.'
@@ -423,3 +425,26 @@ tracking:
   not-running: '<prefix> <yellow>You aren''t tracking anyone.'
   target-offline: '<prefix> <red><white><player></white> isn''t online to be tracked.'
   target-lost: '<prefix> <red>Lost the trail of <white><player></white>.'
+
+# Fines levied at a jailing, and the debt left when a balance could not cover them. <fine>, <taken>,
+# <owed> and <amount> are money, written the way the server's economy writes it.
+debt:
+  levied-paid: '<prefix> <gray>You were fined <white><fine></white> for <white><reason></white>. It was taken from your balance in full.'
+  levied-owing: '<prefix> <gray>You were fined <white><fine></white> for <white><reason></white>. <white><taken></white> was taken from your balance, and you still owe <red><owed></red>. The rest is taken from your balance as money comes in; see <white>/debt</white>.'
+  collected: '<prefix> <gray><white><taken></white> was taken from your balance toward your fines. You still owe <red><owed></red>.'
+  collected-cleared: '<prefix> <green><white><taken></white> was taken from your balance, and your fines are paid off.'
+  refunded: '<prefix> <green><white><amount></white> of fines was paid back to you, because the case it was for was erased.'
+  none: '<prefix> <green>You don''t owe any fines.'
+  none-other: '<prefix> <green><white><player></white> doesn''t owe any fines.'
+  list-header: '<prefix> <gray>You owe <red><owed></red> in fines. It is taken from your balance as money comes in, or pay now with <white>/debt pay</white>:'
+  list-header-other: '<prefix> <gray><white><player></white> owes <red><owed></red> in fines:'
+  list-line: '<gray>  <red><amount></red> to <white><government></white> for <white><reason></white>, fined <date>'
+  # Stands in for <government> when Treasury has no name for the account a fine is owed to.
+  unnamed-government: 'the government'
+  # Stands in for <reason> when the jailing that levied the fine had none.
+  no-reason: 'your arrest'
+  pay-nothing-taken: '<prefix> <yellow>Your balance is empty, so nothing was taken. You still owe <red><owed></red>.'
+  unavailable: '<prefix> <red>Fines can''t be collected right now, because the server''s economy isn''t connected. What you owe is kept until it is.'
+  players-only: '<prefix> <red>Only a player can pay fines. Name a player to see what they owe: <white>/debt <player>'
+  others-no-permission: '<prefix> <red>You can only see your own fines.'
+  forgiven: '<prefix> <green>Forgave <white><amount></white> of fines owed by <white><player></white>.'

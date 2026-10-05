@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
  * (the actor already resolved by the history menu), so the menu itself only handles navigation and
  * the two actions on a charge: auditing it, and removing it.
  * <p>
- * Back rebuilds the history menu on the page the entry was opened from.
+ * Back reopens the list the entry was opened from, in the view and on the page it was left on.
  */
 @Dialog
 public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig> {
@@ -33,9 +33,11 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
     private final HomelandSecurity plugin;
     private final CriminalRecord criminalRecord;
     private final String playerName;
-    private final int returnPage;
-    /** The history menu's own origin, handed back so the rebuilt history keeps its back target. */
-    private final Runnable historyBackAction;
+    /**
+     * Reopens the list the entry was opened from, where it was left. One action rather than the
+     * list's state, so a screen reached from here never has to know how to rebuild the list.
+     */
+    private final Runnable returnToList;
     /** The change this screen details, for the audit search off it and for removing it. */
     private final @Nullable WantedLevelHistoryEntryDto entry;
     private final @NotNull Player viewer;
@@ -45,8 +47,7 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
             @NotNull HomelandSecurity plugin,
             @NotNull CriminalRecord criminalRecord,
             @NotNull String playerName,
-            int returnPage,
-            @NotNull Runnable historyBackAction,
+            @NotNull Runnable returnToList,
             @Nullable WantedLevelHistoryEntryDto entry,
             @NotNull Player viewer
     ) {
@@ -54,16 +55,16 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
         this.plugin = plugin;
         this.criminalRecord = criminalRecord;
         this.playerName = playerName;
-        this.returnPage = returnPage;
-        this.historyBackAction = historyBackAction;
+        this.returnToList = returnToList;
         this.entry = entry;
         this.viewer = viewer;
     }
 
     @DialogBody(id = "entry_detail", order = 1)
     public PlainMessageDialogBody getEntryDetailBody() {
+        boolean fromCase = entry != null && entry.investigationUniqueIdentifier() != null;
         return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
-                config.getEntryDetail(), config.getEntryDetailWidth()
+                config.getEntryDetail(fromCase), config.getEntryDetailWidth()
         );
     }
 
@@ -86,8 +87,7 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
         if (!(context.getAudience() instanceof Player player)) return;
         if (entry == null || !HomelandSecurityPermission.AUDIT.has(player)) return;
 
-        AuditEntryMenus.openForWantedEntry(plugin, player, criminalRecord, playerName, entry,
-                () -> WantedLevelHistoryMenu.open(player, plugin, criminalRecord, playerName, returnPage, historyBackAction));
+        AuditEntryMenus.openForWantedEntry(plugin, player, criminalRecord, playerName, entry, returnToList);
     }
 
     /**
@@ -111,7 +111,7 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
         // Re-checked on click: the charge may have been removed or answered for since this was drawn.
         if (entry == null || !canRemove(player)) return;
 
-        WantedChargeRemoveMenu.open(player, plugin, criminalRecord, playerName, entry, returnPage, historyBackAction);
+        WantedChargeRemoveMenu.open(player, plugin, criminalRecord, playerName, entry, returnToList);
     }
 
     private boolean canRemove(@NotNull Player player) {
@@ -128,8 +128,8 @@ public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig>
 
     @DialogButtonHandler(buttonId = "back")
     public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
+        if (!(context.getAudience() instanceof Player)) return;
 
-        WantedLevelHistoryMenu.open(player, plugin, criminalRecord, playerName, returnPage, historyBackAction);
+        returnToList.run();
     }
 }

@@ -4,9 +4,6 @@
 # The sentence is derived, never typed. There is nobody at the other end of the dialog to move a
 # slider, so it is the arrest length - the jail time of every outstanding charge, added up the same
 # way the officer's jail dialog suggests it - scaled by sentence-multiplier below.
-#
-# That multiplier is the mirror of fugitive-wanted-sentence-multiplier in jailing-config.yml: the
-# same lever pointing the other way. Running files more time, walking in files less.
 
 # Whether a wanted player may turn themselves in at a processing room. A missing key reads as false, which disables surrenders.
 enabled: true

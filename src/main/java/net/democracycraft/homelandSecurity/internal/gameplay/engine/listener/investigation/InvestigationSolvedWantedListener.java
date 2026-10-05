@@ -1,7 +1,9 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation;
 
+import net.democracycraft.homelandSecurity.internal.service.Cents;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.gameplay.corpse.TameableCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.events.investigation.InvestigationStatusChangeEvent;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
@@ -23,7 +25,8 @@ import java.util.UUID;
 
 /**
  * Awards wanted levels to every perpetrator when an investigation is solved, each award a charge
- * carrying {@code sentence-minutes-per-solved-case} of jail time.
+ * carrying {@code sentence-minutes-per-solved-case} of jail time, or
+ * {@code sentence-minutes-per-solved-pet-case} when the victim was somebody's pet.
  * <p>
  * The award goes through {@link net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord#recordWantedLevelChange},
  * the single wanted-mutation entry point (shared with the admin wanted command), so the history
@@ -60,7 +63,8 @@ public class InvestigationSolvedWantedListener implements Listener {
         if (award <= 0) {
             return;
         }
-        int sentenceMinutes = sentenceMinutesPerSolvedCase();
+        int sentenceMinutes = sentenceMinutesForSolvedCase(isPetCase(investigation));
+        long fineCents = Cents.of(finePerSolvedCasePoint() * award);
 
         UUID investigationId = investigation.getUniqueIdentifier();
 
@@ -73,7 +77,7 @@ public class InvestigationSolvedWantedListener implements Listener {
             if (wasDefending(investigation, perpetrator.getUniqueIdentifier())) {
                 continue;
             }
-            awardWantedLevel(perpetrator.getUniqueIdentifier(), investigationId, award, sentenceMinutes, reason);
+            awardWantedLevel(perpetrator.getUniqueIdentifier(), investigationId, award, sentenceMinutes, fineCents, reason);
         }
     }
 
@@ -108,7 +112,7 @@ public class InvestigationSolvedWantedListener implements Listener {
 
     private void awardWantedLevel(
             @NotNull UUID perpetratorId, @NotNull UUID investigationId, int award, int sentenceMinutes,
-            @NotNull String reason) {
+            long fineCents, @NotNull String reason) {
         PlayerRecordManager recordManager;
         try {
             recordManager = plugin.getPlayerRecordManager();
@@ -126,7 +130,7 @@ public class InvestigationSolvedWantedListener implements Listener {
                         return;
                     }
 
-                    record.recordWantedLevelChange(SOLVED_ACTOR, reason, investigationId, award, null, sentenceMinutes);
+                    record.recordWantedLevelChange(SOLVED_ACTOR, reason, investigationId, award, null, sentenceMinutes, fineCents);
 
                     recordManager.saveCriminalRecord(record)
                             .exceptionally(ex -> {
@@ -168,11 +172,28 @@ public class InvestigationSolvedWantedListener implements Listener {
         }
     }
 
-    private int sentenceMinutesPerSolvedCase() {
+    /**
+     * Whether the victim was somebody's pet. Read off the corpse, which is a {@link TameableCorpse}
+     * for a pet whether the case was just opened or loaded back from the database.
+     */
+    private static boolean isPetCase(@NotNull Investigation<?, ?> investigation) {
+        return investigation instanceof MurderInvestigation murderInvestigation
+                && murderInvestigation.getCorpse() instanceof TameableCorpse;
+    }
+
+    private int sentenceMinutesForSolvedCase(boolean petVictim) {
         try {
-            return plugin.getInvestigationLifecycleConfig().sentenceMinutesPerSolvedCase();
+            return plugin.getInvestigationLifecycleConfig().sentenceMinutesForSolvedCase(petVictim);
         } catch (IllegalStateException notLoaded) {
             return 0;
+        }
+    }
+
+    private double finePerSolvedCasePoint() {
+        try {
+            return plugin.getInvestigationLifecycleConfig().finePerSolvedCasePoint();
+        } catch (IllegalStateException notLoaded) {
+            return 0.0D;
         }
     }
 

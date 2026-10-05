@@ -14,6 +14,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailConfirmMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.RecaptureSentence;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
@@ -196,7 +197,9 @@ public class JailListMenu extends HomelandSecurityMenu<JailListMenuConfig> {
                 )
         );
 
-        JailConfirmMenu confirmMenu = new JailConfirmMenu(plugin, targetPlayer, jail, chargedMinutes, confirmConfig);
+        RecaptureSentence recaptureSentence = RecaptureSentence.of(plugin.getJailingManager(), targetPlayer).orElse(null);
+        JailConfirmMenu confirmMenu = new JailConfirmMenu(plugin, targetPlayer, jail, chargedMinutes, recaptureSentence,
+                confirmConfig);
 
         io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(confirmMenu);
 

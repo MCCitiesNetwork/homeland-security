@@ -5,9 +5,30 @@
 # The MiniMessage title of the menu. Placeholders: %player_name%, %date%
 menu-title-minimessage: '<dark_gray>Wanted Point: <blue>%player_name%'
 
-# Body showing the charge in full.
-# Placeholders: %player_name%, %points%, %sentence% (the jail time this charge adds), %date%, %officer%, %reason%, %investigation%, %metadata%
-entry-detail-minimessage: '<gray>Reason: <white>%reason%<newline><gray>Worth: <red>+%points% <gray>wanted<newline><gray>Jail time: <white>%sentence%<newline><gray>Filed: <white>%date%<newline><gray>By: <white>%officer%<newline><gray>Case: <white>%investigation%'
+# Body showing a charge that came from a case. Placeholders: %player_name%, %points%, %sentence% (the jail time this charge adds), %fine% (what it is fined when the player is jailed for it), %date%, %officer%, %reason%, %investigation% (the case's title, or unknown-case-text when the case is no longer on file), %case_reference% (the case's reference, e.g. 8F14-E45F), %status% (one of the status texts below), %metadata%
+entry-detail-case-minimessage: '<gray>Reason: <white>%reason%<newline><gray>Case: <white>%investigation% <dark_gray>(<white>%case_reference%<dark_gray>)<newline><gray>Worth: <red>+%points% <gray>wanted<newline><gray>Jail time: <white>%sentence%<newline><gray>Fine: <white>%fine%<newline><gray>Filed: <white>%date%<newline><gray>By: <white>%officer%<newline><gray>Status: <white>%status%'
+
+# Body showing a charge filed by hand, which belongs to no case. Same placeholders as entry-detail-case-minimessage, less %investigation% and %case_reference%.
+entry-detail-no-case-minimessage: '<gray>Reason: <white>%reason%<newline><gray>Case: <white>None <gray>(filed by hand)<newline><gray>Worth: <red>+%points% <gray>wanted<newline><gray>Jail time: <white>%sentence%<newline><gray>Fine: <white>%fine%<newline><gray>Filed: <white>%date%<newline><gray>By: <white>%officer%<newline><gray>%metadata%<newline><gray>Status: <white>%status%'
+
+# Shown through %investigation% when a charge names a case that is no longer on file. Plain text, not MiniMessage.
+unknown-case-text: 'Case no longer on file'
+
+# Shown through a placeholder that has nothing to show, such as %metadata% on a charge filed without a note. Plain text, not MiniMessage.
+none-text: 'N/A'
+
+# Shown through %reason% and %why% when none was given. Plain text, not MiniMessage.
+no-reason-text: 'No reason recorded'
+
+# What %status% says about a charge, on this screen and on the past points list (MiniMessage). %when% is how long ago it happened.
+# Still counted against the player.
+status-outstanding-minimessage: '<red>Outstanding'
+# A jailing or a recapture answered for it.
+status-served-minimessage: 'Served at a jailing %when%'
+# Taken back by name. %by% is who removed it, %why% the reason they gave.
+status-removed-minimessage: 'Removed by %by% %when%: %why%'
+# The wanted level went to zero before anyone was jailed for it, for example an admin clear. %by% is who cleared it.
+status-cleared-minimessage: 'Cleared by %by% %when%'
 
 # Width of the detail body in pixels
 entry-detail-width: 460
@@ -22,7 +43,7 @@ remove-button-minimessage: '<red>Remove Charge'
 # Width of the remove button in pixels
 remove-button-width: 150
 
-# Text for the back button (returns to the outstanding points list)
+# Text for the back button (returns to the list the charge was opened from)
 back-button-minimessage: '<gray>« Back'
 
 # Width of the back button in pixels

@@ -8,6 +8,8 @@ import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -17,7 +19,11 @@ import java.util.Objects;
  * Fired by the death listener and nothing else, from inside the death event. Whatever needs to judge
  * the killing - who dealt the blow, whether they were defending - reads it here rather than from a
  * death handler of its own, whose place in the handler order would decide whether the blow had been
- * marked yet. It names the killer too, so no listener picks its own.
+ * marked yet. It names who the kill counts for too, so no listener picks its own.
+ * <p>
+ * More than one player, when more than one answers for it. Whoever the case names did a fair share
+ * of the killing, and a kill that counted for one of them alone let the rest of a gang kill the
+ * same player again and again without any of it counting.
  * <p>
  * Internal, and carries the rule the killing is judged by: attribution is server policy, and is
  * deliberately not published in {@code api/}.
@@ -28,22 +34,28 @@ public class PlayerKilledEvent extends Event {
 
     private final @NotNull Player victim;
     private final @Nullable Player killer;
+    private final @NotNull List<Player> killers;
     private final @NotNull FightDto fight;
     private final @NotNull AttributionRule rule;
 
     /**
      * @param victim the player who died
-     * @param killer the player credited with the kill, or null when no player was
-     * @param fight  the fight their death closed, killing blow marked
-     * @param rule   the rule the death is being judged by
+     * @param killer  the player who dealt the killing blow, or null when no player did or they
+     *                have logged out
+     * @param killers every player online the kill counts for: the killer, and anyone else who did
+     *                a fair share of the damage
+     * @param fight   the fight their death closed, killing blow marked
+     * @param rule    the rule the death is being judged by
      */
     public PlayerKilledEvent(
             @NotNull Player victim,
             @Nullable Player killer,
+            @NotNull Collection<Player> killers,
             @NotNull FightDto fight,
             @NotNull AttributionRule rule) {
         this.victim = Objects.requireNonNull(victim, "victim");
         this.killer = killer;
+        this.killers = List.copyOf(Objects.requireNonNull(killers, "killers"));
         this.fight = Objects.requireNonNull(fight, "fight");
         this.rule = Objects.requireNonNull(rule, "rule");
     }
@@ -52,8 +64,14 @@ public class PlayerKilledEvent extends Event {
         return victim;
     }
 
+    /** Whoever dealt the killing blow. One player: for what can only name one. */
     public @Nullable Player getKiller() {
         return killer;
+    }
+
+    /** Everyone the kill counts for. What counts kills reads this, not {@link #getKiller()}. */
+    public @NotNull List<Player> getKillers() {
+        return killers;
     }
 
     public @NotNull FightDto getFight() {

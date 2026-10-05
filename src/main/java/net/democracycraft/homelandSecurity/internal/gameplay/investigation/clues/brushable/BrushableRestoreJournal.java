@@ -88,15 +88,6 @@ public class BrushableRestoreJournal {
     }
 
     /**
-     * Whether this position currently holds a brushable overwrite awaiting restore. True from
-     * apply until the restore runs - which outlives the adapter registration by a few ticks, the
-     * window in which the freshly converted plain sand could otherwise still move.
-     */
-    public boolean isTracking(@NotNull Location location) {
-        return entries.containsKey(keyOf(location));
-    }
-
-    /**
      * Restores whatever a previous run left behind. Main thread, before any crime scene activates:
      * scene constructors snapshot the current world as the original, so the world must be clean
      * first.

@@ -56,6 +56,26 @@ CREATE TABLE IF NOT EXISTS `fights` (
   PRIMARY KEY (`fight_unique_identifier`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 
+CREATE TABLE IF NOT EXISTS `fine_debts` (
+  `debt_uuid` VARCHAR(36) NOT NULL,
+  `debtor_unique_identifier` VARCHAR(36) NOT NULL,
+  `government` VARCHAR(64) NOT NULL,
+  `jail_change_uuid` VARCHAR(36),
+  `reason` TEXT,
+  `amount_cents` BIGINT NOT NULL,
+  `paid_cents` BIGINT NOT NULL,
+  `refunded_cents` BIGINT NOT NULL,
+  `levied_at_epoch_ms` BIGINT NOT NULL,
+  `settled` BOOLEAN NOT NULL,
+  `settled_at_epoch_ms` BIGINT,
+  `attempt_number` INT NOT NULL,
+  `pending_attempt_cents` BIGINT,
+  PRIMARY KEY (`debt_uuid`),
+  KEY `idx_fine_debts_debtor_unique_identifier` (`debtor_unique_identifier`),
+  KEY `idx_fine_debts_jail_change_uuid` (`jail_change_uuid`),
+  KEY `idx_fine_debts_settled` (`settled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
 CREATE TABLE IF NOT EXISTS `fugitive_status` (
   `player_unique_identifier` VARCHAR(36) NOT NULL,
   `time_as_fugitive` BIGINT NOT NULL,
@@ -301,6 +321,7 @@ CREATE TABLE IF NOT EXISTS `wanted_level_history` (
   `metadata` TEXT,
   `sentence_minutes` INT,
   `removes_change_uuid` VARCHAR(36),
+  `fine_cents` BIGINT,
   PRIMARY KEY (`change_uuid`),
   KEY `idx_wanted_level_history_criminal_unique_identifier` (`criminal_unique_identifier`),
   KEY `idx_wanted_level_history_investigation_unique_identifier` (`investigation_unique_identifier`)

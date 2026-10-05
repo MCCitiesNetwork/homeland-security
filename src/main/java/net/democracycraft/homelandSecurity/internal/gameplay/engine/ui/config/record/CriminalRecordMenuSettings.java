@@ -22,6 +22,8 @@ public record CriminalRecordMenuSettings(
         @Setting("wanted-level-label-width") int wantedLevelLabelWidth,
         @Setting("involved-investigations-label-minimessage") String involvedInvestigationsLabelMiniMessage,
         @Setting("involved-investigations-label-width") int involvedInvestigationsLabelWidth,
+        @Setting("outstanding-debt-label-minimessage") String outstandingDebtLabelMiniMessage,
+        @Setting("outstanding-debt-label-width") int outstandingDebtLabelWidth,
         @Setting("view-investigations-button-minimessage") String viewInvestigationsButtonMiniMessage,
         @Setting("view-investigations-button-width") int viewInvestigationsButtonWidth
 ) {
