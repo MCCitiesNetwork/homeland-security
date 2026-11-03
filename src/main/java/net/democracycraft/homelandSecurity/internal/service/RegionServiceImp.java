@@ -9,10 +9,10 @@ import com.sk89q.worldguard.protection.flags.Flags;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import com.sk89q.worldguard.protection.regions.RegionContainer;
+import com.sk89q.worldguard.protection.regions.RegionQuery;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.service.RegionService;
 import net.democracycraft.homelandSecurity.internal.gameplay.region.RegionImp;
-import org.bukkit.util.Vector;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.util.BoundingBox;
@@ -42,9 +42,9 @@ public class RegionServiceImp implements RegionService {
      * Returns regions in the given world that contain the provided block.
      * Data is fetched live from WorldGuard on each call.
      * <p>
-     * Containment is decided by the original WorldGuard region, never by the bounding box: for a
-     * non-cuboid region the box is only the rectangular envelope of the selection, and a point
-     * inside the box can be well outside the region. The box serves as a cheap pre-filter.
+     * Asks WorldGuard's spatial index, so only the regions at the block are built.
+     * {@link RegionQuery.QueryOption#NONE} matters: the default query also returns each match's
+     * parents, which need not contain the block at all.
      *
      * @param block       the block to check (not null)
      * @return a list of regions containing the block (never null)
@@ -52,19 +52,19 @@ public class RegionServiceImp implements RegionService {
     @Override
     public @NotNull List<Region> getRegionsAt(@NotNull Block block) {
         Objects.requireNonNull(block, "block");
-        Vector pos = block.getLocation().toVector();
 
-        return getRegionsIn(block.getWorld()).stream()
-                .filter(region -> containsInclusive(region.getBoundingBox(), pos))
-                .filter(region -> region.getWorldGuardRegion().contains(block.getX(), block.getY(), block.getZ()))
-                .toList();
-    }
+        World world = block.getWorld();
+        RegionManager manager = regionContainer.get(BukkitAdapter.adapt(world));
+        if (manager == null) {
+            return List.of();
+        }
 
-    private boolean containsInclusive(@NotNull BoundingBox box, @NotNull Vector pos) {
-        double x = pos.getX(), y = pos.getY(), z = pos.getZ();
-        return x >= box.getMinX() && x <= box.getMaxX()
-                && y >= box.getMinY() && y <= box.getMaxY()
-                && z >= box.getMinZ() && z <= box.getMaxZ();
+        BlockVector3 position = BlockVector3.at(block.getX(), block.getY(), block.getZ());
+        List<Region> regions = new ArrayList<>();
+        for (ProtectedRegion region : manager.getApplicableRegions(position, RegionQuery.QueryOption.NONE)) {
+            regions.add(buildRegion(region.getId(), region, world));
+        }
+        return regions;
     }
 
 

@@ -3,7 +3,7 @@ package net.democracycraft.homelandSecurity.api.gameplay.engine.management;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.replay.InvestigationReplay;
 import net.democracycraft.homelandSecurity.api.gameplay.replay.Replay;
-import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
+import net.democracycraft.homelandSecurity.api.util.npc.NPC;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -65,11 +65,11 @@ public interface ReplayManager {
     <ReplayType extends Replay> @NotNull Collection<ReplayType> getReplaysByType(@NotNull Class<ReplayType> replayTypeClass);
 
     /**
-     * Whether the given packet NPC must stay hidden from this player because a replay they are
+     * Whether the given NPC must stay hidden from this player because a replay they are
      * watching has not reached the moment it may appear - the corpse before the death moment.
-     * Consulted by the NPC display listener before it re-spawns NPCs on chunk loads.
+     * Consulted by the NPC display listener before it shows NPCs on chunk loads.
      */
-    boolean shouldHideCorpseFromReplayViewer(@NotNull Player player, @NotNull PacketNPC packetNPC);
+    boolean shouldHideCorpseFromReplayViewer(@NotNull Player player, @NotNull NPC npc);
 
     /**
      * Re-renders for this viewer any of their replay's actors standing in the chunk their client

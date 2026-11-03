@@ -10,50 +10,96 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class EntityNPCImp<Type extends Entity> extends NPCImp implements EntityNPC<Type> {
 
-    private final Type entity;
+    private final @NotNull Class<Type> entityClass;
+
+    /** What the subclass makes of the entity, applied before it enters the world and on every rebuild. */
+    private final @NotNull Consumer<? super Type> dress;
+
+    private @NotNull Type entity;
+
+    private boolean destroyed;
 
     public EntityNPCImp(
             @NotNull EntityType entityType,
             @NotNull Location location,
             @NotNull HomelandSecurity plugin
     ){
-        this(location, plugin, captureEntityClass(entityType));
+        this(location, plugin, captureEntityClass(entityType), _ -> {});
     }
 
-    public EntityNPCImp(
+    protected EntityNPCImp(
             @NotNull Location location,
             @NotNull HomelandSecurity plugin,
-            @NotNull Class<Type> entityClass
+            @NotNull Class<Type> entityClass,
+            @NotNull Consumer<? super Type> dress
     ) {
         super(plugin, location);
-
-        this.entity = location.getWorld().spawn(location, entityClass);
-
-        entity.setVisibleByDefault(false);
-
-        entity.getPersistentDataContainer().set(
-                HomelandSecurityNamespacedKey.ENTITY_NPC.getKey(),
-                PersistentDataType.BOOLEAN,
-                true
-        );
-
-        if (entity instanceof LivingEntity livingEntity) {
-            livingEntity.setAI(false);
-            livingEntity.setCollidable(false);
-            livingEntity.setGravity(false);
-            livingEntity.setInvulnerable(true);
-            livingEntity.setSilent(true);
-
-            if (livingEntity instanceof Tameable) {
-                applyRestingPose(livingEntity);
-            }
-        }
-
+        this.entityClass = entityClass;
+        this.dress = dress;
+        this.entity = spawnEntity();
 
         plugin.getNPCManager().addNPC(this);
+    }
+
+    /**
+     * Never saved with the chunk: the corpse is rebuilt from the database, so a saved copy would
+     * come back beside the new one after every restart. Unsaved, the entity is gone whenever its
+     * chunk unloads or anything removes it, and {@link #spawn} builds it again.
+     */
+    private @NotNull Type spawnEntity() {
+        return world.spawn(location, entityClass, spawned -> {
+            spawned.setVisibleByDefault(false);
+            spawned.setPersistent(false);
+            spawned.getPersistentDataContainer().set(
+                    HomelandSecurityNamespacedKey.ENTITY_NPC.getKey(),
+                    PersistentDataType.BOOLEAN,
+                    true
+            );
+
+            if (spawned instanceof LivingEntity livingEntity) {
+                livingEntity.setAI(false);
+                livingEntity.setCollidable(false);
+                livingEntity.setGravity(false);
+                livingEntity.setInvulnerable(true);
+                livingEntity.setSilent(true);
+
+                if (livingEntity instanceof Tameable) {
+                    applyRestingPose(livingEntity);
+                }
+            }
+
+            dress.accept(spawned);
+        });
+    }
+
+    /**
+     * Whether the entity is in the world, building it again first if it has gone and its chunk is
+     * loaded. Its UUID changes with the rebuild, so it is registered again under the new one, and
+     * everybody it was shown to sees the new one.
+     */
+    private boolean ensureEntity() {
+        if (entity.isValid()) {
+            return true;
+        }
+        if (destroyed || !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) {
+            return false;
+        }
+
+        plugin.getNPCManager().removeNPC(this);
+        entity = spawnEntity();
+        plugin.getNPCManager().addNPC(this);
+
+        for (UUID viewer : viewers) {
+            Player player = plugin.getServer().getPlayer(viewer);
+            if (player != null) {
+                player.showEntity(plugin, entity);
+            }
+        }
+        return true;
     }
 
     @Override
@@ -70,7 +116,7 @@ public class EntityNPCImp<Type extends Entity> extends NPCImp implements EntityN
     @Override
     public void spawn(@NotNull Player player) {
         viewers.add(player.getUniqueId());
-        if (plugin.isEnabled()) {
+        if (plugin.isEnabled() && ensureEntity()) {
             player.showEntity(plugin, entity);
         }
     }
@@ -107,8 +153,11 @@ public class EntityNPCImp<Type extends Entity> extends NPCImp implements EntityN
 
     @Override
     public void destroy() {
+        // Remembered so a later spawn call cannot build the body back.
+        destroyed = true;
         viewers.clear();
         entity.remove();
+        plugin.getNPCManager().removeNPC(this);
     }
 
     @Contract(pure = true)
@@ -117,4 +166,3 @@ public class EntityNPCImp<Type extends Entity> extends NPCImp implements EntityN
         return (Class<T>) entityType.getEntityClass();
     }
 }
-

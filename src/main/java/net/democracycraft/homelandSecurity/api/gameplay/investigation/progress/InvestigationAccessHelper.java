@@ -13,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -29,10 +30,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
 
     /**
-     * Once-per-detective-per-investigation guard for the crime scene visit award,
-     * keyed {@code investigationId:playerId}.
+     * Progress sessions that have collected the crime scene visit award. Keyed by session, the
+     * thing that holds the points: a detective who claims a case again starts a new session from
+     * zero and can earn the visit again, and one whose session is still running cannot. Keyed by
+     * case and player, it outlived the points it guarded, and a full second search could end on 99
+     * of the 100 the case needed.
      */
-    private static final Set<String> visitAwards = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> visitedSessions = ConcurrentHashMap.newKeySet();
 
     /**
      * Checks if a player can access an investigation at all.
@@ -174,14 +178,20 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
      * <p>
      * Backed by the same in-memory guard as the award, so it shares its restart caveat: after a
      * restart the answer is no until they set foot in the scene again. Synchronous on purpose - the
-     * step system reads it on a tick.
+     * step system reads it on a tick - so it takes the session only if the lookup has already
+     * answered, which the in-memory progress manager always has.
      *
      * @param player        the detective
      * @param investigation the investigation whose scene is asked about
      * @return true when they have visited the scene this session
      */
     public boolean hasVisitedCrimeScene(@NotNull Player player, @NotNull Investigation<?, ?> investigation) {
-        if (visitAwards.contains(investigation.getUniqueIdentifier() + ":" + player.getUniqueId())) {
+        boolean visited = progressManager()
+                .getActiveSession(investigation.getUniqueIdentifier(), player.getUniqueId())
+                .getNow(Optional.empty())
+                .map(session -> visitedSessions.contains(session.sessionId()))
+                .orElse(false);
+        if (visited) {
             return true;
         }
         return plugin.getCrimeSceneManager().getScene(investigation)
@@ -190,7 +200,7 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
     }
 
     /**
-     * Awards progress for visiting the crime scene, once per detective per investigation.
+     * Awards progress for visiting the crime scene, once per progress session.
      * <p>
      * The guard is in-memory: after a restart the award could fire once more for a detective who
      * already collected it. Accepted trade-off (one small award) over persisting a marker.
@@ -201,18 +211,25 @@ public record InvestigationAccessHelper(@NotNull HomelandSecurity plugin) {
         if (checkProgressEligibility(player, investigation) != ProgressEligibility.ALLOWED) {
             return getProgress(player, investigation);
         }
-        if (!visitAwards.add(investigation.getUniqueIdentifier() + ":" + player.getUniqueId())) {
-            return getProgress(player, investigation);
-        }
-        return incrementProgress(player, investigation,
-                plugin.getInvestigationProgressConfig().awardVisitCrimeScene(), "visit_crime_scene");
+        // startSession hands back the running session when there is one, and starts the one the
+        // award would otherwise start, so the guard and the points always name the same session.
+        return progressManager()
+                .startSession(investigation.getUniqueIdentifier(), player.getUniqueId())
+                .thenCompose(session -> {
+                    if (!visitedSessions.add(session.sessionId())) {
+                        return getProgress(player, investigation);
+                    }
+                    return incrementProgress(player, investigation,
+                            plugin.getInvestigationProgressConfig().awardVisitCrimeScene(), "visit_crime_scene");
+                });
     }
 
     /**
      * Awards progress for brushing a clue from the crime scene.
      * <p>
-     * Idempotent by {@code clue}'s UUID via {@link InvestigationProgressManager#addClue}
-     * — brushing the same clue twice only awards points once.
+     * Idempotent by {@code clue}'s UUID within the detective's session via
+     * {@link InvestigationProgressManager#addClue} — brushing the same clue twice in one claim only
+     * awards points once. A new claim of the same case is a new session and pays again.
      */
     public @NotNull CompletableFuture<Integer> awardBrushClue(@NotNull Player player, @NotNull Investigation<?, ?> investigation, @NotNull Clue<?> clue) {
         if (checkProgressEligibility(player, investigation) != ProgressEligibility.ALLOWED) {

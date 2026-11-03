@@ -1,114 +1,81 @@
-/**
 package net.democracycraft.homelandSecurity.internal.util.npc;
 
-import net.democracycraft.homelandSecurity.internal.util.StyledLog;
+import com.destroystokyo.paper.SkinParts;
 import com.destroystokyo.paper.profile.PlayerProfile;
-import com.destroystokyo.paper.profile.ProfileProperty;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.npc.MannequinNPC;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Pose;
-import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jspecify.annotations.NonNull;
 
-import java.util.Optional;
-import java.util.logging.Level;
+import java.util.UUID;
 
-public class MannequinNPCImp extends EntityNPCImp<Mannequin> implements MannequinNPC {
-
-    private final @NotNull PlayerSnapshot playerSnapshot;
-
-    private @Nullable PlayerProfile playerProfile;
-
-    private static final String TEXTURES_PROPERTY = "textures";
+/**
+ * A player's corpse as a mannequin. The server writes its entity data, so the client always gets
+ * the layout its own version expects - a packet-built fake player carries hand-written field
+ * indices, and one left behind by a version change disconnects everyone who sees the body.
+ * <p>
+ * Visibility and the unsaved, rebuilt-on-demand entity are {@link EntityNPCImp}'s; this class only
+ * makes the entity look like the player lying dead.
+ */
+public final class MannequinNPCImp extends EntityNPCImp<Mannequin> implements MannequinNPC {
 
     public MannequinNPCImp(
-            @NotNull PlayerSnapshot playerSnapshot,
+            @NotNull UUID playerUniqueIdentifier,
+            @NotNull String name,
+            @NotNull Location location,
+            @Nullable SkinDto skin,
             @NotNull HomelandSecurity plugin
     ) {
-        super(playerSnapshot.location(), plugin, Mannequin.class);
-        this.playerSnapshot = playerSnapshot;
-        update(plugin, playerSnapshot);
+        super(location, plugin, Mannequin.class, mannequin -> dress(mannequin, playerUniqueIdentifier, name, skin));
     }
 
-    @SuppressWarnings("UnstableApiUsage") // ResolvableProfile is experimental
-    public void update(@NotNull HomelandSecurity plugin, @NotNull PlayerSnapshot playerSnapshot) {
-        var uuid = playerSnapshot.profile().getUUID();
-
-        plugin.getMojangService().getSkin(uuid).thenAccept(skin -> {
-            if (skin == null) {
-                StyledLog.warn(plugin.getComponentLogger(), "NPC", "No skin data found for player " + uuid);
-                return;
-            }
-
-            var profile = Bukkit.createProfile(uuid);
-            profile.setProperty(new ProfileProperty(TEXTURES_PROPERTY, skin.value(), skin.signature()));
-
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (!getEntity().isValid()) {
-                    return;
-                }
-                playerProfile = profile;
-                getEntity().setProfile(ResolvableProfile.resolvableProfile(profile));
-            });
-        }).exceptionally(throwable -> {
-            StyledLog.error(plugin.getComponentLogger(), "NPC", "Failed to fetch skin for player " + uuid, throwable);
-            playerProfile = null;
-            return null;
-        });
-
-        updateWallRelativePose();
-    }
-
-    void updateWallRelativePose(){
-        if (!getEntity().isValid()) {
-            return;
+    private static void dress(
+            @NotNull Mannequin mannequin,
+            @NotNull UUID playerUniqueIdentifier,
+            @NotNull String name,
+            @Nullable SkinDto skin
+    ) {
+        // The skin is the signed texture from the moment of death, so the profile is complete here
+        // and the client never has to resolve it.
+        PlayerProfile profile = Bukkit.createProfile(playerUniqueIdentifier, name);
+        if (skin != null) {
+            profile.setProperty(Skins.toProfileProperty(skin));
         }
+        mannequin.setProfile(ResolvableProfile.resolvableProfile(profile));
+        mannequin.setSkinParts(SkinParts.allParts());
+        // A mannequin is labelled "NPC" under its name by default. The name is the victim's, as a
+        // player's own tag would read.
+        mannequin.setDescription(null);
+        mannequin.customName(Component.text(name));
+        mannequin.setCustomNameVisible(true);
+        mannequin.setImmovable(true);
 
-        Location loc = getEntity().getLocation();
-        boolean againstWall = isCorpseAgainstWall(loc);
-
-        if (againstWall) {
-            getEntity().setPose(Pose.SWIMMING);
-        } else {
-            getEntity().setPose(Pose.SLEEPING);
+        Pose pose = isAgainstWall(mannequin.getLocation()) ? Pose.SWIMMING : Pose.SLEEPING;
+        if (Mannequin.validPoses().contains(pose)) {
+            mannequin.setPose(pose, true);
         }
     }
 
-    private boolean isCorpseAgainstWall(@NotNull Location loc) {
-        Location checkLoc = loc.clone().toCenterLocation();
-        double checkDistance = 2.0;
-
-        // Check all 4 cardinal directions
-        Vector[] directions = {
-                new Vector(1, 0, 0),    // +X
-                new Vector(-1, 0, 0),   // -X
-                new Vector(0, 0, 1),    // +Z
-                new Vector(0, 0, -1)    // -Z
-        };
-
-        for (Vector dir : directions) {
-            Location testLoc = checkLoc.clone().add(dir.multiply(checkDistance));
-            if (!testLoc.getBlock().isPassable()) {
+    /**
+     * Whether a solid block stands two blocks away on any side. Lying flat into a wall would sink
+     * the body into it, so a body against one lies prone instead - the same test the packet corpse
+     * made.
+     */
+    private static boolean isAgainstWall(@NotNull Location location) {
+        Location center = location.toCenterLocation();
+        int[][] offsets = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
+        for (int[] offset : offsets) {
+            if (!center.clone().add(offset[0], 0, offset[1]).getBlock().isPassable()) {
                 return true;
             }
         }
-
         return false;
     }
-
-    @Override
-    public @NotNull PlayerSnapshot getSnapshot() {
-        return playerSnapshot;
-    }
-
-    public @NotNull Optional<PlayerProfile> getPlayerProfile() {
-        return Optional.ofNullable(playerProfile);
-    }
 }
-**/

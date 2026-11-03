@@ -1,7 +1,7 @@
 name: HomelandSecurity
 version: '${version}'
 main: net.democracycraft.homelandSecurity.HomelandSecurity
-api-version: '1.21'
+api-version: '26.3'
 authors: [ Alepando ]
 description: Police work, investigations, jailing and crime-scene clue gameplay.
 

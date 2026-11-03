@@ -13,7 +13,6 @@ import net.democracycraft.homelandSecurity.api.gameplay.replay.timeline.ReplayKe
 import net.democracycraft.homelandSecurity.api.gameplay.replay.timeline.ReplayTimeline;
 import net.democracycraft.homelandSecurity.api.util.CaseReference;
 import net.democracycraft.homelandSecurity.api.util.npc.NPC;
-import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
 import net.democracycraft.homelandSecurity.internal.data.config.game.ReplayConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.game.replay.ReplayReconstructionConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.replay.marker.MurderReplayMarkers;
@@ -153,16 +152,16 @@ public class MurderInvestigationReplayImp
     }
 
     /**
-     * Whether the given packet NPC is this case's corpse. Compared through the corpse's already
+     * Whether the given NPC is this case's corpse. Compared through the corpse's already
      * built NPC - a corpse whose body was never spawned cannot be the NPC somebody else is holding.
      */
-    public boolean isCorpseNPC(@NotNull PacketNPC packetNPC) {
+    public boolean isCorpseNPC(@NotNull NPC npc) {
         if (!(getInvestigation().getCorpse() instanceof EntityCorpse<?> entityCorpse)) {
             return false;
         }
         NPC spawnedNPC = entityCorpse.getSpawnedNPC();
         return spawnedNPC != null
-                && (spawnedNPC == packetNPC || spawnedNPC.getUniqueIdentifier().equals(packetNPC.getUniqueIdentifier()));
+                && (spawnedNPC == npc || spawnedNPC.getUniqueIdentifier().equals(npc.getUniqueIdentifier()));
     }
 
     @Override

@@ -44,8 +44,10 @@ public class PacketNPCFactory {
 
     private static final byte HAND_STATE_ACTIVE_MAIN_HAND = 0x01;
 
-    // This controls the visibility of the Cape, Jacket, Sleeves, Pants, and Hat.
-    private static final int INDEX_SKIN_PARTS = 17;
+    // This controls the visibility of the Cape, Jacket, Sleeves, Pants, and Hat. It sits on the
+    // Avatar class mannequins share, at 16. It was 17 before 1.21.9, and 17 is now the player's
+    // absorption hearts, a float: a byte written there disconnects every client that sees the NPC.
+    private static final int INDEX_SKIN_PARTS = 16;
 
     public static @NonNull WrapperPlayServerPlayerInfoUpdate createInfoPacket(UserProfile profile, boolean add) {
         EnumSet<WrapperPlayServerPlayerInfoUpdate.Action> actions = add ?
@@ -300,7 +302,7 @@ public class PacketNPCFactory {
     /*
      * Text-display markers.
      *
-     * PROTOCOL NOTE - Display / TextDisplay metadata, verified against the 1.21.8 server's
+     * PROTOCOL NOTE - Display / TextDisplay metadata, verified against the 26.3 server's
      * defineId order (Display and Display$TextDisplay static initializers): the Entity base
      * occupies [0..7], Display continues with [8]=interpolation start delta, [9]=transformation
      * interpolation duration, [10]=pos/rot interpolation duration, [11]=TRANSLATION (Vector3f),
@@ -309,6 +311,8 @@ public class PacketNPCFactory {
      * [18]/[19]=shadow, [20]/[21]=width/height, [22]=glow color; TextDisplay adds [23]=TEXT
      * (component), [24]=line width, [25]=BACKGROUND COLOR (int ARGB), [26]=text opacity,
      * [27]=style flags.
+     * A field written at the wrong index or type disconnects every client that sees the marker, so
+     * check these again on every Minecraft version change.
      */
 
     private static final int INDEX_DISPLAY_TRANSLATION = 11;

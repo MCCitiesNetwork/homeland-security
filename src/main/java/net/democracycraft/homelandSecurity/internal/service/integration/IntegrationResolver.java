@@ -19,7 +19,7 @@ import java.util.function.Predicate;
  */
 public final class IntegrationResolver {
 
-    public static final String TREASURY_API = "net.democracycraft.treasury.api.TreasuryApi";
+    public static final String TREASURY_API = "io.paradaux.treasury.api.TreasuryApi";
     public static final String VAULT_ECONOMY = "net.milkbowl.vault.economy.Economy";
     public static final String PLAYER_NOTIFICATIONS =
             "io.github.md5sha256.playernotifications.api.NotificationService";

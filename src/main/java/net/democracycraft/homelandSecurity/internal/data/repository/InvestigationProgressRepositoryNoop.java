@@ -13,7 +13,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * No-op implementation used as a safe default until a DB-backed repository is provided.
  */
-public final class InvestigationProgressRepositoryNoop implements InvestigationProgressRepository {
+public class InvestigationProgressRepositoryNoop implements InvestigationProgressRepository {
 
     @Override
     public @NotNull CompletableFuture<Void> saveSession(@NotNull InvestigationProgressSessionDto session) {

@@ -1,6 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
+import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
+import net.democracycraft.homelandSecurity.internal.util.npc.Skins;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.PlayerCorpseDto;
@@ -100,6 +102,7 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
                         return CompletableFuture.completedFuture(null);
                     }
 
+                    SkinDto skin = corpse.skin();
                     PlayerCorpseClueDaoImpl entity = PlayerCorpseClueDaoImpl.builder()
                             .investigationUniqueIdentifier(dto.uniqueIdentifier())
                             .uniqueIdentifier(corpse.getUniqueIdentifier())
@@ -116,12 +119,53 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
                             .pitch(0.0f)
                             .ownerUniqueIdentifier(corpse.getEntityUniqueIdentifier())
                             .timeOfDeathEpochMs(corpse.getTimeOfDeath().toEpochMilliUtc())
+                            .skinValue(skin == null ? null : skin.value())
+                            .skinSignature(skin == null ? null : skin.signature())
                             .build();
 
                     return databaseBootstrap.getPlayerCorpseClueDaoRepository()
                             .saveAsync(entity)
                             .thenApply(_ -> null);
                 });
+    }
+
+    /**
+     * Writes a skin onto a player corpse row saved without one - a corpse from before skins were
+     * kept, or a Bedrock player's whose skin arrived after the save. Saving only ever inserts, so
+     * without this such a corpse would be looked up over the network on every boot.
+     */
+    public @NotNull CompletableFuture<Void> saveSkinAsync(
+            @NotNull UUID corpseUniqueIdentifier,
+            @NotNull SkinDto skin,
+            @NotNull DatabaseBootstrap databaseBootstrap
+    ) {
+        var repository = databaseBootstrap.getPlayerCorpseClueDaoRepository();
+        return repository.loadAsync(corpseUniqueIdentifier).thenCompose(found -> {
+            if (found.isEmpty()) {
+                return CompletableFuture.completedFuture(null);
+            }
+            PlayerCorpseClueDao row = found.get();
+            PlayerCorpseClueDaoImpl withSkin = PlayerCorpseClueDaoImpl.builder()
+                    .investigationUniqueIdentifier(row.getInvestigationUniqueIdentifier())
+                    .uniqueIdentifier(row.getUniqueIdentifier())
+                    .clueType(row.getClueType())
+                    .key(row.getKey())
+                    .namespace(row.getNamespace())
+                    .name(row.getName())
+                    .description(row.getDescription())
+                    .worldUniqueIdentifier(row.getWorldUniqueIdentifier())
+                    .x(row.getX())
+                    .y(row.getY())
+                    .z(row.getZ())
+                    .yaw(row.getYaw())
+                    .pitch(row.getPitch())
+                    .ownerUniqueIdentifier(row.getOwnerUniqueIdentifier())
+                    .timeOfDeathEpochMs(row.getTimeOfDeathEpochMs())
+                    .skinValue(skin.value())
+                    .skinSignature(skin.signature())
+                    .build();
+            return repository.updateAsync(withSkin).thenApply(_ -> null);
+        });
     }
 
     private @NotNull CompletableFuture<Void> saveTameableCorpse(
@@ -174,7 +218,8 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
                 dao.getUniqueIdentifier(),
                 TimestampDto.of(dao.getTimeOfDeathEpochMs()),
                 LocationDto.of(dao.getWorldUniqueIdentifier(), dao.getX(), dao.getY(), dao.getZ()),
-                dao.getName()
+                dao.getName(),
+                Skins.of(dao.getSkinValue(), dao.getSkinSignature())
         );
     }
 

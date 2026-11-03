@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -232,10 +233,18 @@ public final class WantedChargeLedger {
      * @return the outstanding reasons, oldest first; entries filed without a reason are skipped
      */
     public static @NotNull List<String> outstandingReasons(@NotNull CriminalRecord record) {
+        return reasonsOf(outstandingEntries(record), _ -> true);
+    }
+
+    /** The trimmed reasons of the entries that match, in order, skipping those filed without one. */
+    private static @NotNull List<String> reasonsOf(
+            @NotNull Collection<WantedLevelHistoryEntryDto> entries,
+            @NotNull Predicate<WantedLevelHistoryEntryDto> include
+    ) {
         List<String> reasons = new ArrayList<>();
-        for (WantedLevelHistoryEntryDto entry : outstandingEntries(record)) {
+        for (WantedLevelHistoryEntryDto entry : entries) {
             String reason = entry.reason();
-            if (reason != null && !reason.isBlank()) {
+            if (include.test(entry) && reason != null && !reason.isBlank()) {
                 reasons.add(reason.trim());
             }
         }
@@ -294,16 +303,6 @@ public final class WantedChargeLedger {
     }
 
     /**
-     * The fine the outstanding charges add up to, in cents: what jailing the criminal now levies.
-     *
-     * @param record the criminal's record
-     * @return the total fine in cents, never negative
-     */
-    public static long outstandingFineCents(@NotNull CriminalRecord record) {
-        return fineCents(outstandingEntries(record));
-    }
-
-    /**
      * The fine these charges add up to, in cents.
      *
      * @param charges the charges to add up
@@ -315,6 +314,18 @@ public final class WantedChargeLedger {
             total += fineCentsOf(charge);
         }
         return total;
+    }
+
+    /**
+     * What a fine for these charges is for: the reasons of the charges that carry one, oldest first,
+     * duplicates kept as {@link #outstandingReasons} keeps them.
+     *
+     * @param charges the charges
+     * @return the reasons joined by commas, or null when no fined charge has one
+     */
+    public static @Nullable String fineReason(@NotNull Collection<WantedLevelHistoryEntryDto> charges) {
+        List<String> reasons = reasonsOf(charges, charge -> fineCentsOf(charge) > 0L);
+        return reasons.isEmpty() ? null : String.join(", ", reasons);
     }
 
     /**

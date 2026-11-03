@@ -29,13 +29,16 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>
  * The manager keeps a live session per investigation/player pair, mirrors point updates
  * back into the investigation detective progress, and deduplicates clue counting per
- * investigation.
+ * session.
+ * <p>
+ * A session is one detective's one claim, so each detective, and each new claim, can earn every
+ * clue. Deduplicated across the whole case, a detective who claimed it again restarted at zero with
+ * the clues they had already brushed worth nothing, and could end a full search on 99 of 100.
  */
 public class InvestigationProgressManagerImp implements InvestigationProgressManager {
 
 	private final ConcurrentMap<UUID, ProgressSession> sessionsById = new ConcurrentHashMap<>();
 	private final ConcurrentMap<SessionKey, UUID> activeSessionsByKey = new ConcurrentHashMap<>();
-	private final ConcurrentMap<UUID, Set<UUID>> processedCluesByInvestigation = new ConcurrentHashMap<>();
 
 	private final ConcurrentMap<UUID, CompletableFuture<Void>> pendingSaves = new ConcurrentHashMap<>();
 
@@ -145,8 +148,12 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 
 	@Override
 	public @NotNull CompletableFuture<Integer> getClues(@NotNull UUID investigationId) {
-		Set<UUID> clues = processedCluesByInvestigation.get(investigationId);
-		return CompletableFuture.completedFuture(clues == null ? 0 : clues.size());
+		long clues = sessionsById.values().stream()
+				.filter(session -> session.investigationId.equals(investigationId))
+				.flatMap(session -> session.processedClueIds.stream())
+				.distinct()
+				.count();
+		return CompletableFuture.completedFuture((int) clues);
 	}
 
 	@Override
@@ -187,7 +194,7 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 	public @NotNull CompletableFuture<Boolean> addClue(@NotNull UUID investigationId, @NotNull UUID playerId, @NotNull UUID clueId) {
 		try {
 			ProgressSession session = getOrCreateSession(investigationId, playerId);
-			boolean added = session.addClue(clueId, processedCluesByInvestigation.computeIfAbsent(investigationId, _ -> ConcurrentHashMap.newKeySet()));
+			boolean added = session.addClue(clueId);
 			if (added) {
 				persistAsync(session);
 			}
@@ -215,7 +222,7 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 	public @NotNull CompletableFuture<Boolean> addClue(@NotNull UUID sessionId, @NotNull UUID clueId) {
 		try {
 			ProgressSession session = requireSession(sessionId);
-			boolean added = session.addClue(clueId, processedCluesByInvestigation.computeIfAbsent(session.investigationId, _ -> ConcurrentHashMap.newKeySet()));
+			boolean added = session.addClue(clueId);
 			if (added) {
 				persistAsync(session);
 			}
@@ -318,17 +325,12 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 
 	/**
 	 * Places a session back into the in-memory indexes and mirrors its points onto the investigation.
-	 * <p>
-	 * The processed clue set is rebuilt as well: it is the per-investigation deduplication set consulted
-	 * by {@link #addClue(UUID, UUID, UUID)}, so skipping it would let an already discovered clue be
-	 * counted a second time after a restart.
+	 * The session carries its own processed clues, so a clue it already paid for still pays nothing
+	 * after a restart.
 	 */
 	private void rehydrate(@NotNull ProgressSession session) {
 		sessionsById.put(session.sessionId, session);
 		activeSessionsByKey.put(new SessionKey(session.investigationId, session.playerId), session.sessionId);
-		processedCluesByInvestigation
-				.computeIfAbsent(session.investigationId, _ -> ConcurrentHashMap.newKeySet())
-				.addAll(session.processedClueIds);
 		syncInvestigationProgress(session.investigationId, session.playerId, session.getPoints());
 	}
 
@@ -355,12 +357,6 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 			ProgressSession session = sessionsById.remove(sessionId);
 			if (session != null) {
 				activeSessionsByKey.remove(new SessionKey(session.investigationId, session.playerId), session.sessionId);
-				// Remove processed clues mapping if no other sessions exist for this investigation
-				boolean anyRemaining = sessionsById.values().stream().anyMatch(s -> s.investigationId.equals(session.investigationId));
-				if (!anyRemaining) {
-					processedCluesByInvestigation.remove(session.investigationId);
-				}
-
 				pendingSaves.remove(sessionId);
 			}
 			// Delete from persistence as well
@@ -380,8 +376,6 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 			sessionsById.values().removeIf(session -> session.investigationId.equals(investigationId));
 			// Remove any active session keys for this investigation
 			activeSessionsByKey.keySet().removeIf(key -> key.investigationId.equals(investigationId));
-			// Remove processed clues map
-			processedCluesByInvestigation.remove(investigationId);
 			// Delete persisted rows
 			return progressRepository.deleteByInvestigation(investigationId).exceptionally(ex -> {
 				StyledLog.warn(HomelandSecurity.getInstance().getComponentLogger(), "Progress", "Failed to delete persisted sessions for investigation " + investigationId + ": " + ex.getMessage());
@@ -626,8 +620,7 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 		}
 
 		/**
-		 * Records a scanner analysis. Scanning is per session only (no cross-investigation dedupe
-		 * set) and never touches {@code cluesFound}, which counts brushed clues.
+		 * Records a scanner analysis. Never touches {@code cluesFound}, which counts brushed clues.
 		 */
 		private synchronized boolean addScannedClue(@NotNull UUID clueId) {
 			if (scannedClueIds.add(clueId)) {
@@ -637,10 +630,7 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 			return false;
 		}
 
-		private synchronized boolean addClue(@NotNull UUID clueId, @NotNull Set<UUID> globalProcessedClues) {
-			if (!globalProcessedClues.add(clueId)) {
-				return false;
-			}
+		private synchronized boolean addClue(@NotNull UUID clueId) {
 			if (processedClueIds.add(clueId)) {
 				cluesFound.incrementAndGet();
 				touch();

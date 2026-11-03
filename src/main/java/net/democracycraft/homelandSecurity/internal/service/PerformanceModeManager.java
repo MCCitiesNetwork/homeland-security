@@ -4,7 +4,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.EntityCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
-import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
+import net.democracycraft.homelandSecurity.api.util.npc.NPC;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.PlayerSettingsModule;
 import org.bukkit.Chunk;
@@ -224,7 +224,7 @@ public class PerformanceModeManager implements Listener {
      * a search focus on another case, or performance mode outside the corpse's scene. NPCs that
      * are no scene's corpse - mannequins and the like - are never touched.
      */
-    public boolean shouldHideCorpseFrom(@NotNull Player player, @NotNull PacketNPC npc) {
+    public boolean shouldHideCorpseFrom(@NotNull Player player, @NotNull NPC npc) {
         if (!isEnabled(player.getUniqueId()) && !corpseFocus.containsKey(player.getUniqueId())) {
             return false;
         }

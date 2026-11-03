@@ -10,6 +10,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.step.StepI
 import net.democracycraft.homelandSecurity.api.service.DetectiveStepManager;
 import net.democracycraft.homelandSecurity.api.service.DirectionService;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationStepsConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.CaseDetectiveAssignedEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.item.HandCuffsImp;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
@@ -73,6 +74,12 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
         volatile boolean actionBarEnabled;
         volatile @Nullable UUID pinnedInvestigationId;
         volatile @Nullable UUID defaultInvestigationId;
+        /**
+         * The last scan found no live case, so the bar tick skips it. Cleared on every step refresh,
+         * which covers what no event announces - cases still loading, a closed case reopened - and
+         * when an assignment names them.
+         */
+        volatile boolean noLiveCase;
         volatile @Nullable CachedStep cachedStep;
         /** Whether the last thing on this player's action bar was ours, so we know to clear it. */
         volatile boolean actionBarShown;
@@ -352,6 +359,11 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
         if (!sendBar && !refreshDue) {
             return;
         }
+        if (refreshDue) {
+            for (TrackedDetective state : trackedDetectives.values()) {
+                state.noLiveCase = false;
+            }
+        }
 
         for (Map.Entry<UUID, TrackedDetective> entry : trackedDetectives.entrySet()) {
             Player player = plugin.getServer().getPlayer(entry.getKey());
@@ -425,6 +437,10 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
             return fallback;
         }
 
+        if (state.noLiveCase) {
+            return null;
+        }
+
         // Scan as last resort, then cache the answer as the new default so the scan stays rare.
         for (Investigation<?, ?> candidate : plugin.getInvestigationManager().getInvestigationsByDetectiveUniqueIdentifier(playerId)) {
             if (!candidate.getStatus().isClosed()) {
@@ -434,6 +450,7 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
         }
 
         state.defaultInvestigationId = null;
+        state.noLiveCase = true;
         return null;
     }
 
@@ -659,5 +676,13 @@ public class DetectiveStepManagerImp implements DetectiveStepManager, Listener {
     @EventHandler
     public void onPlayerQuit(@NotNull PlayerQuitEvent event) {
         untrackDetective(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onDetectiveAssigned(@NotNull CaseDetectiveAssignedEvent event) {
+        TrackedDetective state = trackedDetectives.get(event.getDetectiveUniqueIdentifier());
+        if (state != null) {
+            state.noLiveCase = false; // the bar picks the case up on its next tick
+        }
     }
 }

@@ -8,6 +8,7 @@ import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.service.ProfileService;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.geysermc.floodgate.api.FloodgateApi;
@@ -79,15 +80,28 @@ public class ProfileServiceImp implements ProfileService {
                 && uniqueIdentifier.getLeastSignificantBits() != 0;
     }
 
+    /**
+     * Answered from the server first, through {@link PlayerNames#knownName}: almost every player
+     * this plugin names was on this server, so the network is only asked about an account it has
+     * never seen, and a slow or unreachable lookup service no longer turns a known player into
+     * nobody. What the server answers is cached like a lookup, so each player is resolved once.
+     */
     @Override
     public CompletableFuture<@Nullable String> getName(UUID uniqueIdentifier) {
-        if (!isBedrockId(uniqueIdentifier)) {
-            return delegate.getName(uniqueIdentifier);
-        }
-
         String cached = getCache().getUniqueIdentifierToNameMap().get(uniqueIdentifier);
         if (cached != null) {
             return CompletableFuture.completedFuture(cached);
+        }
+
+        String known = PlayerNames.knownName(uniqueIdentifier);
+        if (known != null) {
+            getCache().getUniqueIdentifierToNameMap().put(uniqueIdentifier, known);
+            getCache().getNameToUniqueIdentifierMap().put(known.toLowerCase(Locale.ROOT), uniqueIdentifier);
+            return CompletableFuture.completedFuture(known);
+        }
+
+        if (!isBedrockId(uniqueIdentifier)) {
+            return delegate.getName(uniqueIdentifier);
         }
 
         long xuid = uniqueIdentifier.getLeastSignificantBits();

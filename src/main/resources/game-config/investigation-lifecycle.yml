@@ -34,7 +34,7 @@ sentence-minutes-per-solved-pet-case: 10
 # costs twice this. It is levied when the perpetrator is jailed for the charge and paid to the
 # government of the jail they are taken to; whatever they cannot pay becomes a debt collected from
 # their balance later (see fines-config.yml). 0 files the charge with no fine; negative reads as 0.
-fine-per-solved-case-point: 250
+fine-per-solved-case-point: 420
 # Seconds without a hit after which a fight is treated as over, so a later attack starts a fresh
 # one instead of joining it. Fights only leave memory when somebody dies, so without this one that
 # ended with everybody alive would keep absorbing attacks forever. Zero or less uses the
@@ -90,14 +90,14 @@ near-miss-queue-size: 1024
 # who hears about it. Nobody still trading blows with the attacker is told, and nobody at all when
 # killing the player attacked would not be a crime: a duel between the two, a player who consented, a
 # world or region with murder cases off. Zero or less tells nobody.
-defend-others-notice-radius-blocks: 32
+defend-others-notice-radius-blocks: 25
 
 # Whether a player may step in to save somebody from an attacker. True: killing the attacker while
 # they are still going at somebody else counts as defence, the same as defending yourself - no wanted
 # point and no kill toward the kill limit - and players nearby are told they may step in. False: only
 # defending yourself counts. Somebody who steps in for another player is judged like anyone else who
 # struck first, and nobody is told they may.
-allow-defending-others: false
+allow-defending-others: true
 
 # Seconds a hazard goes on counting as the doing of whoever put somebody in it. When a player
 # knocks, pulls or launches somebody - a punch, an arrow, a snowball, a fishing rod, a wind charge -

@@ -2,10 +2,10 @@ package net.democracycraft.homelandSecurity.internal.service;
 
 import net.democracycraft.homelandSecurity.internal.service.FineCollectionService;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.democracycraft.treasury.api.TreasuryApi;
-import net.democracycraft.treasury.model.economy.Account;
-import net.democracycraft.treasury.model.economy.TransferRequest;
-import net.democracycraft.treasury.utils.Idempotency;
+import io.paradaux.treasury.api.TreasuryApi;
+import io.paradaux.treasury.model.economy.Account;
+import io.paradaux.treasury.model.economy.TransferRequest;
+import io.paradaux.treasury.utils.Idempotency;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -135,7 +135,7 @@ public class TreasuryFineCollection implements FineCollectionService {
                     personal.getAccountId(),
                     owed.getAccountId(),
                     amount,
-                    ledgerMessage,
+                    LedgerMessages.fit(ledgerMessage),
                     // Initiator: the police system acted, on the debtor's account. The debtor is the
                     // nearest truthful answer to "on whose behalf".
                     payer,

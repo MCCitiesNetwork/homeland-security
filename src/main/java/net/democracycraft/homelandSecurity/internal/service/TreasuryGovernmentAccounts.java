@@ -1,9 +1,9 @@
 package net.democracycraft.homelandSecurity.internal.service;
 
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.democracycraft.treasury.api.TreasuryApi;
-import net.democracycraft.treasury.model.economy.Account;
-import net.democracycraft.treasury.model.economy.AccountType;
+import io.paradaux.treasury.api.TreasuryApi;
+import io.paradaux.treasury.model.economy.Account;
+import io.paradaux.treasury.model.economy.AccountType;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredServiceProvider;

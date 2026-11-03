@@ -171,7 +171,8 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clu
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushableIntegrityListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushablePacketListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.clue.BrushableProtectionBypassListener;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.PacketNPCDisplayListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.NPCDisplayListener;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.npc.StaleNPCCleanupListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.brushable.BrushableRestoreJournal;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.SolvedCasePayoutListener;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.NewCaseBroadcastListener;
@@ -1627,7 +1628,8 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
                 new BrushableChunkLoadListener(this),
                 new BrushableIntegrityListener(this),
                 new BrushCompletionListener(this),
-                new PacketNPCDisplayListener(this),
+                new NPCDisplayListener(this),
+                new StaleNPCCleanupListener(),
                 new MenuTrailCleanupListener(),
                 directionService
         );

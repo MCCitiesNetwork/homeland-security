@@ -66,7 +66,7 @@ public final class ChatFineNotices implements FineNotices {
     }
 
     /**
-     * What a fine was for, as a debtor reads it: the jailing's reason, or a stand-in when it had none.
+     * What a fine was for, as a debtor reads it: its charges' reasons, or a stand-in when it has none.
      *
      * @param reason the stored reason, or null
      * @return text fit to put in a message

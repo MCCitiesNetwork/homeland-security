@@ -2,7 +2,7 @@
 
 [![wakatime](https://wakatime.com/badge/user/5ae9efd4-fd6c-4bd2-be4f-597085021e3e/project/b2aba345-3577-44de-b390-690b5b4deab6.svg)](https://wakatime.com/badge/user/5ae9efd4-fd6c-4bd2-be4f-597085021e3e/project/b2aba345-3577-44de-b390-690b5b4deab6)
 
-HomelandSecurity is a Paper 1.21.8 plugin built for the DemocracyCraft network. It turns police roleplay into one connected gameplay loop — investigations, crime-scene clue hunting, arrests, jailing — where each system feeds the next instead of running as an isolated minigame. The investigation framework underneath is type-agnostic: cases, detectives, guided steps, scenes and progression are shared machinery, and murder is the investigation type shipped today, with room for more types to plug into the same loop.
+HomelandSecurity is a Paper 26.3 plugin built for the DemocracyCraft network. It turns police roleplay into one connected gameplay loop — investigations, crime-scene clue hunting, arrests, jailing — where each system feeds the next instead of running as an isolated minigame. The investigation framework underneath is type-agnostic: cases, detectives, guided steps, scenes and progression are shared machinery, and murder is the investigation type shipped today, with room for more types to plug into the same loop.
 
 Player-facing text and numbers live in YAML, not in code: menus, sounds, awards, timings and thresholds are all tuned from `game-config/`. The physical spaces the plugin plays out in — crime scenes, processing rooms, jails and their mines — are WorldGuard regions.
 
@@ -44,7 +44,7 @@ Murder → corpse and crime scene → `/911` report → detective claims via `/c
 
 ## Requirements
 
-HomelandSecurity runs on Paper 1.21.8 with a Java 25 runtime, and needs a MySQL database.
+HomelandSecurity runs on Paper 26.3 with a Java 25 runtime, and needs a MySQL database.
 
 Two plugins are hard dependencies — HomelandSecurity refuses to run without them. The rest are
 optional; each one degrades cleanly when absent:
@@ -177,7 +177,7 @@ Always go through the Gradle wrapper: the build auto-provisions a Java 25 toolch
 
 - `./gradlew build` — compiles and produces the shaded jar, `build/libs/HomelandSecurity-<version>.jar` (`build` depends on `shadowJar`).
 - `./gradlew compileJava` — the fastest correctness check while iterating.
-- `./gradlew runServer` — boots a real Paper 1.21.8 server against `run/`.
+- `./gradlew runServer` — boots a real Paper 26.3 server against `run/`.
 
 `./gradlew build` also runs the test suite; `TESTING.md` covers what it does and does not reach. `-Xlint:all` is on for `compileJava`, so don't introduce new warnings.
 

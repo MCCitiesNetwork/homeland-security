@@ -1,9 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues.corpse.entity;
 
-import com.github.retrooper.packetevents.protocol.player.TextureProperty;
-import com.github.retrooper.packetevents.protocol.player.UserProfile;
 import net.democracycraft.democracyLib.api.data.SkinDto;
-import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
@@ -11,30 +8,27 @@ import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.P
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.util.KeyedDescribable;
 import net.democracycraft.homelandSecurity.api.util.npc.NPC;
-import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
 import net.democracycraft.homelandSecurity.internal.service.ProfileServiceImp;
+import net.democracycraft.homelandSecurity.internal.util.npc.MannequinNPCImp;
 import net.democracycraft.homelandSecurity.internal.util.npc.PlayerSnapshot;
+import net.democracycraft.homelandSecurity.internal.util.npc.Skins;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 public final class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> implements PlayerCorpse {
 
-    private MojangService<HomelandSecurity> mojangService;
-
     private final PlayerCorpseDto data;
 
     private final KeyedDescribable keyedDescribable;
-
-    private final HomelandSecurity plugin;
 
     public PlayerCorpseImp(
             @NotNull UUID investigationUniqueIdentifier,
@@ -43,7 +37,7 @@ public final class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> impl
             @NotNull TimestampDto timeOfDeath,
             @NotNull Location location,
             @NotNull String name,
-            @NotNull SkinDto skin,
+            @Nullable SkinDto skin,
             @NotNull HomelandSecurity plugin
     ) {
         super(
@@ -61,15 +55,14 @@ public final class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> impl
                         plugin
                 )
         );
-        this.plugin = plugin;
-        defineMojangService();
         data = PlayerCorpseDto.of(
                 investigationUniqueIdentifier,
                 entityUniqueIdentifier,
                 corpseUniqueIdentifier,
                 timeOfDeath,
                 LocationDto.of(location),
-                name
+                name,
+                skin
         );
         keyedDescribable = defineKeyedDescribable(Component.text(name));
     }
@@ -89,9 +82,8 @@ public final class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> impl
                 location,
                 liveNPCFactory(player, plugin)
         );
-        this.plugin = plugin;
-        defineMojangService();
-        data = PlayerCorpseDto.of(investigationUniqueIdentifier, player, corpseUniqueIdentifier, LocationDto.of(location), timeOfDeath);
+        data = PlayerCorpseDto.of(investigationUniqueIdentifier, player.getUniqueId(), corpseUniqueIdentifier,
+                timeOfDeath, LocationDto.of(location), player.getName(), Skins.of(player.getPlayerProfile()));
         keyedDescribable = defineKeyedDescribable(player.name());
     }
 
@@ -112,45 +104,35 @@ public final class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> impl
         // fine after a restart (that path resolves through the profile service). Graft the skin
         // onto the snapshot asynchronously; the NPC is built lazily on first scene entry, so in
         // practice the skin lands before the body exists. Best effort: a viewer beating the
-        // lookup sees the default skin until the corpse next spawns for someone.
+        // lookup sees the default skin until the body is next built, on the scene's next activation.
         if (snapshot.profile().getTextureProperties().isEmpty()
                 && ProfileServiceImp.isBedrockId(player.getUniqueId())) {
             plugin.getMojangService().getSkin(player.getUniqueId()).thenAccept(skin -> {
                 if (skin != null) {
-                    snapshot.profile().setTextureProperties(List.of(
-                            new TextureProperty("textures", skin.value(), skin.signature())));
+                    snapshot.profile().setTextureProperties(List.of(Skins.toTextureProperty(skin)));
                 }
             });
         }
 
-        return () -> PacketNPC.fromSnapshot(snapshot, plugin);
+        // Read when the body is built, so a skin grafted on in the meantime is the one it wears.
+        return () -> new MannequinNPCImp(snapshot.profile().getUUID(), snapshot.profile().getName(),
+                snapshot.location(), Skins.of(snapshot.profile()), plugin);
     }
 
-    private static @NotNull PacketNPC createNPC(
+    private static @NotNull NPC createNPC(
             @NotNull UUID entityUniqueIdentifier,
             @NotNull String name,
-            @NotNull SkinDto skin,
+            @Nullable SkinDto skin,
             @NotNull Location location,
             @NotNull HomelandSecurity plugin
     ) {
-        UserProfile userProfile = new UserProfile(
-                entityUniqueIdentifier,
-                name,
-                List.of(
-                        new TextureProperty(
-                                "textures",
-                                skin.value(),
-                                skin.signature()
-                        )
-                )
-        );
-        PlayerSnapshot playerSnapshot = new PlayerSnapshot(userProfile, location, Map.of());
-        return PacketNPC.fromSnapshot(playerSnapshot, plugin);
+        return new MannequinNPCImp(entityUniqueIdentifier, name, location, skin, plugin);
     }
 
     @Override
     public @NotNull CompletableFuture<String> getName() {
-        return mojangService.getName(getEntityUniqueIdentifier());
+        // The name the player died with, the one the corpse shows.
+        return CompletableFuture.completedFuture(data.keyedDescribable().describable().namePlainText());
     }
 
     @Override
@@ -174,10 +156,6 @@ public final class PlayerCorpseImp extends EntityCorpseImp<PlayerCorpseDto> impl
     @Override
     public void destroy() {
         destroyNPC();
-    }
-
-    private void defineMojangService() {;
-        mojangService = plugin.getMojangService();
     }
 
     @Override

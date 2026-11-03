@@ -5,7 +5,6 @@ import java.util.function.Supplier;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationLifecycleConfig;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.democracyLib.api.data.SkinDto;
-import net.democracycraft.democracyLib.api.service.mojang.MojangService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
@@ -46,6 +45,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -132,14 +132,10 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     private @NotNull CompletableFuture<Void> buildDtosFromBuilders(@NotNull Map<UUID, MurderInvestigationDtoBuilder> builders) {
         BuildResult buildResult = buildDtoList(builders);
 
-        Map<UUID, String> playerNames = new ConcurrentHashMap<>();
-        Map<UUID, SkinDto> playerSkins = new ConcurrentHashMap<>();
-
-        return preloadMojangData(buildResult.dtos(), playerNames, playerSkins)
-                .thenCompose(_ -> convertDtosOnMainThread(
+        return lookUpMissingSkins(buildResult.dtos())
+                .thenCompose(playerSkins -> convertDtosOnMainThread(
                         buildResult.dtos(),
                         buildResult.failedCount(),
-                        playerNames,
                         playerSkins
                 ));
     }
@@ -180,60 +176,47 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     }
 
     /**
-     * Pre-loads Mojang data (names and skins) for all player corpses asynchronously.
+     * Looks up the skin of every player corpse saved without one - a corpse from before skins were
+     * kept, or a Bedrock player's whose skin arrived after the save - and writes each one found back
+     * to its row, so it is asked for once and not on every boot.
      *
      * @param dtos the list of DTOs to process
-     * @param playerNames map to populate with player names
-     * @param playerSkins map to populate with player skins
-     * @return a future that completes when all Mojang data is loaded
+     * @return the skins found, by player
      */
-    private @NotNull CompletableFuture<Void> preloadMojangData(
-            @NotNull List<MurderInvestigationDto> dtos,
-            @NotNull Map<UUID, String> playerNames,
-            @NotNull Map<UUID, SkinDto> playerSkins
-    ) {
-        List<CompletableFuture<Void>> mojangFutures = new ArrayList<>();
-        MojangService<HomelandSecurity> mojangService = plugin.getMojangService();
+    private @NotNull CompletableFuture<Map<UUID, SkinDto>> lookUpMissingSkins(@NotNull List<MurderInvestigationDto> dtos) {
+        List<PlayerCorpseDto> skinless = dtos.stream()
+                .map(MurderInvestigationDto::corpse)
+                .filter(corpse -> corpse instanceof PlayerCorpseDto playerCorpse && playerCorpse.skin() == null)
+                .map(PlayerCorpseDto.class::cast)
+                .toList();
 
-        for (MurderInvestigationDto dto : dtos) {
-            if (dto.corpse() instanceof PlayerCorpseDto playerDto) {
-                UUID playerUuid = playerDto.getEntityUniqueIdentifier();
-                if (!playerNames.containsKey(playerUuid)) {
-                    mojangFutures.add(
-                            loadPlayerName(mojangService, playerUuid, playerNames)
-                    );
-                    mojangFutures.add(
-                            loadPlayerSkin(mojangService, playerUuid, playerSkins)
-                    );
-                }
-            }
+        Map<UUID, CompletableFuture<SkinDto>> lookups = new HashMap<>();
+        for (PlayerCorpseDto corpse : skinless) {
+            lookups.computeIfAbsent(corpse.getEntityUniqueIdentifier(),
+                    player -> plugin.getMojangService().getSkin(player).exceptionally(_ -> null));
         }
 
-        return CompletableFuture.allOf(mojangFutures.toArray(new CompletableFuture<?>[0]));
-    }
-
-    /**
-     * Loads a player's name from the Mojang service.
-     */
-    private @NotNull CompletableFuture<Void> loadPlayerName(
-            @NotNull MojangService<HomelandSecurity> mojangService,
-            @NotNull UUID playerUuid,
-            @NotNull Map<UUID, String> playerNames
-    ) {
-        return mojangService.getName(playerUuid)
-                .thenAccept(name -> playerNames.put(playerUuid, name != null ? name : "Unknown"));
-    }
-
-    /**
-     * Loads a player's skin from the Mojang service.
-     */
-    private @NotNull CompletableFuture<Void> loadPlayerSkin(
-            @NotNull MojangService<HomelandSecurity> mojangService,
-            @NotNull UUID playerUuid,
-            @NotNull Map<UUID, SkinDto> playerSkins
-    ) {
-        return mojangService.getSkin(playerUuid)
-                .thenAccept(skin -> playerSkins.put(playerUuid, skin != null ? skin : SkinDto.of("", "")));
+        return CompletableFuture.allOf(lookups.values().toArray(new CompletableFuture<?>[0])).thenApply(_ -> {
+            Map<UUID, SkinDto> found = new HashMap<>();
+            lookups.forEach((player, lookup) -> {
+                SkinDto skin = lookup.join();
+                if (skin != null) {
+                    found.put(player, skin);
+                }
+            });
+            CorpseCluesModule corpses = new CorpseCluesModule();
+            for (PlayerCorpseDto corpse : skinless) {
+                SkinDto skin = found.get(corpse.getEntityUniqueIdentifier());
+                if (skin != null) {
+                    corpses.saveSkinAsync(corpse.getUniqueIdentifier(), skin, databaseBootstrap)
+                            .exceptionally(failed -> {
+                                logger.log(Level.WARNING, "Failed to save the skin of corpse " + corpse.getUniqueIdentifier(), failed);
+                                return null;
+                            });
+                }
+            }
+            return found;
+        });
     }
 
     /**
@@ -241,20 +224,18 @@ public final class MurderInvestigationPersistenceService implements Investigatio
      *
      * @param dtos the list of DTOs to convert
      * @param initialFailedCount the initial count of failed builds
-     * @param playerNames pre-loaded player names by UUID
      * @param playerSkins pre-loaded player skins by UUID
      * @return a future that completes when all conversions are done
      */
     private @NotNull CompletableFuture<Void> convertDtosOnMainThread(
             @NotNull List<MurderInvestigationDto> dtos,
             int initialFailedCount,
-            @NotNull Map<UUID, String> playerNames,
             @NotNull Map<UUID, SkinDto> playerSkins
     ) {
         CompletableFuture<Void> future = new CompletableFuture<>();
 
         Bukkit.getScheduler().runTask(plugin, () -> {
-            LoadStats stats = convertAndRegisterInvestigations(dtos, initialFailedCount, playerNames, playerSkins);
+            LoadStats stats = convertAndRegisterInvestigations(dtos, initialFailedCount, playerSkins);
             StyledLog.info(plugin.getComponentLogger(), "Investigations", String.format("Loaded %d investigations (%d failed)",
                     stats.loadedCount(), stats.failedCount()));
             future.complete(null);
@@ -274,7 +255,6 @@ public final class MurderInvestigationPersistenceService implements Investigatio
      *
      * @param dtos the list of DTOs to convert
      * @param initialFailedCount the initial count of failed builds
-     * @param playerNames pre-loaded player names by UUID
      * @param playerSkins pre-loaded player skins by UUID
      * @return the loading statistics
      */
@@ -282,7 +262,6 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     private @NotNull LoadStats convertAndRegisterInvestigations(
             @NotNull List<MurderInvestigationDto> dtos,
             int initialFailedCount,
-            @NotNull Map<UUID, String> playerNames,
             @NotNull Map<UUID, SkinDto> playerSkins
     ) {
         int loadedCount = 0;
@@ -290,7 +269,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
 
         for (MurderInvestigationDto dto : dtos) {
             try {
-                MurderInvestigation investigation = toDomainSync(dto, playerNames, playerSkins);
+                MurderInvestigation investigation = toDomainSync(dto, playerSkins);
                 if (investigation != null) {
                     registerInvestigation(investigation);
                 }
@@ -320,10 +299,13 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     .activateScene(investigation);
         }
 
+        // Put back on the reports list quietly. This is the load restoring a report somebody already
+        // made, not a new 911 call: as a call it told the victim, named as the reporter, that the
+        // case had already been reported whenever they were online for the load.
         if(investigation.getStatus().equals(InvestigationStatus.REPORTED)){
             var reportDto = plugin
                     .getEmergencyManager()
-                    .submitReport(investigation);
+                    .reissueReport(investigation.getUniqueIdentifier(), investigation.getVictim().getUniqueIdentifier());
 
             reportDto.exceptionally(ex -> {
                 StyledLog.error(plugin.getComponentLogger(), "Persistence", "Failed to submit emergency report for investigation " + investigation.getUniqueIdentifier() + ": " + ex.getMessage());
@@ -339,14 +321,12 @@ public final class MurderInvestigationPersistenceService implements Investigatio
      * Player names and skins should be preloaded to avoid blocking.
      *
      * @param dto the DTO to convert
-     * @param playerNames preloaded player names by UUID
      * @param playerSkins preloaded player skins by UUID
      * @return the domain object, or null if conversion fails
      */
     @Nullable
     private MurderInvestigation toDomainSync(
             @NotNull MurderInvestigationDto dto,
-            @NotNull Map<UUID, String> playerNames,
             @NotNull Map<UUID, SkinDto> playerSkins
     ) {
         try {
@@ -374,7 +354,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
             }
 
             // Build corpse using pre-loaded Mojang data
-            Corpse<? extends EntityCorpseDto> corpse = buildCorpseSync(dto, crimeLocation, playerNames, playerSkins);
+            Corpse<? extends EntityCorpseDto> corpse = buildCorpseSync(dto, crimeLocation, playerSkins);
             if (corpse == null) {
                 StyledLog.warn(plugin.getComponentLogger(),
                         Component.text()
@@ -521,11 +501,10 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     private Corpse<? extends EntityCorpseDto> buildCorpseSync(
             @NotNull MurderInvestigationDto dto,
             @NotNull Location location,
-            @NotNull Map<UUID, String> playerNames,
             @NotNull Map<UUID, SkinDto> playerSkins
     ) {
         if (dto.corpse() instanceof PlayerCorpseDto playerDto) {
-            return buildPlayerCorpseSync(dto, playerDto, location, playerNames, playerSkins);
+            return buildPlayerCorpseSync(dto, playerDto, location, playerSkins);
         } else if (dto.corpse() instanceof TameableCorpseDto tameableDto) {
             return buildTameableCorpse(dto, tameableDto, location);
         }
@@ -543,15 +522,15 @@ public final class MurderInvestigationPersistenceService implements Investigatio
             @NotNull MurderInvestigationDto dto,
             @NotNull PlayerCorpseDto playerDto,
             @NotNull Location location,
-            @NotNull Map<UUID, String> playerNames,
             @NotNull Map<UUID, SkinDto> playerSkins
     ) {
         try {
             UUID playerUuid = playerDto.getEntityUniqueIdentifier();
 
-            // Use pre-loaded data
-            String name = playerNames.getOrDefault(playerUuid, "Unknown");
-            SkinDto skin = playerSkins.getOrDefault(playerUuid, SkinDto.of("", ""));
+            // The name and skin the player died with; a corpse saved before skins were takes the
+            // one looked up for it, or none.
+            String name = playerDto.keyedDescribable().describable().namePlainText();
+            SkinDto skin = playerDto.skin() != null ? playerDto.skin() : playerSkins.get(playerUuid);
 
             return new PlayerCorpseImp(
                     dto.uniqueIdentifier(),

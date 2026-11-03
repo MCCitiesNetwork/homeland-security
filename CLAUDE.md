@@ -1,6 +1,6 @@
 # HomelandSecurity
 
-Paper 1.21.8 plugin for DemocracyCraft: police work, investigations, jailing, and
+Paper 26.3 plugin for DemocracyCraft: police work, investigations, jailing, and
 crime-scene clue gameplay. Java only (no Kotlin sources despite the Kotlin plugin
 being applied). ~620 source files, plus ~30 test files.
 
@@ -12,7 +12,7 @@ Gradle 9.6.1 via the wrapper. The Java 25 toolchain is auto-provisioned into
 - `./gradlew build` — compiles, runs the tests, produces the shaded jar
 - `./gradlew compileJava` — fastest correctness check while iterating
 - `./gradlew test` — the test suite; seconds, no server and no database
-- `./gradlew runServer` — boots a real Paper 1.21.8 server against `run/`, downloading
+- `./gradlew runServer` — boots a real Paper 26.3 server against `run/`, downloading
   WorldEdit, WorldGuard, packetevents and WeaponMechanics first. The plugin seeds its own
   config files from the jar, so a fresh `run/` boots exactly as a fresh server does;
   `./gradlew stageGameConfig` overwrites `run/`'s copies with the repo's
@@ -229,7 +229,7 @@ the rule, walking the same exchanges — so the notice cannot promise what the r
 The kill limit reads `wasDefending` as well.
 
 Defending somebody else is a server setting, `allow-defending-others` in
-`investigation-lifecycle.yml`, and it ships **off**. It rides on `AttributionRule.defendOthers`, so
+`investigation-lifecycle.yml`, and it ships **on**. It rides on `AttributionRule.defendOthers`, so
 `wasDefending` stops clearing a participant who stepped in and `mayStepIn` tells nobody - the two
 answer together or the notice lies. Defending yourself counts either way.
 
@@ -374,8 +374,11 @@ and every post carries an empty `allowed_mentions`, the Discord form of the unpa
 A charge carries a fine the way it carries time: `fine_cents` on `wanted_level_history`, set by the
 officer in the charge dialog, per point for a solved case, and by `fugitive-wanted-fine` for an escape.
 It is **levied at jailing**, not at filing - `JailingManagerImp` reads
-`WantedChargeLedger.outstandingFineCents` *before* `recordJail`/`recordRecapture`, because recording
-the jailing settles the charges and leaves nothing to add up. A charge with no fine costs nothing;
+`WantedChargeLedger.outstandingEntries` *before* `recordJail`/`recordRecapture`, because recording
+the jailing settles the charges and leaves nothing to add up. The fine is for the reasons of the fined
+charges (`fineReason`), not the jailing's reason, which falls in only when none of them has one.
+Treasury's ledger holds 255 characters, so `LedgerMessages.fit` cuts every message sent to it.
+A charge with no fine costs nothing;
 it is never priced at a rate, so nothing filed before fines existed is billed after the fact.
 
 The money goes to the jail's government (the same flag that funds arrests, then

@@ -1,6 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.management;
 
-import com.github.retrooper.packetevents.protocol.player.TextureProperty;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.ReplayManager;
@@ -16,7 +15,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.replay.timeline.ReplayPo
 import net.democracycraft.homelandSecurity.api.gameplay.replay.timeline.ReplayTimeline;
 import net.democracycraft.homelandSecurity.api.gameplay.replay.timeline.ReplayTimelineFactory;
 import net.democracycraft.homelandSecurity.api.util.CaseReference;
-import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
+import net.democracycraft.homelandSecurity.api.util.npc.NPC;
 import net.democracycraft.homelandSecurity.internal.data.config.game.ReplayConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.replay.InvestigationReplayImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.replay.MurderInvestigationReplayImp;
@@ -30,6 +29,7 @@ import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.R
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.npc.PlayerSnapshot;
+import net.democracycraft.homelandSecurity.internal.util.npc.Skins;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -266,7 +266,7 @@ public class ReplayManagerImp implements ReplayManager {
             UserProfile profile = skin == null
                     ? new UserProfile(actorUniqueIdentifier, actorName)
                     : new UserProfile(actorUniqueIdentifier, actorName,
-                            List.of(new TextureProperty("textures", skin.value(), skin.signature())));
+                            List.of(Skins.toTextureProperty(skin)));
             return new PlayerSnapshot(profile, openingLocation, Map.of());
         });
     }
@@ -545,11 +545,11 @@ public class ReplayManagerImp implements ReplayManager {
     }
 
     @Override
-    public boolean shouldHideCorpseFromReplayViewer(@NotNull Player player, @NotNull PacketNPC packetNPC) {
+    public boolean shouldHideCorpseFromReplayViewer(@NotNull Player player, @NotNull NPC npc) {
         if (!(replaysByViewer.get(player.getUniqueId()) instanceof MurderInvestigationReplayImp murderReplay)) {
             return false;
         }
-        return murderReplay.isCorpseNPC(packetNPC)
+        return murderReplay.isCorpseNPC(npc)
                 && murderReplay.getPlayheadMs() < murderReplay.getDeathMomentMs();
     }
 

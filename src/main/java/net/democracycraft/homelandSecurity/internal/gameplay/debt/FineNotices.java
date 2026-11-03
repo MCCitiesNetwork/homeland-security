@@ -15,7 +15,7 @@ public interface FineNotices {
      * and should not find their balance lower with no word why.
      *
      * @param debtor     who was fined
-     * @param reason     what the jailing was for, or null
+     * @param reason     what the fine is for, or null
      * @param fineCents  what the jailing levied
      * @param takenCents what was taken from their balance straight away
      * @param owedCents  everything they still owe

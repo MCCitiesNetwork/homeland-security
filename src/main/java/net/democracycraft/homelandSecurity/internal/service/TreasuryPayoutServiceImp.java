@@ -1,9 +1,9 @@
 package net.democracycraft.homelandSecurity.internal.service;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.treasury.api.TreasuryApi;
-import net.democracycraft.treasury.model.economy.Account;
-import net.democracycraft.treasury.model.economy.TransferRequest;
+import io.paradaux.treasury.api.TreasuryApi;
+import io.paradaux.treasury.model.economy.Account;
+import io.paradaux.treasury.model.economy.TransferRequest;
 import net.democracycraft.homelandSecurity.api.service.PayoutService;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import org.jetbrains.annotations.NotNull;
@@ -113,7 +113,7 @@ public class TreasuryPayoutServiceImp implements PayoutService {
                     payer.getAccountId(),
                     paid.getAccountId(),
                     owed,
-                    ledgerMessage,
+                    LedgerMessages.fit(ledgerMessage),
                     // Initiator: the police system acted, not a person. The recipient is the
                     // nearest truthful answer to "on whose behalf", and a government whose owner
                     // is not a real account has no UUID to put here at all.

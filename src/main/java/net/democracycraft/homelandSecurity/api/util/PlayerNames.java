@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.api.util;
 
+import com.destroystokyo.paper.profile.PlayerProfile;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -54,8 +55,18 @@ public final class PlayerNames {
      * The best name available for this player, never an identifier.
      */
     public static @NotNull String displayName(@Nullable UUID playerId) {
+        String known = knownName(playerId);
+        return known == null ? unknownName : known;
+    }
+
+    /**
+     * The name this server knows the player by, or null when it has never seen them. Never touches
+     * the network: the live name when they are online, then the server's in-memory profile cache,
+     * and only then their saved player file, which is a read from disk.
+     */
+    public static @Nullable String knownName(@Nullable UUID playerId) {
         if (playerId == null) {
-            return unknownName;
+            return null;
         }
 
         Player online = Bukkit.getPlayer(playerId);
@@ -63,10 +74,13 @@ public final class PlayerNames {
             return online.getName();
         }
 
-        // Profile cache only - getOfflinePlayer(UUID) does not hit the network, unlike its
-        // by-name sibling, so this stays safe to call while building a dialog.
-        String cached = Bukkit.getOfflinePlayer(playerId).getName();
-        return isBlank(cached) ? unknownName : cached;
+        PlayerProfile cached = Bukkit.createProfile(playerId);
+        if (cached.completeFromCache() && !isBlank(cached.getName())) {
+            return cached.getName();
+        }
+
+        String saved = Bukkit.getOfflinePlayer(playerId).getName();
+        return isBlank(saved) ? null : saved;
     }
 
     /**

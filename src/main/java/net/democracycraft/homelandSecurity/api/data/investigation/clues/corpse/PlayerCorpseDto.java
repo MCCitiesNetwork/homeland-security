@@ -1,15 +1,24 @@
 package net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse;
 
+import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.internal.data.investigation.clues.corpse.entity.PlayerCorpseDtoImp;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
 public interface PlayerCorpseDto extends EntityCorpseDto {
+
+    /**
+     * The skin the player died in, kept so the body wears it after a restart without a lookup.
+     *
+     * @return the skin, or null when none was captured
+     */
+    @Nullable SkinDto skin();
 
     @NotNull
     @Contract("_, _, _, _, _ -> new")
@@ -39,13 +48,29 @@ public interface PlayerCorpseDto extends EntityCorpseDto {
             @NotNull LocationDto location,
             @NotNull String playerName
     ) {
+        return of(investigationUniqueIdentifier, entityUniqueIdentifier, corpseUniqueIdentifier,
+                timeOfDeath, location, playerName, null);
+    }
+
+    @NotNull
+    @Contract("_, _, _, _, _, _, _ -> new")
+    static PlayerCorpseDto of(
+            @NotNull UUID investigationUniqueIdentifier,
+            @NotNull UUID entityUniqueIdentifier,
+            @NotNull UUID corpseUniqueIdentifier,
+            @NotNull TimestampDto timeOfDeath,
+            @NotNull LocationDto location,
+            @NotNull String playerName,
+            @Nullable SkinDto skin
+    ) {
         return new PlayerCorpseDtoImp(
                 investigationUniqueIdentifier,
                 corpseUniqueIdentifier,
                 timeOfDeath,
                 location,
                 entityUniqueIdentifier,
-                playerName
+                playerName,
+                skin
         );
     }
 
@@ -58,6 +83,7 @@ public interface PlayerCorpseDto extends EntityCorpseDto {
             @NotNull LocationDto location,
             @NotNull TimestampDto timeOfDeath
     ) {
-        return new PlayerCorpseDtoImp(investigationUniqueIdentifier, player, timeOfDeath, location, corpseId);
+        return of(investigationUniqueIdentifier, player.getUniqueId(), corpseId, timeOfDeath, location,
+                player.getName(), null);
     }
 }

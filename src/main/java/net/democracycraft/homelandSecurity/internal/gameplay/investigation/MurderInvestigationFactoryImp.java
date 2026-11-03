@@ -3,6 +3,7 @@ package net.democracycraft.homelandSecurity.internal.gameplay.investigation;
 import java.util.function.Supplier;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationLifecycleConfig;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.EntityCorpseDto;
@@ -27,6 +28,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 public class MurderInvestigationFactoryImp implements MurderInvestigationFactory {
 
@@ -63,43 +65,35 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
                 ? ((TameableCorpse) corpse).getTameableOwnerUniqueIdentifier()
                 : victimId;
 
-        return plugin.getMojangService().getName(nameSourceId).thenCompose(name -> {
-            String resolvedName = name == null ? "Unknown" : name;
+        // Built on the main thread: the case touches the world, and the name is read from it.
+        return CompletableFuture.<MurderInvestigation>supplyAsync(() -> {
+            // The victim, or a pet's owner, was on this server, so it knows them by name.
+            String resolvedName = PlayerNames.displayName(nameSourceId);
             String finalName = isPetVictim ? resolvedName + "'s Pet" : resolvedName;
-            Map<String, String> placeholders = Map.of("%player%", finalName);
             // No "#2" suffix: a second case for the same victim is told apart by its case
             // reference, which is unique and is what commands take.
-            Component title = plugin.getClueCollector().getClueCollectorConfig().getDefaultMurderTitle(placeholders);
+            Component title = plugin.getClueCollector().getClueCollectorConfig()
+                    .getDefaultMurderTitle(Map.of("%player%", finalName));
 
-            CompletableFuture<MurderInvestigation> future = new CompletableFuture<>();
-
-            plugin.getServer().getScheduler().runTask(plugin, () -> {
-                try {
-                    MurderInvestigationImp investigation = new MurderInvestigationImp(
-                            investigationId,
-                            victim,
-                            perpetrators,
-                            crimeLocation,
-                            title,
-                            DEFAULT_STATUS,
-                            selfDefence,
-                            clues,
-                            corpse,
-                            fight
-                    );
-                    // Reported by DeathInvestigationListener once the case is fully assembled.
-                    future.complete(investigation);
-                } catch (Exception e) {
-                    StyledLog.error(plugin.getComponentLogger(), "Investigations",
-                            "Failed to create investigation: " + describe(e), e);
-                    future.completeExceptionally(e);
-                }
-            });
-
-            return future;
-        }).exceptionally(throwable -> {
+            // Reported by DeathInvestigationListener once the case is fully assembled.
+            return new MurderInvestigationImp(
+                    investigationId,
+                    victim,
+                    perpetrators,
+                    crimeLocation,
+                    title,
+                    DEFAULT_STATUS,
+                    selfDefence,
+                    clues,
+                    corpse,
+                    fight
+            );
+        }, plugin.getServer().getScheduler().getMainThreadExecutor(plugin)).exceptionally(throwable -> {
+            Throwable cause = throwable instanceof CompletionException && throwable.getCause() != null
+                    ? throwable.getCause()
+                    : throwable;
             StyledLog.error(plugin.getComponentLogger(), "Investigations",
-                    "Exception during async investigation build: " + describe(throwable), throwable);
+                    "Failed to create investigation: " + describe(cause), cause);
             return null;
         });
     }

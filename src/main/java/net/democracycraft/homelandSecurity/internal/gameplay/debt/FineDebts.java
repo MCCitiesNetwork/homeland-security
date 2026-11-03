@@ -150,7 +150,7 @@ public final class FineDebts {
      * @param jail           the jail, for the console
      * @param fineCents      the fine; zero or less levies nothing
      * @param jailChangeUuid the JAIL or RECAPTURE entry levying it
-     * @param reason         what the jailing was for, as the debtor reads it
+     * @param reason         what the fine is for, as the debtor reads it: the fined charges' reasons, or the jailing's when they have none
      * @return what was taken straight away
      */
     public @NotNull CompletableFuture<Long> levy(

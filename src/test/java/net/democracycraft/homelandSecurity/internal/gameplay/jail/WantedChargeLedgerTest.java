@@ -189,6 +189,28 @@ class WantedChargeLedgerTest {
     }
 
     @Test
+    @DisplayName("a fine is for the charges that carry one, oldest first, and not for those that cost nothing")
+    void aFineIsForItsFinedCharges() {
+        List<WantedLevelHistoryEntryDto> outstanding = List.of(
+                finedCharge(MURDER, T0 + 3_000, 0, 2, 50_000L),
+                charge(OLD_THEFT, T0 + 4_000, 2, 3, 20),
+                finedCharge(ASSAULT, T0 + 5_000, 3, 4, 3_300L));
+
+        assertThat(WantedChargeLedger.fineReason(outstanding))
+                .isEqualTo("reason at " + (T0 + 3_000) + ", reason at " + (T0 + 5_000));
+    }
+
+    @Test
+    @DisplayName("a fine whose charges give no reason has none, so the jailing's stands in")
+    void aFineWithoutChargeReasonsHasNone() {
+        WantedLevelHistoryEntryDto unexplained = new WantedLevelHistoryEntryDtoImp(MURDER, ALICE, T0 + 3_000, 0, 2,
+                "player:Officer", "  ", null, null, 10, null, OptionalLong.of(50_000L));
+
+        assertThat(WantedChargeLedger.fineReason(List.of(unexplained, charge(OLD_THEFT, T0 + 4_000, 2, 3, 20))))
+                .isNull();
+    }
+
+    @Test
     @DisplayName("a charge a jailing answered for reads as served, at that jailing")
     void aJailedChargeIsServed() {
         WantedLevelHistoryEntryDto murder = charge(MURDER, T0 + 1_000, 0, 1, 15);

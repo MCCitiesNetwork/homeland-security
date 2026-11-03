@@ -17,7 +17,6 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Listener responsible for creating corpse interaction events when NPCs match a corpse's NPC.
@@ -30,10 +29,10 @@ public class NPCInteractionListener implements Listener {
     }
 
     /**
-     * Entity-backed corpses (pets) are real entities, so clicking them produces a Bukkit interact
-     * event instead of the interact packet the player corpses use. Both transports are funnelled
-     * into the same {@link HomelandSecurityNPCInteractEvent} here, so the corpse resolution below
-     * stays the single implementation for every corpse type.
+     * Every corpse is a real entity, so clicking one produces a Bukkit interact event. It is turned
+     * into a {@link HomelandSecurityNPCInteractEvent} here, so the corpse resolution below stays the
+     * single implementation for every corpse type. An entity NPC is registered under its entity's
+     * UUID, so the click finds it in one lookup.
      */
     @EventHandler
     public void onPlayerInteractEntity(@NonNull PlayerInteractEntityEvent event) {
@@ -41,18 +40,13 @@ public class NPCInteractionListener implements Listener {
             return; // the event fires once per hand
         }
 
-        UUID clickedEntityId = event.getRightClicked().getUniqueId();
-
-        api.getNPCManager().getNPCsByType(EntityNPC.class).stream()
-                .filter(entityNPC -> entityNPC.getEntity().getUniqueId().equals(clickedEntityId))
-                .findAny()
-                .ifPresent(entityNPC -> {
-                    // A corpse is scenery, not a mob: without this cancel, vanilla answers the
-                    // click - a horse or camel corpse mounts the player, a donkey opens its
-                    // chest, food feeds it. Our own interact event still fires below.
-                    event.setCancelled(true);
-                    new HomelandSecurityNPCInteractEvent(event.getPlayer(), entityNPC).callEvent();
-                });
+        if (api.getNPCManager().getNPCById(event.getRightClicked().getUniqueId()) instanceof EntityNPC<?> entityNPC) {
+            // A corpse is scenery, not a mob: without this cancel, vanilla answers the click - a
+            // horse or camel corpse mounts the player, a donkey opens its chest, food feeds it. Our
+            // own interact event still fires below.
+            event.setCancelled(true);
+            new HomelandSecurityNPCInteractEvent(event.getPlayer(), entityNPC).callEvent();
+        }
     }
 
     @EventHandler

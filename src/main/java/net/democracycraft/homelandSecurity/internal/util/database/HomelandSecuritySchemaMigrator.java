@@ -54,7 +54,9 @@ public final class HomelandSecuritySchemaMigrator extends SchemaMigrator {
             new MigrationStep(5, "Give wanted charges their own sentence minutes and let a removal name its charge",
                     "V5__add_wanted_charge_time_and_removal.sql"),
             new MigrationStep(6, "Give wanted charges a fine",
-                    "V6__add_wanted_charge_fine.sql"));
+                    "V6__add_wanted_charge_fine.sql"),
+            new MigrationStep(7, "Keep the skin a player corpse died in",
+                    "V7__add_player_corpse_skin.sql"));
 
     @Override
     protected String bootstrapDdl() {

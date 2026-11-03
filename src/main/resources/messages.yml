@@ -441,7 +441,7 @@ debt:
   list-line: '<gray>  <red><amount></red> to <white><government></white> for <white><reason></white>, fined <date>'
   # Stands in for <government> when Treasury has no name for the account a fine is owed to.
   unnamed-government: 'the government'
-  # Stands in for <reason> when the jailing that levied the fine had none.
+  # Stands in for <reason> when neither the fined charges nor the jailing had one.
   no-reason: 'your arrest'
   pay-nothing-taken: '<prefix> <yellow>Your balance is empty, so nothing was taken. You still owe <red><owed></red>.'
   unavailable: '<prefix> <red>Fines can''t be collected right now, because the server''s economy isn''t connected. What you owe is kept until it is.'

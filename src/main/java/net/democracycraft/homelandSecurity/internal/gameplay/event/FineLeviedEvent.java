@@ -27,7 +27,7 @@ public class FineLeviedEvent extends Event {
      * @param fineCents              what the jailing levied
      * @param takenCents             what was taken from their balance straight away
      * @param owedCents              everything they still owe afterwards, across every fine
-     * @param reason                 what the jailing was for, or null
+     * @param reason                 what the fine is for, or null
      */
     public FineLeviedEvent(
             @NotNull UUID debtorUniqueIdentifier,

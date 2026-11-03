@@ -153,7 +153,8 @@ public class JailPropertyListener implements Listener {
                 ? otherInventory(event)
                 : event.getClickedInventory();
 
-        if (allowsJailProperty(destination) || !involvesJailProperty(event)) {
+        // The item check is cheap and almost always false; the destination check is a region lookup.
+        if (!involvesJailProperty(event) || allowsJailProperty(destination)) {
             return;
         }
 

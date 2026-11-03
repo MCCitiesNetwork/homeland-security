@@ -229,6 +229,8 @@ CREATE TABLE IF NOT EXISTS `player_corpse_clues` (
   `clue_pitch` FLOAT NOT NULL,
   `owner_entity_unique_identifier` VARCHAR(36),
   `time_of_death_epoch_ms` BIGINT NOT NULL,
+  `skin_value` TEXT,
+  `skin_signature` TEXT,
   CONSTRAINT `fk_player_corpse_clues_investigation_uuid` FOREIGN KEY (`investigation_uuid`) REFERENCES `investigations` (`investigation_unique_identifier`) ON DELETE CASCADE ON UPDATE CASCADE,
   PRIMARY KEY (`clue_unique_identifier`),
   UNIQUE KEY `idx_player_corpse_clues_clue_unique_identifier` (`clue_unique_identifier`),

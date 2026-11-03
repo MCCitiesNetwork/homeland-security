@@ -78,8 +78,10 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    button explains itself instead of failing into a chat box the dialog is covering.
 6. **Full loop.** Crime, crime scene, clue minigame, investigation, suspect, solve, wanted level,
    jail, bail or surrender, release.
-7. **Packets.** Brushable block animation and restore. NPC visibility across a relog. Clicking a
-   packet NPC.
+7. **Packets and corpses.** Brushable block animation and restore. A player corpse is a mannequin:
+   it lies down in the victim's skin with their name and no "NPC" label, it survives walking far
+   enough away to unload its chunk and coming back, and it is visible after a relog. Clicking it
+   reports, claims or searches. After a restart there is exactly one body, not two.
 8. **Scheduled work.** Sentence countdown, fugitive countdown, kill-limit decay, compass guidance —
    each over real elapsed time, not by reading the code.
 9. **Bedrock.** One Floodgate client through a dialog-heavy flow.

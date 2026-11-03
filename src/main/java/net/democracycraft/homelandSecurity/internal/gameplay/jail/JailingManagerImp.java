@@ -9,6 +9,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
+import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.PlayerRecordManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.FugitiveManager;
@@ -762,7 +763,7 @@ public final class JailingManagerImp implements JailingManager {
                 .thenAccept(criminalRecord -> plugin.getServer().getScheduler().runTask(plugin, () -> {
                     // Read before recordRecapture settles them: the escape charge and whatever was
                     // filed while at large.
-                    long fineCents = WantedChargeLedger.outstandingFineCents(criminalRecord);
+                    List<WantedLevelHistoryEntryDto> charges = WantedChargeLedger.outstandingEntries(criminalRecord);
 
                     var dto = criminalRecord.recordRecapture(actorIdentifier, reason, jailRegionIdentifier, metadata);
                     jailHistoryDtos.add(dto);
@@ -771,7 +772,7 @@ public final class JailingManagerImp implements JailingManager {
                     // The jail booking them back in when an officer brings them, otherwise the one
                     // they escaped from.
                     Region finingJail = payoutRegion != null ? payoutRegion : findJail(jailRegionIdentifier).orElse(null);
-                    levyFines(prisonerUniqueIdentifier, finingJail, jailRegionIdentifier, fineCents,
+                    levyFines(prisonerUniqueIdentifier, finingJail, jailRegionIdentifier, charges,
                             dto.changeUuid(), dto.reason());
                     events.publish(new PlayerRecapturedEvent(dto, prisoner, absent));
 
@@ -994,7 +995,7 @@ public final class JailingManagerImp implements JailingManager {
                 .thenAccept(criminalRecord -> plugin.getServer().getScheduler().runTask(plugin, () -> {
                     // Read before recordJail, which settles every outstanding charge: after it there
                     // is nothing left to add the fines up from.
-                    long fineCents = WantedChargeLedger.outstandingFineCents(criminalRecord);
+                    List<WantedLevelHistoryEntryDto> charges = WantedChargeLedger.outstandingEntries(criminalRecord);
 
                     var dto = criminalRecord.recordJail(
                             officer.getUniqueId().toString(),
@@ -1034,7 +1035,7 @@ public final class JailingManagerImp implements JailingManager {
                     // prisoner is searched on their next login instead.
                     inventoryVault.confiscate(dto.changeUuid(), jailed.getUniqueId());
 
-                    levyFines(jailed.getUniqueId(), region, region.getIdentifier(), fineCents,
+                    levyFines(jailed.getUniqueId(), region, region.getIdentifier(), charges,
                             dto.changeUuid(), dto.reason());
 
                     // Read before the release below clears it: what the arrest was worth depends
@@ -1079,17 +1080,24 @@ public final class JailingManagerImp implements JailingManager {
      *
      * @param jail           the jail whose government is owed, or null when it cannot be found
      * @param jailIdentifier the jail, for the console
+     * @param charges        the charges the jailing answered for, read before it settled them
+     * @param jailingReason  what the fine is for when none of its charges says
      */
     private void levyFines(
             @NotNull UUID prisoner,
             @Nullable Region jail,
             @NotNull String jailIdentifier,
-            long fineCents,
+            @NotNull List<WantedLevelHistoryEntryDto> charges,
             @NotNull UUID jailChangeUuid,
-            @Nullable String reason
+            @Nullable String jailingReason
     ) {
+        long fineCents = WantedChargeLedger.fineCents(charges);
         if (fineCents <= 0L) {
             return;
+        }
+        String reason = WantedChargeLedger.fineReason(charges);
+        if (reason == null) {
+            reason = jailingReason;
         }
         try {
             plugin.getFineDebts().levy(prisoner, plugin.getPayingGovernment().of(jail), jailIdentifier,

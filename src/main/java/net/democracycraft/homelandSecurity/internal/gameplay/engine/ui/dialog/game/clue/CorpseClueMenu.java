@@ -1,15 +1,14 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.clue;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
-import com.destroystokyo.paper.profile.ProfileProperty;
 import io.papermc.paper.registry.data.dialog.body.ItemDialogBody;
 import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.democracyLib.api.dialog.DialogBody;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.Corpse;
 import net.democracycraft.homelandSecurity.api.gameplay.corpse.PlayerCorpse;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
-import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.clue.CorpseClueMenuConfig;
+import net.democracycraft.homelandSecurity.internal.util.npc.Skins;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
@@ -28,15 +27,9 @@ public abstract class CorpseClueMenu<CorpseType extends Corpse<?>, CorpseClueMen
     @DialogBody(id = "corpse_head_display", order = 2)
     public ItemDialogBody getCorpseHeadDisplay() {
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-        SkinDto corpseSkin;
-        // The peek, never the builder: reading the skin for a head icon must not put a body into
-        // the world. A corpse whose scene is inactive falls back to the plain head.
-        if(clue instanceof PlayerCorpse playerCorpse
-                && playerCorpse.getSpawnedNPC() instanceof PacketNPC packetNPC){
-            corpseSkin = packetNPC.getSkin();
-        } else {
-            corpseSkin = null;
-        }
+        // The skin the player died in, from the corpse's own record - never from the body, which
+        // only exists while the scene is active.
+        SkinDto corpseSkin = clue instanceof PlayerCorpse playerCorpse ? playerCorpse.toDto().skin() : null;
 
         if(corpseSkin == null) {
             return null;
@@ -46,7 +39,7 @@ public abstract class CorpseClueMenu<CorpseType extends Corpse<?>, CorpseClueMen
             if(meta instanceof SkullMeta skullMeta) {
                 PlayerProfile ownerProfile = Bukkit.createProfile(clue.getClueOwnerUniqueIdentifier());
 
-                ownerProfile.setProperty(new ProfileProperty("textures", corpseSkin.value(), corpseSkin.signature()));
+                ownerProfile.setProperty(Skins.toProfileProperty(corpseSkin));
 
                 skullMeta.setPlayerProfile(ownerProfile);
             }

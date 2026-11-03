@@ -37,9 +37,9 @@ fine-amount-input-label-minimessage: '<gray>Fine'
 # Where the fine slider starts. Clamped between 0 and fine-amount-max.
 fine-amount-initial: 0
 # Highest fine the slider goes up to. 0 or less uses 10000.
-fine-amount-max: 10000
+fine-amount-max: 10020
 # How much one notch of the fine slider moves it. Clamped between 1 and fine-amount-max.
-fine-amount-step: 50
+fine-amount-step: 60
 # Text of the button that files the entry (MiniMessage).
 confirm-button-minimessage: '<aqua><b>File Charges</b>'
 # Width of the confirm button (1-1024)
