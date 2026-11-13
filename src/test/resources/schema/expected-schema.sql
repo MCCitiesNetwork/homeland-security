@@ -267,6 +267,39 @@ CREATE TABLE IF NOT EXISTS `police_records` (
   KEY `idx_police_records_player_unique_identifier` (`player_unique_identifier`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 
+CREATE TABLE IF NOT EXISTS `record_void_charges` (
+  `change_uuid` VARCHAR(36) NOT NULL,
+  `void_uuid` VARCHAR(36) NOT NULL,
+  `criminal_unique_identifier` VARCHAR(36) NOT NULL,
+  `investigation_unique_identifier` VARCHAR(36),
+  `changed_at_epoch_ms` BIGINT NOT NULL,
+  `wanted_points` INT NOT NULL,
+  `sentence_minutes` INT,
+  `fine_cents` BIGINT,
+  `reason` TEXT,
+  PRIMARY KEY (`change_uuid`),
+  KEY `idx_record_void_charges_void_uuid` (`void_uuid`),
+  CONSTRAINT `fk_record_void_charges_void_uuid` FOREIGN KEY (`void_uuid`) REFERENCES `record_voids` (`void_uuid`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+CREATE TABLE IF NOT EXISTS `record_voids` (
+  `void_uuid` VARCHAR(36) NOT NULL,
+  `void_kind` VARCHAR(16) NOT NULL,
+  `investigation_unique_identifier` VARCHAR(36),
+  `voided_at_epoch_ms` BIGINT NOT NULL,
+  `voided_by_unique_identifier` VARCHAR(36) NOT NULL,
+  `reason` TEXT NOT NULL,
+  `records_erased` BOOLEAN NOT NULL,
+  `jailings_erased` INT NOT NULL,
+  `players_released` INT NOT NULL,
+  `fine_cents_cancelled` BIGINT NOT NULL,
+  `reviewed_at_epoch_ms` BIGINT,
+  `reviewed_by_unique_identifier` VARCHAR(36),
+  PRIMARY KEY (`void_uuid`),
+  KEY `idx_record_voids_investigation_unique_identifier` (`investigation_unique_identifier`),
+  CONSTRAINT `fk_record_voids_investigation_unique_identifier` FOREIGN KEY (`investigation_unique_identifier`) REFERENCES `investigations` (`investigation_unique_identifier`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
 CREATE TABLE IF NOT EXISTS `replay_sessions` (
   `viewer_unique_identifier` VARCHAR(36) NOT NULL,
   `investigation_unique_identifier` VARCHAR(36) NOT NULL,

@@ -9,9 +9,9 @@ import org.jetbrains.annotations.Nullable;
  * The four kinds of case a detective might be looking for, in the order they matter to someone
  * deciding what to do next.
  * <p>
- * Each one is its own screen behind its own button. Keeping what a section is - who may see it, and
- * whether its rows lead anywhere - on the section itself means the hub and the list cannot disagree
- * about it: the hub offers a button exactly when the list would have rows to show.
+ * Each one is its own screen behind its own button. Keeping who may see a section on the section
+ * itself means the hub and the list cannot disagree about it: the hub offers a button exactly when
+ * the list would have rows to show. What a row opens is {@link CaseBoardRows}'s to say.
  *
  * <h2>Two different things a permission can do</h2>
  * A permission either lets a section exist at all, or widens what it contains. Closed cases have
@@ -22,44 +22,30 @@ import org.jetbrains.annotations.Nullable;
  */
 public enum CaseSection {
 
-    /** Reported, nobody assigned. Clicking one opens the report so it can be taken. */
-    UNCLAIMED(null, null, true),
+    /** Reported, nobody assigned. Clicking one asks whether to claim it. */
+    UNCLAIMED(null, null),
 
     /** Open, and you are a detective on it. Clicking one opens the case. */
-    YOURS(null, null, true),
+    YOURS(null, null),
 
     /**
      * Open, held by someone else. Gated outright, because there is no personal half of it: every
-     * case here is somebody else's. Read-only by design - the permission says a case is being
-     * worked and by whom, not what is in it.
+     * case here is somebody else's. Clicking one opens it to read.
      */
-    OTHERS(HomelandSecurityPermission.INVESTIGATION_ACTIVE_ALL, null, false),
+    OTHERS(HomelandSecurityPermission.INVESTIGATION_ACTIVE_ALL, null),
 
     /**
      * Solved or cold. Always available, because a case you worked is your own history and it used
      * to vanish from every list the moment it closed. The node widens it to everyone else's.
      */
-    CLOSED(null, HomelandSecurityPermission.INVESTIGATION_CLOSED_ALL, true);
+    CLOSED(null, HomelandSecurityPermission.INVESTIGATION_CLOSED_ALL);
 
     private final @Nullable HomelandSecurityPermission required;
     private final @Nullable HomelandSecurityPermission widens;
-    private final boolean rowsOpen;
 
-    CaseSection(
-            @Nullable HomelandSecurityPermission required,
-            @Nullable HomelandSecurityPermission widens,
-            boolean rowsOpen) {
+    CaseSection(@Nullable HomelandSecurityPermission required, @Nullable HomelandSecurityPermission widens) {
         this.required = required;
         this.widens = widens;
-        this.rowsOpen = rowsOpen;
-    }
-
-    /**
-     * Whether this section's rows lead anywhere. A row that opens nothing is a body line rather
-     * than a button, so a screen never offers a click it will refuse.
-     */
-    public boolean rowsOpen() {
-        return rowsOpen;
     }
 
     /**

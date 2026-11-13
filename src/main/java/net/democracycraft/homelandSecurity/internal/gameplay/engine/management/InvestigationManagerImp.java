@@ -25,6 +25,8 @@ public class InvestigationManagerImp implements InvestigationManager {
 
     private final InvestigationPersistenceService<MurderInvestigationDto> persistence;
 
+    private final DetectiveInvestigationIndex byDetective = new DetectiveInvestigationIndex();
+
     private final Map<UUID, Investigation<?, ?>> byId = new ConcurrentHashMap<>();
     private final Map<UUID, Set<Investigation<?, ?>>> byVictim = new ConcurrentHashMap<>();
 
@@ -76,6 +78,17 @@ public class InvestigationManagerImp implements InvestigationManager {
     public Collection<Investigation<?, ?>> getInvestigations() {
         inactivityEvaluator.maybeEvaluate();
         return List.copyOf(byId.values());
+    }
+
+    /**
+     * Every case held now, as a live view rather than {@link #getInvestigations()}'s copy, for a count
+     * or a sort that walks them once on the main thread, such as Home's case board label on every
+     * render. It changes as cases come and go. It runs the inactivity sweep first when one is due, as
+     * every other lookup does, since the sweep has no timer of its own.
+     */
+    public @NotNull Collection<Investigation<?, ?>> investigationsView() {
+        inactivityEvaluator.maybeEvaluate();
+        return Collections.unmodifiableCollection(byId.values());
     }
 
     @NotNull
@@ -134,7 +147,7 @@ public class InvestigationManagerImp implements InvestigationManager {
      */
 
     @Override
-    public void addInvestigation(@NotNull Investigation<?, ?> investigation, boolean persist) {
+    public synchronized void addInvestigation(@NotNull Investigation<?, ?> investigation, boolean persist) {
         Objects.requireNonNull(investigation, "investigation");
         UUID id = Objects.requireNonNull(investigation.getUniqueIdentifier(), "investigation.getUniqueIdentifier()");
 
@@ -160,6 +173,8 @@ public class InvestigationManagerImp implements InvestigationManager {
             byType.computeIfAbsent(type, _ -> ConcurrentHashMap.newKeySet()).add(investigation);
         }
 
+        byDetective.add(investigation);
+
         // Set mutation callback to auto-save on changes
         if (investigation instanceof InvestigationImp<?,?> investigationImp) {
             investigationImp.setOnMutateCallback(() -> {
@@ -176,7 +191,7 @@ public class InvestigationManagerImp implements InvestigationManager {
     }
 
     @Override
-    public void removeInvestigation(@NotNull Investigation<?, ?> investigation) {
+    public synchronized void removeInvestigation(@NotNull Investigation<?, ?> investigation) {
         Objects.requireNonNull(investigation, "investigation");
         UUID id = investigation.getUniqueIdentifier();
 
@@ -186,15 +201,46 @@ public class InvestigationManagerImp implements InvestigationManager {
         // either resurrects the case as a childless zombie or dies on child foreign keys.
         deletedInvestigationIds.add(id);
 
-        Investigation<?, ?> current = byId.get(id);
+        unloadInvestigation(investigation);
+    }
+
+    /**
+     * Takes a case out of play without deleting it: gone from every lookup and from the inactivity
+     * evaluator, but not tombstoned. A voided case is unloaded, not removed, because the tombstone
+     * would refuse every save of it after a reinstate brought it back.
+     */
+    public void unloadInvestigation(@NotNull Investigation<?, ?> investigation) {
+        Objects.requireNonNull(investigation, "investigation");
+        UUID id = investigation.getUniqueIdentifier();
+
+        Investigation<?, ?> current = byId.remove(id);
         if (current == null) return;
 
-        byId.remove(id);
         removeFromIndexes(current);
         inactivityEvaluator.forget(id);
     }
 
+    /**
+     * @return whether this manager holds exactly this instance of the case. False once the case is
+     *         unloaded or removed, and false for another instance with the same id, such as a copy
+     *         built for review or one replaced by a reinstate.
+     */
+    public boolean isLive(@NotNull Investigation<?, ?> investigation) {
+        Objects.requireNonNull(investigation, "investigation");
+        return byId.get(investigation.getUniqueIdentifier()) == investigation;
+    }
+
+    /**
+     * Whether the case was deleted this session, so that no save of it will be written. Package
+     * private: only the test that tells an unloaded case from a removed one reads it.
+     */
+    boolean isDeleted(@NotNull UUID caseId) {
+        return deletedInvestigationIds.contains(Objects.requireNonNull(caseId, "caseId"));
+    }
+
     private void removeFromIndexes(@NotNull Investigation<?, ?> investigation) {
+        byDetective.remove(investigation);
+
         // Victim
         investigation.getVictim();
         UUID victimId = investigation.getVictim().getUniqueIdentifier();
@@ -273,24 +319,13 @@ public class InvestigationManagerImp implements InvestigationManager {
     public @NotNull Collection<Investigation<?, ?>> getInvestigationsByDetectiveUniqueIdentifier(@NotNull UUID detectiveUniqueIdentifier) {
         Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
         inactivityEvaluator.maybeEvaluate();
-        List<Investigation<?, ?>> out = new ArrayList<>();
-        for (Investigation<?, ?> investigation : byId.values()) {
-            if (investigation.isDetective(detectiveUniqueIdentifier)) {
-                out.add(investigation);
-            }
-        }
-        return Collections.unmodifiableCollection(out);
+        return byDetective.get(detectiveUniqueIdentifier);
     }
 
     @Override
     public boolean detectiveHasInvestigations(@NotNull UUID detectiveUniqueIdentifier) {
         Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
-        for (Investigation<?, ?> investigation : byId.values()) {
-            if (investigation.isDetective(detectiveUniqueIdentifier)) {
-                return true;
-            }
-        }
-        return false;
+        return byDetective.contains(detectiveUniqueIdentifier);
     }
 
     @Nullable

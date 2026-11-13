@@ -1,41 +1,67 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenSettings;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 
+import java.util.List;
+
 /**
  * The settings in {@code game-config/menu-config/jail/jail-confirm-menu.yml}, as Configurate reads
- * them. {@link JailConfirmMenuConfig} is built from this and is what the plugin uses; what each
- * setting does is written above it in the file.
+ * them. A screen reads them through {@code ScreenText}; what each setting does is written above it in
+ * the file.
  */
 @ConfigSerializable
 public record JailConfirmMenuSettings(
-        @Setting("menu-title-minimessage") String menuTitleMiniMessage,
-        @Setting("send-to-jail-button-minimessage") String sendToJailButtonMiniMessage,
-        @Setting("send-to-jail-button-width") int sendToJailButtonWidth,
-        @Setting("cancel-button-minimessage") String cancelButtonMiniMessage,
-        @Setting("cancel-button-width") int cancelButtonWidth,
-        @Setting("info-text-minimessage") String infoTextMiniMessage,
-        @Setting("info-text-width") int infoTextWidth,
+        @Setting("title-area") String titleArea,
+        @Setting("title-subject") String titleSubject,
+        @Setting("summary-text") String summaryText,
+        @Setting("send-button-label") String sendButtonLabel,
         @Setting("fugitive-return-minimessage") String fugitiveReturnMiniMessage,
         @Setting("jailing-reason-input-max-length") int jailingReasonInputMaxLength,
         @Setting("jailing-reason-input-max-lines") int jailingReasonInputMaxLines,
         @Setting("jailing-reason-input-max-height") int jailingReasonInputMaxHeight,
-        @Setting("jailing-reason-input-width") int jailingReasonInputWidth,
-        @Setting("jailing-reason-input-label-minimessage") String jailingReasonInputLabelMiniMessage,
-        @Setting("time-amount-input-label-minimessage") String timeAmountInputLabelMiniMessage,
-        @Setting("time-amount-input-width") int timeAmountInputWidth,
-        @Setting("time-amount-input-max-length") int timeAmountInputMaxLength,
-        @Setting("time-amount-max") int timeAmountMax,
-        @Setting("time-unit-input-label-minimessage") String timeUnitInputLabelMiniMessage,
-        @Setting("time-unit-input-width") int timeUnitInputWidth,
-        @Setting("time-unit-seconds-label-minimessage") String timeUnitSecondsLabelMiniMessage,
-        @Setting("time-unit-minutes-label-minimessage") String timeUnitMinutesLabelMiniMessage,
-        @Setting("time-unit-hours-label-minimessage") String timeUnitHoursLabelMiniMessage,
-        @Setting("time-unit-days-label-minimessage") String timeUnitDaysLabelMiniMessage,
+        @Setting("reason-input-label") String reasonInputLabel,
+        @Setting("time-input-label") String timeInputLabel,
+        @Setting("time-refused-text") String timeRefusedText,
+        @Setting("target-offline-text") String targetOfflineText,
+        @Setting("jail-failed-text") String jailFailedText,
         @Setting("auto-reason") String autoReason,
         @Setting("wanted-reasons-separator") String wantedReasonsSeparator,
         @Setting("wanted-reasons-empty") String wantedReasonsEmpty,
         @Setting("minutes-per-wanted-point") int minutesPerWantedPoint
-) {
+) implements ScreenSettings {
+
+    /** Used when the reason length is not positive. */
+    public static final int DEFAULT_REASON_MAX_LENGTH = 1200;
+
+    /** Used when the reason box's lines or height are not positive. */
+    public static final int DEFAULT_REASON_MAX_LINES = 32;
+    public static final int DEFAULT_REASON_MAX_HEIGHT = 85;
+
+    private static final String DEFAULT_REASONS_SEPARATOR = ", ";
+    private static final String DEFAULT_REASONS_EMPTY = "no outstanding reports";
+
+    /**
+     * Floors what the box needs to be usable: Paper refuses a text box whose starting value is longer
+     * than its maximum, so the length is never zero.
+     */
+    public JailConfirmMenuSettings {
+        jailingReasonInputMaxLength = jailingReasonInputMaxLength > 0 ? jailingReasonInputMaxLength : DEFAULT_REASON_MAX_LENGTH;
+        jailingReasonInputMaxLines = jailingReasonInputMaxLines > 0 ? jailingReasonInputMaxLines : DEFAULT_REASON_MAX_LINES;
+        jailingReasonInputMaxHeight = jailingReasonInputMaxHeight > 0 ? jailingReasonInputMaxHeight : DEFAULT_REASON_MAX_HEIGHT;
+        wantedReasonsSeparator = MiniMessageUtil.valueOr(wantedReasonsSeparator, DEFAULT_REASONS_SEPARATOR);
+        wantedReasonsEmpty = MiniMessageUtil.valueOr(wantedReasonsEmpty, DEFAULT_REASONS_EMPTY);
+    }
+
+    /**
+     * The outstanding reasons as {@code %wanted_reasons%} reads them.
+     *
+     * @param reasons the outstanding reasons, oldest first
+     * @return the joined reasons, or the configured empty text when there are none
+     */
+    public String formatWantedReasons(List<String> reasons) {
+        return reasons.isEmpty() ? wantedReasonsEmpty : String.join(wantedReasonsSeparator, reasons);
+    }
 }

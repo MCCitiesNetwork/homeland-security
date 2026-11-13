@@ -1,5 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenSettings;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 
@@ -10,16 +11,13 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
  */
 @ConfigSerializable
 public record InvestigationStepsMenuSettings(
-        @Setting("menu-title-minimessage") String menuTitleMiniMessage,
+        @Setting("title-area") String titleArea,
+        @Setting("title-subject") String titleSubject,
         @Setting("step-entry-minimessage") String stepEntryMiniMessage,
-        @Setting("step-entry-width") int stepEntryWidth,
         @Setting("status-completed-minimessage") String statusCompletedMiniMessage,
         @Setting("status-current-minimessage") String statusCurrentMiniMessage,
         @Setting("status-pending-minimessage") String statusPendingMiniMessage,
-        @Setting("track-button-minimessage") String trackButtonMiniMessage,
-        @Setting("track-button-width") int trackButtonWidth,
-        @Setting("track-confirmed-minimessage") String trackConfirmedMiniMessage,
-        @Setting("back-button-minimessage") String backButtonMiniMessage,
-        @Setting("back-button-width") int backButtonWidth
-) {
+        @Setting("track-label") String trackLabel,
+        @Setting("tracked-status-minimessage") String trackedStatusMiniMessage
+) implements ScreenSettings {
 }

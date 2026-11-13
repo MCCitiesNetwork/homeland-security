@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -80,33 +81,101 @@ public final class MiniMessageUtil {
      * @return the rendered component, plain text if the template will not parse, empty if null
      */
     public static @NotNull Component parseOrPlain(@Nullable String template, @Nullable Map<String, String> placeholders) {
+        return parseOrPlain(template, placeholders, Map.of());
+    }
+
+    /**
+     * Renders a template, binding every {@code %key%} in {@code placeholders} as literal text and
+     * every {@code %key%} in {@code slots} to an already-built component, as
+     * {@link #markup(String, ComponentLike)} binds it.
+     *
+     * @param template     a plugin-authored template, usually straight from a config file
+     * @param placeholders the runtime values; markup inside a value is <em>not</em> interpreted
+     * @param slots        plugin-built components, such as lines rendered from other templates
+     * @return the rendered component, plain text if the template will not parse, empty if null
+     */
+    public static @NotNull Component parseOrPlain(
+            @Nullable String template,
+            @Nullable Map<String, String> placeholders,
+            @NotNull Map<String, ? extends ComponentLike> slots
+    ) {
         if (template == null) {
             return Component.empty();
         }
-        if (placeholders == null || placeholders.isEmpty()) {
+        if ((placeholders == null || placeholders.isEmpty()) && slots.isEmpty()) {
             return parseOrPlain(template);
         }
 
         String rewritten = template;
-        List<TagResolver> resolvers = new ArrayList<>(placeholders.size());
+        List<TagResolver> resolvers = new ArrayList<>();
 
-        for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-            String token = entry.getKey();
-            String text = entry.getValue() == null ? "" : entry.getValue();
-            String tagName = tagNameFor(token);
+        if (placeholders != null) {
+            for (Map.Entry<String, String> entry : placeholders.entrySet()) {
+                String token = entry.getKey();
+                String text = entry.getValue() == null ? "" : entry.getValue();
+                String tagName = tagNameFor(token);
 
+                if (tagName == null) {
+                    // No usable tag name, so there is no resolver to bind. Escaping keeps the value
+                    // inert rather than falling back to the substitution this class exists to remove.
+                    rewritten = rewritten.replace(token, MINI_MESSAGE.escapeTags(text));
+                    continue;
+                }
+
+                rewritten = rewritten.replace(token, '<' + tagName + '>');
+                resolvers.add(Placeholder.unparsed(tagName, text));
+            }
+        }
+
+        for (Map.Entry<String, ? extends ComponentLike> slot : slots.entrySet()) {
+            String tagName = tagNameFor(slot.getKey());
             if (tagName == null) {
-                // No usable tag name, so there is no resolver to bind. Escaping keeps the value
-                // inert rather than falling back to the substitution this class exists to remove.
-                rewritten = rewritten.replace(token, MINI_MESSAGE.escapeTags(text));
+                // A slot is plugin-built, so a bad key is a mistake in the code: leave the token as written.
                 continue;
             }
-
-            rewritten = rewritten.replace(token, '<' + tagName + '>');
-            resolvers.add(Placeholder.unparsed(tagName, text));
+            rewritten = rewritten.replace(slot.getKey(), '<' + tagName + '>');
+            resolvers.add(Placeholder.component(tagName, slot.getValue()));
         }
 
         return render(rewritten, TagResolver.resolver(resolvers));
+    }
+
+    /**
+     * A chat line from a template, or empty when the template is blank: a blank chat template is how
+     * an operator switches that line off.
+     */
+    public static @NotNull Optional<Component> chat(@Nullable String template, @Nullable Map<String, String> placeholders) {
+        return chat(template, placeholders, Map.of());
+    }
+
+    /**
+     * A chat line from a template, or empty when the template is blank, with {@code slots} bound as
+     * {@link #parseOrPlain(String, Map, Map)} binds them.
+     *
+     * @param template     a plugin-authored template; blank switches the line off
+     * @param placeholders the runtime values; markup inside a value is <em>not</em> interpreted
+     * @param slots        plugin-built components, such as lines rendered from other templates
+     */
+    public static @NotNull Optional<Component> chat(
+            @Nullable String template,
+            @Nullable Map<String, String> placeholders,
+            @NotNull Map<String, ? extends ComponentLike> slots
+    ) {
+        if (template == null || template.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(parseOrPlain(template, placeholders, slots));
+    }
+
+    /**
+     * The value, or the configured fallback text in its place when the value is null or blank - a
+     * charge filed with no reason, say. A null fallback reads as empty.
+     */
+    public static @NotNull String valueOr(@Nullable String value, @Nullable String fallback) {
+        if (value != null && !value.isBlank()) {
+            return value;
+        }
+        return fallback == null ? "" : fallback;
     }
 
     /**

@@ -144,7 +144,7 @@ public class JailEscapeListener implements Listener {
             return;
         }
 
-        String jailRegionIdentifier = activeSentence.get().getJailRegionIdentifier();
+        String jailRegionIdentifier = activeSentence.get().jailRegionIdentifier();
         if (jailRegionIdentifier == null) {
             return;
         }

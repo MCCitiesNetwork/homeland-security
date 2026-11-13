@@ -1,14 +1,12 @@
-# MiniMessage for the menu title
-menu-title-minimessage: '<dark_gray>Escort to Processing: <blue>%player_name%'
-# Confirms starting the compass guide towards the chosen room - nobody is teleported, suspects are walked there (MiniMessage)
-confirm-button-minimessage: '<aqua><b>Start Escort</b>'
-# width of the confirm button in pixels
-confirm-button-width: 116
-# MiniMessage for the cancel button. Placeholders: %player_name%, %room_name%
-cancel-button-minimessage: '<gray>Cancel'
-# width of the cancel button in pixels
-cancel-button-width: 116
-# MiniMessage for the info line. Placeholders: %player_name%, %room_name%
+# The area at the start of the title while you have a player in handcuffs (MiniMessage). Placeholders: %player_name% (the player you are escorting), %room_name%
+title-area: 'ESCORT %player_name%'
+# The area at the start of the title while you have nobody in handcuffs (MiniMessage). Placeholders: %room_name%
+title-area-alone: 'PROCESSING'
+# The subject after the area in the title (MiniMessage). Placeholders: %player_name%, %room_name%
+title-subject: '%room_name%'
+# Starts the compass guide towards the chosen room. Nobody is teleported (MiniMessage). The button sets the colour.
+confirm-button-label: 'Start guide'
+# MiniMessage for the info line. Placeholders: %player_name% (the player you are escorting), %room_name%
 info-text-minimessage: '<gray>Escorting <white>%player_name% <gray>to <white>%room_name%<newline><gray>Your compass will point the way. Walk them there yourself.'
-# width of the info line in pixels
-info-text-width: 400
+# The info line while you have nobody in handcuffs (MiniMessage). Placeholders: %room_name%
+alone-text: '<gray>Your compass will point the way to <white>%room_name%<gray>.'

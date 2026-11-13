@@ -52,11 +52,6 @@ public enum HomelandSecurityPermission {
      */
     INVESTIGATION_LIST("homelandsecurity.investigation.list"),
 
-    /**
-     * Allows viewing investigation details.
-     */
-    INVESTIGATION_VIEW("homelandsecurity.investigation.view"),
-
     // Jail Permissions
     /**
      * Permission to jail a player with wanted level greater than 0.
@@ -123,9 +118,14 @@ public enum HomelandSecurityPermission {
     WANTED_CREATE("homelandsecurity.wanted.create"),
 
     /**
-     * Permission to remove one outstanding wanted charge.
+     * Permission to void a case or a wanted charge.
      */
-    WANTED_REMOVE("homelandsecurity.wanted.remove"),
+    VOID("homelandsecurity.void"),
+
+    /**
+     * Permission to review voided cases and charges: open them, reinstate them and clear their records.
+     */
+    VOID_REVIEW("homelandsecurity.void.review"),
 
     // Admin Permissions
     /**

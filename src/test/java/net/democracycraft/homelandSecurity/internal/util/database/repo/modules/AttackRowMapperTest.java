@@ -13,7 +13,7 @@ import net.democracycraft.homelandSecurity.api.data.damage.AnonymousAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.EntityAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.Hazard;
 import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDaoImpl;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.AttackRow;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import org.junit.jupiter.api.DisplayName;
@@ -179,24 +179,14 @@ class AttackRowMapperTest {
     @Test
     @DisplayName("a hazard row that names nobody reads as damage nobody dealt")
     void aHazardRowWithoutAnAttackerIsAnonymous() {
-        AttacksTableDaoImpl row = AttackRowMapper.toEntity(INVESTIGATION, HazardAttackDto.of(
+        AttackRow row = AttackRowMapper.toEntity(INVESTIGATION, HazardAttackDto.of(
                 UUID.randomUUID(), TimestampDto.of(TIMESTAMP_MS), ALICE, BOB, LOCATION,
                 18.5, true, Hazard.FALL, WEAPON));
-        AttacksTableDaoImpl withoutAttacker = AttacksTableDaoImpl.builder()
-                .uniqueIdentifier(row.getUniqueIdentifier())
-                .investigationUniqueIdentifier(row.getInvestigationUniqueIdentifier())
-                .damageType(row.getDamageType())
-                .timestampEpochMs(row.getTimestampEpochMs())
-                .victimUniqueIdentifier(row.getVictimUniqueIdentifier())
-                .world(row.getWorld())
-                .x(row.getX())
-                .y(row.getY())
-                .z(row.getZ())
-                .wasHit(row.wasHit())
-                .damage(row.getDamage())
-                .wasLethal(row.wasLethal())
-                .damagerEntityType(row.getDamagerEntityType())
-                .build();
+        AttackRow withoutAttacker = new AttackRow(
+                row.uniqueIdentifier(), row.investigationUuid(), row.damageType(), row.timestampEpochMs(),
+                row.victimUuid(), row.world(), row.attackXLocation(), row.attackYLocation(),
+                row.attackZLocation(), row.wasHit(), row.damage(), row.wasLethal(),
+                null, row.damagerEntityType(), null, null, null, null, null);
 
         AttackDto read = AttackRowMapper.fromEntity(withoutAttacker);
 

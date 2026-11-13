@@ -53,11 +53,12 @@ public record HelpCommand(
         return builder
                 .literal("help")
                 .commandDescription(Description.of("Shows every command you are allowed to use"))
-                .handler(this::execute)
+                .handler(this::show)
                 .build();
     }
 
-    private void execute(@NotNull CommandContext<Source> context) {
+    /** Sends the help to whoever ran the command. A bare {@code /hs} from the console comes here too. */
+    void show(@NotNull CommandContext<Source> context) {
         Source source = context.sender();
         CommandSender sender = source.source();
 

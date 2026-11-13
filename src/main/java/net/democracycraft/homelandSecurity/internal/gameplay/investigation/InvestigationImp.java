@@ -47,6 +47,7 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
     protected final TimestampDto createdAt;
     protected final Map<UUID, PoliceRole> detectives;
     protected Runnable onMutate = () -> {};
+    private volatile Runnable onDetectivesChanged = () -> {};
 
     protected InvestigationImp(
             @NotNull UUID uniqueIdentifier,
@@ -64,6 +65,22 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
             @NotNull Collection<Clue<?>> initialClues,
             @NotNull Collection<DetectiveDto> detectives
     ) {
+        this(uniqueIdentifier, title, status, initialClues, detectives, TimestampDto.now());
+    }
+
+    /**
+     * {@code createdAt} is when the case was opened. A case loaded from the database passes the
+     * stored time: given {@code now()}, every loaded case read as opened at boot, and the next save
+     * wrote that back over the real date.
+     */
+    protected InvestigationImp(
+            @NotNull UUID uniqueIdentifier,
+            @NotNull Component title,
+            @NotNull InvestigationStatus status,
+            @NotNull Collection<Clue<?>> initialClues,
+            @NotNull Collection<DetectiveDto> detectives,
+            @NotNull TimestampDto createdAt
+    ) {
         this.uniqueIdentifier = Objects.requireNonNull(uniqueIdentifier, "uniqueIdentifier");
         this.title = Objects.requireNonNull(title, "title");
         this.status = Objects.requireNonNull(status, "status");
@@ -72,7 +89,7 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         for (Clue<?> clue : Objects.requireNonNull(initialClues, "initialClues")) {
             this.clueManager.addClue(clue);
         }
-        this.createdAt = TimestampDto.now();
+        this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.detectives = new ConcurrentHashMap<>();
 
         // Convert DetectiveDto to PoliceRole
@@ -135,6 +152,7 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         // here, and a case loaded from the database fills the map directly and announces nothing.
         boolean added = detectives.put(detective.getUniqueIdentifier(), detective) == null;
         if (added) {
+            onDetectivesChanged.run();
             new CaseDetectiveAssignedEvent(this, detective.getUniqueIdentifier()).callEvent();
         }
         onMutate.run(); // Trigger persistence callback
@@ -145,6 +163,7 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
         boolean removed = detectives.remove(detectiveUniqueIdentifier) != null;
         if (removed) {
+            onDetectivesChanged.run();
             new CaseDetectiveUnassignedEvent(this, detectiveUniqueIdentifier).callEvent();
         }
         onMutate.run(); // Trigger persistence callback
@@ -184,9 +203,20 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
     public void setDetectiveProgress(@NotNull UUID detectiveUniqueIdentifier, int progress) {
         Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
         PoliceRole detective = detectives.get(detectiveUniqueIdentifier);
-        if (detective instanceof DetectiveRoleImp mutableDetective) {
+        if (detective instanceof DetectiveRoleImp mutableDetective && mutableDetective.getProgress() != progress) {
             mutableDetective.setProgress(progress);
             onMutate.run(); // Trigger persistence callback
+        }
+    }
+
+    /**
+     * Puts back progress read from the database, without saving the case. The value came from the
+     * progress session tables, so saving it would write nothing new; it would re-send the whole case.
+     */
+    public void restoreDetectiveProgress(@NotNull UUID detectiveUniqueIdentifier, int progress) {
+        Objects.requireNonNull(detectiveUniqueIdentifier, "detectiveUniqueIdentifier");
+        if (detectives.get(detectiveUniqueIdentifier) instanceof DetectiveRoleImp mutableDetective) {
+            mutableDetective.setProgress(progress);
         }
     }
 
@@ -220,6 +250,8 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
 
         // Base investigation data
         placeholders.put("%investigation_id%", CaseReference.of(getUniqueIdentifier()));
+        // The same reference, under the name the case screens' titles use.
+        placeholders.put("%case_reference%", CaseReference.of(getUniqueIdentifier()));
         placeholders.put("%investigation_title%", InvestigationTitles.display(getTitle()));
         // The styled form: the one screen that renders this key composes it rather than binding
         // it, so the status keeps the colour its label carries.
@@ -248,6 +280,15 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         placeholders.put("%crime_z%", String.valueOf(loc.getBlockZ()));
 
         return placeholders;
+    }
+
+    /**
+     * Keeps the manager's detective index current before assignment events are delivered. Separate
+     * from persistence: progress and title changes do not change membership, and event handlers
+     * must already see the new assignment when they look it up.
+     */
+    public void setOnDetectivesChangedCallback(@NotNull Runnable callback) {
+        this.onDetectivesChanged = Objects.requireNonNull(callback, "callback");
     }
 
     /**

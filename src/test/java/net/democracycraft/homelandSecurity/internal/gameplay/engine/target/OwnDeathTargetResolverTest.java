@@ -10,9 +10,9 @@ import java.util.UUID;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.fixtures.Players;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.internal.data.config.emergency.EmergencyTargetingConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.InvestigationManagerImp;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -30,7 +30,7 @@ class OwnDeathTargetResolverTest {
     private final UUID caseId = Players.named("case");
 
     private final HomelandSecurity plugin = mock(HomelandSecurity.class);
-    private final InvestigationManager manager = mock(InvestigationManager.class);
+    private final InvestigationManagerImp manager = mock(InvestigationManagerImp.class);
     private final Investigation<?, ?> investigation = mock(Investigation.class);
     private final Player victim = mock(Player.class);
     private final OwnDeathTargetResolver resolver = new OwnDeathTargetResolver(plugin);

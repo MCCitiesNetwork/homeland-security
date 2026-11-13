@@ -1,0 +1,33 @@
+# Duel challenge: the form /duel opens. It takes the name of the player to challenge. The timings
+# are in game-config/duel-config.yml.
+
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %duration%, %expiry%
+title-area: 'DUEL'
+# The subject part of the title, after the area. Screens opened from here name it on their back button (MiniMessage). Same placeholders as title-area.
+title-subject: 'Challenge a Player'
+# First body line (MiniMessage). Placeholders: %duration% (how long a duel lasts), %expiry% (how long a challenge waits for an answer)
+info-minimessage: '<gray>A duel lasts <white>%duration%<gray>. While it lasts, a kill between the two of you opens no case.'
+# Second body line (MiniMessage). Same placeholders as info-minimessage.
+rule-minimessage: '<gray>Neither of you can be in a fight when it starts. The other player has <white>%expiry%<gray> to accept.'
+# Body line shown when the player is already in a duel (MiniMessage). Placeholders: %opponent_name%, %time_left%, and those of info-minimessage
+current-duel-minimessage: '<gray>You are in a duel with <white>%opponent_name%<gray> for another <white>%time_left%<gray>.'
+# Label of the name box (MiniMessage).
+name-label: 'Player <gray>(name)'
+# Text of the button that sends the challenge. The button's role sets its colour (MiniMessage).
+send-label: 'Send Challenge'
+# Status line once the challenge is sent, on the screen the form was opened from. Placeholders: %player_name% (who was challenged), and those of info-minimessage
+sent-status: 'Challenge sent to %player_name%. They have %expiry% to accept.'
+# Status line when the name box is empty. Same placeholders as info-minimessage.
+missing-name-status: 'Player: write the name of an online player.'
+# Status line when nobody online has the typed name. Placeholders: %player_name% (the name typed), and those of info-minimessage
+offline-status: 'Player: %player_name% is not online.'
+# Status line when the player typed their own name. Same placeholders as info-minimessage.
+self-status: 'Player: you cannot duel yourself.'
+# Status line when the player is already in a duel. Same placeholders as info-minimessage.
+already-duelling-status: 'You are already in a duel. End it with /duel end first.'
+# Status line when the player is in a fight. Same placeholders as info-minimessage.
+in-combat-status: 'You are in a fight. Wait until it is over to start a duel.'
+# Status line when the player named is already in a duel. Placeholders: %player_name%, and those of info-minimessage
+target-duelling-status: '%player_name% is already in a duel.'
+# Status line when the player named is in a fight. Placeholders: %player_name%, and those of info-minimessage
+target-in-combat-status: '%player_name% is in a fight. Wait until it is over.'

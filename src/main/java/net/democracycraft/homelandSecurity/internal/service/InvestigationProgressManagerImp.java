@@ -9,6 +9,7 @@ import net.democracycraft.homelandSecurity.api.service.InvestigationProgressMana
 import net.democracycraft.homelandSecurity.internal.data.repository.InvestigationProgressRepository;
 import net.democracycraft.homelandSecurity.api.service.dto.InvestigationProgressSessionDto;
 import net.democracycraft.homelandSecurity.internal.data.repository.InvestigationProgressRepositoryNoop;
+import net.democracycraft.homelandSecurity.internal.gameplay.investigation.InvestigationImp;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -302,24 +303,30 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 		}
 	}
 
+	/**
+	 * Restores the sessions of every one of these cases, read in one go. Boot restores every open
+	 * case, and one read per case there meant thousands of them.
+	 */
 	@Override
-	public @NotNull CompletableFuture<Void> restoreSessionsForInvestigation(@NotNull UUID investigationId) {
+	public @NotNull CompletableFuture<Void> restoreSessionsForInvestigations(@NotNull Collection<UUID> investigationIds) {
 		try {
-			return progressRepository.listByInvestigation(investigationId).thenAccept(persistedSessions -> {
-				for (InvestigationProgressSessionDto dto : persistedSessions) {
-					ProgressSession session = createSessionFromDto(dto);
-
-					// Terminal sessions are history: rehydrating one would hand a demoted or solved case
-					// back its old clock, and the inactivity sweep would immediately demote it again.
-					if (!session.isActive()) {
-						continue;
-					}
-
-					rehydrate(session);
-				}
-			});
+			return progressRepository.listActiveByInvestigations(investigationIds).thenAccept(this::rehydrateActive);
 		} catch (Exception exception) {
 			return CompletableFuture.failedFuture(exception);
+		}
+	}
+
+	private void rehydrateActive(@NotNull Collection<InvestigationProgressSessionDto> persistedSessions) {
+		for (InvestigationProgressSessionDto dto : persistedSessions) {
+			ProgressSession session = createSessionFromDto(dto);
+
+			// Terminal sessions are history: rehydrating one would hand a demoted or solved case
+			// back its old clock, and the inactivity sweep would immediately demote it again.
+			if (!session.isActive()) {
+				continue;
+			}
+
+			rehydrate(session);
 		}
 	}
 
@@ -331,7 +338,15 @@ public class InvestigationProgressManagerImp implements InvestigationProgressMan
 	private void rehydrate(@NotNull ProgressSession session) {
 		sessionsById.put(session.sessionId, session);
 		activeSessionsByKey.put(new SessionKey(session.investigationId, session.playerId), session.sessionId);
-		syncInvestigationProgress(session.investigationId, session.playerId, session.getPoints());
+		// Restored, not awarded: the points are already stored in the session, and a save per
+		// restored session re-sent every case the boot restores.
+		try {
+			if (pluginInvestigationManager().getInvestigation(session.investigationId) instanceof InvestigationImp<?, ?> investigation) {
+				investigation.restoreDetectiveProgress(session.playerId, Math.max(0, session.getPoints()));
+			}
+		} catch (Exception ignored) {
+			// If the investigation manager is unavailable, keep the session state intact.
+		}
 	}
 
 	@Override

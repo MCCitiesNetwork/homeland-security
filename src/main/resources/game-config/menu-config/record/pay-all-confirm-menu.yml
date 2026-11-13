@@ -1,0 +1,26 @@
+# Asks before a player pays their fines from My Debts. It states what their balance covers now.
+# Paying takes the smaller of their balance and what they owe, oldest fine first, the same as
+# /debt pay.
+
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name%
+title-area: 'PLAYER %player_name%'
+# The subject part of the title, after the area (MiniMessage). Placeholders: %player_name%
+title-subject: 'Pay All'
+# The question when the balance covers everything owed (MiniMessage). Placeholders: %owed%, %covered%, %left%
+covers-all-minimessage: '<gray>You owe <white>%owed%<gray>. Your balance covers all of it.<newline><gray>Pay <white>%covered%<gray> now?'
+# The question when the balance covers part of what is owed (MiniMessage). Placeholders: %owed%, %covered% (what would be paid), %left% (what would still be owed)
+covers-part-minimessage: '<gray>You owe <white>%owed%<gray>. Your balance covers <white>%covered%<gray> of it.<newline><gray>Pay <white>%covered%<gray> now? You will still owe <white>%left%<gray>.'
+# Shown when the balance covers nothing. There is no pay button then (MiniMessage). Placeholders: %owed%
+covers-none-minimessage: '<gray>You owe <white>%owed%<gray>. Your balance covers none of it.'
+# Button that pays. The button's role sets its colour (MiniMessage). Placeholders: %covered%
+confirm-label: 'Pay %covered%'
+# Shown at the top of My Debts when a payment went through and something is still owed (MiniMessage). Placeholders: %paid%, %owed% (what is still owed)
+paid-status-minimessage: 'Paid %paid%. You still owe %owed%.'
+# Shown at the top of My Debts when a payment cleared every fine (MiniMessage). Placeholders: %paid%
+paid-in-full-status-minimessage: 'Paid %paid%. Your fines are paid off.'
+# Shown at the top of My Debts when nothing was taken (MiniMessage). Placeholders: %owed%
+nothing-taken-status-minimessage: 'Nothing was taken. You still owe %owed%.'
+# Shown at the top of My Debts when fines cannot be paid right now, because the server's economy is not connected (MiniMessage).
+unavailable-status-minimessage: 'Fines cannot be paid right now.'
+# Shown at the top of My Debts when there was nothing left to pay (MiniMessage).
+nothing-owed-status-minimessage: 'You owe no fines.'

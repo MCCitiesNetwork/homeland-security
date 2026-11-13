@@ -4,7 +4,10 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.StaffReasons;
+import net.democracycraft.homelandSecurity.internal.util.Actors;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
+import net.democracycraft.homelandSecurity.internal.util.Failures;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.command.CommandSender;
@@ -33,8 +36,6 @@ import java.util.Objects;
  * to the staff member who ran the command.
  */
 public record SentenceAdminCommand(@NotNull HomelandSecurity plugin) implements HomelandSecurityCommandBean.Single {
-
-    private static final String DEFAULT_REASON = "Adjusted by staff";
 
     private static final String PLAYER = "player";
     private static final String ACTION = "action";
@@ -72,10 +73,10 @@ public record SentenceAdminCommand(@NotNull HomelandSecurity plugin) implements 
 
         JailingManager.SentenceAdjustment adjustment = context.get(ACTION);
         long amountMs = context.<Duration>get(DURATION).toMillis();
-        String reason = context.<String>optional(REASON).orElse(DEFAULT_REASON);
-        String actor = JailAdminSupport.actorIdentifier(sender);
+        String reason = context.<String>optional(REASON).orElse(StaffReasons.SENTENCE_ADJUSTED);
+        String actor = Actors.identifier(sender);
 
-        JailAdminSupport.withTarget(plugin, sender, context.get(PLAYER), target -> {
+        CommandPlayers.withTarget(plugin, sender, context.get(PLAYER), target -> {
             long remainingMs = jailingManager.getRemainingSentenceMs(target.uniqueIdentifier()).orElse(0L);
             if (remainingMs <= 0) {
                 Messages.send(sender, MessageKeys.ADMIN_SENT_NOT_SERVING, Messages.value("player", target.name()));
@@ -91,7 +92,7 @@ public record SentenceAdminCommand(@NotNull HomelandSecurity plugin) implements 
                     .exceptionally(throwable -> {
                         Messages.send(sender, MessageKeys.ADMIN_SENT_ADJUST_FAILED,
                                 Messages.value("player", target.name()),
-                                Messages.value("error", throwable.getMessage()));
+                                Messages.value("error", Failures.messageOf(throwable)));
                         return null;
                     });
         });

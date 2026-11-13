@@ -1,67 +1,111 @@
-# The case board: a hub of the case lists a detective might need, each opening its own screen.
+# The case board: one button per list of cases a detective might need, each opening its own screen.
 #
-# A section whose list is empty, or that the viewer has no permission for, is not shown at all -
-# a button leading to an empty screen is worse than no button.
+# A list that is empty, or that the viewer has no permission for, gets no button.
 
-# Hub title
-menu-title-minimessage: '<dark_gray>Case Board'
-# Shown on the hub when every section is empty
+# The area named in the title of the board and of each list. Shown in bold in the server's blue.
+title-area: 'CASES'
+# What the board is called in its title, and on the Back button of each list
+title-subject: 'Case board'
+# Shown on the board when every list is empty
 nothing-minimessage: '<gray><i>No cases on the board.'
 
-# Hub button into the cases nobody has claimed. Placeholders: %count%
-unclaimed-button-minimessage: '<gold><b>Unclaimed</b> <dark_gray>(<white>%count%<dark_gray>)'
-# Hub button into your own open cases. Placeholders: %count%
-yours-button-minimessage: '<green><b>Yours</b> <dark_gray>(<white>%count%<dark_gray>)'
-# Hub button into open cases other detectives hold. Requires
+# Board button into the cases nobody has claimed. The button's role sets its colour. Placeholders: %count%
+unclaimed-label: 'Unclaimed (%count%)'
+# Board button into your own open cases. Placeholders: %count%
+yours-label: 'Your cases (%count%)'
+# Board button into open cases other detectives hold. Requires
 # homelandsecurity.investigation.active.all. Placeholders: %count%
-others-button-minimessage: '<aqua><b>Other active cases</b> <dark_gray>(<white>%count%<dark_gray>)'
-# Hub button into finished cases. Seeing anyone else's requires
+others-label: 'Other active cases (%count%)'
+# Board button into finished cases. Seeing anyone else's requires
 # homelandsecurity.investigation.closed.all. Placeholders: %count%
-closed-button-minimessage: '<gray><b>Closed</b> <dark_gray>(<white>%count%<dark_gray>)'
-# Width of a hub button in pixels
-section-button-width: 300
+closed-label: 'Closed (%count%)'
 
-# Title of the unclaimed screen (MiniMessage). Placeholders: %count%
-unclaimed-title-minimessage: '<dark_gray>Unclaimed <dark_gray>(<white>%count%<dark_gray>)'
-# Title of your-cases screen. Placeholders: %count%
-yours-title-minimessage: '<dark_gray>Your Cases <dark_gray>(<white>%count%<dark_gray>)'
-# Title of the other-active screen. Placeholders: %count%
-others-title-minimessage: '<dark_gray>Other Active Cases <dark_gray>(<white>%count%<dark_gray>)'
-# Title of the closed screen. Placeholders: %count%
-closed-title-minimessage: '<dark_gray>Closed Cases <dark_gray>(<white>%count%<dark_gray>)'
+# What the unclaimed list is called in its title, and on the Back button of a screen opened from it
+unclaimed-subject-minimessage: 'Unclaimed'
+# What your own list is called
+yours-subject-minimessage: 'Your cases'
+# What the list of other detectives' cases is called
+others-subject-minimessage: 'Other active cases'
+# What the closed list is called
+closed-subject-minimessage: 'Closed cases'
 
 # Rows tint the case name with its status color (%status_color%) instead of writing the status
 # word, so a shorter button still says the state at a glance.
 # A claimable case. %age% is how long the case has been waiting, the only triage signal an
-# unclaimed row can offer.
+# unclaimed row can offer. Clicking it asks before claiming.
 # Placeholders: %reference%, %title%, %status%, %status_color%, %age%
 unclaimed-entry-minimessage: '%status_color%%title%  <dark_gray>|  <gray>%age%  <dark_gray>|  <gold><b>CLAIM</b>'
 # One of your cases. %progress% is your earned progress over what solving needs, so the list
 # distinguishes a case that is nearly closed from one you have not started.
 # Placeholders: %reference%, %title%, %status%, %status_color%, %progress%
 yours-entry-minimessage: '%status_color%%title% <dark_gray>| <aqua>%progress%'
-# Someone else's open case. Not clickable: it says a case is covered, not what is in it.
+# Someone else's open case. It opens the case to read. Changing it needs
+# homelandsecurity.investigation.override.
 # Placeholders: %reference%, %title%, %status%, %status_color%, %detectives%
 others-entry-minimessage: '%status_color%%title% <dark_gray>| <gray>with <white>%detectives%'
 # A finished case. Placeholders: %reference%, %title%, %status%, %status_color%
 closed-entry-minimessage: '%status_color%%title%'
-# Width of a case row in pixels
-entry-width: 300
 
-# Cases shown per page in a section screen
-entries-per-page: 8
-# Text for the previous page button
-previous-page-button-minimessage: '<dark_aqua>« Previous'
-# Text for the next page button
-next-page-button-minimessage: '<dark_aqua>Next »'
-# Width of a page button in pixels
-page-button-width: 300
-# Page information. Placeholders: %current_page%, %total_pages%
-page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
+# How many cases a list holds, above its rows. Placeholders: %count%
+count-minimessage: '<#9AA4BA>Cases: <#EEF1F8>%count%'
+# Shown in place of the rows when a list has no cases
+empty-minimessage: '<#9AA4BA><i>No cases in this list.'
 
-# Text for the back button on a section screen
-back-button-minimessage: '<gray>« Back'
-# Text for the close button on the hub
-close-button-minimessage: '<gray>Close'
-# Width of the back and close buttons in pixels
-close-button-width: 300
+# Label of the find box on the board. It takes a case reference, such as A3F9-C2B1, with or without
+# its hyphen, or a player's name. A reference opens the case. A name lists every case on the board
+# that names the player as victim, suspect or detective.
+find-input-label: 'Case reference or player name'
+# Longest text that can be typed in the board's find box
+find-input-max-length: 32
+# Button that finds what was typed in the board's find box
+find-label: 'Find'
+# Shown at the top of the board when Find is clicked with nothing typed
+find-blank-status-minimessage: 'Type a case reference or a player name.'
+# Shown at the top of the board when what was typed is neither a case on the board nor a player.
+# Placeholders: %find%
+find-unknown-status-minimessage: 'No case or player matches %find%.'
+# Shown at the top of the board when a short reference matches more than one case and no player has that name. Placeholders: %find%
+find-ambiguous-status-minimessage: '%find% matches more than one case. Type more of the reference.'
+# Shown at the top of the board when no case on the board names the player. Placeholders: %player_name%
+find-no-cases-status-minimessage: 'No cases name %player_name%.'
+# What the list of cases naming a player is called in its title. Placeholders: %player_name%
+found-subject-minimessage: 'Cases naming %player_name%'
+# A case that names the player. %roles% is the player's parts in it, such as "Suspect".
+# Placeholders: %reference%, %title%, %status%, %status_color%, %roles%
+found-entry-minimessage: '%status_color%%title% <dark_gray>| <gray>%roles%'
+# Fills %roles% for the victim (plain text)
+victim-role-text: 'Victim'
+# Fills %roles% for a suspect (plain text)
+suspect-role-text: 'Suspect'
+# Fills %roles% for a detective (plain text)
+detective-role-text: 'Detective'
+
+# Label of the find box on the Closed list. It matches a case reference, or the name of the victim,
+# a suspect or a detective.
+closed-find-input-label: 'Reference or name'
+# Label of the date option on the Closed list. A case's date is when the victim died.
+closed-period-input-label: 'Date of death'
+# Date option: the last 7 days
+closed-period-7-days-label: 'Last 7 days'
+# Date option: the last 30 days. The Closed list opens on this one.
+closed-period-30-days-label: 'Last 30 days'
+# Date option: the last 90 days
+closed-period-90-days-label: 'Last 90 days'
+# Date option: every closed case
+closed-period-all-label: 'All time'
+# Label of the result option on the Closed list
+closed-result-input-label: 'Result'
+# Result option: solved cases
+closed-result-solved-label: 'Solved'
+# Result option: cold cases
+closed-result-cold-label: 'Cold'
+# Result option: solved and cold cases. The Closed list opens on this one.
+closed-result-all-label: 'All'
+# How many closed cases match, above the rows. Placeholders: %matches%, %total% (every closed case
+# you may see)
+closed-count-minimessage: '<#9AA4BA>Cases: <#EEF1F8>%matches%<#9AA4BA> of <#EEF1F8>%total%'
+# Shown instead of the rows when no closed case matches
+closed-no-matches-minimessage: '<#9AA4BA><i>No closed cases match.'
+# Status line on a section or find list when a clicked row's case has left the board since the list
+# opened, for example claimed by somebody else or deleted. The list is shown again without it.
+gone-status-minimessage: 'That case is no longer on your board.'

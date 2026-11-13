@@ -1,0 +1,37 @@
+# Settings: the screen /hs settings opens. It has a checkbox for each personal setting the player
+# may change, and a Save button.
+
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name%
+title-area: 'SETTINGS'
+# The subject part of the title, after the area. Placeholders: %player_name%
+title-subject: '%player_name%'
+# What a screen opened on top of this one names on its back button. Placeholders: %player_name%
+back-subject: 'Settings'
+# Checkbox for the step action bar, the same switch as /hs steps on and off. Shown to a player with
+# homelandsecurity.detective.
+step-action-bar-label: 'Step action bar'
+# Checkbox for consent to being killed, the same switch as /hs consent on and off. While it is on,
+# the player's death opens no case.
+consent-label: 'Consent to being killed <gray>(your death opens no case)'
+# Checkbox for performance mode, the same switch as /hs performance on and off. While it is on,
+# scene corpses render only while the player is inside the scene.
+performance-mode-label: 'Performance mode <gray>(corpses render only inside the scene)'
+# Button that saves every checkbox that was changed
+save-label: 'Save'
+# Part of the status line after Save switches the step action bar on.
+step-action-bar-on-status: 'Step action bar on.'
+# Part of the status line after Save switches the step action bar off.
+step-action-bar-off-status: 'Step action bar off.'
+# Part of the status line after Save switches consent on.
+consent-on-status: 'Consent on. Your death opens no case.'
+# Part of the status line after Save switches consent off.
+consent-off-status: 'Consent off. Your death opens a case.'
+# Part of the status line after Save switches performance mode on.
+performance-mode-on-status: 'Performance mode on.'
+# Part of the status line after Save switches performance mode off.
+performance-mode-off-status: 'Performance mode off.'
+# Status line when Save is clicked and no checkbox was changed.
+nothing-changed-status: 'Nothing changed.'
+# Status line when consent was changed during a fight. Consent stays as it was, as /hs consent
+# refuses it during a fight.
+consent-in-combat-status: 'You are in a fight. Consent was not changed.'

@@ -1,0 +1,17 @@
+# Look Up a Player, opened from Home with homelandsecurity.record.criminal.other. It takes a name or
+# a UUID and opens that player's file.
+
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name% (the viewer)
+title-area: 'LOOK UP'
+# The subject part of the title, after the area. Screens opened from here name it on their back button (MiniMessage).
+title-subject: 'Player'
+# Label of the name box (MiniMessage).
+name-input-label: 'Name or UUID'
+# The longest text the name box takes.
+name-input-max-length: 36
+# Button that opens the file (MiniMessage).
+open-label: 'Open File'
+# Status line when the name box is empty.
+blank-status: 'Type a name or a UUID.'
+# Status line when no player has that name. Placeholders: %name% (what was typed)
+unknown-status: 'No player named %name% was found.'

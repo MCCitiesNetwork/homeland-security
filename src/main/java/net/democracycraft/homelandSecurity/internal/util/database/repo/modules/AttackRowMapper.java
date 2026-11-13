@@ -4,8 +4,7 @@ import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.damage.*;
 import net.democracycraft.homelandSecurity.internal.data.damage.AnonymousAttackDtoImp;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDaoImpl;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.AttackRow;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.DamageType;
 import org.jetbrains.annotations.NotNull;
 
@@ -29,108 +28,121 @@ final class AttackRowMapper {
     private AttackRowMapper() {
     }
 
-    static AttacksTableDaoImpl toEntity(@NotNull UUID investigationUuid, @NotNull AttackDto attack) {
-        AttacksTableDaoImpl.Builder builder = AttacksTableDaoImpl.builder()
-                .uniqueIdentifier(attack.getUniqueIdentifier())
-                .investigationUniqueIdentifier(investigationUuid)
-                .damageType(DamageType.fromDto(attack).name())
-                .timestampEpochMs(attack.getTimestamp().toEpochMilliUtc())
-                .victimUniqueIdentifier(attack.getVictimUniqueIdentifier())
-                .world(attack.getLocation().world().toString())
-                .x(attack.getLocation().x())
-                .y(attack.getLocation().y())
-                .z(attack.getLocation().z())
-                .wasHit(attack.wasHit())
-                .damage(attack.getDamage())
-                .wasLethal(attack.wasLethal());
+    static @NotNull AttackRow toEntity(@NotNull UUID investigationUuid, @NotNull AttackDto attack) {
+        String damagerEntityType = null;
+        UUID attackerUuid = null;
+        byte[] weaponBytes = null;
+        byte[] projectileBytes = null;
+        Double distance = null;
+        Double yaw = null;
+        Double pitch = null;
 
         // Entity attack specific fields
         if (attack instanceof EntityAttackDto entityAttack) {
-            builder.damagerEntityType(entityAttack.getEntityType());
+            damagerEntityType = entityAttack.getEntityType();
         }
 
         // Attacker attack specific fields
         if (attack instanceof AttackerAttackDto attackerAttack) {
-            builder.attackerUniqueIdentifier(attackerAttack.getAttackerUniqueIdentifier());
+            attackerUuid = attackerAttack.getAttackerUniqueIdentifier();
         }
 
         // Weapon attack specific fields
         if (attack instanceof WeaponAttackDto weaponAttack) {
-            builder.weaponBytes(weaponAttack.getWeaponBytes());
+            weaponBytes = weaponAttack.getWeaponBytes();
         }
 
         // A hazard's name is its entity type, written above. The item that put them in the hazard
         // takes the weapon column: a hazard attack is never a weapon attack, so nothing else does.
         if (attack instanceof HazardAttackDto hazardAttack) {
-            builder.weaponBytes(hazardAttack.getCauseBytes());
+            weaponBytes = hazardAttack.getCauseBytes();
         }
 
         // Projectile attack specific fields
         if (attack instanceof ProjectileAttackDto projectileAttack) {
-            builder.projectileBytes(projectileAttack.getProjectileBytes());
-            builder.distance(projectileAttack.distanceFromTarget());
-            builder.yaw(projectileAttack.yawAngleAtShot());
-            builder.pitch(projectileAttack.pitchAngleAtShot());
+            projectileBytes = projectileAttack.getProjectileBytes();
+            distance = projectileAttack.distanceFromTarget();
+            yaw = projectileAttack.yawAngleAtShot();
+            pitch = projectileAttack.pitchAngleAtShot();
         }
 
-        return builder.build();
+        return new AttackRow(
+                attack.getUniqueIdentifier(),
+                investigationUuid,
+                DamageType.fromDto(attack).name(),
+                attack.getTimestamp().toEpochMilliUtc(),
+                attack.getVictimUniqueIdentifier(),
+                attack.getLocation().world(),
+                attack.getLocation().x(),
+                attack.getLocation().y(),
+                attack.getLocation().z(),
+                attack.wasHit(),
+                attack.getDamage(),
+                attack.wasLethal(),
+                attackerUuid,
+                damagerEntityType,
+                weaponBytes,
+                projectileBytes,
+                distance,
+                yaw,
+                pitch);
     }
 
-    static @NotNull AttackDto fromEntity(@NotNull AttacksTableDao dao) {
-        DamageType damageType = DamageType.fromDb(dao.getDamageType());
+    static @NotNull AttackDto fromEntity(@NotNull AttackRow row) {
+        DamageType damageType = DamageType.fromDb(row.damageType());
         LocationDto location = LocationDto.of(
-                UUID.fromString(dao.getWorld()),
-                dao.getX(),
-                dao.getY(),
-                dao.getZ()
+                row.world(),
+                row.attackXLocation(),
+                row.attackYLocation(),
+                row.attackZLocation()
         );
 
         return switch (damageType) {
             case PROJECTILE -> ProjectileAttackDto.of(
-                    dao.getUniqueIdentifier(),
-                    TimestampDto.of(dao.getTimestampEpochMs()),
-                    dao.getAttackerUniqueIdentifier(),
-                    dao.getVictimUniqueIdentifier(),
+                    row.uniqueIdentifier(),
+                    TimestampDto.of(row.timestampEpochMs()),
+                    row.attackerUuid(),
+                    row.victimUuid(),
                     location,
-                    dao.wasHit(),
-                    dao.getDamage(),
-                    dao.wasLethal(),
-                    dao.getWeaponBytes() != null ? dao.getWeaponBytes() : new byte[0],
-                    dao.getProjectileBytes() != null ? dao.getProjectileBytes() : new byte[0],
-                    dao.getDistance() != null ? dao.getDistance() : 0.0,
-                    dao.getYaw() != null ? dao.getYaw() : 0.0,
-                    dao.getPitch() != null ? dao.getPitch() : 0.0
+                    row.wasHit(),
+                    row.damage(),
+                    row.wasLethal(),
+                    row.weaponBytes() != null ? row.weaponBytes() : new byte[0],
+                    row.projectileBytes() != null ? row.projectileBytes() : new byte[0],
+                    row.distance() != null ? row.distance() : 0.0,
+                    row.yaw() != null ? row.yaw() : 0.0,
+                    row.pitch() != null ? row.pitch() : 0.0
             );
             case WEAPON -> WeaponAttackDto.of(
-                    dao.getUniqueIdentifier(),
-                    TimestampDto.of(dao.getTimestampEpochMs()),
-                    dao.getAttackerUniqueIdentifier(),
-                    dao.getVictimUniqueIdentifier(),
+                    row.uniqueIdentifier(),
+                    TimestampDto.of(row.timestampEpochMs()),
+                    row.attackerUuid(),
+                    row.victimUuid(),
                     location,
-                    dao.wasHit(),
-                    dao.getDamage(),
-                    dao.wasLethal(),
-                    dao.getWeaponBytes() != null ? dao.getWeaponBytes() : new byte[0]
+                    row.wasHit(),
+                    row.damage(),
+                    row.wasLethal(),
+                    row.weaponBytes() != null ? row.weaponBytes() : new byte[0]
             );
-            case HAZARD -> hazardOrAnonymous(dao, location);
+            case HAZARD -> hazardOrAnonymous(row, location);
             case ENTITY -> EntityAttackDto.of(
-                    dao.getUniqueIdentifier(),
-                    TimestampDto.of(dao.getTimestampEpochMs()),
-                    dao.getVictimUniqueIdentifier(),
+                    row.uniqueIdentifier(),
+                    TimestampDto.of(row.timestampEpochMs()),
+                    row.victimUuid(),
                     location,
-                    dao.wasHit(),
-                    dao.getDamage(),
-                    dao.wasLethal(),
-                    dao.getDamagerEntityType() != null ? dao.getDamagerEntityType() : "UNKNOWN"
+                    row.wasHit(),
+                    row.damage(),
+                    row.wasLethal(),
+                    row.damagerEntityType() != null ? row.damagerEntityType() : "UNKNOWN"
             );
             case ANONYMOUS -> new AnonymousAttackDtoImp(
-                    dao.getUniqueIdentifier(),
-                    TimestampDto.of(dao.getTimestampEpochMs()),
-                    dao.getVictimUniqueIdentifier(),
+                    row.uniqueIdentifier(),
+                    TimestampDto.of(row.timestampEpochMs()),
+                    row.victimUuid(),
                     location,
-                    dao.wasHit(),
-                    dao.getDamage(),
-                    dao.wasLethal()
+                    row.wasHit(),
+                    row.damage(),
+                    row.wasLethal()
             );
         };
     }
@@ -140,28 +152,28 @@ final class AttackRowMapper {
      * anonymous damage it would otherwise have been: the fall still happened, and nobody is named
      * for it.
      */
-    private static @NotNull AttackDto hazardOrAnonymous(@NotNull AttacksTableDao dao, @NotNull LocationDto location) {
-        if (dao.getAttackerUniqueIdentifier() == null) {
+    private static @NotNull AttackDto hazardOrAnonymous(@NotNull AttackRow row, @NotNull LocationDto location) {
+        if (row.attackerUuid() == null) {
             return new AnonymousAttackDtoImp(
-                    dao.getUniqueIdentifier(),
-                    TimestampDto.of(dao.getTimestampEpochMs()),
-                    dao.getVictimUniqueIdentifier(),
+                    row.uniqueIdentifier(),
+                    TimestampDto.of(row.timestampEpochMs()),
+                    row.victimUuid(),
                     location,
-                    dao.wasHit(),
-                    dao.getDamage(),
-                    dao.wasLethal()
+                    row.wasHit(),
+                    row.damage(),
+                    row.wasLethal()
             );
         }
         return HazardAttackDto.of(
-                dao.getUniqueIdentifier(),
-                TimestampDto.of(dao.getTimestampEpochMs()),
-                dao.getAttackerUniqueIdentifier(),
-                dao.getVictimUniqueIdentifier(),
+                row.uniqueIdentifier(),
+                TimestampDto.of(row.timestampEpochMs()),
+                row.attackerUuid(),
+                row.victimUuid(),
                 location,
-                dao.getDamage(),
-                dao.wasLethal(),
-                Hazard.ofStored(dao.getDamagerEntityType()),
-                dao.getWeaponBytes() != null ? dao.getWeaponBytes() : new byte[0]
+                row.damage(),
+                row.wasLethal(),
+                Hazard.ofStored(row.damagerEntityType()),
+                row.weaponBytes() != null ? row.weaponBytes() : new byte[0]
         );
     }
 }

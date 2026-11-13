@@ -1,0 +1,27 @@
+# Asks before a void is reinstated. Reinstating files each wanted entry the void took off again, as a
+# new entry dated today, and deletes the void. A reinstated case comes back into the game, cold if it
+# was still waiting on its scene. Served time is not given back, and nobody is jailed again.
+
+# The area name in the confirmation's title, before the » (MiniMessage)
+title-area: 'VOIDED'
+# The confirmation's subject in its title, after the » (MiniMessage). Placeholders: %kind%, %case_reference%
+title-subject: 'Reinstate %case_reference%'
+# What reinstating does (MiniMessage). Placeholders: %kind% (the kind of void), %case_reference% (or filed by hand), %charges% (how many wanted entries are filed again), %charge_lines% (one charge-line per entry, or no-charges-text), %case_note% (case-note-text for a case void, otherwise nothing)
+info-text-minimessage: '<gray>Reinstate the void of %kind% <white>%case_reference%<gray>?<newline><gray>This files <white>%charges%<gray> wanted entries again, dated today, and deletes the void.%charge_lines%%case_note%'
+# One wanted entry filed again (MiniMessage). It fills %charge_lines%, so start it with <newline>. Placeholders: %player_name%, %points% (wanted points), %reason% (or no-reason-text)
+charge-line-minimessage: '<newline><dark_gray>- <white>%player_name%<gray>: <red>%points%<gray> wanted point(s) for <white>%reason%'
+# Fills %charge_lines% when there is nothing to file again (MiniMessage). Start it with <newline>.
+no-charges-text-minimessage: '<newline><gray><i>No wanted points are filed again'
+# Fills %case_note% for a case void (MiniMessage). Start it with <newline>.
+case-note-text-minimessage: '<newline><yellow>The case comes back into the game. If it was still open, reported or waiting for a report, it comes back cold: its scene, corpse and minigame are not rebuilt.'
+# Fills %kind% for a void of a whole case. Plain text, not MiniMessage.
+kind-case-text: 'case'
+# Fills %kind% for a void of one wanted entry. Plain text, not MiniMessage.
+kind-charge-text: 'a wanted entry on'
+# Fills %reason% for a wanted entry filed without a reason. Plain text, not MiniMessage.
+no-reason-text: 'no reason given'
+# Button that reinstates the void (MiniMessage). Its colour comes from dialog-style.yml.
+confirm-label: 'Reinstate'
+# Shown at the top of the Voided list once the void is reinstated (MiniMessage). Placeholders: %case_reference%, %charges% (wanted entries filed again)
+# Why a reinstate was refused or failed is said by the voided lines in messages.yml, which every void screen shares.
+reinstated-status: 'Reinstated void %case_reference%: filed %charges% wanted entries again.'

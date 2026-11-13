@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse;
 
-import net.democracycraft.democracyLib.api.data.SkinDto;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.internal.data.investigation.clues.corpse.entity.PlayerCorpseDtoImp;
@@ -16,9 +16,9 @@ public interface PlayerCorpseDto extends EntityCorpseDto {
     /**
      * The skin the player died in, kept so the body wears it after a restart without a lookup.
      *
-     * @return the skin, or null when none was captured
+     * @return the {@code textures} property, or null when none was captured
      */
-    @Nullable SkinDto skin();
+    @Nullable ProfileProperty skin();
 
     @NotNull
     @Contract("_, _, _, _, _ -> new")
@@ -61,7 +61,7 @@ public interface PlayerCorpseDto extends EntityCorpseDto {
             @NotNull TimestampDto timeOfDeath,
             @NotNull LocationDto location,
             @NotNull String playerName,
-            @Nullable SkinDto skin
+            @Nullable ProfileProperty skin
     ) {
         return new PlayerCorpseDtoImp(
                 investigationUniqueIdentifier,

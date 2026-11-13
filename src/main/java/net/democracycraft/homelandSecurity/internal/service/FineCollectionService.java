@@ -20,7 +20,8 @@ import java.util.concurrent.CompletableFuture;
  * amount it is about to move before moving it. A crash between the two then leaves a record of an
  * attempt, which is retried with the same amount and the same key rather than guessed at again.
  * <p>
- * Every future completes on a thread of the implementation's choosing and never exceptionally.
+ * Every future completes on a thread of the implementation's choosing, and all but
+ * {@link #displayName}'s never exceptionally.
  */
 public interface FineCollectionService {
 
@@ -67,8 +68,11 @@ public interface FineCollectionService {
      * What a government is called, for a line a player reads.
      *
      * @param government the government as the region flag names it
-     * @return its account's display name, or null when there is none to show. Never the raw flag
-     *         value, which may be a UUID
+     * @return its account's display name, or null when Treasury has no such government, it has no
+     *         name, or Treasury is not there to ask (not installed, or not registered yet). Never the
+     *         raw flag value, which may be a UUID. The future fails only when Treasury is there and
+     *         fails to read it, an outage, so a caller leaves the name out and asks again rather than
+     *         keeping it as nameless
      */
     @NotNull CompletableFuture<@Nullable String> displayName(@NotNull String government);
 

@@ -1,22 +1,18 @@
 package net.democracycraft.homelandSecurity.database;
 
+import static net.democracycraft.homelandSecurity.fixtures.Times.T0;
 import static net.democracycraft.homelandSecurity.fixtures.Players.ALICE;
 import static net.democracycraft.homelandSecurity.fixtures.Players.BOB;
 import static net.democracycraft.homelandSecurity.fixtures.Players.named;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.UUID;
-import net.democracycraft.democracyLib.api.database.MySQLManager;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.fixtures.PluginStub;
 import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebt;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.FineDebtModule;
-import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
-import org.bukkit.plugin.java.JavaPlugin;
+import net.democracycraft.homelandSecurity.fixtures.TestDatabases;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,31 +34,18 @@ class FineDebtPersistenceIT {
     @Container
     private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4");
 
-    /** Far from zero and from now, so a time read back as 1970 or as the clock cannot pass. */
-    private static final long T0 = 1_712_345_678_000L;
-
+    private static HomelandDatabase database;
     private static FineDebtModule debts;
 
     @BeforeAll
     static void createTables() {
-        JavaPlugin stub = PluginStub.create();
-        MySQLManager manager = MySQLManager.create(
-                stub,
-                MYSQL.getHost(),
-                MYSQL.getFirstMappedPort(),
-                MYSQL.getDatabaseName(),
-                MYSQL.getUsername(),
-                MYSQL.getPassword(),
-                false);
-        manager.connect();
+        database = TestDatabases.withTables(MYSQL);
+        debts = new FineDebtModule(database);
+    }
 
-        HomelandSecurity plugin = mock(HomelandSecurity.class);
-        when(plugin.getMySQLManager()).thenReturn(manager);
-        when(plugin.getComponentLogger()).thenReturn(ComponentLogger.logger("HomelandSecurityTest"));
-
-        DatabaseBootstrap bootstrap = new DatabaseBootstrap(plugin);
-        bootstrap.loadTables().join();
-        debts = new FineDebtModule(bootstrap.getFineDebtDaoRepository());
+    @AfterAll
+    static void disconnect() {
+        database.close();
     }
 
     @Test

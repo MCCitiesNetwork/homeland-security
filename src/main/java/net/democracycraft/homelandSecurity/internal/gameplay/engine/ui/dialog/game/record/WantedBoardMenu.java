@@ -1,126 +1,128 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedListMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Opening;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Pending;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
-import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
-import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Who is wanted, split by whether anyone can do anything about them.
- * <p>
- * It was one list of everyone carrying a wanted level, which answers the wrong question: an officer
- * reading it usually wants to know who is reachable right now, and those names were scattered
- * through the rest. It also had no way out - no back button and no close - so the only exit was the
- * escape key.
+ * Who is wanted, split into who is online, who is offline, and everyone.
  */
-@Dialog
-public class WantedBoardMenu extends HomelandSecurityMenu<WantedListMenuConfig> implements NavigableMenu {
+public class WantedBoardMenu implements NavigableMenu {
+
+    /** The node {@code /hs wanted} and Home's Most Wanted ask for, which the screens under this one share. */
+    public static final HomelandSecurityPermission PERMISSION = HomelandSecurityPermission.WANTED_VIEW;
 
     private final @NotNull HomelandSecurity plugin;
+    private final @NotNull Player viewer;
     private final @NotNull List<CriminalRecord> wanted;
+    private final @NotNull ScreenText<WantedListMenuSettings> text;
 
     private WantedBoardMenu(
-            @NotNull WantedListMenuConfig config,
             @NotNull HomelandSecurity plugin,
+            @NotNull Player viewer,
             @NotNull List<CriminalRecord> wanted) {
-        super(config);
         this.plugin = plugin;
+        this.viewer = viewer;
         this.wanted = wanted;
+        this.text = new ScreenText<>(plugin.getWantedListMenuConfig(),
+                Map.of("%wanted_count%", String.valueOf(wanted.size())));
     }
 
-    /** Loads who is wanted, then draws the hub around the counts. */
-    public static void open(@NotNull Player viewer, @NotNull HomelandSecurity plugin) {
-        plugin.getPlayerRecordManager().findWantedCriminalRecords()
-                .thenAccept(wanted -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (!viewer.isOnline()) {
-                        return;
-                    }
-                    WantedListMenuConfig config = new WantedListMenuConfig(
-                            plugin.getWantedListMenuConfig(),
-                            Map.of("%wanted_count%", String.valueOf(wanted.size())));
+    /** Loads who is wanted, then opens the board where {@code placement} says. */
+    public static void open(@NotNull Player viewer, @NotNull HomelandSecurity plugin,
+                            @NotNull MenuNavigator.Placement placement) {
+        MenuNavigator.show(plugin, viewer, placement, load(viewer, plugin));
+    }
 
-                    MenuNavigator.openRoot(viewer, new WantedBoardMenu(config, plugin, new ArrayList<>(wanted)));
-                }))
-                .exceptionally(_ -> {
-                    plugin.getServer().getScheduler().runTask(plugin, () ->
-                            Messages.send(viewer, MessageKeys.WANTED_LOAD_FAILED));
-                    return null;
-                });
+    /** Who is wanted, and the board that shows them. */
+    private static @NotNull Pending<List<CriminalRecord>> load(@NotNull Player viewer, @NotNull HomelandSecurity plugin) {
+        return new Pending<>(plugin.getPlayerRecordManager().findWantedCriminalRecords(),
+                wanted -> Opening.screen(new WantedBoardMenu(plugin, viewer, List.copyOf(wanted))));
     }
 
     @Override
     public @NotNull NavigableMenu reopen() {
-        return new WantedBoardMenu(config, plugin, wanted);
+        return new WantedBoardMenu(plugin, viewer, wanted);
     }
 
-    @net.democracycraft.democracyLib.api.dialog.DialogBody(id = "empty", order = 1)
-    public @Nullable DialogBody emptyNotice() {
-        return wanted.isEmpty() ? DialogBody.plainMessage(config.getNothing()) : null;
+    /**
+     * A board put back on the trail, as Back from a list does, reads who is wanted again: filing a
+     * charge or jailing somebody changes the board.
+     */
+    @Override
+    public @NotNull Reload reload(@NotNull Player player) {
+        return Reload.of(plugin, player, load(viewer, plugin));
     }
 
-    @DialogButton(id = "groups", order = 2)
-    public @NotNull List<ActionButton> groupButtons() {
-        List<ActionButton> buttons = new ArrayList<>();
+    /** What {@code /hs wanted} and Home's Most Wanted ask. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return PERMISSION.has(player);
+    }
 
+    @Override
+    public @NotNull Component subject() {
+        return text.title();
+    }
+
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        DialogStyle current = plugin.getDialogStyle();
+        return MenuDialogs.screen(
+                this,
+                current,
+                Breadcrumb.title(current, text.area(), text.title()),
+                status,
+                Collections.singletonList(MenuDialogs.text(current,
+                        wanted.isEmpty() ? text.text(text.settings().nothingMiniMessage()) : null)),
+                List.of(),
+                groupButtons(current),
+                MenuDialogs.backExit(current, viewer));
+    }
+
+    /** One button per group with somebody in it. */
+    private @NotNull List<MenuButton> groupButtons(@NotNull DialogStyle current) {
+        List<MenuButton> buttons = new ArrayList<>();
         for (WantedGroup group : WantedGroup.values()) {
             int count = (int) wanted.stream().filter(record -> group.contains(plugin, record)).count();
-            // A group with nobody in it leads to an empty screen, so it gets no button. All is the
-            // exception: with nobody wanted at all the hub says so in its body instead.
             if (count == 0) {
                 continue;
             }
-
-            buttons.add(ActionButton.builder(label(group, count))
-                    .width(config.getGroupButtonWidth())
-                    .action(DialogAction.customClick((_, audience) -> {
-                        if (audience instanceof Player player) {
-                            WantedListMenu.open(player, plugin, group, 0);
-                        }
-                    }, ClickCallback.Options.builder().build()))
-                    .build());
+            buttons.add(MenuDialogs.button(current, ButtonRole.OPEN, label(group, count), null,
+                    (player, _) -> WantedListMenu.open(player, plugin, group, wanted)));
         }
         return buttons;
     }
 
-    @DialogButton(id = "close", order = 10)
-    public @NotNull ActionButton.Builder closeButton() {
-        return ActionButton.builder(config.getCloseButton()).width(config.getCloseButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "close")
-    public void handleClose(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        MenuNavigator.back(player);
-    }
-
     private @NotNull Component label(@NotNull WantedGroup group, int count) {
         Map<String, String> placeholders = Map.of("%count%", String.valueOf(count));
-
-        return switch (group) {
-            case ONLINE -> config.getOnlineButton(placeholders);
-            case OFFLINE -> config.getOfflineButton(placeholders);
-            case ALL -> config.getAllButton(placeholders);
-        };
+        WantedListMenuSettings settings = text.settings();
+        return text.text(switch (group) {
+            case ONLINE -> settings.onlineLabel();
+            case OFFLINE -> settings.offlineLabel();
+            case ALL -> settings.allLabel();
+        }, placeholders);
     }
 }

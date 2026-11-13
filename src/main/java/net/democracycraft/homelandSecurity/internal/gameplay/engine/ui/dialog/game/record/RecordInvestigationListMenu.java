@@ -1,317 +1,123 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
-import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
-import net.democracycraft.homelandSecurity.api.gameplay.record.PlayerRecord;
-import net.democracycraft.homelandSecurity.api.gameplay.record.PoliceRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.InvestigationRows;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.CriminalRecordMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.PoliceRecordMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationEntryMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationListMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseScreens;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListRow;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListScreen;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListView;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
- * Menu that displays a paginated list of investigations for a record.
- * Works with both CriminalRecord and PoliceRecord.
+ * The cases on a criminal or police record, a page at a time. A row opens what the record says
+ * about that case. The screen is gated by the record it lists, which its opener hands it.
  */
-@Dialog
-public class RecordInvestigationListMenu extends HomelandSecurityMenu<RecordInvestigationListMenuConfig> {
+public class RecordInvestigationListMenu extends ListScreen<Investigation<?, ?>> {
 
-    public enum RecordType {
-        CRIMINAL,
-        POLICE
-    }
+    private final @NotNull HomelandSecurity plugin;
+    private final @NotNull String playerName;
+    private final @NotNull List<Investigation<?, ?>> investigations;
+    private final @NotNull Predicate<Player> mayRead;
+    private final @NotNull ScreenText<RecordInvestigationListMenuSettings> text;
 
-    private final HomelandSecurity plugin;
-    private final PlayerRecord record;
-    private final RecordType recordType;
-    private final String playerName;
-    private final List<Investigation<?, ?>> investigations;
-    private final int currentPage;
-    private final int itemsPerPage;
-
-    public RecordInvestigationListMenu(
+    private RecordInvestigationListMenu(
             @NotNull HomelandSecurity plugin,
-            @NotNull PlayerRecord record,
-            @NotNull RecordType recordType,
-            @NotNull RecordInvestigationListMenuConfig config,
+            @NotNull Player viewer,
             @NotNull String playerName,
-            @NotNull Collection<Investigation<?, ?>> investigations,
-            int currentPage,
-            int itemsPerPage
-    ) {
-        super(config);
+            @NotNull List<Investigation<?, ?>> investigations,
+            @NotNull Predicate<Player> mayRead,
+            @NotNull ListView view) {
+        super(plugin::getDialogStyle, viewer, view);
         this.plugin = plugin;
-        this.record = record;
-        this.recordType = recordType;
         this.playerName = playerName;
-        this.investigations = new ArrayList<>(investigations);
-        this.currentPage = currentPage;
-        this.itemsPerPage = itemsPerPage;
+        this.investigations = investigations;
+        this.mayRead = mayRead;
+        this.text = new ScreenText<>(plugin.getRecordInvestigationListMenuConfig(), Map.of(
+                "%player_name%", playerName,
+                "%investigation_count%", String.valueOf(investigations.size())));
     }
 
-    public RecordInvestigationListMenu(
-            @NotNull PlayerRecord record,
-            @NotNull RecordType recordType,
-            @NotNull RecordInvestigationListMenuConfig config,
+    /**
+     * Opens the record's cases on top of the screen the viewer is on, at the first page.
+     *
+     * @param mayRead the record's own gate, such as {@code CriminalRecordMenu.mayRead} on its owner
+     */
+    public static void open(
+            @NotNull Player viewer,
+            @NotNull HomelandSecurity plugin,
             @NotNull String playerName,
             @NotNull Collection<Investigation<?, ?>> investigations,
-            @NotNull HomelandSecurity plugin
-    ) {
-        this(plugin, record, recordType, config, playerName, investigations, 0, 5);
+            @NotNull Predicate<Player> mayRead) {
+        MenuNavigator.open(viewer, new RecordInvestigationListMenu(plugin, viewer, playerName,
+                List.copyOf(investigations), mayRead, ListView.FIRST));
     }
 
-    private int getTotalPages() {
-        return Math.max(1, (int) Math.ceil((double) investigations.size() / itemsPerPage));
+    @Override
+    protected @NotNull ListScreen<Investigation<?, ?>> at(@NotNull ListView view) {
+        return new RecordInvestigationListMenu(plugin, viewer, playerName, investigations, mayRead, view);
     }
 
-    private List<Investigation<?, ?>> getCurrentPageInvestigations() {
-        int start = currentPage * itemsPerPage;
-        int end = Math.min(start + itemsPerPage, investigations.size());
-        if (start >= investigations.size()) {
-            return List.of();
+    /** The gate of the record this lists. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return mayRead.test(player);
+    }
+
+    /** The cases in the order the record holds them. */
+    @Override
+    protected @NotNull Collection<Investigation<?, ?>> items() {
+        return investigations;
+    }
+
+    @Override
+    protected @NotNull ScreenText<?> text() {
+        return text;
+    }
+
+    @Override
+    protected @NotNull List<? extends @Nullable DialogBody> header(@NotNull DialogStyle style) {
+        return List.of(MenuDialogs.text(style, text.text(text.settings().playerNameMiniMessage())));
+    }
+
+    @Override
+    protected @NotNull Component emptyLine() {
+        return text.text(text.settings().noInvestigationsMessageMiniMessage());
+    }
+
+    @Override
+    protected @NotNull ListRow row(@NotNull Investigation<?, ?> investigation) {
+        // The case name tinted with its status colour.
+        Component label = InvestigationRows.label(text.settings().investigationEntryMiniMessage(), investigation);
+        UUID caseId = investigation.getUniqueIdentifier();
+        return ListRow.button(label, (player, _) -> openEntry(player, caseId));
+    }
+
+    /**
+     * Opens what the record says about the case, read again: a case voided or deleted since the list
+     * was drawn shows the list again under a red line.
+     */
+    private void openEntry(@NotNull Player player, @NotNull UUID caseId) {
+        Investigation<?, ?> investigation = plugin.getInvestigationManager().getInvestigation(caseId);
+        if (investigation == null) {
+            CaseScreens.refreshGone(player, plugin);
+            return;
         }
-        return investigations.subList(start, end);
+        RecordInvestigationEntryMenu.open(player, plugin, investigation, playerName, mayRead);
     }
-
-    @DialogBody(id = "player_name", order = 1)
-    public PlainMessageDialogBody getPlayerNameBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
-                config.getPlayerName(), config.getPlayerNameWidth()
-        );
-    }
-
-    @DialogBody(id = "page_info", order = 2)
-    public PlainMessageDialogBody getPageInfoBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
-                config.getPageInfo(), config.getPageInfoWidth()
-        );
-    }
-
-    @DialogButton(id = "previous_page", order = 1)
-    public ActionButton.Builder getPreviousPageButton() {
-        if (currentPage <= 0) {
-            return null; // returning null hides the button
-        }
-        return ActionButton.builder(config.getPreviousPageButton())
-                .width(config.getPreviousPageButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "previous_page")
-    public void handlePreviousPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        if (currentPage > 0) {
-            navigateToPage(player, currentPage - 1);
-        }
-    }
-
-    @DialogButton(id = "next_page", order = 2)
-    public ActionButton.Builder getNextPageButton() {
-        if (currentPage >= getTotalPages() - 1) {
-            return null; // returning null hides the button
-        }
-        return ActionButton.builder(config.getNextPageButton())
-                .width(config.getNextPageButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "next_page")
-    public void handleNextPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        if (currentPage < getTotalPages() - 1) {
-            navigateToPage(player, currentPage + 1);
-        }
-    }
-
-    private void navigateToPage(@NotNull Player player, int page) {
-        Map<String, String> placeholders = createPlaceholders(page);
-        RecordInvestigationListMenuConfig newConfig = new RecordInvestigationListMenuConfig(
-                plugin.getRecordInvestigationListMenuConfig(),
-                placeholders
-        );
-
-        RecordInvestigationListMenu newMenu = new RecordInvestigationListMenu(
-                plugin,
-                record,
-                recordType,
-                newConfig,
-                playerName,
-                investigations,
-                page,
-                itemsPerPage
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(newMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
-    }
-
-    @DialogButton(id = "investigation_entries", order = 3)
-    public List<ActionButton> getInvestigationEntryButtons() {
-        List<Investigation<?, ?>> pageInvestigations = getCurrentPageInvestigations();
-
-        if (pageInvestigations.isEmpty()) {
-            return List.of(
-                    ActionButton.builder(config.getNoInvestigationsMessage())
-                            .width(config.getInvestigationEntryWidth())
-                            .build()
-            );
-        }
-
-        List<ActionButton> buttons = new ArrayList<>();
-
-        for (Investigation<?, ?> investigation : pageInvestigations) {
-            // The row is the case name tinted with its status colour - the state at a glance
-            // without spending width on a status word - and the click opens the record's entry
-            // screen for the case, where the door into the full investigation lives.
-            Component buttonLabel = InvestigationRows.label(
-                    config.getInvestigationEntryMiniMessage(), investigation);
-
-            Investigation<?, ?> capturedInv = investigation;
-
-            buttons.add(
-                    ActionButton.builder(buttonLabel)
-                            .width(config.getInvestigationEntryWidth())
-                            .action(DialogAction.customClick((_, audience) -> {
-                                if (audience instanceof Player player) {
-                                    openEntry(player, capturedInv);
-                                }
-                            }, ClickCallback.Options.builder().build()))
-                            .build()
-            );
-        }
-
-        return buttons;
-    }
-
-    private void openEntry(@NotNull Player player, @NotNull Investigation<?, ?> investigation) {
-        RecordInvestigationEntryMenu entryMenu = new RecordInvestigationEntryMenu(
-                new RecordInvestigationEntryMenuConfig(
-                        plugin.getRecordInvestigationEntryMenuConfig(),
-                        RecordInvestigationEntryMenu.entryPlaceholders(investigation, playerName)),
-                plugin,
-                player,
-                investigation,
-                recordType,
-                record,
-                playerName,
-                investigations,
-                currentPage,
-                itemsPerPage
-        );
-
-        // Starts a fresh trail at the entry, so opening the case from it can push on and the case's
-        // Back returns to the entry.
-        MenuNavigator.openRoot(player, entryMenu);
-    }
-
-    @DialogButton(id = "back", order = 4)
-    public ActionButton.Builder getBackButton() {
-        return ActionButton.builder(config.getBackButton())
-                .width(config.getBackButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-
-        if (recordType == RecordType.CRIMINAL && record instanceof CriminalRecord criminalRecord) {
-            openCriminalRecordMenu(player, criminalRecord);
-        } else if (recordType == RecordType.POLICE && record instanceof PoliceRecord policeRecord) {
-            openPoliceRecordMenu(player, policeRecord, dateFormat);
-        }
-    }
-
-    private void openCriminalRecordMenu(
-            @NotNull Player player,
-            @NotNull CriminalRecord criminalRecord
-    ) {
-        Map<String, String> placeholders = CriminalRecordPlaceholders.of(criminalRecord, playerName, plugin);
-
-        CriminalRecordMenuConfig recordConfig = new CriminalRecordMenuConfig(
-                plugin.getCriminalRecordMenuConfig(),
-                placeholders
-        );
-
-        CriminalRecordMenu recordMenu = new CriminalRecordMenu(
-                criminalRecord,
-                recordConfig,
-                playerName,
-                plugin
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(recordMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
-    }
-
-    private void openPoliceRecordMenu(
-            @NotNull Player player,
-            @NotNull PoliceRecord policeRecord,
-            @NotNull SimpleDateFormat dateFormat
-    ) {
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%player_name%", playerName);
-        placeholders.put("%created_at%", dateFormat.format(new Date(policeRecord.getCreatedAtEpochMs())));
-        placeholders.put("%completed_count%", String.valueOf(policeRecord.getCompletedInvestigations().size()));
-
-        PoliceRecordMenuConfig recordConfig = new PoliceRecordMenuConfig(
-                plugin.getPoliceRecordMenuConfig(),
-                placeholders
-        );
-
-        PoliceRecordMenu recordMenu = new PoliceRecordMenu(
-                policeRecord,
-                recordConfig,
-                playerName,
-                plugin
-        );
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(recordMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
-    }
-
-    private @NotNull Map<String, String> createPlaceholders(int page) {
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%player_name%", playerName);
-        placeholders.put("%current_page%", String.valueOf(page + 1));
-        placeholders.put("%total_pages%", String.valueOf(getTotalPages()));
-        placeholders.put("%investigation_count%", String.valueOf(investigations.size()));
-        return placeholders;
-    }
-
-    public @NotNull PlayerRecord getRecord() { return record; }
-    public @NotNull RecordType getRecordType() { return recordType; }
-    public @NotNull String getPlayerName() { return playerName; }
 }

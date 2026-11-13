@@ -1,0 +1,10 @@
+# How the Voided list and the void review screen name a void: by its kind and its case. The
+# confirmation before a void is reinstated words the kind itself, in reinstate-void-confirm-menu.yml,
+# and uses the filed-by-hand text below.
+
+# Fills %kind% for a void of a whole case. Plain text, not MiniMessage.
+kind-case-text: 'Case'
+# Fills %kind% for a void of one wanted entry. Plain text, not MiniMessage.
+kind-charge-text: 'Wanted entry'
+# Fills %case_reference% for wanted points filed by hand, which have no case. Plain text, not MiniMessage.
+filed-by-hand-text: 'filed by hand'

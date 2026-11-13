@@ -1,0 +1,25 @@
+# Asks before a whole case is voided. A void takes off every record what deleting the case would:
+# its wanted points, the jailings for them, and the fines those jailings levied. The case itself is
+# kept, with the reason typed here, so it can be reviewed and reinstated later.
+
+# The area named in the title. Placeholders: %case_reference%, %victim_name%
+title-area: 'CASE %case_reference%'
+# What this screen is called in its title. Placeholders: as the area
+title-subject: 'Void case'
+# What the void takes off, when the case put something on a record (MiniMessage). Placeholders: %case_reference%, %victim_name%, %charges% (wanted charges erased), %players% (players whose records change), %jailings% (jailings erased), %released% (players released from a sentence at once), %fines% (the most in fines cancelled or refunded), %kept_jailings% (one kept-jailing-line per jailing that stays)
+info-text-minimessage: '<gray>Void case <white>%case_reference%<gray> into the death of <white>%victim_name%<gray>?<newline><gray>This erases <red>%charges%<gray> wanted charge(s) and <red>%jailings%<gray> jailing(s) from <white>%players%<gray> player(s)''s records. <white>%released%<gray> of them would be released from a sentence at once.<newline><gray>Fines cancelled or refunded: up to <white>%fines%<gray>.%kept_jailings%<newline><gray>The case is kept for review and leaves gameplay.'
+# What the screen says instead when the case put nothing on anybody's record (MiniMessage). Placeholders: %case_reference%, %victim_name%
+nothing-to-erase-text-minimessage: '<gray>Void case <white>%case_reference%<gray> into the death of <white>%victim_name%<gray>?<newline><gray>It put nothing on anybody''s record, so no record changes.<newline><gray>The case is kept for review and leaves gameplay.'
+# One line per jailing that stays because it also answered for other charges (MiniMessage). It fills %kept_jailings% above, so start it with <newline>. Placeholders: %player_name%, %date% (when they were jailed), %minutes% (minutes taken off that sentence)
+kept-jailing-line-minimessage: '<newline><yellow>Kept: <white>%player_name%<yellow>''s jailing on <white>%date%<yellow> also answered for other charges. <white>%minutes%<yellow> minute(s) come off its sentence.'
+# Shown at the top of the confirmation when it is shown again because the reason was left empty (MiniMessage). Placeholders: as the area.
+missing-reason-minimessage: '<red>A reason is required to void a case.'
+# Label of the reason box (MiniMessage). A reason is required, and it is kept with the void.
+reason-input-label-minimessage: '<gray>Why is this case being voided?'
+# Longest reason that can be typed.
+reason-input-max-length: 128
+# Button that voids the case. The button's role sets its colour.
+confirm-label: 'Void case'
+# Shown at the top of the screen you land on once the case is voided and its records cleared.
+# Placeholders: %case_reference%, %victim_name%, %charges% (wanted points erased), %players% (players whose records changed), %released% (players released)
+voided-status-minimessage: 'Voided case %case_reference%. %charges% wanted point(s) came off %players% player(s), and %released% were released.'

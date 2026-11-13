@@ -43,6 +43,7 @@ class SoftDependencyLoadingTest {
             "net/essentialsx/",  // EssentialsX
             "com/nexomc/",       // Nexo
             "org/geysermc/",     // Floodgate
+            "com/minecraftcitiesnetwork/namebook/", // Namebook
             "me/deecaad/");      // WeaponMechanics and MechanicsCore
 
     @Test

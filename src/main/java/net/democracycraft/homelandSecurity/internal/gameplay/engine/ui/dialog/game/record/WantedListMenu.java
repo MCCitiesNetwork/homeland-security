@@ -1,359 +1,195 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.homelandSecurity.api.util.PlayerNames;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
-import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
-import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListRow;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListScreen;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListView;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Opening;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Pending;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
+import net.democracycraft.homelandSecurity.internal.util.NameLookups;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Every player currently carrying a wanted level, highest first, one row each.
+ * One group of wanted players, in the order the board holds them, a page at a time.
  * <p>
- * Opened only through {@link #open}: the wanted set comes from the database and the names come from
- * the Mojang service, so both are resolved before the menu exists and rendering stays synchronous —
- * no future is ever blocked on from the main thread. A name that cannot be resolved falls back to
- * the UUID rather than dropping the row, because a wanted player nobody can see is worse than one
- * shown by identifier.
+ * A row opens the player's file for a viewer who may read other players' records, and the viewer's
+ * own criminal record otherwise. For a viewer who may not read that record, the rows are
+ * body text instead. Hovering a row lists what the player is still wanted for.
  * <p>
- * Clicking a row starts tracking that player, or cancels the track when it is already them: this
- * screen is the hunt board, so the action it offers is the hunt. Their wanted history stays where it
- * always was, on their criminal record.
- * <p>
- * Hovering a row lists what they are still wanted for - the charges filed since their last jailing -
- * so an officer picks a target by what they did rather than by a number.
+ * The list is cut from the board's own list when it opens, so turning a page asks the database for
+ * nothing. Put back on the trail, as Back from a player's file does, it reads who is wanted again, as
+ * the board does: clearing or jailing somebody takes them off it. The names are looked up a page at a
+ * time, off the main thread, before the page shows, and kept for every page after.
  */
-@Dialog
-public class WantedListMenu extends HomelandSecurityMenu<WantedListMenuConfig>
-        implements NavigableMenu {
-
-    private static final int ITEMS_PER_PAGE = 5;
+public class WantedListMenu extends ListScreen<CriminalRecord> {
 
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull WantedGroup group;
-    private final @NotNull List<CriminalRecord> wanted;
+    private final @NotNull List<CriminalRecord> members;
+    /** The names found so far. Shared by every page of the list, and only ever added to. */
     private final @NotNull Map<UUID, String> names;
-    private final int currentPage;
-
-    /**
-     * Who is looking. Needed to build the rows: whether a row's click tracks or cancels depends on
-     * who this list belongs to, and a tooltip is baked into the dialog at build time.
-     */
-    private final @NotNull UUID viewerId;
+    private final @NotNull WantedListMenuConfig config;
 
     private WantedListMenu(
-            @NotNull WantedListMenuConfig config,
             @NotNull HomelandSecurity plugin,
+            @NotNull Player viewer,
             @NotNull WantedGroup group,
-            @NotNull List<CriminalRecord> wanted,
+            @NotNull List<CriminalRecord> members,
             @NotNull Map<UUID, String> names,
-            int currentPage,
-            @NotNull UUID viewerId
+            @NotNull ListView view
     ) {
-        super(config);
+        super(plugin::getDialogStyle, viewer, view);
         this.plugin = plugin;
         this.group = group;
-        this.wanted = wanted;
+        this.members = members;
         this.names = names;
-        this.currentPage = currentPage;
-        this.viewerId = viewerId;
+        this.config = new WantedListMenuConfig(plugin.getWantedListMenuConfig(),
+                Map.of("%wanted_count%", String.valueOf(members.size())));
     }
 
     /**
-     * Loads the wanted players and the names for the requested page, then builds and shows the menu
-     * on the main thread.
+     * Opens the players of one group on top of the board they were chosen from. Main thread.
      *
      * @param viewer the officer or detective looking at the list
      * @param plugin the plugin
-     * @param page   the page to open, clamped to what exists
+     * @param group  which of the wanted players to list
+     * @param wanted everyone the board holds
      */
     public static void open(
             @NotNull Player viewer,
             @NotNull HomelandSecurity plugin,
             @NotNull WantedGroup group,
-            int page) {
-        plugin.getPlayerRecordManager().findWantedCriminalRecords()
-                .thenApply(all -> all.stream().filter(record -> group.contains(plugin, record)).toList())
-                .thenCompose(wanted -> resolveNames(plugin, wanted, page)
-                        .thenAccept(names -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                            if (!viewer.isOnline()) {
-                                return;
-                            }
-                            show(viewer, plugin, group, wanted, names, page);
-                        })))
-                .exceptionally(throwable -> {
-                    plugin.getServer().getScheduler().runTask(plugin, () -> viewer.sendMessage(
-                            Component.text("Could not load the wanted list: " + throwable.getMessage(),
-                                    NamedTextColor.RED)));
-                    return null;
-                });
+            @NotNull List<CriminalRecord> wanted) {
+        MenuNavigator.show(plugin, viewer, MenuNavigator.Placement.ON_TOP,
+                named(new WantedListMenu(plugin, viewer, group, members(plugin, group, wanted), new HashMap<>(),
+                        ListView.FIRST)));
+    }
+
+    /** The players of {@code group} among {@code wanted}, in the board's order. */
+    private static @NotNull List<CriminalRecord> members(@NotNull HomelandSecurity plugin, @NotNull WantedGroup group,
+                                                         @NotNull Collection<CriminalRecord> wanted) {
+        return wanted.stream().filter(record -> group.contains(plugin, record)).toList();
+    }
+
+    /** {@code menu}, once the names on its page are looked up. Main thread. */
+    private static @NotNull Pending<NameLookups.Found<UUID>> named(@NotNull WantedListMenu menu) {
+        return new Pending<>(NameLookups.lookUpPlayers(menu.plugin, menu.unresolved()), found -> {
+            menu.names.putAll(found.keptAs(PlayerNames.unknownName()));
+            return Opening.screen(menu);
+        });
+    }
+
+    /** Reads who is wanted again, then shows this group as it stands now, on the same page. */
+    @Override
+    public @NotNull Reload reload(@NotNull Player player) {
+        return Reload.of(plugin, player, new Pending<>(plugin.getPlayerRecordManager().findWantedCriminalRecords(),
+                wanted -> Opening.then(named(new WantedListMenu(plugin, viewer, group,
+                        members(plugin, group, wanted), names, view)))));
     }
 
     /**
-     * Resolves the names of the players shown on one page only: the list can be long, and a name
-     * lookup per wanted player would make opening it cost a round trip each.
+     * The players on this page whose names are not known yet. Online players are named on the way,
+     * from the server, so only offline ones are left to look up.
      */
-    private static @NotNull CompletableFuture<Map<UUID, String>> resolveNames(
-            @NotNull HomelandSecurity plugin,
-            @NotNull List<CriminalRecord> wanted,
-            int page
-    ) {
-        Map<UUID, String> names = new ConcurrentHashMap<>();
-        List<CompletableFuture<Void>> lookups = new ArrayList<>();
-
-        for (CriminalRecord record : pageOf(wanted, clampPage(page, wanted.size()))) {
+    private @NotNull Set<UUID> unresolved() {
+        Set<UUID> unresolved = new LinkedHashSet<>();
+        for (CriminalRecord record : shown().items()) {
             UUID playerId = record.getOwnerUniqueIdentifier();
-
+            if (names.containsKey(playerId)) {
+                continue;
+            }
             Player online = plugin.getServer().getPlayer(playerId);
             if (online != null) {
                 names.put(playerId, online.getName());
-                continue;
+            } else {
+                unresolved.add(playerId);
             }
-
-            lookups.add(plugin.getMojangService().getName(playerId)
-                    .thenAccept(name -> {
-                        if (name != null) {
-                            names.put(playerId, name);
-                        }
-                    })
-                    .exceptionally(_ -> null)); // unresolved names fall back to the local profile cache
         }
-
-        return CompletableFuture.allOf(lookups.toArray(new CompletableFuture<?>[0]))
-                .thenApply(_ -> Map.copyOf(names));
+        return unresolved;
     }
 
-    private static void show(
-            @NotNull Player viewer,
-            @NotNull HomelandSecurity plugin,
-            @NotNull WantedGroup group,
-            @NotNull List<CriminalRecord> wanted,
-            @NotNull Map<UUID, String> names,
-            int page
-    ) {
-        int clampedPage = clampPage(page, wanted.size());
-
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%wanted_count%", String.valueOf(wanted.size()));
-        placeholders.put("%current_page%", String.valueOf(clampedPage + 1));
-        placeholders.put("%total_pages%", String.valueOf(totalPages(wanted.size())));
-
-        WantedListMenuConfig config = new WantedListMenuConfig(
-                plugin.getWantedListMenuConfig(), placeholders);
-
-        Map<String, String> count = Map.of("%count%", String.valueOf(wanted.size()));
-        config = config.titled(switch (group) {
-            case ONLINE -> config.getOnlineTitle(count);
-            case OFFLINE -> config.getOfflineTitle(count);
-            case ALL -> config.getAllTitle(count);
-        });
-
-        // Pushed onto the trail rather than shown outright, so Back returns to the hub.
-        MenuNavigator.open(viewer, new WantedListMenu(config, plugin, group, wanted, names, clampedPage, viewer.getUniqueId()));
-    }
-
-    private static int totalPages(int size) {
-        return Math.max(1, (int) Math.ceil((double) size / ITEMS_PER_PAGE));
-    }
-
-    private static int clampPage(int page, int size) {
-        return Math.max(0, Math.min(page, totalPages(size) - 1));
-    }
-
-    private static @NotNull List<CriminalRecord> pageOf(@NotNull List<CriminalRecord> wanted, int page) {
-        int start = page * ITEMS_PER_PAGE;
-        if (start >= wanted.size()) {
-            return List.of();
-        }
-        return wanted.subList(start, Math.min(start + ITEMS_PER_PAGE, wanted.size()));
+    /** Looks up the names on the page being turned to before showing it, and keeps them. */
+    @Override
+    protected void showAt(@NotNull Player player, @NotNull ListScreen<CriminalRecord> next) {
+        WantedListMenu menu = (WantedListMenu) next;
+        replaceAfterLookup(plugin, player, menu, menu.unresolved(), menu.names::putAll);
     }
 
     @Override
-    public @NotNull NavigableMenu reopen() {
-        return new WantedListMenu(config, plugin, group, wanted, names, currentPage, viewerId);
+    protected @NotNull ListScreen<CriminalRecord> at(@NotNull ListView view) {
+        return new WantedListMenu(plugin, viewer, group, members, names, view);
     }
 
-    @DialogButton(id = "back", order = 9)
-    public @NotNull ActionButton.Builder backButton() {
-        return ActionButton.builder(config.getBackButton()).width(config.getCloseButtonWidth());
+    @Override
+    protected @NotNull Collection<CriminalRecord> items() {
+        return members;
     }
 
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        MenuNavigator.back(player);
+    @Override
+    protected @NotNull ScreenText<?> text() {
+        return config;
     }
 
-    @DialogBody(id = "page_info", order = 1)
-    public PlainMessageDialogBody getPageInfo() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getPageInfo(), config.getPageInfoWidth());
+    /** The board's gate: what {@code /hs wanted} and Home's Most Wanted ask. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return WantedBoardMenu.PERMISSION.has(player);
     }
 
-    @DialogButton(id = "wanted_entries", order = 1)
-    public List<ActionButton> getWantedButtons() {
-        List<CriminalRecord> entries = pageOf(wanted, currentPage);
-
-        if (entries.isEmpty()) {
-            return List.of(ActionButton.builder(config.getNoWanted())
-                    .width(config.getWantedEntryWidth())
-                    .build());
-        }
-
-        List<ActionButton> buttons = new ArrayList<>();
-        for (CriminalRecord record : entries) {
-            UUID playerId = record.getOwnerUniqueIdentifier();
-            String playerName = PlayerNames.displayName(playerId, names.get(playerId));
-
-            Map<String, String> rowPlaceholders = Map.of(
-                    "%player_name%", playerName,
-                    "%wanted_level%", String.valueOf(record.getWantedLevel()));
-
-            // A row per player, so each button carries its own built action: the clicked record is
-            // captured here because nothing else distinguishes one row from another.
-            buttons.add(ActionButton.builder(config.getWantedEntry(rowPlaceholders))
-                    .width(config.getWantedEntryWidth())
-                    .tooltip(config.getChargesTooltip(
-                            rowPlaceholders,
-                            WantedChargeLedger.outstandingReasons(record),
-                            clickHint(playerId, rowPlaceholders)))
-                    .action(DialogAction.customClick((_, audience) -> {
-                        if (!(audience instanceof Player clicking)) return;
-                        trackFromRow(clicking, playerId, playerName);
-                    }, ClickCallback.Options.builder().build()))
-                    .build());
-        }
-
-        return buttons;
+    @Override
+    public @NotNull Component subject() {
+        Map<String, String> count = Map.of("%count%", String.valueOf(members.size()));
+        return config.text(switch (group) {
+            case ONLINE -> config.settings().onlineSubject();
+            case OFFLINE -> config.settings().offlineSubject();
+            case ALL -> config.settings().allSubject();
+        }, count);
     }
 
-    /**
-     * The closing line of a row's tooltip, which is the promise the click has to keep: cancel when
-     * this is who the viewer is already following, offline when there is nothing to point at,
-     * otherwise track.
-     * <p>
-     * No line at all for a viewer who cannot track, and for their own row. The list is readable on
-     * {@code wanted.view} alone, so a detective may be looking at rows whose click does nothing;
-     * the tooltip then just says what the player is wanted for and promises nothing.
-     */
-    private @Nullable Component clickHint(@NotNull UUID targetId, @NotNull Map<String, String> rowPlaceholders) {
-        Player viewer = plugin.getServer().getPlayer(viewerId);
-        if (viewer == null || !HomelandSecurityPermission.OFFICER.has(viewer)) {
-            return null;
-        }
-        if (viewerId.equals(targetId)) {
-            return null; // your own row: there is nowhere to be pointed
-        }
-
-        var tracking = plugin.getPlayerTrackingManager();
-
-        if (targetId.equals(tracking.getTrackedTarget(viewerId))) {
-            return config.getCancelTrackHint(rowPlaceholders);
-        }
-
-        Player target = plugin.getServer().getPlayer(targetId);
-        if (target == null || !target.isOnline()) {
-            return config.getOfflineHint(rowPlaceholders);
-        }
-
-        return config.getTrackHint(rowPlaceholders);
+    @Override
+    protected @NotNull Component emptyLine() {
+        return config.text(config.settings().noWantedMiniMessage());
     }
 
-    /**
-     * Starts the track the clicked row promised, or cancels it when it was already running against
-     * this player.
-     * <p>
-     * Every condition the tooltip was built from is checked again here. The row was rendered when
-     * the dialog was, the target may have logged off since, and the click arrives from the client -
-     * never trust it to have come from a button that was actually shown.
-     */
-    private void trackFromRow(@NotNull Player clicking, @NotNull UUID targetId, @NotNull String playerName) {
-        if (!HomelandSecurityPermission.OFFICER.has(clicking)) {
-            return; // no compass to hand out; the row is the list's content, not their action
+    @Override
+    protected @NotNull ListRow row(@NotNull CriminalRecord record) {
+        Map<String, String> values = rowPlaceholders(record);
+        Component label = config.text(config.settings().wantedEntryMiniMessage(), values);
+        if (!CriminalRecordMenu.mayRead(viewer, record)) {
+            return ListRow.text(label);
         }
-
-        // Every outcome speaks in chat, and the dialog covers it.
-        clicking.closeDialog();
-
-        if (clicking.getUniqueId().equals(targetId)) {
-            return; // your own row: there is nowhere to be pointed
-        }
-
-        var tracking = plugin.getPlayerTrackingManager();
-
-        // Clicking whoever you are already following calls the hunt off - the same cancel the
-        // command and the history screen offer, reached from the board you started it on.
-        if (targetId.equals(tracking.getTrackedTarget(clicking.getUniqueId()))) {
-            tracking.stopTracking(clicking.getUniqueId());
-            Messages.send(clicking, MessageKeys.TRACKING_STOPPED);
-            return;
-        }
-
-        Player target = plugin.getServer().getPlayer(targetId);
-        if (target == null || !target.isOnline()) {
-            Messages.send(clicking, MessageKeys.TRACKING_TARGET_OFFLINE, Messages.value("player", playerName));
-            return;
-        }
-
-        tracking.startTracking(clicking, targetId, playerName);
-        Messages.send(clicking, MessageKeys.TRACKING_STARTED, Messages.value("player", playerName));
+        String playerName = nameOf(record);
+        // Each screen asks its own gate when it is placed, so a node lost since the row was built
+        // closes the dialog.
+        return ListRow.button(label, (player, _) -> MenuNavigator.show(plugin, player, MenuNavigator.Placement.ON_TOP,
+                Pending.now(PlayerFileMenu.fileOrRecord(player, plugin, record, playerName))))
+                .withTooltip(config.chargesTooltip(values, WantedChargeLedger.outstandingReasons(record)));
     }
 
-    @DialogButton(id = "previous_page", order = 2)
-    public ActionButton.Builder getPreviousPageButton() {
-        if (currentPage <= 0) {
-            return null; // returning null hides the button
-        }
-        return ActionButton.builder(config.getPreviousPageButton())
-                .width(config.getPreviousPageButtonWidth());
+    private @NotNull String nameOf(@NotNull CriminalRecord record) {
+        UUID playerId = record.getOwnerUniqueIdentifier();
+        return PlayerNames.displayName(playerId, names.get(playerId));
     }
 
-    @DialogButtonHandler(buttonId = "previous_page")
-    public void handlePreviousPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        open(player, plugin, group, currentPage - 1);
-    }
-
-    @DialogButton(id = "next_page", order = 3)
-    public ActionButton.Builder getNextPageButton() {
-        if (currentPage >= totalPages(wanted.size()) - 1) {
-            return null; // returning null hides the button
-        }
-        return ActionButton.builder(config.getNextPageButton())
-                .width(config.getNextPageButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "next_page")
-    public void handleNextPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        open(player, plugin, group, currentPage + 1);
+    private @NotNull Map<String, String> rowPlaceholders(@NotNull CriminalRecord record) {
+        return Map.of(
+                "%player_name%", nameOf(record),
+                "%wanted_level%", String.valueOf(record.getWantedLevel()));
     }
 }

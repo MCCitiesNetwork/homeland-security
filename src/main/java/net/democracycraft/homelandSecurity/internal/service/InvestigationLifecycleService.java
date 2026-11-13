@@ -168,10 +168,19 @@ public final class InvestigationLifecycleService {
         StyledLog.info(plugin.getComponentLogger(), lifecycleLog("Investigation " + investigationId
                 + " released back to REPORTED (" + reason + "), dropped " + droppedDetectives.size() + " detective(s).", NamedTextColor.GRAY));
 
+        // A detective can claim the case again while the sessions close; then it is no longer
+        // reported, and neither a fresh report nor an "available" broadcast would be true.
         return closeSessions(investigationId, InvestigationProgressManager.SessionStatus.TIMED_OUT)
-                .thenCompose(_ -> plugin.getEmergencyManager()
-                        .reissueReport(investigationId, investigation.getVictim().getUniqueIdentifier()))
-                .thenAccept(_ -> plugin.getDetectiveNotificationService().broadcastInvestigationAvailable(investigation))
+                .thenCompose(_ -> investigation.getStatus() != InvestigationStatus.REPORTED
+                        ? CompletableFuture.<Void>completedFuture(null)
+                        : plugin.getEmergencyManager()
+                                .reissueReport(investigationId, investigation.getVictim().getUniqueIdentifier())
+                                // The broadcast walks the online players, so it goes back to the main thread.
+                                .thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+                                    if (investigation.getStatus() == InvestigationStatus.REPORTED) {
+                                        plugin.getDetectiveNotificationService().broadcastInvestigationAvailable(investigation);
+                                    }
+                                })))
                 .exceptionally(throwable -> {
                     StyledLog.error(plugin.getComponentLogger(), lifecycleLog("Failed to release investigation " + investigationId + " back to REPORTED: " + throwable.getMessage(), NamedTextColor.RED));
                     return null;

@@ -1,135 +1,188 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AuditEntryMenus;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedEntryMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
-import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.CaseRecordEraser;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.voiding.RecordVoider;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.voiding.VoidRefusal;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.voiding.VoidReplies;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
 /**
- * Detail view of a single wanted level change, opened by clicking a row in
- * {@link WantedLevelHistoryMenu}. All entry data arrives pre-bound as placeholders in the config
- * (the actor already resolved by the history menu), so the menu itself only handles navigation and
- * the two actions on a charge: auditing it, and removing it.
+ * One wanted point: what it was for, what it costs, who filed it and how it stands. Opened from a
+ * row of either wanted points list, and from the audit.
  * <p>
- * Back reopens the list the entry was opened from, in the view and on the page it was left on.
+ * Its actions are the audit search off the point, voiding it, and deleting it outright.
  */
-@Dialog
-public class WantedEntryMenu extends HomelandSecurityMenu<WantedEntryMenuConfig> {
+public class WantedEntryMenu implements NavigableMenu {
 
-    private final HomelandSecurity plugin;
-    private final CriminalRecord criminalRecord;
-    private final String playerName;
-    /**
-     * Reopens the list the entry was opened from, where it was left. One action rather than the
-     * list's state, so a screen reached from here never has to know how to rebuild the list.
-     */
-    private final Runnable returnToList;
-    /** The change this screen details, for the audit search off it and for removing it. */
-    private final @Nullable WantedLevelHistoryEntryDto entry;
+    private final @NotNull HomelandSecurity plugin;
     private final @NotNull Player viewer;
+    private final @NotNull CriminalRecord criminalRecord;
+    private final @NotNull String playerName;
+    private final @NotNull WantedLevelHistoryEntryDto entry;
+    private final @NotNull Map<String, String> resolvedActorNames;
 
-    public WantedEntryMenu(
-            @NotNull WantedEntryMenuConfig config,
+    /** Worked out the first time the screen is drawn. */
+    private @Nullable WantedEntryMenuConfig text;
+
+    private WantedEntryMenu(
+            @NotNull HomelandSecurity plugin,
+            @NotNull Player viewer,
+            @NotNull CriminalRecord criminalRecord,
+            @NotNull String playerName,
+            @NotNull WantedLevelHistoryEntryDto entry,
+            @NotNull Map<String, String> resolvedActorNames
+    ) {
+        this.plugin = plugin;
+        this.viewer = viewer;
+        this.criminalRecord = criminalRecord;
+        this.playerName = playerName;
+        this.entry = entry;
+        this.resolvedActorNames = resolvedActorNames;
+    }
+
+    /**
+     * Opens the point on top of the screen the viewer is on.
+     *
+     * @param resolvedActorNames names already looked up for filers recorded by UUID; any missing one
+     *                           falls back to the local profile cache
+     */
+    public static void open(
+            @NotNull Player viewer,
             @NotNull HomelandSecurity plugin,
             @NotNull CriminalRecord criminalRecord,
             @NotNull String playerName,
-            @NotNull Runnable returnToList,
-            @Nullable WantedLevelHistoryEntryDto entry,
-            @NotNull Player viewer
+            @NotNull WantedLevelHistoryEntryDto entry,
+            @NotNull Map<String, String> resolvedActorNames
     ) {
-        super(config);
-        this.plugin = plugin;
-        this.criminalRecord = criminalRecord;
-        this.playerName = playerName;
-        this.returnToList = returnToList;
-        this.entry = entry;
-        this.viewer = viewer;
+        MenuNavigator.open(viewer, new WantedEntryMenu(plugin, viewer, criminalRecord, playerName, entry,
+                Map.copyOf(resolvedActorNames)));
     }
 
-    @DialogBody(id = "entry_detail", order = 1)
-    public PlainMessageDialogBody getEntryDetailBody() {
-        boolean fromCase = entry != null && entry.investigationUniqueIdentifier() != null;
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
-                config.getEntryDetail(fromCase), config.getEntryDetailWidth()
-        );
-    }
-
-    /**
-     * The audit search off this entry: opens the cases it filed points for. Shown only to the
-     * audit permission, and only when the entry is actually here to audit - the return-null-to-
-     * hide contract for an action that does not apply.
-     */
-    @DialogButton(id = "audit", order = 1)
-    public @Nullable ActionButton.Builder getAuditButton() {
-        if (entry == null || !HomelandSecurityPermission.AUDIT.has(viewer)) {
-            return null;
+    private @NotNull WantedEntryMenuConfig text() {
+        if (text == null) {
+            WantedEntryPlaceholders values = WantedEntryPlaceholders.of(plugin, criminalRecord, playerName, entry,
+                    resolvedActorNames);
+            text = new WantedEntryMenuConfig(plugin.getWantedEntryMenuConfig(), values.placeholders(),
+                    values.fragments());
         }
-        return ActionButton.builder(config.getAuditButton())
-                .width(config.getAuditButtonWidth());
+        return text;
     }
 
-    @DialogButtonHandler(buttonId = "audit")
-    public void handleAudit(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        if (entry == null || !HomelandSecurityPermission.AUDIT.has(player)) return;
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new WantedEntryMenu(plugin, viewer, criminalRecord, playerName, entry, resolvedActorNames);
+    }
 
-        AuditEntryMenus.openForWantedEntry(plugin, player, criminalRecord, playerName, entry, returnToList);
+    /** {@link CriminalRecordMenu#mayRead}: the record's own gate, since this screen shows part of it. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return CriminalRecordMenu.mayRead(player, criminalRecord);
+    }
+
+    @Override
+    public @NotNull Component subject() {
+        return text().title();
+    }
+
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        DialogStyle current = plugin.getDialogStyle();
+        WantedEntryMenuConfig text = text();
+        boolean fromCase = entry.investigationUniqueIdentifier() != null;
+        return MenuDialogs.screen(
+                this,
+                current,
+                Breadcrumb.title(current, text.area(), text.title()),
+                status,
+                List.of(MenuDialogs.text(current, text.entryDetail(fromCase))),
+                List.of(),
+                Arrays.asList(auditButton(current, text), voidButton(current, text), deleteButton(current, text)),
+                MenuDialogs.backExit(current, viewer));
+    }
+
+    /** The audit search off this point: the cases it filed points for. Left out without the permission. */
+    private @Nullable MenuButton auditButton(@NotNull DialogStyle current, @NotNull WantedEntryMenuConfig text) {
+        return MenuDialogs.button(current, ButtonRole.OPEN, text.text(text.settings().auditLabel()), null,
+                viewer, HomelandSecurityPermission.AUDIT::has,
+                (player, _) -> AuditEntryMenus.openForWantedEntry(plugin, player, criminalRecord, playerName, entry));
     }
 
     /**
-     * Takes this one charge back, after a confirmation that asks why.
+     * Voids this one point, after a confirmation that asks why. Outstanding and served points alike.
      * <p>
-     * Hidden rather than locked: without the permission the action does not exist for this viewer,
-     * and a charge a jailing already answered for, or one removed already, has nothing left to take.
+     * Left out without the permission, without the voider, and for a point with nothing left on the
+     * record to take off. What it would take off is worked out here and handed to the confirmation.
      */
-    @DialogButton(id = "remove", order = 2)
-    public @Nullable ActionButton.Builder getRemoveButton() {
-        if (!canRemove(viewer)) {
+    private @Nullable MenuButton voidButton(@NotNull DialogStyle current, @NotNull WantedEntryMenuConfig text) {
+        if (!HomelandSecurityPermission.VOID.has(viewer)) {
             return null;
         }
-        return ActionButton.builder(config.getRemoveButton())
-                .width(config.getRemoveButtonWidth());
+        return plugin.findRecordVoider()
+                .flatMap(voider -> voider.previewCharge(criminalRecord, entry.changeUuid())
+                        .map(preview -> MenuDialogs.button(current, ButtonRole.IRREVERSIBLE,
+                                text.text(text.settings().voidLabel()), null,
+                                (player, _) -> handleVoid(player, voider, preview))))
+                .orElse(null);
     }
 
-    @DialogButtonHandler(buttonId = "remove")
-    public void handleRemove(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        // Re-checked on click: the charge may have been removed or answered for since this was drawn.
-        if (entry == null || !canRemove(player)) return;
+    private void handleVoid(@NotNull Player player, @NotNull RecordVoider voider,
+            @NotNull CaseRecordEraser.Preview preview) {
+        // Asked again on click: that the point is still on the record. The confirmation asks for the
+        // node, and the voider works out the rest once more when it runs.
+        if (!CaseRecordEraser.isOnRecord(criminalRecord, entry.changeUuid())) {
+            MenuNavigator.complete(player, StatusLine.error(VoidReplies.refusalText(VoidRefusal.NOTHING_TO_TAKE_OFF)));
+            return;
+        }
 
-        WantedChargeRemoveMenu.open(player, plugin, criminalRecord, playerName, entry, returnToList);
+        VoidChargeConfirmMenu.open(player, plugin, voider, criminalRecord, playerName, preview, entry);
     }
 
-    private boolean canRemove(@NotNull Player player) {
-        return entry != null
-                && HomelandSecurityPermission.WANTED_REMOVE.has(player)
-                && WantedChargeLedger.isOutstanding(criminalRecord, entry.changeUuid());
+    /**
+     * Deletes this one charge outright, as {@code /hs admin wanted <player> delete <reason> confirm}
+     * does, after a confirmation showing what the command's preview prints. Left out without the
+     * admin permission, before the record eraser is ready, and for an entry that is not a charge.
+     */
+    private @Nullable MenuButton deleteButton(@NotNull DialogStyle current, @NotNull WantedEntryMenuConfig text) {
+        CaseRecordEraser eraser = plugin.findCaseRecordEraser().orElse(null);
+        if (eraser == null || !HomelandSecurityPermission.ADMIN_TOOLS.has(viewer) || !entry.isCharge()
+                || !CaseRecordEraser.isOnRecord(criminalRecord, entry.changeUuid())) {
+            return null;
+        }
+        return MenuDialogs.button(current, ButtonRole.IRREVERSIBLE, text.text(text.settings().deleteLabel()), null,
+                (player, _) -> handleDelete(player, eraser));
     }
 
-    @DialogButton(id = "back", order = 3)
-    public ActionButton.Builder getBackButton() {
-        return ActionButton.builder(config.getBackButton())
-                .width(config.getBackButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player)) return;
-
-        returnToList.run();
+    private void handleDelete(@NotNull Player player, @NotNull CaseRecordEraser eraser) {
+        // The confirmation asks for the admin node. A point taken off while this sat open is answered
+        // the way Void answers it.
+        if (!CaseRecordEraser.isOnRecord(criminalRecord, entry.changeUuid())) {
+            MenuNavigator.complete(player, StatusLine.error(VoidReplies.refusalText(VoidRefusal.NOTHING_TO_TAKE_OFF)));
+            return;
+        }
+        // The preview reads the record as it stands at the click, as the command's preview does.
+        DeleteChargeConfirmMenu.open(player, plugin, eraser, criminalRecord, playerName, entry,
+                eraser.previewCharge(criminalRecord, entry.changeUuid()));
     }
 }

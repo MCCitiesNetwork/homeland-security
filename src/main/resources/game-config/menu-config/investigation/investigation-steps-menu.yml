@@ -1,22 +1,20 @@
-# Title of the steps menu (MiniMessage). Placeholders: %investigation_title%
-menu-title-minimessage: '<dark_gray>Case Steps: <blue>%investigation_title%'
+# A detective's steps through one case: one row per step, each opening the step.
+# Placeholders on every line: %case_reference%, %investigation_title% and the case's other placeholders
+
+# The area named in the title
+title-area: 'CASE %case_reference%'
+# What this screen is called in its title, and on the Back button of a step opened from it.
+# It is read by every screen opened from this one, so it takes only: %case_reference%, %investigation_title%
+title-subject: 'My steps'
 # One row per step (MiniMessage). Placeholders: %step_number%, %total_steps%, %step_name%, %step_status%
 step-entry-minimessage: '<dark_gray>%step_number%<dark_gray>/<dark_gray>%total_steps% <gray>| <white>%step_name% <dark_gray>| %step_status%'
-# Width of each step row (1-1024)
-step-entry-width: 240
 # What %step_status% reads as for a finished step (MiniMessage).
 status-completed-minimessage: '<green>Done'
 # What %step_status% reads as for the step the detective is on (MiniMessage).
 status-current-minimessage: '<aqua>In Progress'
 # What %step_status% reads as for a step not reached yet (MiniMessage).
 status-pending-minimessage: '<dark_gray>Locked'
-# Button pinning this investigation to the action bar (MiniMessage). Placeholders: %investigation_title%
-track-button-minimessage: '<aqua><b>Track This Case</b>'
-# Width of the track button (1-1024)
-track-button-width: 116
-# Chat reply once the action bar is pinned to this investigation (MiniMessage). Placeholders: %investigation_title%. Leave empty for no reply.
-track-confirmed-minimessage: '<prefix> <gray>Now tracking <white>%investigation_title%<gray> on your action bar.'
-# Back button, returns to the investigation menu (MiniMessage).
-back-button-minimessage: '<gray>« Back'
-# Width of the back button (1-1024)
-back-button-width: 116
+# Button that pins this case to your action bar. The button's role sets its colour.
+track-label: 'Track this case'
+# Shown at the top of this screen once the action bar follows this case
+tracked-status-minimessage: 'Your action bar now follows this case.'

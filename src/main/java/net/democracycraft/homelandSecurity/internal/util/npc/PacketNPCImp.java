@@ -1,14 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.util.npc;
 
+import com.destroystokyo.paper.profile.ProfileProperty;
 import com.github.retrooper.packetevents.PacketEventsAPI;
-import com.github.retrooper.packetevents.protocol.player.TextureProperty;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
 import com.github.retrooper.packetevents.protocol.entity.pose.EntityPose;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityAnimation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityHeadLook;
-import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.npc.PacketNPC;
 import org.bukkit.Location;
@@ -213,14 +212,12 @@ public class PacketNPCImp extends NPCImp implements PacketNPC  {
     }
 
     @Override
-    public @NotNull SkinDto getSkin() {
-        TextureProperty textureProperty = profile.getTextureProperties().stream().findFirst().orElseThrow(()-> new IllegalStateException("Profile has no skin textures!"));
-        String signature = textureProperty.getSignature();
-
-        if (signature == null){
-            signature = "";
+    public @NotNull ProfileProperty getSkin() {
+        ProfileProperty skin = Skins.of(profile);
+        if (skin == null) {
+            throw new IllegalStateException("Profile has no skin textures!");
         }
-        return SkinDto.of(textureProperty.getValue(), signature);
+        return skin;
     }
 
 

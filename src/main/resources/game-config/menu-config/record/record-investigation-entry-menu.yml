@@ -1,14 +1,8 @@
-# The MiniMessage title of the entry screen. Placeholders: %title%, %player_name%
-menu-title-minimessage: '<dark_gray>Case File: <white>%title%'
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name%, %title%, %reference%
+title-area: 'RECORD %player_name%'
+# The subject part of the title, after the area. Screens opened from here name it on their back button. Placeholders: %player_name%, %title%, %reference%
+title-subject: 'Case %reference%'
 # The full entry: what the record says about this case. Placeholders: %title%, %reference%, %status%, %status_color%, %created_at%, %clue_count%
 entry-detail-minimessage: '<gray>Case: %status_color%%title%<newline><gray>Reference: <aqua>%reference%<newline><gray>Status: %status%<newline><gray>Opened: <white>%created_at%<newline><gray>Clues on file: <white>%clue_count%'
-# Width of the entry detail in pixels
-entry-detail-width: 300
-# Button that opens the investigation itself. Only shown to a detective of the case or the override permission.
-open-investigation-button-minimessage: '<gold>Open Investigation'
-# Width of the open investigation button in pixels
-open-investigation-button-width: 150
-# Text for the back button (returns to the record case list)
-back-button-minimessage: '<gray>« Back'
-# Width of the back button in pixels
-back-button-width: 116
+# Button that opens the investigation itself. Only shown where the viewer's case board would open the case.
+open-investigation-label: 'Open Investigation'

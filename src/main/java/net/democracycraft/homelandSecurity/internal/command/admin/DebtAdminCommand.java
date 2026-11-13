@@ -7,6 +7,7 @@ import net.democracycraft.homelandSecurity.internal.command.DebtCommand;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
 import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebts;
 import net.democracycraft.homelandSecurity.internal.service.Cents;
+import net.democracycraft.homelandSecurity.internal.util.Actors;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.command.CommandSender;
@@ -19,6 +20,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code /hs admin debt <player> forgive} - settles every fine a player still owes without collecting
@@ -51,13 +53,14 @@ public record DebtAdminCommand(@NotNull HomelandSecurity plugin) implements Home
 
     private void forgive(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        JailAdminSupport.withTarget(plugin, sender, context.get(PLAYER), target -> {
-            FineDebts debts = DebtCommand.fineDebtsOrTell(plugin, sender);
-            if (debts == null) {
+        CommandPlayers.withTarget(plugin, sender, context.get(PLAYER), target -> {
+            Optional<FineDebts> ledger = DebtCommand.fineDebtsOrTell(plugin, sender);
+            if (ledger.isEmpty()) {
                 return;
             }
+            FineDebts debts = ledger.get();
 
-            long forgiven = debts.forgive(target.uniqueIdentifier(), JailAdminSupport.actorIdentifier(sender));
+            long forgiven = debts.forgive(target.uniqueIdentifier(), Actors.identifier(sender));
             if (forgiven <= 0L) {
                 Messages.send(sender, MessageKeys.DEBT_NONE_OTHER, Messages.value("player", target.name()));
                 return;

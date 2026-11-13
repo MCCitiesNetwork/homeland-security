@@ -1,16 +1,18 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.record;
 
 import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebts;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
+import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
 import net.democracycraft.homelandSecurity.api.service.PermissionService;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
 import net.democracycraft.homelandSecurity.internal.data.config.game.PermissionsConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.management.PlayerRecordManagerImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailConfirmMenuSettings;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingManagerImp;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.WantedLevelHistoryDaoRepository;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.plugin.Plugin;
@@ -51,7 +53,6 @@ public final class CaseRecordEraser {
     private final @NotNull Plugin plugin;
     private final @NotNull PlayerRecordManagerImp records;
     private final @NotNull JailingManagerImp jailing;
-    private final @NotNull WantedLevelHistoryDaoRepository wantedHistory;
     private final @NotNull Supplier<JailConfirmMenuSettings> jailConfirmMenu;
     private final @NotNull Supplier<PermissionsConfig> permissions;
     private final @NotNull PermissionService permissionService;
@@ -61,7 +62,6 @@ public final class CaseRecordEraser {
             @NotNull Plugin plugin,
             @NotNull PlayerRecordManagerImp records,
             @NotNull JailingManagerImp jailing,
-            @NotNull WantedLevelHistoryDaoRepository wantedHistory,
             @NotNull Supplier<JailConfirmMenuSettings> jailConfirmMenu,
             @NotNull Supplier<PermissionsConfig> permissions,
             @NotNull PermissionService permissionService,
@@ -70,36 +70,10 @@ public final class CaseRecordEraser {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.records = Objects.requireNonNull(records, "records");
         this.jailing = Objects.requireNonNull(jailing, "jailing");
-        this.wantedHistory = Objects.requireNonNull(wantedHistory, "wantedHistory");
         this.jailConfirmMenu = Objects.requireNonNull(jailConfirmMenu, "jailConfirmMenu");
         this.permissions = Objects.requireNonNull(permissions, "permissions");
         this.permissionService = Objects.requireNonNull(permissionService, "permissionService");
         this.fineDebts = Objects.requireNonNull(fineDebts, "fineDebts");
-    }
-
-    /**
-     * Builds the eraser from the running plugin.
-     *
-     * @return the eraser, or empty while records, jailing or the database are not up
-     */
-    public static @NotNull Optional<CaseRecordEraser> of(@NotNull HomelandSecurity plugin) {
-        try {
-            if (!(plugin.getPlayerRecordManager() instanceof PlayerRecordManagerImp records)
-                    || !(plugin.getJailingManager() instanceof JailingManagerImp jailing)) {
-                return Optional.empty();
-            }
-            return Optional.of(new CaseRecordEraser(
-                    plugin,
-                    records,
-                    jailing,
-                    plugin.getDatabaseBootstrap().getWantedLevelHistoryDaoRepository(),
-                    () -> plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig(),
-                    plugin::getPermissionsConfig,
-                    plugin.getPermissionService(),
-                    plugin::getFineDebts));
-        } catch (IllegalStateException notReady) {
-            return Optional.empty();
-        }
     }
 
     /**
@@ -130,6 +104,82 @@ public final class CaseRecordEraser {
         public long fineCents() {
             return plans.stream().mapToLong(CaseRecordErasure.Plan::fineCentsCancelled).sum();
         }
+
+        /** How many players' records would change. */
+        public int players() {
+            return plans.size();
+        }
+
+        /** Every jailing that would be kept because it also answered for other charges, record by record. */
+        public @NotNull List<KeptJailingRow> keptJailings() {
+            List<KeptJailingRow> rows = new ArrayList<>();
+            for (CaseRecordErasure.Plan plan : plans) {
+                for (CaseRecordErasure.KeptJailing kept : plan.keptJailings()) {
+                    rows.add(new KeptJailingRow(plan.criminal(), kept.jailing().eventAtEpochMs(), kept.minutesToRemove()));
+                }
+            }
+            return rows;
+        }
+
+        /**
+         * One line per kept jailing, for a case screen's {@code %kept_jailings%}, each made by
+         * {@code line} from {@link KeptJailingRow#placeholders()}, with when they were jailed also
+         * as {@code %date%}, the name the case screens ship with. Empty when no jailing is kept.
+         */
+        public @NotNull Component keptJailingLines(@NotNull Function<Map<String, String>, Component> line) {
+            Component lines = Component.empty();
+            for (KeptJailingRow kept : keptJailings()) {
+                Map<String, String> values = new HashMap<>(kept.placeholders());
+                values.put("%date%", values.get("%jailed_at%"));
+                lines = lines.append(line.apply(values));
+            }
+            return lines;
+        }
+
+        /**
+         * The counts as a template reads them, keyed with their percent signs: {@code %charges%},
+         * {@code %players%}, {@code %jailings%}, {@code %released%} and {@code %fines%}.
+         *
+         * @param fines {@link #fineCents()}, written as money
+         */
+        public @NotNull Map<String, String> placeholders(@NotNull String fines) {
+            return Map.of(
+                    "%charges%", String.valueOf(charges()),
+                    "%players%", String.valueOf(players()),
+                    "%jailings%", String.valueOf(jailings()),
+                    "%released%", String.valueOf(released),
+                    "%fines%", fines);
+        }
+    }
+
+    /**
+     * Whether the charge is still on the record at all. Void and Delete ask this on click, since
+     * the point can have been taken off while their screen sat open.
+     */
+    public static boolean isOnRecord(@NotNull CriminalRecord record, @NotNull UUID chargeUuid) {
+        return record.getWantedLevelHistory().stream().anyMatch(entry -> entry.changeUuid().equals(chargeUuid));
+    }
+
+    /**
+     * A jailing an erasure keeps because it also answered for other charges.
+     *
+     * @param player          whose jailing
+     * @param jailedAtEpochMs when it happened
+     * @param minutesRemoved  minutes taken off its sentence
+     */
+    public record KeptJailingRow(@NotNull UUID player, long jailedAtEpochMs, long minutesRemoved) {
+
+        /**
+         * The row as a template reads it, keyed with percent signs: {@code %player_name%},
+         * {@code %jailed_at%} (when they were jailed) and {@code %minutes%} (minutes taken off that
+         * sentence). Every Void and Delete screen reads a kept jailing from here.
+         */
+        public @NotNull Map<String, String> placeholders() {
+            return Map.of(
+                    "%player_name%", PlayerNames.displayName(player),
+                    "%jailed_at%", DisplayValues.dateTime(jailedAtEpochMs),
+                    "%minutes%", String.valueOf(minutesRemoved));
+        }
     }
 
     /**
@@ -156,6 +206,23 @@ public final class CaseRecordEraser {
      * @param reasonsNotFound how many of the erased charges' reasons were not in its reason word for word
      */
     public record KeptJailingReport(@NotNull UUID player, long jailedAtEpochMs, long minutesRemoved, int reasonsNotFound) {
+
+        public @NotNull KeptJailingRow row() {
+            return new KeptJailingRow(player, jailedAtEpochMs, minutesRemoved);
+        }
+    }
+
+    /**
+     * Works out what deleting the case would take, from who it names now, changing nothing.
+     * Completes on the main thread.
+     */
+    public @NotNull CompletableFuture<Preview> preview(@NotNull Investigation<?, ?> investigation) {
+        return preview(investigation.getUniqueIdentifier(), perpetratorIds(investigation));
+    }
+
+    /** Takes the case off every record it touched, from who it names now. Completes on the main thread. */
+    public @NotNull CompletableFuture<Outcome> erase(@NotNull Investigation<?, ?> investigation) {
+        return erase(investigation.getUniqueIdentifier(), perpetratorIds(investigation));
     }
 
     /**
@@ -325,9 +392,9 @@ public final class CaseRecordEraser {
             @NotNull UUID caseId,
             @NotNull Collection<UUID> perpetrators
     ) {
-        return wantedHistory.findByInvestigationUniqueIdentifierAsync(caseId).thenCompose(rows -> {
+        return records.findPlayersWithEntriesFor(caseId).thenCompose(filed -> {
             Set<UUID> players = new LinkedHashSet<>(perpetrators);
-            rows.forEach(row -> players.add(row.getCriminalUniqueIdentifier()));
+            players.addAll(filed);
 
             List<CompletableFuture<Optional<CriminalRecord>>> lookups = players.stream()
                     .map(records::findCriminalRecord)
@@ -338,6 +405,12 @@ public final class CaseRecordEraser {
                             .flatMap(Optional::stream)
                             .toList());
         });
+    }
+
+    private static @NotNull List<UUID> perpetratorIds(@NotNull Investigation<?, ?> investigation) {
+        return investigation.getPerpetrators().stream()
+                .map(Perpetrator::getUniqueIdentifier)
+                .toList();
     }
 
     private @NotNull CaseRecordErasure.Plan caseplan(@NotNull UUID caseId, @NotNull CriminalRecord record) {
@@ -365,7 +438,7 @@ public final class CaseRecordEraser {
         if (active.isEmpty()) {
             return false;
         }
-        UUID running = active.get().getChangeUuid();
+        UUID running = active.get().changeUuid();
         if (plan.jailEntriesToDelete().contains(running)) {
             return true;
         }

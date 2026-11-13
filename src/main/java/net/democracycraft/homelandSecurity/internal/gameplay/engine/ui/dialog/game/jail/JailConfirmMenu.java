@@ -1,306 +1,253 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
+import io.papermc.paper.dialog.DialogResponseView;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogInput;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailConfirmMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.api.gameplay.jail.JailResult;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailConfirmMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.form.Parsed;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.form.TypedAmounts;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ConfirmScreen;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.Jailers;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingEntryImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.RecaptureSentence;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
-@Dialog
-public class JailConfirmMenu extends HomelandSecurityMenu<JailConfirmMenuConfig> {
+/**
+ * The jailing form: names the suspect and the jail, and asks for the reason and the jail time.
+ * <p>
+ * The reason starts filled in from the charges. The time starts at what the outstanding charges add
+ * up to. A fugitive goes back to the sentence they escaped, which the plugin works out, so their form
+ * has no time box.
+ */
+public class JailConfirmMenu extends ConfirmScreen {
 
-    /** Bottom of the sentence slider. The top is configured, per jail-confirm-menu.yml. */
-    private static final float MINIMUM_AMOUNT = JailConfirmMenuConfig.MINIMUM_TIME_AMOUNT;
+    private static final String REASON_KEY = "jailing_reason";
+    private static final String TIME_KEY = "jail_time";
+
+    /** Most characters the jail time box accepts. */
+    private static final int TIME_MAX_LENGTH = 32;
 
     /**
-     * The units the dialog offers, largest first, with how many minutes each is worth.
-     * <p>
-     * Seconds are left out on purpose: the suggestion is a whole number of minutes, so minutes
-     * always express it exactly and a smaller unit could only make the number bigger.
+     * What the form's boxes hold.
+     *
+     * @param reason the reason box
+     * @param time   the jail time box
      */
-    private enum SentenceUnit {
-        DAYS("days", 60 * 24),
-        HOURS("hours", 60),
-        MINUTES("minutes", 1);
-
-        private final @NotNull String id;
-        private final int minutes;
-
-        SentenceUnit(@NotNull String id, int minutes) {
-            this.id = id;
-            this.minutes = minutes;
-        }
+    private record Typed(@NotNull String reason, @NotNull String time) {
     }
 
-    private final HomelandSecurity plugin;
-    private final Player targetPlayer;
-    private final Region targetJail;
+    private final @NotNull Player targetPlayer;
+    private final @NotNull Region targetJail;
+    private final int wantedLevel;
 
-    /**
-     * The minutes the target's outstanding charges add up to, resolved before the menu was built;
-     * drives the suggested sentence.
-     */
+    /** The minutes the target's outstanding charges add up to. */
     private final long chargedMinutes;
+
+    private final @NotNull List<String> outstandingReasons;
 
     /**
      * What the target goes back to serving when they are a fugitive, or null when they are not.
-     * A fugitive's sentence is worked out by the plugin, so the jail time fields are not shown.
      */
     private final @Nullable RecaptureSentence recaptureSentence;
 
-    public JailConfirmMenu(
+    private final @NotNull Map<String, String> placeholders;
+    private final @NotNull ScreenText<JailConfirmMenuSettings> text;
+
+    /**
+     * What the boxes hold. A refusal shows the form again through {@link #reopen()}, so what was
+     * typed on the click is kept here first. Null shows the pre-filled text.
+     */
+    private @Nullable Typed typed;
+
+    private JailConfirmMenu(
             @NotNull HomelandSecurity plugin,
             @NotNull Player targetPlayer,
             @NotNull Region targetJail,
+            int wantedLevel,
             long chargedMinutes,
+            @NotNull List<String> outstandingReasons,
             @Nullable RecaptureSentence recaptureSentence,
-            @NotNull JailConfirmMenuConfig config
+            @Nullable Typed typed
     ) {
-        super(config);
-        this.plugin = plugin;
+        super(plugin);
         this.targetPlayer = targetPlayer;
         this.targetJail = targetJail;
+        this.wantedLevel = wantedLevel;
         this.chargedMinutes = Math.max(0L, chargedMinutes);
+        this.outstandingReasons = List.copyOf(outstandingReasons);
         this.recaptureSentence = recaptureSentence;
+        this.typed = typed;
+        JailConfirmMenuSettings settings = plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig();
+        this.placeholders = Map.of(
+                "%player_name%", targetPlayer.getName(),
+                "%jail_name%", targetJail.getIdentifier(),
+                "%wanted_level%", String.valueOf(wantedLevel),
+                "%wanted_reasons%", settings.formatWantedReasons(outstandingReasons));
+        this.text = new ScreenText<>(settings, placeholders);
     }
 
     /**
-     * The sentence the dialog opens on: the minutes the target's outstanding charges add up to,
-     * expressed in the unit that says it best.
-     * <p>
-     * A suggestion, not a rule — the officer moves either field freely. Choosing the unit is the
-     * whole job, for two reasons. It has to read naturally: four charges at fifteen minutes each is
-     * <em>one hour</em>, not sixty minutes. And it has to fit: the slider stops where
-     * {@code time-amount-max} says, so a sentence past that cannot be offered in minutes at all,
-     * and picking minutes would silently clamp it to a fraction of the intended sentence.
-     * <p>
-     * So an exact fit in the largest possible unit wins; when nothing lands exactly on the slider,
-     * whichever unit gets closest to the intended time does.
+     * The form as it first opens.
+     *
+     * @param chargedMinutes     the minutes the target's outstanding charges add up to
+     * @param outstandingReasons the reasons they still answer for, oldest first
+     * @param recaptureSentence  what a fugitive goes back to serving, or null when they are not one
      */
-    private record SuggestedSentence(float amount, @NotNull String unit) {
-
-        static @NotNull SuggestedSentence of(int totalMinutes, float maximumAmount) {
-            if (totalMinutes <= 0) {
-                return new SuggestedSentence(MINIMUM_AMOUNT, SentenceUnit.HOURS.id);
-            }
-
-            // Exact, largest unit first: 60 minutes is 1 hour, 1440 is 1 day.
-            for (SentenceUnit unit : SentenceUnit.values()) {
-                if (totalMinutes % unit.minutes != 0) {
-                    continue;
-                }
-                int value = totalMinutes / unit.minutes;
-                if (value >= MINIMUM_AMOUNT && value <= maximumAmount) {
-                    return new SuggestedSentence(value, unit.id);
-                }
-            }
-
-            // Nothing lands exactly on the slider (1000 minutes is neither whole hours nor days, and
-            // is past the slider in minutes): offer whichever unit misses by the least.
-            SentenceUnit closestUnit = SentenceUnit.HOURS;
-            int closestValue = (int) MINIMUM_AMOUNT;
-            int smallestError = Integer.MAX_VALUE;
-
-            for (SentenceUnit unit : SentenceUnit.values()) {
-                int value = Math.clamp(Math.round(totalMinutes / (float) unit.minutes),
-                        (int) MINIMUM_AMOUNT, (int) maximumAmount);
-                int error = Math.abs(value * unit.minutes - totalMinutes);
-
-                if (error < smallestError) {
-                    closestUnit = unit;
-                    closestValue = value;
-                    smallestError = error;
-                }
-            }
-
-            return new SuggestedSentence(closestValue, closestUnit.id);
-        }
+    static @NotNull JailConfirmMenu of(
+            @NotNull HomelandSecurity plugin,
+            @NotNull Player targetPlayer,
+            @NotNull Region targetJail,
+            int wantedLevel,
+            long chargedMinutes,
+            @NotNull List<String> outstandingReasons,
+            @Nullable RecaptureSentence recaptureSentence
+    ) {
+        return new JailConfirmMenu(plugin, targetPlayer, targetJail, wantedLevel, chargedMinutes,
+                outstandingReasons, recaptureSentence, null);
     }
 
-    private @NotNull SuggestedSentence suggestedSentence() {
-        return SuggestedSentence.of((int) Math.min(Integer.MAX_VALUE, chargedMinutes), maximumAmount());
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new JailConfirmMenu(plugin, targetPlayer, targetJail, wantedLevel, chargedMinutes,
+                outstandingReasons, recaptureSentence, typed);
     }
 
-    /** The top of the slider, read per build so a config reload moves it without a restart. */
-    private float maximumAmount() {
-        return config.getTimeAmountMax();
+    /** Only somebody who may jail sends the form: a node taken away while it sits open stops it. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return Jailers.mayJail(player);
     }
 
-    public @NotNull Component getTitle() {
-        return config.title();
+    @Override
+    protected @NotNull ScreenText<?> text() {
+        return text;
     }
 
-    @DialogBody(id = "info_text", order = 1)
-    public PlainMessageDialogBody getInfoText() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getInfoText(), config.getInfoTextWidth());
+    @Override
+    protected @NotNull List<? extends @Nullable DialogBody> details(@NotNull DialogStyle style) {
+        return Arrays.asList(
+                MenuDialogs.text(style, text.text(text.settings().summaryText())),
+                MenuDialogs.text(style, fugitiveReturn()));
     }
 
-    /** A fugitive's sentence, worked out, in place of the jail time fields. */
-    @DialogBody(id = "fugitive_return", order = 2)
-    public @Nullable PlainMessageDialogBody getFugitiveReturn() {
-        if (recaptureSentence == null) {
+    /** A fugitive's sentence, worked out, in place of the jail time box. Blank shows nothing. */
+    private @Nullable Component fugitiveReturn() {
+        String template = text.settings().fugitiveReturnMiniMessage();
+        if (recaptureSentence == null || template == null || template.isBlank()) {
             return null;
         }
-        Component line = config.getFugitiveReturn(Map.of(
+        return text.text(template, Map.of(
                 "%owed%", DurationUtil.format(recaptureSentence.owedMs()),
                 "%at_large%", DurationUtil.format(recaptureSentence.atLargeMs()),
                 "%total%", DurationUtil.format(recaptureSentence.totalMs())));
-        return line == null
-                ? null
-                : io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(line, config.getInfoTextWidth());
     }
 
-    @DialogInput(id = "jailing_reason", order = 1)
-    public io.papermc.paper.registry.data.dialog.input.DialogInput getJailingReasonInput() {
-        // Starts filled in from config, with the target's wanted level already resolved. It is a
-        // suggestion the officer types over, not a decision made for them.
-        return io.papermc.paper.registry.data.dialog.input.DialogInput.text(
-                "jailing_reason",
-                config.getJailingReasonInputWidth(),
-                config.getJailingReasonInputLabelMiniMessage(),
-                true,
-                config.getAutoReason(),
-                config.getJailingReasonInputMaxLength(),
+    @Override
+    protected @NotNull ButtonRole role() {
+        return ButtonRole.ACTION;
+    }
+
+    @Override
+    protected @NotNull Component confirmLabel() {
+        return text.text(text.settings().sendButtonLabel());
+    }
+
+    @Override
+    protected @NotNull List<? extends @Nullable DialogInput> inputs(@NotNull DialogStyle style) {
+        JailConfirmMenuSettings settings = text.settings();
+        String reason = typed == null ? autoReason() : typed.reason();
+        DialogInput reasonBox = MenuDialogs.textBox(style, REASON_KEY, text.text(settings.reasonInputLabel()),
+                reason, settings.jailingReasonInputMaxLength(),
                 TextDialogInput.MultilineOptions.create(
-                        config.getJailingReasonInputMaxLines(),
-                        config.getJailingReasonMaxHeight()
-                )
-        );
+                        settings.jailingReasonInputMaxLines(), settings.jailingReasonInputMaxHeight()));
+        return Arrays.asList(reasonBox, timeInput(style));
     }
 
-    @DialogInput(id = "time_amount", order = 2)
-    public @Nullable io.papermc.paper.registry.data.dialog.input.DialogInput getTimeAmountInput() {
-        if (recaptureSentence != null) {
-            return null; // a fugitive's sentence is worked out, not typed
+    /**
+     * The reason the box starts filled with. Plain text, not MiniMessage: a text box holds
+     * characters, so tags would show as typed and be stored as the reason.
+     */
+    private @NotNull String autoReason() {
+        String template = text.settings().autoReason();
+        if (template == null || template.isBlank()) {
+            return "";
         }
-        // The minimum is 1, never 0: a zero-length sentence would expire on the next serving tick
-        // and wipe the wanted level, turning a misclick into an instant pardon. The initial is the
-        // sentence the target's outstanding charges add up to, which the officer is free to move.
-        return io.papermc.paper.registry.data.dialog.input.DialogInput.numberRange(
-                        "time_amount",
-                        config.getTimeAmountInputLabel(),
-                        MINIMUM_AMOUNT,
-                        maximumAmount()
-                ).width(config.getTimeAmountInputWidth())
-                .labelFormat("%s: %s")
-                .initial(suggestedSentence().amount())
-                .step(1.0f)
-                .build();
+        String resolved = template;
+        for (Map.Entry<String, String> placeholder : placeholders.entrySet()) {
+            resolved = resolved.replace(placeholder.getKey(), placeholder.getValue());
+        }
+        return resolved;
     }
 
-    @DialogInput(id = "time_unit", order = 3)
-    public @Nullable io.papermc.paper.registry.data.dialog.input.DialogInput getTimeUnitInput() {
+    /** The jail time box, which a fugitive's form does not have. */
+    private @Nullable DialogInput timeInput(@NotNull DialogStyle style) {
         if (recaptureSentence != null) {
             return null;
         }
-        // Pre-selected to match the suggested amount: the two fields are one sentence, and an
-        // amount of 5 next to a unit of hours means nothing if the amount meant minutes.
-        String suggestedUnit = suggestedSentence().unit();
-
-        return io.papermc.paper.registry.data.dialog.input.DialogInput.singleOption(
-                "time_unit",
-                config.getTimeUnitInputWidth(),
-                List.of(
-                        SingleOptionDialogInput.OptionEntry.create("seconds", config.getTimeUnitSecondsLabel(), suggestedUnit.equals("seconds")),
-                        SingleOptionDialogInput.OptionEntry.create("minutes", config.getTimeUnitMinutesLabel(), suggestedUnit.equals("minutes")),
-                        SingleOptionDialogInput.OptionEntry.create("hours", config.getTimeUnitHoursLabel(), suggestedUnit.equals("hours")),
-                        SingleOptionDialogInput.OptionEntry.create("days", config.getTimeUnitDaysLabel(), suggestedUnit.equals("days"))
-                ),
-                config.getTimeUnitInputLabel(),
-                true
-        );
+        String initial = typed == null ? JailTimeBox.prefill(chargedMinutes) : typed.time();
+        return MenuDialogs.textBox(style, TIME_KEY, text.text(text.settings().timeInputLabel()), initial,
+                TIME_MAX_LENGTH);
     }
 
-        @DialogButton(id = "send", order = 4)
-        public ActionButton.Builder getSendButton() {
-            ActionButton.Builder builder = ActionButton.builder(config.getSendToJailButton())
-                    .action(DialogAction.customClick((response, audience) -> {
-                        if (audience instanceof Player player) {
-                            // Free text typed by the officer: neutralize markup here, at the point
-                            // it enters the system, so it can never be parsed as MiniMessage when
-                            // it is later shown through a %reason% placeholder.
-                            var reason = response.getText("jailing_reason");
+    @Override
+    protected @NotNull CompletableFuture<@Nullable Outcome> act(
+            @NotNull Player officer, @NotNull DialogResponseView response) {
+        JailConfirmMenuSettings settings = text.settings();
+        String reason = MenuDialogs.typed(response, REASON_KEY);
+        String time = MenuDialogs.typed(response, TIME_KEY);
+        typed = new Typed(reason, time);
 
-                            // Absent for a fugitive, whose dialog has no time fields: the length
-                            // stays zero, and jailPlayer's recapture reads no length.
-                            var timeAmount = response.getFloat("time_amount");
-                            var timeUnit = response.getText("time_unit");
-
-                            // Default matches the dialog's pre-selected unit (hours); a null
-                            // selection must not silently jail for a fraction of the intent.
-                            long multiplier = 3600_000L;
-                            if (timeUnit != null) {
-                                switch (timeUnit.toLowerCase()) {
-                                    case "seconds" -> multiplier = 1000L;
-                                    case "minutes" -> multiplier = 60_000L;
-                                    case "hours" -> multiplier = 3600_000L;
-                                    case "days" -> multiplier = 86400_000L;
-                                }
-                            }
-
-                            long sentenceLengthMs = 0L;
-                            if (timeAmount != null) {
-                                try {
-                                    sentenceLengthMs = (long) (timeAmount * multiplier);
-                                } catch (NumberFormatException ignored) {
-                                }
-                            }
-
-                            var entry = new JailingEntryImp(
-                                    player,
-                                    targetPlayer,
-                                    targetJail
-                            );
-
-                            var result = plugin.getJailingManager().jailPlayer(
-                                    entry,
-                                    reason,
-                                    sentenceLengthMs
-                            );
-
-                            // Processing only ends when the jailing actually happened; on failure
-                            // the officer keeps the entry and can retry without re-capturing.
-                            if (result.success()) {
-                                plugin.getJailProcessingManager().stopProcessing(targetPlayer);
-                            } else if (!targetPlayer.isOnline()) {
-                                // The only silent failure path in jailPlayer.
-                                Messages.send(player, MessageKeys.JAIL_TARGET_OFFLINE, Messages.value("player", targetPlayer.getName()));
-                            }
-
-                        }
-                    }, ClickCallback.Options.builder().build()));
-
-            int w = config.getSendToJailButtonWidth();
-            if (w >= 1 && w <= 1024) builder.width(w);
-            return builder;
+        // A fugitive's form has no time box, so the length stays zero and the recapture works it out.
+        long sentenceMs = 0L;
+        if (recaptureSentence == null) {
+            if (!(TypedAmounts.duration(time) instanceof Parsed.Ok<Duration>(Duration length))) {
+                return refused(settings.timeRefusedText());
+            }
+            sentenceMs = length.toMillis();
         }
 
-    @DialogButton(id = "cancel", order = 5)
-    public ActionButton.Builder getCancelButton() {
-        ActionButton.Builder builder = ActionButton.builder(config.getCancelButton());
-        int w = config.getCancelButtonWidth();
-        if (w >= 1 && w <= 1024) builder.width(w);
-        return builder;
+        if (!targetPlayer.isOnline()) {
+            return refused(settings.targetOfflineText());
+        }
+
+        JailResult result = plugin.getJailingManager().jailPlayer(
+                new JailingEntryImp(officer, targetPlayer, targetJail), reason, sentenceMs);
+        if (!result.success()) {
+            // The jailing says why in chat (already jailed, a jail with no teleport or solitary, no
+            // sentence), and none of those changes by trying again. So the screen closes, as it did
+            // before dialogs, and the reason can be read under this line.
+            officer.sendMessage(text.text(settings.jailFailedText()));
+            officer.closeDialog();
+            return CompletableFuture.completedFuture(null);
+        }
+        plugin.getJailProcessingManager().stopProcessing(targetPlayer);
+        // The suspect is now in the world, in jail: nothing is left for this trail to show.
+        officer.closeDialog();
+        return CompletableFuture.completedFuture(null);
+    }
+
+    /** Shows the form again with what was typed, and a red line at the top. */
+    private @NotNull CompletableFuture<@Nullable Outcome> refused(@NotNull String template) {
+        return CompletableFuture.completedFuture(Outcome.refused(StatusLine.error(text.text(template))));
     }
 }

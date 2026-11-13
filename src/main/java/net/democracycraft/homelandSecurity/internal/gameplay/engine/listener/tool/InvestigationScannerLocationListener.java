@@ -1,13 +1,11 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.tool;
 
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.scanner.InvestigationScanner;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.InvestigationScannerMainMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.tool.scanner.InvestigationScannerToolMainMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import org.bukkit.Location;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -52,19 +50,13 @@ public class InvestigationScannerLocationListener implements Listener {
             return;
         }
 
-        Dialog dialog = DialogFactory.create(
-                new InvestigationScannerToolMainMenu(
-                        scannerTool.get(),
-                        new InvestigationScannerMainMenuConfig(plugin.getInvestigationScannerMainMenuConfig(), Map.of("%player%", player.getName())),
-                        plugin.getInvestigationManager(),
-                        plugin,
-                        player
-                )
-        );
-
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+        MenuNavigator.openRoot(player, new InvestigationScannerToolMainMenu(
+                scannerTool.get(),
+                Map.of("%player%", player.getName()),
+                plugin.getInvestigationManager(),
+                plugin,
+                player
+        ));
     }
 
     /**

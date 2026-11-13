@@ -26,6 +26,7 @@ public final class IntegrationResolver {
     public static final String ESSENTIALS_MAIL = "net.essentialsx.api.v2.services.mail.MailService";
     public static final String PLACEHOLDER_API = "me.clip.placeholderapi.expansion.PlaceholderExpansion";
     public static final String WEAPON_MECHANICS_API = "me.deecaad.weaponmechanics.WeaponMechanicsAPI";
+    public static final String NAMEBOOK = "com.minecraftcitiesnetwork.namebook.api.Namebook";
 
     /** Who pays officers and detectives. */
     public enum PayoutBacking {
@@ -139,5 +140,21 @@ public final class IntegrationResolver {
     /** WeaponMechanics or nothing. */
     public @NotNull FirearmBacking firearmBacking() {
         return apiAvailable.test(WEAPON_MECHANICS_API) ? FirearmBacking.WEAPON_MECHANICS : FirearmBacking.NONE;
+    }
+
+    /** Who names a Java player this server has never seen. */
+    public enum NameBacking {
+        /** Namebook: its own cache and database, then the server, then the network. */
+        NAMEBOOK,
+        /** Paper's profile lookup: the server's profile cache, then Mojang. */
+        PAPER
+    }
+
+    /**
+     * Namebook, then Paper. The preference only: Namebook can be present without having registered
+     * its service, and the caller falls back to Paper when it has not.
+     */
+    public @NotNull NameBacking preferredNameBacking() {
+        return apiAvailable.test(NAMEBOOK) ? NameBacking.NAMEBOOK : NameBacking.PAPER;
     }
 }

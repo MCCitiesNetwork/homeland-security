@@ -1,10 +1,9 @@
-# Title of the step detail screen (MiniMessage). Placeholders: %step_name%, %step_number%, %total_steps%, %investigation_title%
-menu-title-minimessage: '<gray>Step <blue>%step_number%<gray>/<blue>%total_steps%<gray>: <blue>%step_name%'
-# Width of the step description body (1-1024)
-description-width: 400
-# Width of the step info body (1-1024)
-info-width: 460
-# Back button, returns to the steps menu (MiniMessage).
-back-button-minimessage: '<gray>« Back'
-# Width of the back button (1-1024)
-back-button-width: 116
+# One step of a case, opened from a row of the steps screen. The body is the step's own text from
+# investigation-steps-config.yml.
+# Placeholders on every line: %case_reference%, %investigation_title%, %step_name%, %step_number%, %total_steps%
+
+# The area named in the title
+title-area: 'CASE %case_reference%'
+# What this screen is called in its title. Takes the case's two cheap values and the step's own, not its live data:
+# %case_reference%, %investigation_title%, %step_name%, %step_number%, %total_steps%
+title-subject: 'Step %step_number%: %step_name%'

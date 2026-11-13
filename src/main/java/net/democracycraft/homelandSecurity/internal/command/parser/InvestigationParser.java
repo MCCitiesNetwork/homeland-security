@@ -5,6 +5,8 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigat
 import net.democracycraft.homelandSecurity.api.util.CaseReference;
 import net.democracycraft.homelandSecurity.api.util.InvestigationTitles;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseBoardContents;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseFind;
 import net.democracycraft.homelandSecurity.internal.gameplay.replay.ReplayAccess;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -20,7 +22,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiPredicate;
@@ -36,8 +40,9 @@ import java.util.function.BiPredicate;
  * <h2>Resolution order</h2>
  * A full UUID first, then a case reference, then a title. A reference is what completion offers, so
  * it is tried before titles. Ambiguity resolves to nothing rather than to whichever case iterates
- * first: a short reference prefix matching two cases is not a match, and an exact title always
- * beats a partial one, so "Steve Murder" does not silently pick "Steve Murder #2".
+ * first: a short reference prefix matching two cases is read as a title instead, as the case board's
+ * find box reads it as a name, and is no match when no title is; an exact title always beats a partial
+ * one, so "Steve Murder" does not silently pick "Steve Murder #2".
  */
 public final class InvestigationParser implements ArgumentParser<Source, Investigation<?, ?>>, SuggestionProvider<Source> {
 
@@ -46,24 +51,42 @@ public final class InvestigationParser implements ArgumentParser<Source, Investi
     private static final Class<Investigation<?, ?>> INVESTIGATION_TYPE =
             (Class<Investigation<?, ?>>) (Class<?>) Investigation.class;
 
+    /** The most case references offered at once; a list longer than this is no help to read. */
+    private static final int MAX_SUGGESTIONS = 50;
+
     private final @NotNull HomelandSecurity plugin;
     /** Which cases a sender may see, or null for every case. */
     private final @Nullable BiPredicate<CommandSender, Investigation<?, ?>> visibleIf;
-    private final boolean greedy;
+    /** Which cases a sender is offered, or null for the ones they may see. */
+    private final @Nullable BiPredicate<CommandSender, Investigation<?, ?>> suggestedIf;
 
     private InvestigationParser(
             @NotNull HomelandSecurity plugin,
             @Nullable BiPredicate<CommandSender, Investigation<?, ?>> visibleIf,
-            boolean greedy
+            @Nullable BiPredicate<CommandSender, Investigation<?, ?>> suggestedIf
     ) {
         this.plugin = plugin;
         this.visibleIf = visibleIf;
-        this.greedy = greedy;
+        this.suggestedIf = suggestedIf;
     }
 
     /** Any investigation the server knows. For staff commands. */
     public static @NotNull ParserDescriptor<Source, Investigation<?, ?>> investigationParser(@NotNull HomelandSecurity plugin) {
-        return ParserDescriptor.of(new InvestigationParser(plugin, null, false), INVESTIGATION_TYPE);
+        return ParserDescriptor.of(new InvestigationParser(plugin, null, null), INVESTIGATION_TYPE);
+    }
+
+    /**
+     * Any investigation the server knows, so the command can say why one will not open, but a player
+     * is offered only the cases their case board would let them open - see
+     * {@code CaseBoardContents.opensFor}. The console is offered every case.
+     */
+    public static @NotNull ParserDescriptor<Source, Investigation<?, ?>> boardInvestigationParser(@NotNull HomelandSecurity plugin) {
+        return ParserDescriptor.of(new InvestigationParser(plugin, null, InvestigationParser::onBoard),
+                INVESTIGATION_TYPE);
+    }
+
+    private static boolean onBoard(@NotNull CommandSender sender, @NotNull Investigation<?, ?> investigation) {
+        return !(sender instanceof Player player) || CaseBoardContents.opensFor(player, investigation);
     }
 
     /**
@@ -72,7 +95,7 @@ public final class InvestigationParser implements ArgumentParser<Source, Investi
      * completion list is a disclosure like any other.
      */
     public static @NotNull ParserDescriptor<Source, Investigation<?, ?>> ownInvestigationParser(@NotNull HomelandSecurity plugin) {
-        return ParserDescriptor.of(new InvestigationParser(plugin, InvestigationParser::isOwnCase, false), INVESTIGATION_TYPE);
+        return ParserDescriptor.of(new InvestigationParser(plugin, InvestigationParser::isOwnCase, null), INVESTIGATION_TYPE);
     }
 
     /**
@@ -80,7 +103,7 @@ public final class InvestigationParser implements ArgumentParser<Source, Investi
      * filtered the same way, so the list of cases is not itself a way to learn about other people's.
      */
     public static @NotNull ParserDescriptor<Source, Investigation<?, ?>> replayableInvestigationParser(@NotNull HomelandSecurity plugin) {
-        return ParserDescriptor.of(new InvestigationParser(plugin, ReplayAccess::mayWatch, false), INVESTIGATION_TYPE);
+        return ParserDescriptor.of(new InvestigationParser(plugin, ReplayAccess::mayWatch, null), INVESTIGATION_TYPE);
     }
 
     private static boolean isOwnCase(@NotNull CommandSender sender, @NotNull Investigation<?, ?> investigation) {
@@ -88,26 +111,12 @@ public final class InvestigationParser implements ArgumentParser<Source, Investi
                 || (sender instanceof Player player && investigation.isDetective(player.getUniqueId()));
     }
 
-    /**
-     * As {@link #ownInvestigationParser}, but consuming the rest of the line.
-     * <p>
-     * Titles have spaces in them - "Steve Murder" - and a single-token argument would only ever
-     * accept the case reference. This keeps the old command's habit of taking a typed title working
-     * where the argument is last on the line.
-     */
-    public static @NotNull ParserDescriptor<Source, Investigation<?, ?>> ownInvestigationTitleParser(@NotNull HomelandSecurity plugin) {
-        return ParserDescriptor.of(new InvestigationParser(plugin, InvestigationParser::isOwnCase, true), INVESTIGATION_TYPE);
-    }
-
     @Override
     public @NotNull ArgumentParseResult<Investigation<?, ?>> parse(
             @NotNull CommandContext<Source> context,
             @NotNull CommandInput input) {
         // Quotes are tolerated because a completion offering a title may be pasted back quoted.
-        String typed = (greedy ? input.remainingInput() : input.readString()).replace("\"", "").trim();
-        if (greedy) {
-            input.cursor(input.length());
-        }
+        String typed = input.readString().replace("\"", "").trim();
 
         Investigation<?, ?> found = resolve(context.sender().source(), typed);
         if (found == null) {
@@ -118,78 +127,100 @@ public final class InvestigationParser implements ArgumentParser<Source, Investi
     }
 
     private @Nullable Investigation<?, ?> resolve(@NotNull CommandSender sender, @NotNull String typed) {
-        List<Investigation<?, ?>> visible = visibleTo(sender);
-
-        try {
-            UUID id = UUID.fromString(typed);
-            for (Investigation<?, ?> investigation : visible) {
-                if (investigation.getUniqueIdentifier().equals(id)) {
-                    return investigation;
-                }
-            }
-            return null;
-        } catch (IllegalArgumentException notAUuid) {
-            // Fall through to reference, then title.
+        UUID id = uuidOrNull(typed);
+        if (id != null) {
+            Investigation<?, ?> investigation = byId(id);
+            return investigation != null && visible(sender, investigation) ? investigation : null;
         }
 
-        List<Investigation<?, ?>> byReference = new ArrayList<>();
-        for (Investigation<?, ?> investigation : visible) {
-            if (CaseReference.matches(investigation.getUniqueIdentifier(), typed)) {
-                byReference.add(investigation);
-            }
-        }
+        Collection<Investigation<?, ?>> all = allCases();
+        List<Investigation<?, ?>> byReference = CaseFind.byReference(all, Investigation::getUniqueIdentifier, typed)
+                .stream()
+                .filter(investigation -> visible(sender, investigation))
+                .toList();
         if (byReference.size() == 1) {
             return byReference.getFirst();
         }
-        if (byReference.size() > 1) {
-            return null;
-        }
 
-        String lowered = typed.toLowerCase();
+        String lowered = typed.toLowerCase(Locale.ROOT);
         List<Investigation<?, ?>> fuzzy = new ArrayList<>();
-        for (Investigation<?, ?> investigation : visible) {
+        for (Investigation<?, ?> investigation : all) {
             String title = InvestigationTitles.display(investigation.getTitle());
-            if (title.equalsIgnoreCase(typed)) {
+            boolean exact = title.equalsIgnoreCase(typed);
+            if (!exact && !title.toLowerCase(Locale.ROOT).contains(lowered)) {
+                continue;
+            }
+            if (!visible(sender, investigation)) {
+                continue;
+            }
+            if (exact) {
                 return investigation;
             }
-            if (title.toLowerCase().contains(lowered)) {
-                fuzzy.add(investigation);
-            }
+            fuzzy.add(investigation);
         }
         return fuzzy.size() == 1 ? fuzzy.getFirst() : null;
     }
 
-    private @NotNull List<Investigation<?, ?>> visibleTo(@NotNull CommandSender sender) {
-        List<Investigation<?, ?>> all;
+    private static @Nullable UUID uuidOrNull(@NotNull String typed) {
         try {
-            all = new ArrayList<>(plugin.getInvestigationManager().getInvestigations());
-        } catch (RuntimeException notReady) {
-            // Investigations load after the commands register. Nothing is visible yet rather than
-            // an internal error surfacing where a "still starting up" answer belongs.
-            return List.of();
+            return UUID.fromString(typed);
+        } catch (IllegalArgumentException notAUuid) {
+            return null;
         }
-
-        if (visibleIf != null) {
-            all.removeIf(investigation -> !visibleIf.test(sender, investigation));
-        }
-        return all;
     }
 
+    private boolean visible(@NotNull CommandSender sender, @NotNull Investigation<?, ?> investigation) {
+        return visibleIf == null || visibleIf.test(sender, investigation);
+    }
+
+    /**
+     * The case with this id, or null. Investigations load after the commands register; until then
+     * nothing is found, rather than an internal error surfacing where a "still starting up" answer
+     * belongs. {@link #allCases} reads the same way.
+     */
+    private @Nullable Investigation<?, ?> byId(@NotNull UUID id) {
+        try {
+            return plugin.getInvestigationManager().getInvestigation(id);
+        } catch (RuntimeException notReady) {
+            return null;
+        }
+    }
+
+    private @NotNull Collection<Investigation<?, ?>> allCases() {
+        try {
+            return plugin.getInvestigationManager().getInvestigations();
+        } catch (RuntimeException notReady) {
+            return List.of();
+        }
+    }
+
+    /**
+     * The references of the cases the sender is offered that start with what is typed so far, at most
+     * {@link #MAX_SUGGESTIONS}. Whether the sender is offered the case is asked only for a case whose
+     * reference passes, since it is far dearer.
+     */
     @Override
     public @NotNull CompletableFuture<? extends Iterable<? extends Suggestion>> suggestionsFuture(
             @NotNull CommandContext<Source> context,
             @NotNull CommandInput input) {
-        String partial = input.peekString().toLowerCase();
-
+        String partial = input.peekString();
+        CommandSender sender = context.sender().source();
         List<Suggestion> suggestions = new ArrayList<>();
-        for (Investigation<?, ?> investigation : visibleTo(context.sender().source())) {
+        for (Investigation<?, ?> investigation : allCases()) {
             // The reference is the token worth offering: it is short, unique and stable, where a
             // title has spaces and changes with the victim's name.
             String reference = CaseReference.of(investigation.getUniqueIdentifier());
-            if (reference.toLowerCase().startsWith(partial)) {
+            if (reference.regionMatches(true, 0, partial, 0, partial.length()) && suggested(sender, investigation)) {
                 suggestions.add(Suggestion.suggestion(reference));
+                if (suggestions.size() == MAX_SUGGESTIONS) {
+                    break;
+                }
             }
         }
         return CompletableFuture.completedFuture(suggestions);
+    }
+
+    private boolean suggested(@NotNull CommandSender sender, @NotNull Investigation<?, ?> investigation) {
+        return suggestedIf == null ? visible(sender, investigation) : suggestedIf.test(sender, investigation);
     }
 }

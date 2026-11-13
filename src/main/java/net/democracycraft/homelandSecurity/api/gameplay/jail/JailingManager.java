@@ -4,7 +4,7 @@ import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailHistoryRow;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -74,13 +74,15 @@ public interface JailingManager {
     @NotNull List<String> getOutstandingWantedReasons(@NotNull CriminalRecord record);
 
     /**
-     * Gets the entity acting as the player's active sentence: their most recent {@code JAIL}
-     * history row, whose working columns are mutated in place as the sentence is served.
+     * Gets the row acting as the player's active sentence: their most recent {@code JAIL}
+     * history row, as it stands at this moment. Its working columns change as the sentence is
+     * served, so the copy returned goes stale; read the remaining time through
+     * {@link #getRemainingSentenceMs}.
      *
      * @param playerUniqueIdentifier the player to look up
      * @return the active sentence row, or empty if the player has no outstanding sentence
      */
-    @NotNull Optional<JailHistoryDao> getActiveSentence(@NotNull UUID playerUniqueIdentifier);
+    @NotNull Optional<JailHistoryRow> getActiveSentence(@NotNull UUID playerUniqueIdentifier);
 
     /**
      * Gets the player's remaining sentence time, live: while the sentence is being served the

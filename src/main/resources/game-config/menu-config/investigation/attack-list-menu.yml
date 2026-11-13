@@ -1,32 +1,14 @@
-# The title of the attack list menu. Placeholders: %attack_count%
-menu-title-minimessage: '<dark_gray>Attack Log: <blue>%attack_count% <gray>Entries'
-# Width of menu title in pixels
-menu-title-width: 450
-# Label showing page info. Placeholders: %current_page%, %total_pages%
-page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
-# Width of page info label in pixels
-page-info-width: 160
+# The attack log of a case: one row per hit with the victim on either end, each opening the hit.
+# Placeholders on every line: %case_reference%, %fight_id%, %attack_count%, %investigation_title%
+
+# The area named in the title
+title-area: 'CASE %case_reference%'
+# What this screen is called in its title, and on the Back button of an attack opened from it.
+# It is read by every screen opened from this one, so it takes only: %case_reference%, %investigation_title%
+title-subject: 'Attacks'
+# How many attacks the log holds, above the rows
+count-minimessage: '<#9AA4BA>Attacks: <#EEF1F8>%attack_count%'
 # Format for each attack entry. Placeholders: %attack_time%, %attack_damage%, %attack_was_lethal%
 attack-entry-minimessage: '<dark_aqua>%attack_time% <gray>| Damage: <red>%attack_damage% <gray>| Lethal: <white>%attack_was_lethal%'
-# Width of attack entry in pixels
-attack-entry-width: 240
-# Height of weapon item display in pixels
-attack-item-height: 20
-# Width of weapon item display in pixels
-attack-item-width: 20
-# Message when no attacks exist
+# Message shown in place of the rows when no attacks exist
 no-attacks-minimessage: '<gray><i>No criminal evidence found in records'
-# Text for previous page button
-previous-page-button-minimessage: '<dark_aqua>« Previous'
-# Width of previous page button in pixels
-previous-page-button-width: 116
-# Text for next page button
-next-page-button-minimessage: '<dark_aqua>Next »'
-# Width of next page button in pixels
-next-page-button-width: 116
-# Text for the back button
-back-button-minimessage: '<gray>« Back'
-# Width of back button in pixels
-back-button-width: 116
-# Number of attacks to display per page
-items-per-page: 8

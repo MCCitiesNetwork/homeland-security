@@ -1,6 +1,9 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation;
 
-import net.democracycraft.democracyLib.api.dialog.factory.DialogConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseSection;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.ClosedCasesQuery;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -8,310 +11,122 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Map;
 
 /**
- * Text for the case board hub and each of its section screens.
+ * Text for the case board and each of its lists, which pick their label, title and row by
+ * {@link CaseSection}.
  * <p>
- * Every label is a template so an operator can rename a section - "Unclaimed" may be "Dispatch" on
- * one server - without the sections themselves moving.
+ * Every label is a template, so an operator can rename a list without the lists themselves moving.
  */
-public class CaseBoardMenuConfig implements DialogConfig {
+public class CaseBoardMenuConfig extends ScreenText<CaseBoardMenuSettings> {
 
-    /** Set only on the copy a section screen uses; null means the hub's own title. */
-    private final Component titleOverride;
-
-    private final String menuTitleMiniMessage;
-
-    private final String nothingMiniMessage;
-
-    private final String unclaimedButtonMiniMessage;
-
-    private final String yoursButtonMiniMessage;
-
-    private final String othersButtonMiniMessage;
-
-    private final String closedButtonMiniMessage;
-
-    private final String unclaimedTitleMiniMessage;
-
-    private final String yoursTitleMiniMessage;
-
-    private final String othersTitleMiniMessage;
-
-    private final String closedTitleMiniMessage;
-
-    private final String unclaimedEntryMiniMessage;
-
-    private final String yoursEntryMiniMessage;
-
-    private final String othersEntryMiniMessage;
-
-    private final String closedEntryMiniMessage;
-
-    private final String previousPageButtonMiniMessage;
-
-    private final String nextPageButtonMiniMessage;
-
-    private final String pageInfoMiniMessage;
-
-    private final String backButtonMiniMessage;
-
-    private final String closeButtonMiniMessage;
-    private final int sectionButtonWidth;
-
-    private final int entryWidth;
-
-    private final int entriesPerPage;
-
-    private final int pageButtonWidth;
-
-    private final int closeButtonWidth;
-
-    public CaseBoardMenuConfig(
-            @NotNull String menuTitleMiniMessage,
-            @NotNull String nothingMiniMessage,
-            @NotNull String unclaimedButtonMiniMessage,
-            @NotNull String yoursButtonMiniMessage,
-            @NotNull String othersButtonMiniMessage,
-            @NotNull String closedButtonMiniMessage,
-            @NotNull String unclaimedTitleMiniMessage,
-            @NotNull String yoursTitleMiniMessage,
-            @NotNull String othersTitleMiniMessage,
-            @NotNull String closedTitleMiniMessage,
-            @NotNull String unclaimedEntryMiniMessage,
-            @NotNull String yoursEntryMiniMessage,
-            @NotNull String othersEntryMiniMessage,
-            @NotNull String closedEntryMiniMessage,
-            @NotNull String previousPageButtonMiniMessage,
-            @NotNull String nextPageButtonMiniMessage,
-            @NotNull String pageInfoMiniMessage,
-            @NotNull String backButtonMiniMessage,
-            @NotNull String closeButtonMiniMessage,
-            int sectionButtonWidth,
-            int entryWidth,
-            int entriesPerPage,
-            int pageButtonWidth,
-            int closeButtonWidth
-    ) {
-        this.titleOverride = null;
-        this.menuTitleMiniMessage = menuTitleMiniMessage;
-        this.nothingMiniMessage = nothingMiniMessage;
-        this.unclaimedButtonMiniMessage = unclaimedButtonMiniMessage;
-        this.yoursButtonMiniMessage = yoursButtonMiniMessage;
-        this.othersButtonMiniMessage = othersButtonMiniMessage;
-        this.closedButtonMiniMessage = closedButtonMiniMessage;
-        this.unclaimedTitleMiniMessage = unclaimedTitleMiniMessage;
-        this.yoursTitleMiniMessage = yoursTitleMiniMessage;
-        this.othersTitleMiniMessage = othersTitleMiniMessage;
-        this.closedTitleMiniMessage = closedTitleMiniMessage;
-        this.unclaimedEntryMiniMessage = unclaimedEntryMiniMessage;
-        this.yoursEntryMiniMessage = yoursEntryMiniMessage;
-        this.othersEntryMiniMessage = othersEntryMiniMessage;
-        this.closedEntryMiniMessage = closedEntryMiniMessage;
-        this.previousPageButtonMiniMessage = previousPageButtonMiniMessage;
-        this.nextPageButtonMiniMessage = nextPageButtonMiniMessage;
-        this.pageInfoMiniMessage = pageInfoMiniMessage;
-        this.backButtonMiniMessage = backButtonMiniMessage;
-        this.closeButtonMiniMessage = closeButtonMiniMessage;
-        this.sectionButtonWidth = sectionButtonWidth;
-        this.entryWidth = entryWidth;
-        this.entriesPerPage = entriesPerPage;
-        this.pageButtonWidth = pageButtonWidth;
-        this.closeButtonWidth = closeButtonWidth;
-    }
+    private static final String COUNT = "%count%";
 
     public CaseBoardMenuConfig(@NotNull CaseBoardMenuSettings settings) {
-        this(
-                settings.menuTitleMiniMessage(),
-                settings.nothingMiniMessage(),
-                settings.unclaimedButtonMiniMessage(),
-                settings.yoursButtonMiniMessage(),
-                settings.othersButtonMiniMessage(),
-                settings.closedButtonMiniMessage(),
-                settings.unclaimedTitleMiniMessage(),
-                settings.yoursTitleMiniMessage(),
-                settings.othersTitleMiniMessage(),
-                settings.closedTitleMiniMessage(),
-                settings.unclaimedEntryMiniMessage(),
-                settings.yoursEntryMiniMessage(),
-                settings.othersEntryMiniMessage(),
-                settings.closedEntryMiniMessage(),
-                settings.previousPageButtonMiniMessage(),
-                settings.nextPageButtonMiniMessage(),
-                settings.pageInfoMiniMessage(),
-                settings.backButtonMiniMessage(),
-                settings.closeButtonMiniMessage(),
-                settings.sectionButtonWidth(),
-                settings.entryWidth(),
-                settings.entriesPerPage(),
-                settings.pageButtonWidth(),
-                settings.closeButtonWidth()
-        );
+        super(settings, Map.of());
+    }
+
+    /** The board's button into {@code section}, with how many cases it holds. */
+    public @NotNull Component sectionLabel(@NotNull CaseSection section, int count) {
+        String template = switch (section) {
+            case UNCLAIMED -> settings().unclaimedLabel();
+            case YOURS -> settings().yoursLabel();
+            case OTHERS -> settings().othersLabel();
+            case CLOSED -> settings().closedLabel();
+        };
+        return counted(template, count);
+    }
+
+    /** What {@code section} is called in its title, and on the Back button of a screen opened from it. */
+    public @NotNull Component sectionSubject(@NotNull CaseSection section) {
+        return text(switch (section) {
+            case UNCLAIMED -> settings().unclaimedSubjectMiniMessage();
+            case YOURS -> settings().yoursSubjectMiniMessage();
+            case OTHERS -> settings().othersSubjectMiniMessage();
+            case CLOSED -> settings().closedSubjectMiniMessage();
+        });
     }
 
     /**
-     * The same text, titled for one section's screen.
-     * <p>
-     * A dialog takes its title from its config and nowhere else, so a screen that is the board in
-     * every respect but its heading needs a config that differs in exactly that.
-     */
-    private CaseBoardMenuConfig(@NotNull CaseBoardMenuConfig source, @NotNull Component title) {
-        this.menuTitleMiniMessage = source.menuTitleMiniMessage;
-        this.nothingMiniMessage = source.nothingMiniMessage;
-        this.unclaimedButtonMiniMessage = source.unclaimedButtonMiniMessage;
-        this.yoursButtonMiniMessage = source.yoursButtonMiniMessage;
-        this.othersButtonMiniMessage = source.othersButtonMiniMessage;
-        this.closedButtonMiniMessage = source.closedButtonMiniMessage;
-        this.unclaimedTitleMiniMessage = source.unclaimedTitleMiniMessage;
-        this.yoursTitleMiniMessage = source.yoursTitleMiniMessage;
-        this.othersTitleMiniMessage = source.othersTitleMiniMessage;
-        this.closedTitleMiniMessage = source.closedTitleMiniMessage;
-        this.unclaimedEntryMiniMessage = source.unclaimedEntryMiniMessage;
-        this.yoursEntryMiniMessage = source.yoursEntryMiniMessage;
-        this.othersEntryMiniMessage = source.othersEntryMiniMessage;
-        this.closedEntryMiniMessage = source.closedEntryMiniMessage;
-        this.previousPageButtonMiniMessage = source.previousPageButtonMiniMessage;
-        this.nextPageButtonMiniMessage = source.nextPageButtonMiniMessage;
-        this.pageInfoMiniMessage = source.pageInfoMiniMessage;
-        this.backButtonMiniMessage = source.backButtonMiniMessage;
-        this.closeButtonMiniMessage = source.closeButtonMiniMessage;
-        this.sectionButtonWidth = source.sectionButtonWidth;
-        this.entryWidth = source.entryWidth;
-        this.entriesPerPage = source.entriesPerPage;
-        this.pageButtonWidth = source.pageButtonWidth;
-        this.closeButtonWidth = source.closeButtonWidth;
-        this.titleOverride = title;
-    }
-
-    public @NotNull CaseBoardMenuConfig titled(@NotNull Component title) {
-        return new CaseBoardMenuConfig(this, title);
-    }
-
-    @Override
-    public @NotNull Component title() {
-        return titleOverride != null ? titleOverride : MiniMessageUtil.parseOrPlain(menuTitleMiniMessage);
-    }
-
-    public @NotNull Component getMenuTitle() {
-        return MiniMessageUtil.parseOrPlain(menuTitleMiniMessage);
-    }
-
-    public @NotNull Component getNothing() {
-        return MiniMessageUtil.parseOrPlain(nothingMiniMessage);
-    }
-
-    public @NotNull Component getUnclaimedButton(@NotNull Map<String, String> placeholders) {
-        return MiniMessageUtil.parseOrPlain(unclaimedButtonMiniMessage, placeholders);
-    }
-
-    public @NotNull Component getYoursButton(@NotNull Map<String, String> placeholders) {
-        return MiniMessageUtil.parseOrPlain(yoursButtonMiniMessage, placeholders);
-    }
-
-    public @NotNull Component getOthersButton(@NotNull Map<String, String> placeholders) {
-        return MiniMessageUtil.parseOrPlain(othersButtonMiniMessage, placeholders);
-    }
-
-    public @NotNull Component getClosedButton(@NotNull Map<String, String> placeholders) {
-        return MiniMessageUtil.parseOrPlain(closedButtonMiniMessage, placeholders);
-    }
-
-    public @NotNull Component getUnclaimedTitle(@NotNull Map<String, String> placeholders) {
-        return MiniMessageUtil.parseOrPlain(unclaimedTitleMiniMessage, placeholders);
-    }
-
-    public @NotNull Component getYoursTitle(@NotNull Map<String, String> placeholders) {
-        return MiniMessageUtil.parseOrPlain(yoursTitleMiniMessage, placeholders);
-    }
-
-    public @NotNull Component getOthersTitle(@NotNull Map<String, String> placeholders) {
-        return MiniMessageUtil.parseOrPlain(othersTitleMiniMessage, placeholders);
-    }
-
-    public @NotNull Component getClosedTitle(@NotNull Map<String, String> placeholders) {
-        return MiniMessageUtil.parseOrPlain(closedTitleMiniMessage, placeholders);
-    }
-
-    /**
-     * @param styled configured fragments inlined before parsing - the status, which carries its
-     *               own colour
+     * One case's row in {@code section}.
+     *
+     * @param styled configured fragments inlined before parsing: the status, which carries its own colour
      * @param values runtime values, bound as literal text
      */
-    public @NotNull Component getUnclaimedEntry(
-            @NotNull Map<String, String> styled, @NotNull Map<String, String> values) {
-        return MiniMessageUtil.parseOrPlain(
-                MiniMessageUtil.composeTemplate(unclaimedEntryMiniMessage, styled), values);
+    public @NotNull Component entry(@NotNull CaseSection section,
+                                    @NotNull Map<String, String> styled,
+                                    @NotNull Map<String, String> values) {
+        String template = switch (section) {
+            case UNCLAIMED -> settings().unclaimedEntryMiniMessage();
+            case YOURS -> settings().yoursEntryMiniMessage();
+            case OTHERS -> settings().othersEntryMiniMessage();
+            case CLOSED -> settings().closedEntryMiniMessage();
+        };
+        return text(MiniMessageUtil.composeTemplate(template, styled), values);
     }
 
-    /**
-     * @param styled configured fragments inlined before parsing - the status, which carries its
-     *               own colour
-     * @param values runtime values, bound as literal text
-     */
-    public @NotNull Component getYoursEntry(
-            @NotNull Map<String, String> styled, @NotNull Map<String, String> values) {
-        return MiniMessageUtil.parseOrPlain(
-                MiniMessageUtil.composeTemplate(yoursEntryMiniMessage, styled), values);
+    /** How many cases a list holds. */
+    public @NotNull Component count(int count) {
+        return counted(settings().countMiniMessage(), count);
     }
 
-    /**
-     * @param styled configured fragments inlined before parsing - the status, which carries its
-     *               own colour
-     * @param values runtime values, bound as literal text
-     */
-    public @NotNull Component getOthersEntry(
-            @NotNull Map<String, String> styled, @NotNull Map<String, String> values) {
-        return MiniMessageUtil.parseOrPlain(
-                MiniMessageUtil.composeTemplate(othersEntryMiniMessage, styled), values);
+    /** @param find what was typed, bound as literal text */
+    public @NotNull Component findUnknownStatus(@NotNull String find) {
+        return text(settings().findUnknownStatusMiniMessage(), Map.of("%find%", find));
     }
 
-    /**
-     * @param styled configured fragments inlined before parsing - the status, which carries its
-     *               own colour
-     * @param values runtime values, bound as literal text
-     */
-    public @NotNull Component getClosedEntry(
-            @NotNull Map<String, String> styled, @NotNull Map<String, String> values) {
-        return MiniMessageUtil.parseOrPlain(
-                MiniMessageUtil.composeTemplate(closedEntryMiniMessage, styled), values);
+    /** @param find what was typed, bound as literal text */
+    public @NotNull Component findAmbiguousStatus(@NotNull String find) {
+        return text(settings().findAmbiguousStatusMiniMessage(), Map.of("%find%", find));
     }
 
-    public @NotNull Component getPreviousPageButton() {
-        return MiniMessageUtil.parseOrPlain(previousPageButtonMiniMessage);
+    public @NotNull Component findNoCasesStatus(@NotNull String playerName) {
+        return text(settings().findNoCasesStatusMiniMessage(), Map.of("%player_name%", playerName));
     }
 
-    public @NotNull Component getNextPageButton() {
-        return MiniMessageUtil.parseOrPlain(nextPageButtonMiniMessage);
+    /** What the list of cases naming a player is called. */
+    public @NotNull Component foundSubject(@NotNull String playerName) {
+        return text(settings().foundSubjectMiniMessage(), Map.of("%player_name%", playerName));
     }
 
-    public @NotNull Component getPageInfo(@NotNull Map<String, String> placeholders) {
-        return MiniMessageUtil.parseOrPlain(pageInfoMiniMessage, placeholders);
+    /** A case that names the player, as {@link #entry} reads one. */
+    public @NotNull Component foundEntry(@NotNull Map<String, String> styled, @NotNull Map<String, String> values) {
+        return text(MiniMessageUtil.composeTemplate(settings().foundEntryMiniMessage(), styled), values);
     }
 
-    public @NotNull Component getBackButton() {
-        return MiniMessageUtil.parseOrPlain(backButtonMiniMessage);
+    /** What fills {@code %roles%} for one role. */
+    public @NotNull String roleText(@NotNull CaseRole role) {
+        return switch (role) {
+            case VICTIM -> settings().victimRoleText();
+            case SUSPECT -> settings().suspectRoleText();
+            case DETECTIVE -> settings().detectiveRoleText();
+        };
     }
 
-    public @NotNull Component getCloseButton() {
-        return MiniMessageUtil.parseOrPlain(closeButtonMiniMessage);
+    /** The label of one date option on the Closed list. */
+    public @NotNull Component closedPeriodLabel(@NotNull ClosedCasesQuery.Period period) {
+        return text(switch (period) {
+            case LAST_7_DAYS -> settings().closedPeriod7DaysLabel();
+            case LAST_30_DAYS -> settings().closedPeriod30DaysLabel();
+            case LAST_90_DAYS -> settings().closedPeriod90DaysLabel();
+            case ALL_TIME -> settings().closedPeriodAllLabel();
+        });
     }
 
-    public int getSectionButtonWidth() {
-        return sectionButtonWidth > 0 ? sectionButtonWidth : 220;
+    /** The label of one result option on the Closed list. */
+    public @NotNull Component closedResultLabel(@NotNull ClosedCasesQuery.Result result) {
+        return text(switch (result) {
+            case SOLVED -> settings().closedResultSolvedLabel();
+            case COLD -> settings().closedResultColdLabel();
+            case ALL -> settings().closedResultAllLabel();
+        });
     }
 
-    public int getEntryWidth() {
-        return entryWidth > 0 ? entryWidth : 320;
+    /** How many closed cases match, of how many the viewer may see. */
+    public @NotNull Component closedCount(int matches, int total) {
+        return text(settings().closedCountMiniMessage(),
+                Map.of("%matches%", String.valueOf(matches), "%total%", String.valueOf(total)));
     }
 
-    public int getEntriesPerPage() {
-        return entriesPerPage > 0 ? entriesPerPage : 7;
+    private @NotNull Component counted(@NotNull String template, int count) {
+        return text(template, Map.of(COUNT, String.valueOf(count)));
     }
-
-    public int getPageButtonWidth() {
-        return pageButtonWidth > 0 ? pageButtonWidth : 90;
-    }
-
-    public int getCloseButtonWidth() {
-        return closeButtonWidth > 0 ? closeButtonWidth : 100;
-    }
-
 }

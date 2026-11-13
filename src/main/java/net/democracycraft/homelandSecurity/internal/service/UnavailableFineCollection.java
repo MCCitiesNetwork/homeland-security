@@ -35,6 +35,7 @@ public class UnavailableFineCollection implements FineCollectionService {
         return CompletableFuture.completedFuture(Result.UNAVAILABLE);
     }
 
+    /** No name: without Treasury nothing can name a government until the server restarts with it. */
     @Override
     public @NotNull CompletableFuture<@Nullable String> displayName(@NotNull String government) {
         return CompletableFuture.completedFuture(null);

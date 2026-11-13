@@ -7,10 +7,10 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailResult;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
+import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.data.config.game.SurrenderConfig;
 import net.democracycraft.homelandSecurity.internal.data.config.notification.OfficerNotificationConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailConfirmMenuConfig;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -283,8 +284,7 @@ public final class SurrenderService {
      */
     public @NotNull String formatReasons(@NotNull List<String> reasons) {
         try {
-            return JailConfirmMenuConfig.formatWantedReasons(
-                    plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig(), reasons);
+            return plugin.getJailMenuConfigProvider().getJailConfirmMenuConfig().formatWantedReasons(reasons);
         } catch (IllegalStateException notLoadedYet) {
             return reasons.isEmpty() ? "no outstanding reports" : String.join(", ", reasons);
         }
@@ -296,6 +296,29 @@ public final class SurrenderService {
         } catch (IllegalStateException notLoadedYet) {
             return null;
         }
+    }
+
+    /**
+     * The processing room the player is standing in, or empty when they are not in one.
+     * <p>
+     * The region itself, not just the fact of being inside one: the surrender screen has to know
+     * which station is booking them so it can resolve the jail bound to it.
+     */
+    public @NotNull Optional<Region> processingRoomAt(@NotNull Player player) {
+        var position = player.getLocation();
+
+        // Scoped to their own world: WorldGuard's contains() is coordinates only, so a room in
+        // another world sitting at the same numbers would otherwise answer for this one.
+        var rooms = plugin.getPoliceRegionManager()
+                .getPoliceRegions(PoliceFlagType.PROCESSING_ROOM, position.getWorld());
+
+        for (Region region : rooms) {
+            if (region.getWorldGuardRegion()
+                    .contains(position.getBlockX(), position.getBlockY(), position.getBlockZ())) {
+                return Optional.of(region);
+            }
+        }
+        return Optional.empty();
     }
 
     /**

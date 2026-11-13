@@ -1,97 +1,97 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.record.JailHistoryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AuditEntryMenus;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailEntryMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailEntryMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.CriminalRecordMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
 /**
- * Read-only detail view of a single jail history event, opened by clicking a row in
- * {@link JailHistoryMenu}. All event data arrives pre-bound as placeholders in the config
- * (the actor already resolved by the history menu), so the menu itself only handles navigation:
- * Back rebuilds the history menu on the page the entry was opened from.
+ * One jail history event, opened from a row of {@link JailHistoryMenu}. The event's values arrive
+ * already worked out by the history screen, with the officer's name looked up.
  */
-@Dialog
-public class JailEntryMenu extends HomelandSecurityMenu<JailEntryMenuConfig> {
+public class JailEntryMenu implements NavigableMenu {
 
-	private final HomelandSecurity plugin;
-	private final CriminalRecord criminalRecord;
-	private final String playerName;
-	private final int returnPage;
-	private final @NotNull JailHistoryDto entry;
-	private final @NotNull Player viewer;
+    private final @NotNull HomelandSecurity plugin;
+    private final @NotNull Player viewer;
+    private final @NotNull CriminalRecord criminalRecord;
+    private final @NotNull String playerName;
 
-	public JailEntryMenu(
-			@NotNull JailEntryMenuConfig config,
-			@NotNull HomelandSecurity plugin,
-			@NotNull CriminalRecord criminalRecord,
-			@NotNull String playerName,
-			int returnPage,
-			@NotNull JailHistoryDto entry,
-			@NotNull Player viewer
-	) {
-		super(config);
-		this.plugin = plugin;
-		this.criminalRecord = criminalRecord;
-		this.playerName = playerName;
-		this.returnPage = returnPage;
-		this.entry = entry;
-		this.viewer = viewer;
-	}
+    private final @NotNull JailHistoryDto entry;
+    private final @NotNull Map<String, String> eventPlaceholders;
+    private final @NotNull ScreenText<JailEntryMenuSettings> text;
 
-	@DialogBody(id = "entry_detail", order = 1)
-	public PlainMessageDialogBody getEntryDetailBody() {
-		return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
-				config.getEntryDetail(), config.getEntryDetailWidth()
-		);
-	}
+    JailEntryMenu(
+            @NotNull HomelandSecurity plugin,
+            @NotNull Player viewer,
+            @NotNull CriminalRecord criminalRecord,
+            @NotNull String playerName,
+            @NotNull JailHistoryDto entry,
+            @NotNull Map<String, String> eventPlaceholders
+    ) {
+        this.plugin = plugin;
+        this.viewer = viewer;
+        this.criminalRecord = criminalRecord;
+        this.playerName = playerName;
+        this.entry = entry;
+        this.eventPlaceholders = Map.copyOf(eventPlaceholders);
+        this.text = new ScreenText<>(plugin.getJailMenuConfigProvider().getJailEntryMenuConfig(), eventPlaceholders);
+    }
 
-	/**
-	 * The audit search off this jailing: the cases it answered for, back to the previous jailing.
-	 * Only for the audit permission - the return-null-to-hide contract for an action that does
-	 * not apply to this viewer.
-	 */
-	@DialogButton(id = "audit", order = 1)
-	public @Nullable ActionButton.Builder getAuditButton() {
-		if (!HomelandSecurityPermission.AUDIT.has(viewer)) {
-			return null;
-		}
-		return ActionButton.builder(config.getAuditButton())
-				.width(config.getAuditButtonWidth());
-	}
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        DialogStyle current = plugin.getDialogStyle();
+        return MenuDialogs.screen(
+                this,
+                current,
+                Breadcrumb.title(current, text.area(), text.title()),
+                status,
+                List.of(MenuDialogs.text(current, text.text(text.settings().entryDetailMiniMessage()))),
+                List.of(),
+                Arrays.asList(auditButton(current)),
+                MenuDialogs.backExit(current, viewer));
+    }
 
-	@DialogButtonHandler(buttonId = "audit")
-	public void handleAudit(@NotNull DialogContext context) {
-		if (!(context.getAudience() instanceof Player player)) return;
-		if (!HomelandSecurityPermission.AUDIT.has(player)) return;
+    /** Opens the audit search for this jailing. Left out for a viewer without the audit permission. */
+    private @Nullable MenuButton auditButton(@NotNull DialogStyle style) {
+        return MenuDialogs.button(style, ButtonRole.OPEN, text.text(text.settings().auditButtonLabel()), null,
+                viewer, HomelandSecurityPermission.AUDIT::has,
+                (player, _) -> AuditEntryMenus.openForJailEntry(plugin, player, criminalRecord, playerName, entry));
+    }
 
-		AuditEntryMenus.openForJailEntry(plugin, player, criminalRecord, playerName, entry,
-				() -> JailHistoryMenu.open(player, plugin, criminalRecord, playerName, returnPage));
-	}
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new JailEntryMenu(plugin, viewer, criminalRecord, playerName, entry,
+                eventPlaceholders);
+    }
 
-	@DialogButton(id = "back", order = 2)
-	public ActionButton.Builder getBackButton() {
-		return ActionButton.builder(config.getBackButton())
-				.width(config.getBackButtonWidth());
-	}
+    /** {@link CriminalRecordMenu#mayRead}: the record's own gate, since this screen shows part of it. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return CriminalRecordMenu.mayRead(player, criminalRecord);
+    }
 
-	@DialogButtonHandler(buttonId = "back")
-	public void handleBack(@NotNull DialogContext context) {
-		if (!(context.getAudience() instanceof Player player)) return;
-
-		JailHistoryMenu.open(player, plugin, criminalRecord, playerName, returnPage);
-	}
+    @Override
+    public @NotNull Component subject() {
+        return text.title();
+    }
 }

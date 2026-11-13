@@ -13,6 +13,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.clues.brus
 import net.democracycraft.homelandSecurity.api.gameplay.scene.MurderCrimeScene;
 import net.democracycraft.homelandSecurity.internal.data.config.minigame.MurderClueCaptureMinigameConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.minigame.AbstractObjectMinigame;
+import net.democracycraft.homelandSecurity.internal.util.Failures;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
@@ -27,9 +28,10 @@ import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Minigame where the detective must capture all clues from a murder investigation
@@ -321,11 +323,15 @@ public final class MurderClueCaptureMinigame extends AbstractObjectMinigame<Clue
             timeoutTicks = DEFAULT_VERIFICATION_TIMEOUT_TICKS;
         }
 
-        answer.orTimeout(timeoutTicks * 50L, TimeUnit.MILLISECONDS)
+        plugin.getHomelandDatabase().within(answer, Duration.ofMillis(timeoutTicks * 50L))
                 .handle((reachable, failure) -> {
                     if (failure != null) {
                         // Null, not an empty set: 'we did not find out' must never be read as
                         // 'nothing is reachable', which would empty the whole scene into a pocket.
+                        // A wait the plugin's stop cut short is no failure of the check, and says nothing.
+                        if (Failures.unwrap(failure) instanceof CancellationException) {
+                            return null;
+                        }
                         StyledLog.warn(plugin.getComponentLogger(), "Minigame",
                                 "Clue reachability check failed for investigation "
                                         + investigation.getUniqueIdentifier()

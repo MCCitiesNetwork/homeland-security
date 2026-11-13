@@ -1,90 +1,100 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.step.InvestigationStep;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationStepsMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
-import net.kyori.adventure.text.event.ClickCallback;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Opening;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Pending;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 
 /**
- * A detective's path through one investigation: one row per step, each marked completed, current or
- * pending, each opening the step's detail screen.
+ * A detective's path through one case: one row per step, each marked done, in progress or locked,
+ * each opening the step's detail screen.
  * <p>
- * Personal by design - completion is asked for <em>this</em> detective, so two detectives of the
- * same case can be on different steps. Opened only through {@link #open}: completion states come
- * from the progress ledger, so they are resolved before the menu is built and rendering stays
- * synchronous (the scanner menu's resolve-then-show pattern).
+ * Personal: completion is asked for this detective, so two detectives on the same case can be on
+ * different steps. Completion comes from the progress ledger, so it is resolved before the screen
+ * is built, and rendering stays synchronous. Completion lives in the ledger, not in this object, so
+ * a screen that is shown again asks again, through {@link #reload}.
  * <p>
- * Also carries the "track this" button that pins the investigation to the detective's action bar.
+ * Also carries the button that pins the case to the detective's action bar.
  */
-@Dialog
-public class InvestigationStepsMenu extends HomelandSecurityMenu<InvestigationStepsMenuConfig>
-        implements NavigableMenu {
+public class InvestigationStepsMenu implements SingleCaseScreen {
 
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull MurderInvestigation investigation;
     private final @NotNull InvestigationManager investigationManager;
-    private final @NotNull String victimName;
+    private final @NotNull Player detective;
     private final @NotNull List<InvestigationStep<MurderInvestigation>> steps;
     private final @NotNull List<Boolean> completed;
     private final int currentIndex;
+    /**
+     * Opened from a case shown read-only. This only feeds {@link #mayChange()}, which is what the
+     * screen asks before anything here changes what the detective follows.
+     */
+    private final boolean openedForReview;
+
+    private @Nullable InvestigationStepsMenuConfig config;
 
     private InvestigationStepsMenu(
-            @NotNull InvestigationStepsMenuConfig config,
             @NotNull HomelandSecurity plugin,
             @NotNull MurderInvestigation investigation,
             @NotNull InvestigationManager investigationManager,
-            @NotNull String victimName,
+            @NotNull Player detective,
             @NotNull List<InvestigationStep<MurderInvestigation>> steps,
             @NotNull List<Boolean> completed,
-            int currentIndex
+            int currentIndex,
+            boolean openedForReview
     ) {
-        super(config);
         this.plugin = plugin;
         this.investigation = investigation;
         this.investigationManager = investigationManager;
-        this.victimName = victimName;
+        this.detective = detective;
         this.steps = steps;
         this.completed = completed;
         this.currentIndex = currentIndex;
+        this.openedForReview = openedForReview;
+    }
+
+    /** The steps and whether the detective has completed each, as of one lookup. */
+    private record Resolved(List<InvestigationStep<MurderInvestigation>> steps, List<Boolean> completed) {
     }
 
     /**
-     * Resolves every step's completion for this detective, then builds and shows the menu on the
-     * main thread. Also refreshes the step manager's cache: the screen and the action bar should
-     * not disagree about which step is current.
+     * Resolves every step's completion for this detective. Also refreshes the step manager's cache,
+     * so the screen and the action bar agree about which step is current. Main thread. The result
+     * completes on whichever thread the last lookup does.
      */
-    private static void resolve(
+    private static @NotNull CompletableFuture<Resolved> resolve(
             @NotNull Player detective,
             @NotNull HomelandSecurity plugin,
             @NotNull MurderInvestigation investigation,
-            @NotNull InvestigationManager investigationManager,
-            @NotNull String victimName,
-            @NotNull Consumer<InvestigationStepsMenu> onResolved
+            boolean openedForReview
     ) {
+        InvestigationManager investigationManager = plugin.getInvestigationManager();
         List<InvestigationStep<MurderInvestigation>> steps = plugin.getDetectiveStepManager().getSteps(investigation);
 
         List<CompletableFuture<Boolean>> completionLookups = steps.stream()
@@ -92,84 +102,120 @@ public class InvestigationStepsMenu extends HomelandSecurityMenu<InvestigationSt
                         .exceptionally(_ -> false))
                 .toList();
 
-        plugin.getDetectiveStepManager().refresh(detective, investigation);
+        // A case shown read-only, or one voided while its screen sat open, is out of the game, so
+        // the action bar is left alone.
+        if (InvestigationScreens.mayChange(openedForReview, investigationManager, investigation)) {
+            plugin.getDetectiveStepManager().refresh(detective, investigation);
+        }
 
-        CompletableFuture.allOf(completionLookups.toArray(new CompletableFuture<?>[0]))
-                .thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (!detective.isOnline()) {
-                        return;
-                    }
+        return CompletableFuture.allOf(completionLookups.toArray(new CompletableFuture<?>[0])).thenApply(_ ->
+                new Resolved(steps, completionLookups.stream().map(lookup -> lookup.getNow(false)).toList()));
+    }
 
-                    List<Boolean> completed = completionLookups.stream()
-                            .map(lookup -> lookup.getNow(false))
-                            .toList();
-
-                    int currentIndex = completed.indexOf(false); // -1 = everything done
-
-                    InvestigationStepsMenuConfig config = new InvestigationStepsMenuConfig(
-                            plugin.getInvestigationMenuConfigProvider().getInvestigationStepsMenuConfig(),
-                            investigation.getPlaceholders()
-                    );
-
-                    onResolved.accept(new InvestigationStepsMenu(
-                            config, plugin, investigation, investigationManager, victimName,
-                            steps, completed, currentIndex));
-                }));
+    /** The screen for what was resolved. */
+    private static @NotNull InvestigationStepsMenu menu(
+            @NotNull Player detective,
+            @NotNull HomelandSecurity plugin,
+            @NotNull MurderInvestigation investigation,
+            boolean openedForReview,
+            @NotNull Resolved resolved
+    ) {
+        int currentIndex = resolved.completed().indexOf(false); // -1 = everything done
+        return new InvestigationStepsMenu(plugin, investigation, plugin.getInvestigationManager(), detective,
+                resolved.steps(), resolved.completed(), currentIndex, openedForReview);
     }
 
     /**
      * Opens the steps screen on top of whatever the detective is looking at.
+     *
+     * @param openedForReview true for a case shown read-only, which may not be changed from here
      */
     public static void open(
             @NotNull Player detective,
             @NotNull HomelandSecurity plugin,
             @NotNull MurderInvestigation investigation,
-            @NotNull InvestigationManager investigationManager,
-            @NotNull String victimName
+            boolean openedForReview
     ) {
-        resolve(detective, plugin, investigation, investigationManager, victimName,
-                menu -> MenuNavigator.open(detective, menu));
+        MenuNavigator.show(plugin, detective, MenuNavigator.Placement.ON_TOP,
+                load(detective, plugin, investigation, openedForReview));
     }
 
-    /**
-     * Completion lives in the progress ledger, not in this object, so returning to this screen has
-     * to ask again rather than redisplay what it was built with - a detective who finished a step
-     * from inside its detail screen should come back to it ticked off. The re-asking happens in
-     * {@link #showTo(Player)}; this hands back the same screen for the trail to hold.
-     */
+    /** The steps resolved for this detective, and the screen that shows them. Main thread. */
+    private static @NotNull Pending<Resolved> load(
+            @NotNull Player detective,
+            @NotNull HomelandSecurity plugin,
+            @NotNull MurderInvestigation investigation,
+            boolean openedForReview
+    ) {
+        CompletableFuture<Resolved> resolving;
+        try {
+            resolving = resolve(detective, plugin, investigation, openedForReview);
+        } catch (RuntimeException failure) {
+            resolving = CompletableFuture.failedFuture(failure);
+        }
+        return new Pending<>(resolving,
+                resolved -> Opening.screen(menu(detective, plugin, investigation, openedForReview, resolved)));
+    }
+
     @Override
     public @NotNull NavigableMenu reopen() {
-        return this;
+        return new InvestigationStepsMenu(plugin, investigation, investigationManager, detective,
+                steps, completed, currentIndex, openedForReview);
+    }
+
+    /** A screen put back on the trail resolves the steps again: what it holds can be out of date. */
+    @Override
+    public @NotNull Reload reload(@NotNull Player player) {
+        return Reload.of(plugin, player, load(detective, plugin, investigation, openedForReview));
     }
 
     @Override
-    public void showTo(@NotNull Player player) {
-        resolve(player, plugin, investigation, investigationManager, victimName, menu -> {
-            io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
-            if (dialog != null) {
-                player.showDialog(dialog);
-            }
-        });
+    public @NotNull Component subject() {
+        return new ScreenText<>(plugin.getInvestigationMenuConfigProvider().getInvestigationStepsMenuConfig(),
+                CaseScreens.titlePlaceholders(investigation)).title();
     }
 
-    /**
-     * One button per step. Rows are a button list, so each carries its own built action with the
-     * step captured in the click lambda - nothing else tells them apart.
-     */
-    @DialogButton(id = "step_entries", order = 1)
-    public List<ActionButton> getStepButtons() {
-        List<ActionButton> buttons = new ArrayList<>();
+    private @NotNull InvestigationStepsMenuConfig config() {
+        if (config == null) {
+            config = new InvestigationStepsMenuConfig(
+                    plugin.getInvestigationMenuConfigProvider().getInvestigationStepsMenuConfig(),
+                    investigation.getPlaceholders());
+        }
+        return config;
+    }
+
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        InvestigationStepsMenuConfig config = config();
+        DialogStyle current = plugin.getDialogStyle();
+        List<MenuButton> buttons = new ArrayList<>(stepButtons(current, config));
+        buttons.add(trackButton(current, config));
+
+        return MenuDialogs.screen(
+                this, current,
+                Breadcrumb.title(current, config.area(), config.title()),
+                status,
+                List.of(),
+                List.of(),
+                buttons,
+                MenuDialogs.backExit(current, detective));
+    }
+
+    /** One row per step, each opening the step. */
+    private @NotNull List<MenuButton> stepButtons(@NotNull DialogStyle current,
+                                                  @NotNull InvestigationStepsMenuConfig config) {
+        List<MenuButton> buttons = new ArrayList<>();
 
         for (int index = 0; index < steps.size(); index++) {
             InvestigationStep<MurderInvestigation> step = steps.get(index);
 
-            InvestigationStepsMenuConfig.StepRowStatus status;
+            InvestigationStepsMenuConfig.StepRowStatus rowStatus;
             if (Boolean.TRUE.equals(completed.get(index))) {
-                status = InvestigationStepsMenuConfig.StepRowStatus.COMPLETED;
+                rowStatus = InvestigationStepsMenuConfig.StepRowStatus.COMPLETED;
             } else if (index == currentIndex) {
-                status = InvestigationStepsMenuConfig.StepRowStatus.CURRENT;
+                rowStatus = InvestigationStepsMenuConfig.StepRowStatus.CURRENT;
             } else {
-                status = InvestigationStepsMenuConfig.StepRowStatus.PENDING;
+                rowStatus = InvestigationStepsMenuConfig.StepRowStatus.PENDING;
             }
 
             Map<String, String> rowPlaceholders = new HashMap<>();
@@ -177,52 +223,56 @@ public class InvestigationStepsMenu extends HomelandSecurityMenu<InvestigationSt
             rowPlaceholders.put("%total_steps%", String.valueOf(step.getTotalSteps()));
             rowPlaceholders.put("%step_name%",
                     PlainTextComponentSerializer.plainText().serialize(step.getName()));
-            rowPlaceholders.put("%step_status%", config.renderStatusLabel(status));
+            rowPlaceholders.put("%step_status%", config.statusLabel(rowStatus));
 
-            buttons.add(ActionButton.builder(config.getStepEntry(rowPlaceholders))
-                    .width(config.getStepEntryWidth())
-                    .action(DialogAction.customClick((_, audience) -> {
-                        if (audience instanceof Player clicking) {
-                                            StepDetailMenu.open(clicking, plugin, investigation, step);
-                        }
-                    }, ClickCallback.Options.builder().build()))
-                    .build());
+            buttons.add(MenuDialogs.button(current, ButtonRole.ROW,
+                    config.text(config.settings().stepEntryMiniMessage(), rowPlaceholders), null,
+                    (clicking, _) -> StepDetailMenu.open(clicking, plugin, investigation, step)));
         }
 
         return buttons;
     }
 
-    @DialogButton(id = "track_investigation", order = 2)
-    public ActionButton.Builder getTrackButton() {
-        return ActionButton.builder(config.getTrackButton())
-                .width(config.getTrackButtonWidth());
+    /**
+     * Whether this screen may change what the detective follows: the same answer the case screen
+     * gives. See {@link InvestigationScreens#mayChange}.
+     */
+    private boolean mayChange() {
+        return InvestigationScreens.mayChange(openedForReview, investigationManager, investigation);
     }
 
-    @DialogButtonHandler(buttonId = "track_investigation")
-    public void handleTrack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player detective)) return;
-
-        // Pinning implies wanting the bar: a pin with the bar off would confirm and show nothing.
-        plugin.getDetectiveStepManager().pinInvestigation(detective, investigation.getUniqueIdentifier());
-        plugin.getDetectiveStepManager().setActionBarEnabled(detective, true);
-
-        if (config.hasTrackConfirmed()) {
-            detective.sendMessage(config.getTrackConfirmed());
-        } else {
-            Messages.send(detective, MessageKeys.STEPS_NOW_FOLLOWING_THIS);
+    private @Nullable MenuButton trackButton(@NotNull DialogStyle current, @NotNull InvestigationStepsMenuConfig config) {
+        if (!mayChange() || alreadyTracked()) {
+            return null;
         }
+        return MenuDialogs.button(current, ButtonRole.SETTING, config.text(config.settings().trackLabel()), null,
+                (clicking, _) -> {
+                    // The case can have been voided while this sat on screen: shown again without Track,
+                    // under the case screen's red line, rather than closing with nothing said.
+                    if (!mayChange()) {
+                        String victimName = PlayerNames.displayName(investigation.getVictim().getUniqueIdentifier());
+                        MenuNavigator.replace(clicking, reopen(), InvestigationScreens.staleStatus(plugin,
+                                InvestigationScreens.casePlaceholders(investigation, victimName)));
+                        return;
+                    }
+                    // Pinning implies wanting the bar: a pin with the bar off would confirm and show nothing.
+                    plugin.getDetectiveStepManager().pinInvestigation(clicking, investigation.getUniqueIdentifier());
+                    plugin.getDetectiveStepManager().setActionBarEnabled(clicking, true);
+                    MenuNavigator.complete(clicking,
+                            StatusLine.ok(config.text(config.settings().trackedStatusMiniMessage())));
+                });
     }
 
-    @DialogButton(id = "back", order = 3)
-    public ActionButton.Builder getBackButton() {
-        return ActionButton.builder(config.getBackButton())
-                .width(config.getBackButtonWidth());
+    /** Whether the action bar already follows this case, so Track would change nothing. */
+    private boolean alreadyTracked() {
+        UUID viewer = detective.getUniqueId();
+        return plugin.getDetectiveStepManager().isActionBarEnabled(viewer)
+                && plugin.getDetectiveStepManager().getFollowedInvestigation(viewer)
+                        .filter(investigation.getUniqueIdentifier()::equals).isPresent();
     }
 
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player detective)) return;
-
-        MenuNavigator.back(detective);
+    @Override
+    public @NotNull UUID caseId() {
+        return investigation.getUniqueIdentifier();
     }
 }

@@ -1,18 +1,18 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
-import net.democracycraft.homelandSecurity.api.data.damage.*;
+import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDaoImpl;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.AttackMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.AttackRow;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.CaseScope;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationSaveModule;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MurderInvestigationDtoBuilder;
+import net.democracycraft.homelandSecurity.internal.util.database.repo.StoredCaseRows;
+import org.apache.ibatis.session.SqlSession;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -20,58 +20,41 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class AttacksModule implements InvestigationSaveModule {
 
-    @Override
-    public @NotNull CompletableFuture<Void> saveAsync(
-            @NotNull MurderInvestigationDto dto,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    ) {
+    private final HomelandDatabase database;
 
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
-
-        for (AttackDto attack : dto.fight().getAttacks()) {
-            // First check if attack already exists to avoid duplicate key error
-            CompletableFuture<Void> future = databaseBootstrap.getAttacksTableDaoRepository()
-                    .findByColumnAsync("unique_identifier", attack.getUniqueIdentifier())
-                    .thenCompose(existing -> {
-                        if (!existing.isEmpty()) {
-                            // Attack already saved, skip insert
-                            return CompletableFuture.completedFuture(null);
-                        }
-                        AttacksTableDaoImpl entity = AttackRowMapper.toEntity(dto.uniqueIdentifier(), attack);
-                        return databaseBootstrap.getAttacksTableDaoRepository()
-                                .saveAsync(entity)
-                                .thenApply(_ -> null);
-                    });
-            futures.add(future);
-        }
-
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
+    public AttacksModule(@NotNull HomelandDatabase database) {
+        this.database = database;
     }
 
+    /** The attacks not yet stored. An attack never changes once recorded, so one stored is left alone. */
     @Override
-    public @NotNull CompletableFuture<Void> loadAsync(
-            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    ) {
-
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
-
-        for (UUID investigationId : builders.keySet()) {
-            CompletableFuture<Void> future = databaseBootstrap.getAttacksTableDaoRepository()
-                    .findByInvestigationUniqueIdentifierAsync(investigationId)
-                    .thenAccept(attacks -> {
-                        MurderInvestigationDtoBuilder builder = builders.get(investigationId);
-                        if (builder != null) {
-                            for (AttacksTableDao dao : attacks) {
-                                AttackDto attackDto = AttackRowMapper.fromEntity(dao);
-                                builder.addAttack(attackDto);
-                            }
-                        }
-                    });
-            futures.add(future);
+    public void save(@NotNull SqlSession session, @NotNull MurderInvestigationDto dto, @NotNull StoredCaseRows stored) {
+        for (AttackDto attack : dto.fight().getAttacks()) {
+            if (!stored.hasAttack(attack.getUniqueIdentifier())) {
+                session.getMapper(AttackMapper.class).insertIfAbsent(AttackRowMapper.toEntity(dto.uniqueIdentifier(), attack));
+                stored.attackWritten(attack.getUniqueIdentifier());
+            }
         }
+    }
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
+    /** One query for the attacks of every case in scope, handed to each case's builder. */
+    @Override
+    public @NotNull CompletableFuture<Loaded> loadAsync(@NotNull CaseScope scope) {
+        return database
+                .query(AttackMapper.class, mapper -> mapper.selectIn(scope))
+                .thenApply(AttacksModule::loaded);
+    }
+
+    private static @NotNull Loaded loaded(@NotNull List<AttackRow> rows) {
+        return builders -> {
+            for (AttackRow row : rows) {
+                MurderInvestigationDtoBuilder builder = builders.get(row.investigationUuid());
+                if (builder != null) {
+                    AttackDto attackDto = AttackRowMapper.fromEntity(row);
+                    builder.addAttack(attackDto);
+                }
+            }
+        };
     }
 
     @Override
@@ -79,4 +62,3 @@ public final class AttacksModule implements InvestigationSaveModule {
         return "Attacks";
     }
 }
-

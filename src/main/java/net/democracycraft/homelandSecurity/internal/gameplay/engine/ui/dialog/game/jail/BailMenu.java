@@ -1,125 +1,145 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.BailService;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.BailMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.BailMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ConfirmScreen.Outcome;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.democracycraft.homelandSecurity.internal.util.permission.SelfOrOther;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
-import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 /**
- * Dialog offering to pay the rest of a prisoner's sentence.
+ * Offers to pay the rest of a prisoner's sentence.
  * <p>
- * The amount rendered here is the amount at the moment the dialog was built - dialogs have no
- * in-place refresh, and the sentence keeps running while it is on screen. Paying re-prices the bail
- * in {@link BailService#payBail}, so nobody is charged a stale price.
+ * The amount shown is the amount when the screen was opened. Paying prices the bail again in
+ * {@link BailService#payBail}, so nobody is charged a stale price. The result shows at the top of
+ * this screen; once the prisoner is no longer jailed the Pay button is gone.
  */
-@Dialog
-public class BailMenu extends HomelandSecurityMenu<BailMenuConfig> {
+public class BailMenu implements NavigableMenu {
+
+    /**
+     * Who may pay a bail, the rule {@code /hs bail} checks: your own with {@code jail.bail.self} or
+     * {@code jail.bail}, anybody else's with {@code jail.bail}.
+     */
+    public static final SelfOrOther MAY_PAY = new SelfOrOther(
+            List.of(HomelandSecurityPermission.JAIL_BAIL_SELF, HomelandSecurityPermission.JAIL_BAIL),
+            HomelandSecurityPermission.JAIL_BAIL);
 
     private final @NotNull HomelandSecurity plugin;
+    private final @NotNull BailMenuConfig config;
+    private final @NotNull Player viewer;
     private final @NotNull UUID prisonerUniqueIdentifier;
-    private final @NotNull String prisonerName;
 
-    public BailMenu(
-            @NotNull BailMenuConfig config,
+    private BailMenu(
             @NotNull HomelandSecurity plugin,
-            @NotNull UUID prisonerUniqueIdentifier,
-            @NotNull String prisonerName
+            @NotNull BailMenuConfig config,
+            @NotNull Player viewer,
+            @NotNull UUID prisonerUniqueIdentifier
     ) {
-        super(config);
         this.plugin = plugin;
+        this.config = config;
+        this.viewer = viewer;
         this.prisonerUniqueIdentifier = prisonerUniqueIdentifier;
-        this.prisonerName = prisonerName;
-    }
-
-    @DialogBody(id = "prisoner_line", order = 1)
-    public PlainMessageDialogBody getPrisonerLine() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getPrisonerLine(), config.getBodyWidth());
-    }
-
-    @DialogBody(id = "remaining_line", order = 2)
-    public PlainMessageDialogBody getRemainingLine() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getRemainingLine(), config.getBodyWidth());
-    }
-
-    @DialogBody(id = "amount_line", order = 3)
-    public PlainMessageDialogBody getAmountLine() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getAmountLine(), config.getBodyWidth());
-    }
-
-    @DialogButton(id = "pay", order = 1)
-    public ActionButton.Builder getPayButton() {
-        return ActionButton.builder(config.getPayButton())
-                .width(config.getPayButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "pay")
-    public void handlePay(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player payer)) return;
-
-        plugin.getBailService().payBail(payer, prisonerUniqueIdentifier)
-                .thenAccept(result -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (!payer.isOnline()) {
-                        return;
-                    }
-                    payer.sendMessage(resolveResultMessage(result));
-                }))
-                .exceptionally(throwable -> {
-                    plugin.getServer().getScheduler().runTask(plugin, () -> Messages.send(
-                            payer, MessageKeys.BAIL_PAY_FAILED,
-                            Messages.value("error", String.valueOf(throwable.getMessage()))));
-                    return null;
-                });
-    }
-
-    @DialogButton(id = "cancel", order = 2)
-    public ActionButton.Builder getCancelButton() {
-        return ActionButton.builder(config.getCancelButton())
-                .width(config.getCancelButtonWidth());
     }
 
     /**
-     * Picks the configured reply for an outcome, falling back to plain text when the template is
-     * blank so a payment never answers with silence.
+     * Opens the bail screen as the start of a new trail.
+     *
+     * @param config                   the screen's text, with the prisoner and the price bound
+     * @param viewer                   who is paying
+     * @param prisonerUniqueIdentifier the prisoner the bail is for
      */
-    private @NotNull Component resolveResultMessage(@NotNull BailService.BailResult result) {
-        Component configured = switch (result.status()) {
-            case SUCCESS -> config.getPaymentSuccessMessage();
-            case NOT_JAILED -> config.getNotJailedMessage();
-            case DISABLED -> config.getBailsDisabledMessage();
-            case INSUFFICIENT_FUNDS -> config.getInsufficientFundsMessage();
-            case PAYMENT_FAILED -> config.getPaymentFailedMessage();
-            case PAYMENT_UNAVAILABLE -> config.getPaymentUnavailableMessage();
-        };
+    public static void open(
+            @NotNull HomelandSecurity plugin,
+            @NotNull BailMenuConfig config,
+            @NotNull Player viewer,
+            @NotNull UUID prisonerUniqueIdentifier
+    ) {
+        MenuNavigator.openRoot(viewer, new BailMenu(plugin, config, viewer, prisonerUniqueIdentifier));
+    }
 
-        if (configured != null) {
-            return configured;
-        }
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        DialogStyle current = plugin.getDialogStyle();
+        BailMenuSettings settings = config.settings();
+        boolean paid = nothingToPay();
+        MenuButton pay = paid
+                ? null
+                : MenuDialogs.button(current, ButtonRole.ACTION, config.text(settings.payButtonLabel()), null,
+                        (player, _) -> pay(player));
+        return MenuDialogs.screen(
+                this,
+                current,
+                Breadcrumb.title(current, config.area(), config.title()),
+                status,
+                Arrays.asList(
+                        MenuDialogs.text(current, config.text(settings.prisonerLineMiniMessage())),
+                        paid ? null : MenuDialogs.text(current, config.text(settings.remainingLineMiniMessage())),
+                        paid ? null : MenuDialogs.text(current, config.text(settings.amountLineMiniMessage()))),
+                List.of(),
+                Arrays.asList(pay),
+                MenuDialogs.backExit(current, viewer));
+    }
 
-        return switch (result.status()) {
-            case SUCCESS -> Component.text("Bail paid. " + prisonerName + " is free to go.", NamedTextColor.GREEN);
-            case NOT_JAILED -> Component.text(prisonerName + " has no sentence to pay off.", NamedTextColor.YELLOW);
-            case DISABLED -> Component.text("Bails are not available right now.", NamedTextColor.YELLOW);
-            case INSUFFICIENT_FUNDS -> Component.text("You cannot afford this bail.", NamedTextColor.RED);
-            case PAYMENT_FAILED -> Component.text("The payment was refused.", NamedTextColor.RED);
-            case PAYMENT_UNAVAILABLE -> Component.text("No economy is connected to take the payment.", NamedTextColor.RED);
-        };
+    /** Whether the prisoner is no longer jailed, as when this payer has just bought them out. */
+    private boolean nothingToPay() {
+        return plugin.findJailingManager().map(manager -> !manager.isJailed(prisonerUniqueIdentifier)).orElse(true);
+    }
+
+    /**
+     * Pays. A prisoner released or bought out while this sat open is answered by the bail service
+     * itself, as {@code NOT_JAILED}, which shows as a red line.
+     */
+    private void pay(@NotNull Player payer) {
+        MenuNavigator.act(plugin, payer, this, () -> plugin.getBailService().payBail(payer, prisonerUniqueIdentifier)
+                .thenApply(result -> result.status() == BailService.BailResult.Status.SUCCESS
+                        ? Outcome.done(StatusLine.ok(resultText(result)))
+                        : Outcome.refused(StatusLine.error(resultText(result)))));
+    }
+
+    /** What a payment says. */
+    private @NotNull Component resultText(@NotNull BailService.BailResult result) {
+        BailMenuSettings settings = config.settings();
+        return config.text(switch (result.status()) {
+            case SUCCESS -> settings.paidText();
+            case NOT_JAILED -> settings.notJailedText();
+            case DISABLED -> settings.bailsDisabledText();
+            case INSUFFICIENT_FUNDS -> settings.insufficientFundsText();
+            case PAYMENT_FAILED -> settings.paymentFailedText();
+            case PAYMENT_UNAVAILABLE -> settings.paymentUnavailableText();
+        });
+    }
+
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new BailMenu(plugin, config, viewer, prisonerUniqueIdentifier);
+    }
+
+    /** {@link #MAY_PAY}. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return MAY_PAY.allows(player, prisonerUniqueIdentifier);
+    }
+
+    @Override
+    public @NotNull Component subject() {
+        return config.title();
     }
 }

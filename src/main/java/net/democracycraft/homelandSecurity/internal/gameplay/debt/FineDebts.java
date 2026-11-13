@@ -15,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -256,6 +257,26 @@ public final class FineDebts {
      */
     public @NotNull List<FineDebt> outstandingDebts(@NotNull UUID debtor) {
         return List.copyOf(open.getOrDefault(debtor, List.of()));
+    }
+
+    /**
+     * Every debt with something still to collect, for staff.
+     *
+     * @return every unsettled debt of every debtor, in no set order
+     */
+    public @NotNull List<FineDebt> allOutstandingDebts() {
+        List<FineDebt> all = new ArrayList<>();
+        open.values().forEach(all::addAll);
+        return Collections.unmodifiableList(all);
+    }
+
+    /** How many debts of every debtor still have something to collect. Counts without copying them. */
+    public int outstandingDebtCount() {
+        int count = 0;
+        for (List<FineDebt> debts : open.values()) {
+            count += debts.size();
+        }
+        return count;
     }
 
     /**

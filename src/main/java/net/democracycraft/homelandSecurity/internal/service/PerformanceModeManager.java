@@ -170,7 +170,7 @@ public class PerformanceModeManager implements Listener {
 
         module.getOrCreateSettings(player.getUniqueId())
                 .thenAccept(settings -> {
-                    if (settings.isPerformanceMode()) {
+                    if (settings.performanceMode()) {
                         return; // the seeded default was right
                     }
                     plugin.getServer().getScheduler().runTask(plugin, () -> {
@@ -212,7 +212,7 @@ public class PerformanceModeManager implements Listener {
             return settingsModule;
         }
         try {
-            settingsModule = new PlayerSettingsModule(plugin.getDatabaseBootstrap().getPlayerSettingsDaoRepository());
+            settingsModule = new PlayerSettingsModule(plugin.getHomelandDatabase());
             return settingsModule;
         } catch (IllegalStateException databaseNotUpYet) {
             return null;

@@ -3,18 +3,17 @@ package net.democracycraft.homelandSecurity.internal.gameplay.jail;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.data.config.game.JailingConfig;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailInventoryDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailInventoryDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailInventoryDaoRepository;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailHistoryRow;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailInventoryMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailInventoryRow;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.sql.PreparedStatement;
-import java.sql.Types;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -61,11 +60,11 @@ public final class JailInventoryVault {
     /** Attempts at a single write or claim before the vault stops waiting for the database. */
     private static final int DATABASE_ATTEMPTS = 3;
 
-    /** Ticks between those attempts. Long enough for a dropped connection to be replaced. */
-    private static final long RETRY_DELAY_TICKS = 20L;
+    /** Time between those attempts. Long enough for a dropped connection to be replaced. */
+    private static final Duration RETRY_DELAY = Duration.ofSeconds(1);
 
     private final @NotNull HomelandSecurity plugin;
-    private final @NotNull JailInventoryDaoRepository repository;
+    private final @NotNull HomelandDatabase database;
 
     /**
      * Belongings taken off a prisoner that the database has not accepted yet, by prisoner.
@@ -74,11 +73,11 @@ public final class JailInventoryVault {
      * gap in which they could hand everything to somebody outside the gate - so until the row
      * lands, this map is the only copy that exists.
      */
-    private final @NotNull Map<UUID, JailInventoryDaoImpl> pendingWrites = new ConcurrentHashMap<>();
+    private final @NotNull Map<UUID, JailInventoryRow> pendingWrites = new ConcurrentHashMap<>();
 
-    public JailInventoryVault(@NotNull HomelandSecurity plugin, @NotNull JailInventoryDaoRepository repository) {
+    public JailInventoryVault(@NotNull HomelandSecurity plugin, @NotNull HomelandDatabase database) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
-        this.repository = Objects.requireNonNull(repository, "repository");
+        this.database = Objects.requireNonNull(database, "database");
     }
 
     /**
@@ -114,11 +113,8 @@ public final class JailInventoryVault {
 
                     Player prisoner = plugin.getServer().getPlayer(prisonerUniqueIdentifier);
                     if (prisoner == null || !prisoner.isOnline()) {
-                        persist(JailInventoryDaoImpl.builder()
-                                .jailChangeUuid(jailInstanceUniqueIdentifier)
-                                .playerUniqueIdentifier(prisonerUniqueIdentifier)
-                                .status(STATUS_AWAITING_CONFISCATION)
-                                .build());
+                        persist(JailInventoryRow.marker(
+                                jailInstanceUniqueIdentifier, prisonerUniqueIdentifier, STATUS_AWAITING_CONFISCATION));
                         return;
                     }
 
@@ -170,16 +166,16 @@ public final class JailInventoryVault {
                     if (row.isEmpty()) {
                         return;
                     }
-                    if (STATUS_AWAITING_CONFISCATION.equals(row.get().getStatus())) {
+                    if (STATUS_AWAITING_CONFISCATION.equals(row.get().status())) {
                         // Freed before they ever logged in to be searched: nothing was taken, so
                         // there is nothing to owe them.
                         delete(prisonerUniqueIdentifier);
                         return;
                     }
 
-                    JailInventoryDaoImpl owed = copyOf(row.get())
-                            .setStatus(STATUS_AWAITING_RETURN)
-                            .setReleasedAtEpochMs(System.currentTimeMillis());
+                    JailInventoryRow owed = row.get()
+                            .withStatus(STATUS_AWAITING_RETURN)
+                            .withReleasedAtEpochMs(System.currentTimeMillis());
 
                     Player owner = plugin.getServer().getPlayer(prisonerUniqueIdentifier);
                     if (owner == null || !owner.isOnline()) {
@@ -216,19 +212,19 @@ public final class JailInventoryVault {
      * Acts on the row at login: collect what the sentence is still owed, or hand back what the
      * release could not.
      */
-    private void settleRowOnJoin(@NotNull Player player, @NotNull JailInventoryDao row) {
+    private void settleRowOnJoin(@NotNull Player player, @NotNull JailInventoryRow row) {
         boolean serving = plugin.getJailingManager()
                 .getRemainingSentenceMs(player.getUniqueId())
                 .orElse(0L) > 0L;
 
-        if (STATUS_AWAITING_CONFISCATION.equals(row.getStatus())) {
+        if (STATUS_AWAITING_CONFISCATION.equals(row.status())) {
             UUID currentJailing = plugin.getJailingManager()
                     .getActiveSentence(player.getUniqueId())
-                    .map(JailHistoryDao::getChangeUuid)
+                    .map(JailHistoryRow::changeUuid)
                     .orElse(null);
 
-            if (serving && isEnabled() && row.getJailChangeUuid().equals(currentJailing)) {
-                take(row.getJailChangeUuid(), player);
+            if (serving && isEnabled() && row.jailChangeUuid().equals(currentJailing)) {
+                take(row.jailChangeUuid(), player);
             } else {
                 // The sentence that was owed this search is over - or confiscation has since been
                 // switched off - so the debt goes with it.
@@ -243,7 +239,7 @@ public final class JailInventoryVault {
         // Either way this is their first login since they walked out, so what they are carrying is
         // still jail property and goes the same way it would have at the gate.
         if (!serving) {
-            handBack(player, copyOf(row));
+            handBack(player, row);
         }
     }
 
@@ -281,15 +277,15 @@ public final class JailInventoryVault {
             return;
         }
 
-        persist(JailInventoryDaoImpl.builder()
-                .jailChangeUuid(jailInstanceUniqueIdentifier)
-                .playerUniqueIdentifier(prisoner.getUniqueId())
-                .status(STATUS_HELD)
-                .storageBytes(ItemStack.serializeItemsAsBytes(confiscated))
-                .armorBytes(ItemStack.serializeItemsAsBytes(armor))
-                .offHandBytes(ItemStack.serializeItemsAsBytes(new ItemStack[]{offHand}))
-                .confiscatedAtEpochMs(System.currentTimeMillis())
-                .build());
+        persist(new JailInventoryRow(
+                jailInstanceUniqueIdentifier,
+                prisoner.getUniqueId(),
+                STATUS_HELD,
+                ItemStack.serializeItemsAsBytes(confiscated),
+                ItemStack.serializeItemsAsBytes(armor),
+                ItemStack.serializeItemsAsBytes(new ItemStack[]{offHand}),
+                System.currentTimeMillis(),
+                null));
 
         plugin.getJailNotificationService().notifyBelongingsConfiscated(prisoner, taken);
     }
@@ -304,7 +300,7 @@ public final class JailInventoryVault {
      * A delete that will not go through after every retry leaves the belongings exactly where they
      * were, and the prisoner is told so. They are offered again on the next login.
      */
-    private void handBack(@NotNull Player expectedOwner, @NotNull JailInventoryDaoImpl owed) {
+    private void handBack(@NotNull Player expectedOwner, @NotNull JailInventoryRow owed) {
         UUID ownerUniqueIdentifier = expectedOwner.getUniqueId();
         claim(ownerUniqueIdentifier, DATABASE_ATTEMPTS)
                 .thenAccept(claimed -> plugin.getServer().getScheduler().runTask(plugin, () -> {
@@ -323,7 +319,7 @@ public final class JailInventoryVault {
                     }
 
                     if (owner == null || !owner.isOnline()) {
-                        persist(owed.setStatus(STATUS_AWAITING_RETURN)); // gone again: file it back
+                        persist(owed.withStatus(STATUS_AWAITING_RETURN)); // gone again: file it back
                         return;
                     }
 
@@ -342,7 +338,7 @@ public final class JailInventoryVault {
      * vault refused to search, and destroying what such a prisoner owns would be the very thing
      * this class exists to prevent.
      */
-    private int restore(@NotNull Player owner, @NotNull JailInventoryDao owed) {
+    private int restore(@NotNull Player owner, @NotNull JailInventoryRow owed) {
         PlayerInventory inventory = owner.getInventory();
         int storageSize = inventory.getStorageContents().length;
         int armorSize = inventory.getArmorContents().length;
@@ -353,9 +349,9 @@ public final class JailInventoryVault {
 
         RestorePlan plan = planRestore(
                 new StoredBelongings(
-                        deserialize(owed.getStorageBytes()),
-                        deserialize(owed.getArmorBytes()),
-                        deserialize(owed.getOffHandBytes())),
+                        deserialize(owed.storageBytes()),
+                        deserialize(owed.armorBytes()),
+                        deserialize(owed.offHandBytes())),
                 storageSize,
                 armorSize);
 
@@ -481,23 +477,6 @@ public final class JailInventoryVault {
     }
 
     /**
-     * A mutable copy of a row read back from the database, so the status and contents can be
-     * rewritten through the same single save path.
-     */
-    private static @NotNull JailInventoryDaoImpl copyOf(@NotNull JailInventoryDao row) {
-        return JailInventoryDaoImpl.builder()
-                .jailChangeUuid(row.getJailChangeUuid())
-                .playerUniqueIdentifier(row.getPlayerUniqueIdentifier())
-                .status(row.getStatus())
-                .storageBytes(row.getStorageBytes())
-                .armorBytes(row.getArmorBytes())
-                .offHandBytes(row.getOffHandBytes())
-                .confiscatedAtEpochMs(row.getConfiscatedAtEpochMs())
-                .releasedAtEpochMs(row.getReleasedAtEpochMs())
-                .build();
-    }
-
-    /**
      * Reads the row and hands it to {@code body} on the main thread, because everything the vault
      * does with one touches an inventory. A read that fails is logged and nothing else happens: the
      * row is untouched, and the owner's next login tries again.
@@ -505,9 +484,9 @@ public final class JailInventoryVault {
     private @NotNull CompletableFuture<Void> withRowOnMainThread(
             @NotNull UUID playerUniqueIdentifier,
             @NotNull String describeOwner,
-            @NotNull Consumer<Optional<JailInventoryDao>> body
+            @NotNull Consumer<Optional<JailInventoryRow>> body
     ) {
-        return repository.loadAsync(playerUniqueIdentifier)
+        return database.query(JailInventoryMapper.class, mapper -> Optional.ofNullable(mapper.select(playerUniqueIdentifier)))
                 .thenAccept(row -> plugin.getServer().getScheduler().runTask(plugin, () -> body.accept(row)))
                 .exceptionally(throwable -> {
                     logFailure("read the property room of " + describeOwner, throwable);
@@ -535,22 +514,23 @@ public final class JailInventoryVault {
      */
     private @NotNull CompletableFuture<Claim> claim(@NotNull UUID playerUniqueIdentifier, int attemptsLeft) {
         CompletableFuture<Claim> outcome = new CompletableFuture<>();
-        repository.deleteByKeyAsync(playerUniqueIdentifier).whenComplete((removed, throwable) -> {
-            if (throwable == null) {
-                outcome.complete(Boolean.TRUE.equals(removed) ? Claim.TAKEN : Claim.ALREADY_GONE);
-                return;
-            }
-            if (attemptsLeft > 1 && retryLater(() ->
-                    claim(playerUniqueIdentifier, attemptsLeft - 1).thenAccept(outcome::complete))) {
-                return;
-            }
-            logFailure("release the belongings of " + playerUniqueIdentifier, throwable);
-            outcome.complete(Claim.FAILED);
-        });
+        database.write(JailInventoryMapper.class, mapper -> mapper.delete(playerUniqueIdentifier))
+                .whenComplete((removed, throwable) -> {
+                    if (throwable == null) {
+                        outcome.complete(removed > 0 ? Claim.TAKEN : Claim.ALREADY_GONE);
+                        return;
+                    }
+                    retryLater(attemptsLeft,
+                            () -> claim(playerUniqueIdentifier, attemptsLeft - 1).thenAccept(outcome::complete),
+                            () -> {
+                                logFailure("release the belongings of " + playerUniqueIdentifier, throwable);
+                                outcome.complete(Claim.FAILED);
+                            });
+                });
         return outcome;
     }
 
-    private void persist(@NotNull JailInventoryDaoImpl row) {
+    private void persist(@NotNull JailInventoryRow row) {
         persist(row, DATABASE_ATTEMPTS);
     }
 
@@ -561,16 +541,15 @@ public final class JailInventoryVault {
      * destroy what it was meant to protect. Retried, then given back, then written on the way down:
      * the belongings only stop existing if the server is killed outright.
      */
-    private void persist(@NotNull JailInventoryDaoImpl row, int attemptsLeft) {
-        pendingWrites.put(row.getPlayerUniqueIdentifier(), row);
-        repository.saveAsync(row)
-                .thenRun(() -> pendingWrites.remove(row.getPlayerUniqueIdentifier(), row))
+    private void persist(@NotNull JailInventoryRow row, int attemptsLeft) {
+        pendingWrites.put(row.playerUniqueIdentifier(), row);
+        database.update(JailInventoryMapper.class, mapper -> mapper.upsert(row))
+                .thenRun(() -> pendingWrites.remove(row.playerUniqueIdentifier(), row))
                 .exceptionally(throwable -> {
-                    if (attemptsLeft > 1 && retryLater(() -> persist(row, attemptsLeft - 1))) {
-                        return null;
-                    }
-                    logFailure("store the belongings of " + row.getPlayerUniqueIdentifier(), throwable);
-                    handBackUnstored(row);
+                    retryLater(attemptsLeft, () -> persist(row, attemptsLeft - 1), () -> {
+                        logFailure("store the belongings of " + row.playerUniqueIdentifier(), throwable);
+                        handBackUnstored(row);
+                    });
                     return null;
                 });
     }
@@ -582,13 +561,13 @@ public final class JailInventoryVault {
      * prisoner whose things were emptied into a write that never landed has simply lost them.
      * Somebody offline cannot be handed anything, so their row stays pending for the shutdown flush.
      */
-    private void handBackUnstored(@NotNull JailInventoryDaoImpl row) {
+    private void handBackUnstored(@NotNull JailInventoryRow row) {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            Player owner = plugin.getServer().getPlayer(row.getPlayerUniqueIdentifier());
+            Player owner = plugin.getServer().getPlayer(row.playerUniqueIdentifier());
             if (owner == null || !owner.isOnline()) {
                 return;
             }
-            if (!pendingWrites.remove(row.getPlayerUniqueIdentifier(), row)) {
+            if (!pendingWrites.remove(row.playerUniqueIdentifier(), row)) {
                 return; // a retry landed after all, or a newer row replaced this one
             }
             StyledLog.entry("Jail", "Could not store confiscated belongings, so they were handed straight back")
@@ -601,69 +580,46 @@ public final class JailInventoryVault {
 
     private void delete(@NotNull UUID playerUniqueIdentifier) {
         pendingWrites.remove(playerUniqueIdentifier);
-        repository.deleteByKeyAsync(playerUniqueIdentifier).exceptionally(throwable -> {
+        database.update(JailInventoryMapper.class, mapper -> mapper.delete(playerUniqueIdentifier)).exceptionally(throwable -> {
             logFailure("clear the property room row of " + playerUniqueIdentifier, throwable);
             return null;
         });
     }
 
     /**
-     * Schedules another attempt.
-     *
-     * @return false when the scheduler will not take it, which means the plugin is disabling - the
-     *         shutdown flush is what covers that
+     * Runs {@code attempt} after a delay, or {@code giveUp} if there will be no attempt: none is
+     * left once {@code attemptsLeft} is down to the one that just failed, and none is started while
+     * the plugin is disabling.
+     * <p>
+     * Off the Bukkit scheduler: it is for getting back to the main thread, and the attempt only
+     * hands a write to the database's own threads. It waits through {@link HomelandDatabase#after},
+     * so a retry still waiting when the database closes is dropped, neither run nor given up on:
+     * the shutdown flush stores a row still pending, and a claim left unanswered leaves its row in
+     * place for the next login.
      */
-    private boolean retryLater(@NotNull Runnable attempt) {
-        try {
-            plugin.getServer().getScheduler().runTaskLaterAsynchronously(plugin, attempt, RETRY_DELAY_TICKS);
-            return true;
-        } catch (RuntimeException schedulerUnavailable) {
-            return false;
+    private void retryLater(int attemptsLeft, @NotNull Runnable attempt, @NotNull Runnable giveUp) {
+        if (attemptsLeft <= 1 || !plugin.isEnabled()) {
+            giveUp.run();
+            return;
         }
+        database.after(RETRY_DELAY).thenRun(attempt);
     }
 
     /**
      * Writes anything the vault took but could not store, on the way down.
      * <p>
-     * Straight down its own connection rather than through the repository: the async path
-     * dispatches through the Bukkit scheduler, which refuses new tasks while the plugin is
-     * disabling - the same reason the sentence flush does it this way.
+     * Waited for here, as the sentence flush is: no retry is started while the plugin is disabling,
+     * a retry still waiting is dropped when the database closes, and the database is closed only
+     * after this returns.
      */
     public void flushPendingWritesOnShutdown() {
         if (pendingWrites.isEmpty()) {
             return;
         }
 
-        String upsert = "INSERT INTO `jail_inventory` (`jail_change_uuid`, `player_unique_identifier`, `status`,"
-                + " `storage_bytes`, `armor_bytes`, `off_hand_bytes`, `confiscated_at_epoch_ms`, `released_at_epoch_ms`)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-                + " ON DUPLICATE KEY UPDATE `jail_change_uuid` = VALUES(`jail_change_uuid`),"
-                + " `status` = VALUES(`status`), `storage_bytes` = VALUES(`storage_bytes`),"
-                + " `armor_bytes` = VALUES(`armor_bytes`), `off_hand_bytes` = VALUES(`off_hand_bytes`),"
-                + " `confiscated_at_epoch_ms` = VALUES(`confiscated_at_epoch_ms`),"
-                + " `released_at_epoch_ms` = VALUES(`released_at_epoch_ms`)";
-
-        int flushed = 0;
+        List<JailInventoryRow> rows = new ArrayList<>(pendingWrites.values());
         try {
-            flushed = plugin.getMySQLManager().executeWithConnection(connection -> {
-                int written = 0;
-                try (PreparedStatement statement = connection.prepareStatement(upsert)) {
-                    for (JailInventoryDaoImpl row : pendingWrites.values()) {
-                        statement.setString(1, row.getJailChangeUuid().toString());
-                        statement.setString(2, row.getPlayerUniqueIdentifier().toString());
-                        statement.setString(3, row.getStatus());
-                        statement.setBytes(4, row.getStorageBytes());
-                        statement.setBytes(5, row.getArmorBytes());
-                        statement.setBytes(6, row.getOffHandBytes());
-                        setNullableLong(statement, 7, row.getConfiscatedAtEpochMs());
-                        setNullableLong(statement, 8, row.getReleasedAtEpochMs());
-                        statement.addBatch();
-                        written++;
-                    }
-                    statement.executeBatch();
-                }
-                return written;
-            });
+            database.batch(JailInventoryMapper.class, mapper -> rows.forEach(mapper::upsert)).join();
         } catch (RuntimeException exception) {
             StyledLog.entry("Jail", "Failed to flush unstored belongings on shutdown")
                     .field("sets", pendingWrites.size())
@@ -673,17 +629,8 @@ public final class JailInventoryVault {
 
         pendingWrites.clear();
         StyledLog.entry("Jail", "Flushed unstored belongings on shutdown")
-                .field("sets", flushed)
+                .field("sets", rows.size())
                 .info(plugin.getComponentLogger());
-    }
-
-    private static void setNullableLong(@NotNull PreparedStatement statement, int index, @Nullable Long value)
-            throws java.sql.SQLException {
-        if (value == null) {
-            statement.setNull(index, Types.BIGINT);
-        } else {
-            statement.setLong(index, value);
-        }
     }
 
     /**

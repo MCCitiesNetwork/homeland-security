@@ -1,59 +1,53 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.HomelandSecurityApi;
 import net.democracycraft.homelandSecurity.api.data.record.WantedLevelHistoryEntryDto;
 import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedLevelHistoryMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListQuery;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListRow;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListScreen;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListView;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
-import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
-import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.CriminalRecordMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedEntryMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedLevelHistoryMenuConfig;
-import net.kyori.adventure.text.event.ClickCallback;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.util.NameLookups;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Opening;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
- * Menu that displays a paginated list of a player's wanted charges, newest first: the ones they still
- * answer for, or - in its other view - the ones they no longer do.
+ * A player's wanted points, newest first: the ones they still answer for, or, in its other view, the
+ * ones they no longer do.
  * <p>
- * Opened only through {@link #open}: actor identifiers that are UUIDs are resolved to usernames
- * via the MojangService <em>before</em> the menu is built, so rendering is synchronous. Text
- * actors ({@code player:Steve}, {@code admin:console}, {@code system:case-solved}) are shown
- * as-is — every entry renders, whatever wrote it. Rows use the view's own configurable row format,
- * {@code history-entry-minimessage} or {@code past-entry-minimessage}. Pagination rebuilds the menu
- * through {@link #open}.
+ * Who filed each point is looked up when the screen opens, for every point on the record, so turning
+ * a page or switching view asks for no more names. A filer recorded as text ({@code player:Steve},
+ * {@code system:case-solved}) is shown as it is.
  */
-@Dialog
-public class WantedLevelHistoryMenu extends HomelandSecurityMenu<WantedLevelHistoryMenuConfig> {
+public class WantedLevelHistoryMenu extends ListScreen<WantedLevelHistoryEntryDto> {
 
-    private static final int ITEMS_PER_PAGE = 5;
+    private static final Comparator<WantedLevelHistoryEntryDto> NEWEST_FIRST =
+            Comparator.comparingLong(WantedLevelHistoryEntryDto::changedAtEpochMs).reversed();
 
-    /** Which of the player's charges the menu lists. */
+    /** Which of the player's points the screen lists. */
     public enum View {
-        /** What they are wanted for now: the charges the next sentence is added up from. */
+        /** What they are wanted for now: the points the next sentence is added up from. */
         OUTSTANDING,
         /** What they no longer answer for: served, removed or cleared. */
         PAST;
@@ -64,365 +58,140 @@ public class WantedLevelHistoryMenu extends HomelandSecurityMenu<WantedLevelHist
         }
     }
 
-    private final Player viewer;
-    private final CriminalRecord criminalRecord;
-    private final String playerName;
-    private final List<WantedLevelHistoryEntryDto> history;
-    private final Map<String, String> resolvedActorNames;
-    private final int currentPage;
-    private final HomelandSecurity plugin;
-    private final Runnable backAction;
-    private final View view;
+    private final @NotNull HomelandSecurity plugin;
+    private final @NotNull CriminalRecord criminalRecord;
+    private final @NotNull String playerName;
+    private final @NotNull View showing;
+    /** Filers' names by the identifier the point stores them under. */
+    private final @NotNull Map<String, String> resolvedActorNames;
+    private final @NotNull ScreenText<WantedLevelHistoryMenuSettings> text;
 
     private WantedLevelHistoryMenu(
-            @NotNull WantedLevelHistoryMenuConfig config,
+            @NotNull HomelandSecurity plugin,
             @NotNull Player viewer,
             @NotNull CriminalRecord criminalRecord,
             @NotNull String playerName,
-            @NotNull List<WantedLevelHistoryEntryDto> history,
+            @NotNull View showing,
             @NotNull Map<String, String> resolvedActorNames,
-            int currentPage,
-            @NotNull HomelandSecurity plugin,
-            @NotNull Runnable backAction,
-            @NotNull View view
+            @NotNull ListView view
     ) {
-        super(config);
-        this.viewer = viewer;
+        super(plugin::getDialogStyle, viewer, view);
+        this.plugin = plugin;
         this.criminalRecord = criminalRecord;
         this.playerName = playerName;
-        this.history = history;
+        this.showing = showing;
         this.resolvedActorNames = resolvedActorNames;
-        this.currentPage = currentPage;
-        this.plugin = plugin;
-        this.backAction = backAction;
-        this.view = view;
+        this.text = new ScreenText<>(plugin.getWantedLevelHistoryMenuConfig(), Map.of("%player_name%", playerName));
     }
 
     /**
-     * The charges a view lists, newest first.
-     * <p>
-     * The outstanding view answers what this player is wanted for now - the list the next sentence is
-     * added up from - so every row there still costs time. The past view is what it leaves out: the
-     * answer to "what was this player wanted for before". Which is which is the charge ledger's to
-     * say, so a charge is on exactly one of them.
-     */
-    private static @NotNull List<WantedLevelHistoryEntryDto> entries(@NotNull CriminalRecord record, @NotNull View view) {
-        List<WantedLevelHistoryEntryDto> charges = new ArrayList<>(view == View.OUTSTANDING
-                ? WantedChargeLedger.outstandingEntries(record)
-                : WantedChargeLedger.pastEntries(record));
-        charges.sort(Comparator.comparingLong(WantedLevelHistoryEntryDto::changedAtEpochMs).reversed());
-        return charges;
-    }
-
-    /**
-     * Opens with the default origin, the criminal record menu - the record flow's callers keep
-     * this signature.
+     * Looks up who filed the record's points, then opens the outstanding ones where {@code placement}
+     * says.
      */
     public static void open(
             @NotNull Player viewer,
             @NotNull HomelandSecurity plugin,
             @NotNull CriminalRecord criminalRecord,
             @NotNull String playerName,
-            int page
+            @NotNull MenuNavigator.Placement placement
     ) {
-        open(viewer, plugin, criminalRecord, playerName, View.OUTSTANDING, page,
-                recordMenuBackAction(viewer, plugin, criminalRecord, playerName));
+        List<String> identifiers = Stream.concat(WantedChargeLedger.outstandingEntries(criminalRecord).stream(),
+                        WantedChargeLedger.pastEntries(criminalRecord).stream())
+                .map(WantedLevelHistoryEntryDto::actorIdentifier)
+                .toList();
+        MenuNavigator.show(plugin, viewer, placement, NameLookups.actors(plugin, identifiers),
+                names -> Opening.screen(new WantedLevelHistoryMenu(plugin, viewer, criminalRecord, playerName,
+                        View.OUTSTANDING, names, ListView.FIRST)));
+    }
+
+    @Override
+    protected @NotNull ListScreen<WantedLevelHistoryEntryDto> at(@NotNull ListView view) {
+        return new WantedLevelHistoryMenu(plugin, viewer, criminalRecord, playerName, showing, resolvedActorNames, view);
     }
 
     /**
-     * Resolves the requested page's actor names asynchronously, then builds and shows the menu on
-     * the main thread.
-     * <p>
-     * The back action is what makes this menu return to wherever it was opened from - the wanted
-     * list, the criminal record - instead of one hard-coded screen. It threads through pagination
-     * and the entry detail round-trip, so the whole navigation stack keeps one origin. It is also
-     * the permission boundary: a viewer who reached this menu from the wanted list is never handed
-     * the record menu they may not be allowed to open.
+     * The points the view lists. Which view a point belongs to is the charge ledger's to say, so a
+     * point is on exactly one of them.
      */
-    public static void open(
-            @NotNull Player viewer,
-            @NotNull HomelandSecurity plugin,
-            @NotNull CriminalRecord criminalRecord,
-            @NotNull String playerName,
-            @NotNull View view,
-            int page,
-            @NotNull Runnable backAction
-    ) {
-        List<WantedLevelHistoryEntryDto> history = entries(criminalRecord, view);
-
-        int totalPages = Math.max(1, (int) Math.ceil((double) history.size() / ITEMS_PER_PAGE));
-        int clampedPage = Math.clamp(page, 0, totalPages - 1);
-
-        Map<String, String> resolvedActorNames = new ConcurrentHashMap<>();
-        List<CompletableFuture<Void>> nameLookups = new ArrayList<>();
-
-        for (WantedLevelHistoryEntryDto entry : pageEntries(history, clampedPage)) {
-            String actorIdentifier = entry.actorIdentifier();
-            if (actorIdentifier == null || resolvedActorNames.containsKey(actorIdentifier)) {
-                continue;
-            }
-
-            UUID actorUuid;
-            try {
-                actorUuid = UUID.fromString(actorIdentifier);
-            } catch (IllegalArgumentException notAUuid) {
-                continue; // text identifiers render as-is
-            }
-
-            nameLookups.add(plugin.getMojangService().getName(actorUuid)
-                    .thenAccept(name -> {
-                        if (name != null) {
-                            resolvedActorNames.put(actorIdentifier, name);
-                        }
-                    })
-                    .exceptionally(_ -> null)); // unresolved actors fall back to the local profile cache
-        }
-
-        CompletableFuture.allOf(nameLookups.toArray(new CompletableFuture<?>[0]))
-                .thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (!viewer.isOnline()) {
-                        return;
-                    }
-
-                    Map<String, String> placeholders = new HashMap<>();
-                    placeholders.put("%player_name%", playerName);
-                    placeholders.put("%current_page%", String.valueOf(clampedPage + 1));
-                    placeholders.put("%total_pages%", String.valueOf(totalPages));
-
-                    WantedLevelHistoryMenuConfig config = new WantedLevelHistoryMenuConfig(
-                            plugin.getWantedLevelHistoryMenuConfig(),
-                            placeholders,
-                            view == View.PAST
-                    );
-
-                    WantedLevelHistoryMenu menu = new WantedLevelHistoryMenu(
-                            config, viewer, criminalRecord, playerName, history,
-                            Map.copyOf(resolvedActorNames), clampedPage, plugin, backAction, view
-                    );
-
-                    io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
-                    if (dialog != null) {
-                        viewer.showDialog(dialog);
-                    }
-                }));
+    @Override
+    protected @NotNull Collection<WantedLevelHistoryEntryDto> items() {
+        return showing == View.OUTSTANDING
+                ? WantedChargeLedger.outstandingEntries(criminalRecord)
+                : WantedChargeLedger.pastEntries(criminalRecord);
     }
 
-    private static @NotNull List<WantedLevelHistoryEntryDto> pageEntries(@NotNull List<WantedLevelHistoryEntryDto> history, int page) {
-        int start = page * ITEMS_PER_PAGE;
-        if (start >= history.size()) {
-            return List.of();
-        }
-        return history.subList(start, Math.min(start + ITEMS_PER_PAGE, history.size()));
+    @Override
+    protected @NotNull ListQuery<WantedLevelHistoryEntryDto> query(@NotNull ListView view) {
+        return new ListQuery<>("", List.of(), NEWEST_FIRST, view.page());
     }
 
-    private int getTotalPages() {
-        return Math.max(1, (int) Math.ceil((double) history.size() / ITEMS_PER_PAGE));
+    @Override
+    protected @NotNull ScreenText<?> text() {
+        return text;
     }
 
-
-    @DialogBody(id = "page_info", order = 2)
-    public PlainMessageDialogBody getPageInfoBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
-                config.getPageInfo(), config.getPageInfoWidth()
-        );
+    /** {@link CriminalRecordMenu#mayRead}: the record's own gate, since this screen shows part of it. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return CriminalRecordMenu.mayRead(player, criminalRecord);
     }
 
-    @DialogButton(id = "history_entries", order = 1)
-    public List<ActionButton> getHistoryEntryButtons() {
-        List<WantedLevelHistoryEntryDto> entries = pageEntries(history, currentPage);
-
-        if (entries.isEmpty()) {
-            return List.of(
-                    ActionButton.builder(config.getNoHistoryMessage())
-                            .width(config.getHistoryEntryWidth())
-                            .build()
-            );
-        }
-
-        List<ActionButton> buttons = new ArrayList<>();
-        for (WantedLevelHistoryEntryDto entry : entries) {
-            WantedEntryPlaceholders text = WantedEntryPlaceholders.of(
-                    plugin, criminalRecord, playerName, entry, resolvedActorNames);
-
-            // Rows are a button list, so each one carries its own built action: clicking opens the
-            // detail view of that change, with all its data pre-bound as config placeholders.
-            buttons.add(ActionButton.builder(config.getHistoryEntry(text.placeholders(), text.fragments()))
-                    .width(config.getHistoryEntryWidth())
-                    .action(DialogAction.customClick((_, audience) -> {
-                        if (!(audience instanceof Player clicking)) return;
-                        openEntryDetail(clicking, entry, text);
-                    }, ClickCallback.Options.builder().build()))
-                    .build());
-        }
-
-        return buttons;
+    @Override
+    public @NotNull Component subject() {
+        WantedLevelHistoryMenuSettings settings = text.settings();
+        return text.text(showing == View.PAST ? settings.pastTitleSubject() : settings.titleSubject());
     }
 
-    private void openEntryDetail(
-            @NotNull Player viewer,
-            @NotNull WantedLevelHistoryEntryDto entry,
-            @NotNull WantedEntryPlaceholders text
-    ) {
-        WantedEntryMenuConfig entryConfig = new WantedEntryMenuConfig(
-                plugin.getWantedEntryMenuConfig(), text.placeholders(), text.fragments());
-
-        Runnable returnToList = () -> open(viewer, plugin, criminalRecord, playerName, view, currentPage, backAction);
-        WantedEntryMenu entryMenu = new WantedEntryMenu(entryConfig, plugin, criminalRecord, playerName, returnToList, entry, viewer);
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(entryMenu);
-        if (dialog != null) {
-            viewer.showDialog(dialog);
-        }
+    @Override
+    protected @NotNull Component emptyLine() {
+        WantedLevelHistoryMenuSettings settings = text.settings();
+        return text.text(showing == View.PAST ? settings.noPastMessageMiniMessage() : settings.noHistoryMessageMiniMessage());
     }
 
-    @DialogButton(id = "previous_page", order = 2)
-    public ActionButton.Builder getPreviousPageButton() {
-        if (currentPage <= 0) {
-            return null; // returning null hides the button
-        }
-        return ActionButton.builder(config.getPreviousPageButton())
-                .width(config.getPreviousPageButtonWidth());
+    @Override
+    protected @NotNull ListRow row(@NotNull WantedLevelHistoryEntryDto entry) {
+        WantedEntryPlaceholders values = WantedEntryPlaceholders.of(
+                plugin, criminalRecord, playerName, entry, resolvedActorNames);
+        WantedLevelHistoryMenuSettings settings = text.settings();
+        String template = showing == View.PAST ? settings.pastEntryMiniMessage() : settings.historyEntryMiniMessage();
+        Component label = text.text(MiniMessageUtil.composeTemplate(template, values.fragments()), values.placeholders());
+        return ListRow.button(label, (player, _) ->
+                WantedEntryMenu.open(player, plugin, criminalRecord, playerName, entry, resolvedActorNames));
     }
 
-    @DialogButtonHandler(buttonId = "previous_page")
-    public void handlePreviousPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        open(player, plugin, criminalRecord, playerName, view, currentPage - 1, backAction);
-    }
-
-    @DialogButton(id = "next_page", order = 3)
-    public ActionButton.Builder getNextPageButton() {
-        if (currentPage >= getTotalPages() - 1) {
-            return null; // returning null hides the button
-        }
-        return ActionButton.builder(config.getNextPageButton())
-                .width(config.getNextPageButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "next_page")
-    public void handleNextPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        open(player, plugin, criminalRecord, playerName, view, currentPage + 1, backAction);
+    @Override
+    protected @NotNull List<? extends @Nullable MenuButton> buttonsBelow(@NotNull DialogStyle style) {
+        WantedLevelHistoryMenuSettings settings = text.settings();
+        return Arrays.asList(
+                trackButton(style),
+                MenuDialogs.button(style, ButtonRole.SETTING,
+                        text.text(showing == View.PAST ? settings.outstandingLabel() : settings.pastLabel()), null,
+                        (player, _) -> MenuNavigator.replace(player, new WantedLevelHistoryMenu(plugin, player,
+                                criminalRecord, playerName, showing.other(), resolvedActorNames, ListView.FIRST))));
     }
 
     /**
-     * Switches between the charges the player still answers for and the ones they no longer do.
-     * Named for the view it leads to. Anyone who can open one view can open the other: both are read
-     * from the same record.
+     * Opens the Track or Stop tracking confirmation, as the player file does. Left out for anyone who
+     * is not an officer, and on an officer's own record.
      */
-    @DialogButton(id = "switch_view", order = 4)
-    public @NotNull ActionButton.Builder getSwitchViewButton() {
-        return ActionButton.builder(config.getSwitchButton())
-                .width(config.getSwitchButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "switch_view")
-    public void handleSwitchView(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        open(player, plugin, criminalRecord, playerName, view.other(), 0, backAction);
-    }
-
-    /**
-     * The tracking button, an officer-only action: for everyone else it simply does not exist - the
-     * return-null-to-hide contract from CLAUDE.md, since the action does not apply to them at all.
-     * <p>
-     * Gone from an officer's own record for the same reason: there is nothing to follow to, and a
-     * button whose whole promise is finding somebody reads as broken when the somebody is you.
-     * <p>
-     * It says which of the two things it does. A track is something an officer started and can call
-     * off, not a setting that stays how it was left, so while this is the player they are following
-     * the button reads as a cancel rather than repeating the word that started it.
-     */
-    @DialogButton(id = "track_player", order = 5)
-    public @Nullable ActionButton.Builder getTrackPlayerButton() {
-        if (!HomelandSecurityPermission.OFFICER.has(viewer)) {
-            return null; // returning null hides the button
-        }
+    private @Nullable MenuButton trackButton(@NotNull DialogStyle style) {
         UUID targetId = criminalRecord.getOwnerUniqueIdentifier();
-        if (viewer.getUniqueId().equals(targetId)) {
-            return null; // your own record: there is nowhere to be pointed
+        if (!trackable(viewer)) {
+            return null;
         }
-
-        boolean cancels = targetId.equals(
-                plugin.getPlayerTrackingManager().getTrackedTarget(viewer.getUniqueId()));
-
-        return ActionButton.builder(cancels ? config.getCancelTrackButton() : config.getTrackButton())
-                .width(config.getTrackButtonWidth());
+        boolean stops = PlayerActionConfirmMenu.trackKind(plugin, viewer, targetId) == PlayerActionConfirmMenu.Kind.STOP_TRACK;
+        WantedLevelHistoryMenuSettings settings = text.settings();
+        return MenuDialogs.button(style, ButtonRole.ACTION, text.text(stops ? settings.stopTrackLabel() : settings.trackLabel()),
+                null, viewer, this::trackable, (player, _) -> track(player));
     }
 
-    @DialogButtonHandler(buttonId = "track_player")
-    public void handleTrackPlayer(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        // Re-checked on click: the button was built when the dialog was, and the click arrives
-        // from the client - never trust it to have come from a button that was rendered.
-        if (!HomelandSecurityPermission.OFFICER.has(player)) return;
-
-        UUID targetId = criminalRecord.getOwnerUniqueIdentifier();
-        if (player.getUniqueId().equals(targetId)) return;
-
-        // Every outcome speaks in chat, and the dialog covers it.
-        player.closeDialog();
-        var tracking = plugin.getPlayerTrackingManager();
-
-        // Same button, both directions - and it said which one it was when it was drawn. Re-read
-        // here because the track may have ended, or moved to somebody else, since then.
-        if (targetId.equals(tracking.getTrackedTarget(player.getUniqueId()))) {
-            tracking.stopTracking(player.getUniqueId());
-            Messages.send(player, MessageKeys.TRACKING_STOPPED);
-            return;
-        }
-
-        Player target = plugin.getServer().getPlayer(targetId);
-        if (target == null || !target.isOnline()) {
-            Messages.send(player, MessageKeys.TRACKING_TARGET_OFFLINE, Messages.value("player", playerName));
-            return;
-        }
-
-        tracking.startTracking(player, targetId, playerName);
-        Messages.send(player, MessageKeys.TRACKING_STARTED, Messages.value("player", playerName));
+    private boolean trackable(@NotNull Player player) {
+        return HomelandSecurityPermission.OFFICER.has(player)
+                && !player.getUniqueId().equals(criminalRecord.getOwnerUniqueIdentifier());
     }
 
-    @DialogButton(id = "back", order = 6)
-    public ActionButton.Builder getBackButton() {
-        return ActionButton.builder(config.getBackButton())
-                .width(config.getBackButtonWidth());
+    private void track(@NotNull Player player) {
+        PlayerActionConfirmMenu.open(player, plugin, criminalRecord, playerName,
+                PlayerActionConfirmMenu.trackKind(plugin, player, criminalRecord.getOwnerUniqueIdentifier()));
     }
-
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player)) return;
-        backAction.run();
-    }
-
-    /**
-     * The record-flow origin: back rebuilds the criminal record menu. Only handed out by the
-     * default {@code open} overload, which the record flow calls - a wanted-list viewer never
-     * gets this action, and with it never a record menu their permissions may not cover.
-     */
-    private static @NotNull Runnable recordMenuBackAction(
-            @NotNull Player viewer,
-            @NotNull HomelandSecurity plugin,
-            @NotNull CriminalRecord criminalRecord,
-            @NotNull String playerName
-    ) {
-        return () -> {
-            if (!viewer.isOnline()) {
-                return;
-            }
-
-            Map<String, String> placeholders = CriminalRecordPlaceholders.of(criminalRecord, playerName, plugin);
-
-            CriminalRecordMenuConfig recordConfig = new CriminalRecordMenuConfig(
-                    HomelandSecurityApi.getInstance().getCriminalRecordMenuConfig(), placeholders);
-
-            CriminalRecordMenu recordMenu = new CriminalRecordMenu(criminalRecord, recordConfig, playerName, plugin);
-            io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(recordMenu);
-            if (dialog != null) {
-                viewer.showDialog(dialog);
-            }
-        };
-    }
-
-    public @NotNull CriminalRecord getCriminalRecord() { return criminalRecord; }
-    public @NotNull String getPlayerName() { return playerName; }
 }

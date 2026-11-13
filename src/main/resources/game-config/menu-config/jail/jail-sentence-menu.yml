@@ -1,5 +1,7 @@
-# Title of the sentence dialog (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%
-menu-title-minimessage: '<dark_gray>Sentence Record: <blue>%player_name%'
+# The area at the start of the title (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%
+title-area: 'PLAYER %player_name%'
+# The subject after the area in the title (MiniMessage). Same placeholders as the area.
+title-subject: 'Sentence'
 # Status line while the sentence clock is running (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%
 status-serving-minimessage: '<gray>Status: <red>Serving <dark_gray>| <gray>held at <white>%jail_name%'
 # Status line while the sentence is paused, e.g. target offline (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%
@@ -10,11 +12,5 @@ status-fugitive-minimessage: '<gray>Status: <red>Fugitive <dark_gray>| <gray>esc
 remaining-line-minimessage: '<gray>Time Remaining: <aqua>%remaining_time% <dark_gray>of <white>%total_time%'
 # Sentence facts line (MiniMessage). Placeholders: %player_name%, %remaining_time%, %total_time%, %jail_name%, %reason%
 info-line-minimessage: '<gray>Committed to <white>%jail_name% <dark_gray>| <gray>Reason: <white>%reason%'
-# Width of the dialog body lines (1-1024)
-body-width: 260
-# Close button text (MiniMessage, no placeholders)
-close-button-minimessage: '<gray>Close'
-# Width of the close button (1-1024)
-close-button-width: 116
 # Chat message when the target has no active sentence (MiniMessage). Placeholders: %player_name%
 not-serving-minimessage: '<gray>Player <gold>%player_name% <gray>is not currently serving a <aqua>sentence'

@@ -9,21 +9,21 @@ import static org.mockito.Mockito.when;
 
 import java.util.Map;
 import java.util.UUID;
-import net.democracycraft.democracyLib.api.data.SkinDto;
-import net.democracycraft.democracyLib.api.database.MySQLManager;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.CorpseDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.PlayerCorpseDto;
-import net.democracycraft.homelandSecurity.fixtures.PluginStub;
+import net.democracycraft.homelandSecurity.fixtures.TestDatabases;
 import net.democracycraft.homelandSecurity.internal.data.LocationDtoImp;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.InvestigationDaoImpl;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.CaseScope;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.InvestigationMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.InvestigationRow;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MurderInvestigationDtoBuilder;
+import net.democracycraft.homelandSecurity.internal.util.database.repo.StoredCaseRows;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.CorpseCluesModule;
-import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
-import org.bukkit.plugin.java.JavaPlugin;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,41 +48,31 @@ class CorpsePersistenceIT {
     /** Far from zero and from now, so a time read back as 1970 or as the clock cannot pass. */
     private static final long DIED_AT = 1_712_345_678_000L;
 
-    private static DatabaseBootstrap bootstrap;
-    private static final CorpseCluesModule CORPSES = new CorpseCluesModule();
+    private static HomelandDatabase database;
+    private static CorpseCluesModule corpses;
 
     @BeforeAll
     static void createTables() {
-        JavaPlugin stub = PluginStub.create();
-        MySQLManager manager = MySQLManager.create(
-                stub,
-                MYSQL.getHost(),
-                MYSQL.getFirstMappedPort(),
-                MYSQL.getDatabaseName(),
-                MYSQL.getUsername(),
-                MYSQL.getPassword(),
-                false);
-        manager.connect();
+        database = TestDatabases.withTables(MYSQL);
+        corpses = new CorpseCluesModule(database);
+    }
 
-        HomelandSecurity plugin = mock(HomelandSecurity.class);
-        when(plugin.getMySQLManager()).thenReturn(manager);
-        when(plugin.getComponentLogger()).thenReturn(ComponentLogger.logger("HomelandSecurityTest"));
-
-        bootstrap = new DatabaseBootstrap(plugin);
-        bootstrap.loadTables().join();
+    @AfterAll
+    static void close() {
+        database.close();
     }
 
     @Test
     @DisplayName("a player corpse keeps its name and skin through a save and load")
     void aPlayerCorpseKeepsItsNameAndSkin() {
-        SkinDto skin = SkinDto.of("texture-value-from-the-moment-of-death", "signature-of-that-texture");
+        ProfileProperty skin = new ProfileProperty("textures", "texture-value-from-the-moment-of-death", "signature-of-that-texture");
 
         PlayerCorpseDto loaded = roundTrip(skin);
 
         assertThat(loaded.keyedDescribable().describable().namePlainText()).isEqualTo("Bob");
         assertThat(loaded.skin()).isNotNull();
-        assertThat(loaded.skin().value()).isEqualTo(skin.value());
-        assertThat(loaded.skin().signature()).isEqualTo(skin.signature());
+        assertThat(loaded.skin().getValue()).isEqualTo(skin.getValue());
+        assertThat(loaded.skin().getSignature()).isEqualTo(skin.getSignature());
         assertThat(loaded.getEntityUniqueIdentifier()).isEqualTo(BOB);
         assertThat(loaded.getTimeOfDeath().toEpochMilliUtc()).isEqualTo(DIED_AT);
     }
@@ -98,25 +88,25 @@ class CorpsePersistenceIT {
     void aLookedUpSkinIsWrittenBack() {
         UUID investigationId = openCase();
         PlayerCorpseDto corpse = save(investigationId, null);
-        SkinDto skin = SkinDto.of("texture-value-found-on-a-later-boot", "signature-found-with-it");
+        ProfileProperty skin = new ProfileProperty("textures", "texture-value-found-on-a-later-boot", "signature-found-with-it");
 
-        CORPSES.saveSkinAsync(corpse.getUniqueIdentifier(), skin, bootstrap).join();
+        corpses.saveSkinAsync(corpse.getUniqueIdentifier(), skin).join();
         PlayerCorpseDto loaded = load(investigationId);
 
         assertThat(loaded.skin()).isNotNull();
-        assertThat(loaded.skin().value()).isEqualTo(skin.value());
-        assertThat(loaded.skin().signature()).isEqualTo(skin.signature());
+        assertThat(loaded.skin().getValue()).isEqualTo(skin.getValue());
+        assertThat(loaded.skin().getSignature()).isEqualTo(skin.getSignature());
         assertThat(loaded.keyedDescribable().describable().namePlainText()).isEqualTo("Bob");
         assertThat(loaded.getTimeOfDeath().toEpochMilliUtc()).isEqualTo(DIED_AT);
     }
 
-    private static PlayerCorpseDto roundTrip(SkinDto skin) {
+    private static PlayerCorpseDto roundTrip(ProfileProperty skin) {
         UUID investigationId = openCase();
         save(investigationId, skin);
         return load(investigationId);
     }
 
-    private static PlayerCorpseDto save(UUID investigationId, SkinDto skin) {
+    private static PlayerCorpseDto save(UUID investigationId, ProfileProperty skin) {
         PlayerCorpseDto corpse = PlayerCorpseDto.of(
                 investigationId,
                 BOB,
@@ -129,13 +119,13 @@ class CorpsePersistenceIT {
         MurderInvestigationDto investigation = mock(MurderInvestigationDto.class);
         when(investigation.uniqueIdentifier()).thenReturn(investigationId);
         when(investigation.corpse()).thenReturn(corpse);
-        CORPSES.saveAsync(investigation, bootstrap).join();
+        database.transaction(session -> corpses.save(session, investigation, StoredCaseRows.none())).join();
         return corpse;
     }
 
     private static PlayerCorpseDto load(UUID investigationId) {
         MurderInvestigationDtoBuilder builder = mock(MurderInvestigationDtoBuilder.class);
-        CORPSES.loadAsync(Map.of(investigationId, builder), bootstrap).join();
+        corpses.loadAsync(CaseScope.live()).join().applyTo(Map.of(investigationId, builder));
 
         ArgumentCaptor<CorpseDto> loaded = ArgumentCaptor.forClass(CorpseDto.class);
         verify(builder).corpse(loaded.capture());
@@ -144,13 +134,8 @@ class CorpsePersistenceIT {
 
     private static UUID openCase() {
         UUID investigationId = UUID.randomUUID();
-        bootstrap.getInvestigationDaoRepository().saveAsync(InvestigationDaoImpl.builder()
-                .uniqueIdentifier(investigationId)
-                .titlePlainText("Bob Murder")
-                .status("REPORTED")
-                .createdAtEpochMs(DIED_AT)
-                .investigationType("MURDER")
-                .build()).join();
+        database.update(InvestigationMapper.class, mapper -> mapper.upsert(new InvestigationRow(
+                "Bob Murder", "REPORTED", DIED_AT, "MURDER", investigationId))).join();
         return investigationId;
     }
 }

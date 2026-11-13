@@ -209,3 +209,19 @@ events:
     body: "**%challenger_name%** vs **%challenged_name%** is over: %cause%."
     # Embed colour, a hex colour like '#7f8c8d'. Leave empty for none.
     color: '#7f8c8d'
+  # DHS voided a case: it is out of play and its charges are off the records. Names no suspect. Placeholders: %case_reference%, %voided_by%, %reason%, %charges% (how many charges it took off).
+  case-voided:
+    # Embed title.
+    title: 'Case voided'
+    # Embed body.
+    body: "Case **%case_reference%** was voided by %voided_by%, taking %charges% charges off the records.\nReason: %reason%"
+    # Embed colour, a hex colour like '#95a5a6'. Leave empty for none.
+    color: '#95a5a6'
+  # DHS voided one charge on a player's record. Staff only: it names the player, so give this event to no public webhook. Placeholders: %player_name%, %points% (the wanted points it carried), %case_reference% (empty for a charge filed by hand), %voided_by%, %reason%.
+  charge-voided:
+    # Embed title.
+    title: 'Charge voided'
+    # Embed body.
+    body: "A charge of %points% wanted points on **%player_name%** was voided by %voided_by%.\nCase: %case_reference%\nReason: %reason%"
+    # Embed colour, a hex colour like '#95a5a6'. Leave empty for none.
+    color: '#95a5a6'

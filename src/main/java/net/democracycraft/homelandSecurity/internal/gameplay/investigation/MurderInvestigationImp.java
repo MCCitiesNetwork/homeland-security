@@ -20,6 +20,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.MurderVicti
 import net.democracycraft.homelandSecurity.api.gameplay.death.cause.DeathCause;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
 
@@ -70,7 +71,24 @@ public class MurderInvestigationImp extends InvestigationImp<MurderVictim, Murde
                                   @NotNull Corpse<?> corpse,
                                   @NotNull FightDto fight,
                                   @NotNull Collection<DetectiveDto> detectives) {
-        super(uniqueIdentifier, title, status, clues, detectives);
+        this(uniqueIdentifier, victim, perpetrators, crimeLocation, title, status, selfDefence,
+             clues, corpse, fight, detectives, TimestampDto.now());
+    }
+
+    /** A case loaded from the database, which keeps the time it was opened. */
+    public MurderInvestigationImp(@NotNull UUID uniqueIdentifier,
+                                  @NotNull MurderVictim victim,
+                                  @NotNull Collection<MurderPerpetrator> perpetrators,
+                                  @NotNull Location crimeLocation,
+                                  @NotNull Component title,
+                                  @NotNull InvestigationStatus status,
+                                  boolean selfDefence,
+                                  @NotNull Collection<Clue<?>> clues,
+                                  @NotNull Corpse<?> corpse,
+                                  @NotNull FightDto fight,
+                                  @NotNull Collection<DetectiveDto> detectives,
+                                  @NotNull TimestampDto createdAt) {
+        super(uniqueIdentifier, title, status, clues, detectives, createdAt);
         this.victim = Objects.requireNonNull(victim, "victim");
         this.perpetrators = List.copyOf(Objects.requireNonNull(perpetrators, "perpetrators"));
         this.crimeLocation = Objects.requireNonNull(crimeLocation, "crimeLocation");

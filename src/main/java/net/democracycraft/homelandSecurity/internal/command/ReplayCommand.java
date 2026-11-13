@@ -7,7 +7,6 @@ import net.democracycraft.homelandSecurity.api.gameplay.replay.ReplayState;
 import net.democracycraft.homelandSecurity.api.gameplay.replay.actor.ReplayActor;
 import net.democracycraft.homelandSecurity.api.gameplay.replay.camera.CameraController;
 import net.democracycraft.homelandSecurity.api.util.PlayerNames;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.command.parser.InvestigationParser;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.replay.ReplaySettingsMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.replay.InvestigationReplayImp;
@@ -29,7 +28,6 @@ import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -67,7 +65,7 @@ public record ReplayCommand(@NotNull HomelandSecurity plugin) implements Homelan
     public @NotNull List<Command<? extends Source>> commands(@NotNull Command.Builder<Source> builder) {
         Command.Builder<Source> replay = builder
                 .literal("replay")
-                .permission(HomelandSecurityPermission.REPLAY.getPermission());
+                .permission(ReplaySettingsMenu.PERMISSION.getPermission());
 
         // Only the cases the sender may watch: offered, and accepted. The manager refuses the rest
         // as well, since a reference can be typed for a case this never offered.
@@ -125,7 +123,7 @@ public record ReplayCommand(@NotNull HomelandSecurity plugin) implements Homelan
                 // on a derived builder replaces the inherited node, so both are stated explicitly.
                 replay.literal("freecam")
                         .permission(Permission.allOf(
-                                Permission.permission(HomelandSecurityPermission.REPLAY.getPermission()),
+                                Permission.permission(ReplaySettingsMenu.PERMISSION.getPermission()),
                                 Permission.permission(ReplayCameraPermissions.FREECAM)))
                         .commandDescription(Description.of("Releases your replay camera from its ride, to fly yourself"))
                         .handler(this::freecam)
@@ -133,7 +131,7 @@ public record ReplayCommand(@NotNull HomelandSecurity plugin) implements Homelan
 
                 replay.literal("lockcam")
                         .permission(Permission.allOf(
-                                Permission.permission(HomelandSecurityPermission.REPLAY.getPermission()),
+                                Permission.permission(ReplaySettingsMenu.PERMISSION.getPermission()),
                                 Permission.permission(ReplayCameraPermissions.FREECAM)))
                         .commandDescription(Description.of("Snaps your replay camera back onto its ride, wherever the ride is now"))
                         .handler(this::lockcam)
@@ -143,7 +141,7 @@ public record ReplayCommand(@NotNull HomelandSecurity plugin) implements Homelan
                 // spaces. Without the argument the command steps out of the current spectate.
                 replay.literal("spectate")
                         .permission(Permission.allOf(
-                                Permission.permission(HomelandSecurityPermission.REPLAY.getPermission()),
+                                Permission.permission(ReplaySettingsMenu.PERMISSION.getPermission()),
                                 Permission.permission(ReplayCameraPermissions.SPECTATE)))
                         .optional(ACTOR, StringParser.greedyStringParser(), actorSuggestions())
                         .commandDescription(Description.of("Watches the replay through a participant's eyes; no name returns to the ride"))
@@ -290,7 +288,7 @@ public record ReplayCommand(@NotNull HomelandSecurity plugin) implements Homelan
         // The replay clamps to its configured bounds, so the confirmation reads the value back
         // rather than echoing what was typed.
         Messages.send(player, MessageKeys.REPLAY_SPEED_SET,
-                Messages.value("multiplier", formatMultiplier(replay.getSpeedMultiplier())));
+                Messages.value("multiplier", ReplaySettingsMenu.formatMultiplier(replay.getSpeedMultiplier())));
     }
 
     /**
@@ -439,11 +437,6 @@ public record ReplayCommand(@NotNull HomelandSecurity plugin) implements Homelan
             return null;
         }
         return plugin.getReplayManager().getReplayByViewer(player.getUniqueId());
-    }
-
-    /** {@code 2.0} reads as {@code 2} and {@code 1.50} as {@code 1.5}; never scientific notation. */
-    private static @NotNull String formatMultiplier(double multiplier) {
-        return BigDecimal.valueOf(multiplier).stripTrailingZeros().toPlainString();
     }
 
     /**

@@ -1,27 +1,28 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.audit;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AuditContext;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AuditFilter;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AuditRow;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AuditSource;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.audit.AuditEntryMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.CriminalRecordMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListRow;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListScreen;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListView;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
-import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -30,183 +31,107 @@ import java.util.Map;
  * whichever {@link AuditFilter} is active, with a button that rotates the lens.
  * <p>
  * The related investigations are resolved once and carried, so rotating modes and paging never
- * re-query - the mode only changes how the same set is rendered. A {@link NavigableMenu} on the
- * trail: opening a case pushes onto it, so the case's Back returns here. The audit's own Back
- * leaves the trail and runs the origin action, which rebuilds the entry it was opened from.
+ * re-query - the mode only changes how the same set is rendered. It opens on top of the entry
+ * screen, so its Back returns there, and opening a case pushes onto the trail, so the case's Back
+ * returns here.
  */
-@Dialog
-public class AuditEntryMenu extends HomelandSecurityMenu<AuditEntryMenuConfig> implements NavigableMenu {
+public class AuditEntryMenu extends ListScreen<ListRow> {
 
     private final @NotNull HomelandSecurity plugin;
-    private final @NotNull String sourceLabel;
+    private final @NotNull AuditSource source;
     private final @NotNull AuditContext context;
     private final @NotNull AuditFilter filter;
-    private final int currentPage;
-    private final @NotNull Runnable backAction;
-
-    private final @NotNull List<AuditRow> rows;
+    private final @NotNull AuditEntryMenuConfig text;
 
     private AuditEntryMenu(
-            @NotNull AuditEntryMenuConfig config,
             @NotNull HomelandSecurity plugin,
-            @NotNull String sourceLabel,
+            @NotNull Player viewer,
+            @NotNull AuditSource source,
             @NotNull AuditContext context,
             @NotNull AuditFilter filter,
-            int currentPage,
-            @NotNull Runnable backAction
+            @NotNull ListView view
     ) {
-        super(config);
+        super(plugin::getDialogStyle, viewer, view);
         this.plugin = plugin;
-        this.sourceLabel = sourceLabel;
+        this.source = source;
         this.context = context;
         this.filter = filter;
-        this.currentPage = currentPage;
-        this.backAction = backAction;
-        this.rows = filter.rows(plugin, context, config);
+        this.text = new AuditEntryMenuConfig(plugin.getAuditEntryMenuConfig(),
+                Map.of("%player_name%", context.playerName()));
     }
 
-    /** Opens the audit menu as the start of a fresh navigation trail. */
+    /** Opens the audit on its first page, on top of the screen the viewer is on. */
     public static void open(
             @NotNull HomelandSecurity plugin,
             @NotNull Player viewer,
-            @NotNull String sourceLabel,
+            @NotNull AuditSource source,
             @NotNull AuditContext context,
-            @NotNull AuditFilter filter,
-            int page,
-            @NotNull Runnable backAction
+            @NotNull AuditFilter filter
     ) {
-        MenuNavigator.openRoot(viewer, build(plugin, sourceLabel, context, filter, page, backAction));
-    }
-
-    private static @NotNull AuditEntryMenu build(
-            @NotNull HomelandSecurity plugin,
-            @NotNull String sourceLabel,
-            @NotNull AuditContext context,
-            @NotNull AuditFilter filter,
-            int page,
-            @NotNull Runnable backAction
-    ) {
-        // The row count depends on the filter, so total pages is computed from a first build, then
-        // the clamped page is baked into the placeholders of the returned one.
-        AuditEntryMenuConfig sizing = new AuditEntryMenuConfig(plugin.getAuditEntryMenuConfig(), Map.of());
-        int rowCount = filter.rows(plugin, context, sizing).size();
-        int total = Math.max(1, (int) Math.ceil((double) rowCount / sizing.getItemsPerPage()));
-        int clamped = Math.clamp(page, 0, total - 1);
-
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%source%", sourceLabel);
-        placeholders.put("%current_page%", String.valueOf(clamped + 1));
-        placeholders.put("%total_pages%", String.valueOf(total));
-
-        return new AuditEntryMenu(
-                new AuditEntryMenuConfig(plugin.getAuditEntryMenuConfig(), placeholders),
-                plugin, sourceLabel, context, filter, clamped, backAction);
+        MenuNavigator.open(viewer, new AuditEntryMenu(plugin, viewer, source, context, filter, ListView.FIRST));
     }
 
     @Override
-    public @NotNull NavigableMenu reopen() {
-        return build(plugin, sourceLabel, context, filter, currentPage, backAction);
+    protected @NotNull Collection<ListRow> items() {
+        return filter.rows(plugin, context, text);
     }
 
-    private int totalPages() {
-        return Math.max(1, (int) Math.ceil((double) rows.size() / config.getItemsPerPage()));
+    @Override
+    protected @NotNull ListScreen<ListRow> at(@NotNull ListView view) {
+        return new AuditEntryMenu(plugin, viewer, source, context, filter, view);
+    }
+
+    @Override
+    protected @NotNull ScreenText<?> text() {
+        return text;
+    }
+
+
+    /** The entry's Audit button's rule: the audit permission, on a record the viewer may read. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return mayAudit(player, context.record());
+    }
+
+    /** Whether {@code player} may audit {@code record}: the audit permission, and the record's own rule. */
+    public static boolean mayAudit(@NotNull Player player, @NotNull CriminalRecord record) {
+        return HomelandSecurityPermission.AUDIT.has(player)
+                && CriminalRecordMenu.mayRead(player, record.getOwnerUniqueIdentifier());
+    }
+
+    @Override
+    public @NotNull Component subject() {
+        return text.sourceSubject(source);
+    }
+
+    @Override
+    protected @NotNull Component emptyLine() {
+        return text.text(text.settings().noResultsMiniMessage());
+    }
+
+    @Override
+    protected @NotNull ListRow row(@NotNull ListRow row) {
+        return row;
     }
 
     /**
-     * The notice a jailing with no charges of any kind shows: it answers for nothing on the
-     * wanted ledger, which for a jailing can only mean a direct staff jailing. Absent when there
-     * is anything to audit, so a normal audit is not captioned.
+     * The notice a jailing with no charges of any kind shows: it answers for nothing on the wanted
+     * ledger, which for a jailing can only mean a direct staff jailing. Absent when there is
+     * anything to audit, so a normal audit is not captioned.
      */
-    @DialogBody(id = "empty_notice", order = 0)
-    public PlainMessageDialogBody getEmptyNoticeBody() {
+    @Override
+    protected @NotNull List<DialogBody> header(@NotNull DialogStyle style) {
         if (!context.investigations().isEmpty() || !context.customEntries().isEmpty()) {
-            return null;
+            return List.of();
         }
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getEmptyNotice(), config.getRowWidth());
+        return List.of(MenuDialogs.text(style, text.text(text.settings().emptyNoticeMiniMessage())));
     }
 
-    @DialogBody(id = "page_info", order = 1)
-    public PlainMessageDialogBody getPageInfoBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getPageInfo(), config.getPageInfoWidth());
-    }
-
-    @DialogButton(id = "mode_toggle", order = 1)
-    public ActionButton.Builder getModeToggleButton() {
-        return ActionButton.builder(filter.modeButtonLabel(config))
-                .width(config.getModeButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "mode_toggle")
-    public void handleModeToggle(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        // Rotating the lens starts at the first page: the mode changes what the rows are.
-        MenuNavigator.replace(player, build(plugin, sourceLabel, this.context, filter.next(), 0, backAction));
-    }
-
-    @DialogButton(id = "result_rows", order = 2)
-    public List<ActionButton> getResultRows() {
-        if (rows.isEmpty()) {
-            return List.of(ActionButton.builder(config.getNoResults()).width(config.getRowWidth()).build());
-        }
-
-        int start = currentPage * config.getItemsPerPage();
-        int end = Math.min(start + config.getItemsPerPage(), rows.size());
-
-        List<ActionButton> buttons = new ArrayList<>();
-        for (AuditRow row : rows.subList(start, end)) {
-            buttons.add(ActionButton.builder(row.label())
-                    .width(row.width())
-                    .action(DialogAction.customClick((_, audience) -> {
-                        if (audience instanceof Player player) {
-                            row.onClick().accept(player);
-                        }
-                    }, ClickCallback.Options.builder().build()))
-                    .build());
-        }
-        return buttons;
-    }
-
-    @DialogButton(id = "previous_page", order = 3)
-    public ActionButton.Builder getPreviousPageButton() {
-        if (currentPage <= 0) {
-            return null; // returning null hides the button
-        }
-        return ActionButton.builder(config.getPreviousPageButton()).width(config.getPageButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "previous_page")
-    public void handlePreviousPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        MenuNavigator.replace(player, build(plugin, sourceLabel, this.context, filter, currentPage - 1, backAction));
-    }
-
-    @DialogButton(id = "next_page", order = 4)
-    public ActionButton.Builder getNextPageButton() {
-        if (currentPage >= totalPages() - 1) {
-            return null; // returning null hides the button
-        }
-        return ActionButton.builder(config.getNextPageButton()).width(config.getPageButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "next_page")
-    public void handleNextPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        MenuNavigator.replace(player, build(plugin, sourceLabel, this.context, filter, currentPage + 1, backAction));
-    }
-
-    @DialogButton(id = "back", order = 5)
-    public ActionButton.Builder getBackButton() {
-        return ActionButton.builder(config.getBackButton()).width(config.getBackButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-        // The entry this was opened from lives in the record flow, not the trail; leave the trail
-        // and rebuild it.
-        MenuNavigator.forget(player);
-        backAction.run();
+    /** Rotating the lens starts at the first page: the mode changes what the rows are. */
+    @Override
+    protected @NotNull List<MenuButton> buttonsBelow(@NotNull DialogStyle style) {
+        return List.of(MenuDialogs.button(style, ButtonRole.SETTING, filter.modeButtonLabel(text), null,
+                (player, _) -> MenuNavigator.replace(player,
+                        new AuditEntryMenu(plugin, player, source, context, filter.next(), ListView.FIRST))));
     }
 }

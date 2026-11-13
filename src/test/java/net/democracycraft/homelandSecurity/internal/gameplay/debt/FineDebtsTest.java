@@ -119,6 +119,23 @@ class FineDebtsTest {
     }
 
     @Test
+    @DisplayName("every debt of every debtor is counted without copying them, and a settled one stops counting")
+    void theOutstandingDebtCountAddsUpEveryDebtor() {
+        assertThat(debts.outstandingDebtCount()).isZero();
+        debts.levy(ALICE, Optional.of(CITY), "jail-a", 50_000L, named("first-jailing"), "Trespass").join();
+        debts.levy(ALICE, Optional.of(CITY), "jail-a", 30_000L, named("second-jailing"), "Assault").join();
+        debts.levy(BOB, Optional.of(CITY), "jail-a", 20_000L, named("third-jailing"), "Theft").join();
+
+        assertThat(debts.outstandingDebtCount()).isEqualTo(3);
+        assertThat(debts.allOutstandingDebts()).hasSize(debts.outstandingDebtCount());
+
+        treasury.balance(BOB, 20_000L);
+        debts.collect(BOB).join();
+
+        assertThat(debts.outstandingDebtCount()).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("two collections asked for at once run as one, so nothing is read or taken twice")
     void concurrentCollectionsCollapse() {
         debts.levy(ALICE, Optional.of(CITY), "jail-a", 80_000L, named("jailing"), "Murder of Steve").join();

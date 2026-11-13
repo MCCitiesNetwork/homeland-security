@@ -1,12 +1,9 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.ProcessingRoomListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.ProcessingRoomListMenu;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
@@ -79,17 +76,7 @@ public record ProcessingCommand(@NotNull HomelandSecurity plugin) implements Hom
             return;
         }
 
-        ProcessingRoomListMenu menu = new ProcessingRoomListMenu(
-                plugin,
-                officer,
-                rooms,
-                new ProcessingRoomListMenuConfig(plugin.getJailMenuConfigProvider().getProcessingRoomListMenuConfig())
-        );
-
-        Dialog dialog = DialogFactory.create(menu);
-        if (dialog != null) {
-            officer.showDialog(dialog);
-        }
+        ProcessingRoomListMenu.open(plugin, officer, rooms);
     }
 
     /**

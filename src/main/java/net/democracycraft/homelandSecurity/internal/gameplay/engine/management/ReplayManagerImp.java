@@ -24,7 +24,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.replay.ReplayViewer
 import net.democracycraft.homelandSecurity.internal.gameplay.replay.actor.ReplayActorImp;
 import net.democracycraft.homelandSecurity.internal.util.PluginTeleport;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.ReplaySessionDao;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.ReplaySessionRow;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.ReplaySessionsModule;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
@@ -256,9 +256,9 @@ public class ReplayManagerImp implements ReplayManager {
             @NotNull UUID actorUniqueIdentifier,
             @NotNull Location openingLocation
     ) {
-        var skinLookup = plugin.getMojangService().getSkin(actorUniqueIdentifier)
+        var skinLookup = plugin.getProfileService().getSkin(actorUniqueIdentifier)
                 .exceptionally(_ -> null);
-        var nameLookup = plugin.getMojangService().getName(actorUniqueIdentifier)
+        var nameLookup = plugin.getProfileService().getName(actorUniqueIdentifier)
                 .exceptionally(_ -> null);
 
         return skinLookup.thenCombine(nameLookup, (skin, name) -> {
@@ -327,7 +327,7 @@ public class ReplayManagerImp implements ReplayManager {
         GameMode originalGameMode = viewer.getGameMode();
         long startedAtEpochMs = System.currentTimeMillis();
 
-        ReplaySessionDao sessionRow = ReplaySessionsModule.buildSessionEntry(
+        ReplaySessionRow sessionRow = ReplaySessionsModule.buildSessionEntry(
                 viewerUniqueIdentifier, investigationUniqueIdentifier,
                 originalLocation, originalGameMode, startedAtEpochMs);
 
@@ -475,25 +475,25 @@ public class ReplayManagerImp implements ReplayManager {
             if (row.isEmpty()) {
                 return;
             }
-            ReplaySessionDao session = row.get();
+            ReplaySessionRow session = row.get();
             runOnMainThread(() -> restorePendingSession(player, session));
         });
     }
 
-    private void restorePendingSession(@NotNull Player player, @NotNull ReplaySessionDao session) {
+    private void restorePendingSession(@NotNull Player player, @NotNull ReplaySessionRow session) {
         if (!player.isOnline() || replaysByViewer.containsKey(player.getUniqueId())) {
             return; // gone again, or already watching something new; the row stays for next time
         }
 
         try {
-            player.setGameMode(GameMode.valueOf(session.getOriginalGamemode()));
+            player.setGameMode(GameMode.valueOf(session.originalGamemode()));
         } catch (IllegalArgumentException unknownGameMode) {
             StyledLog.warn(plugin.getComponentLogger(), LOG_PREFIX,
-                    "A stored replay session names an unknown gamemode '" + session.getOriginalGamemode()
+                    "A stored replay session names an unknown gamemode '" + session.originalGamemode()
                             + "', leaving the player's gamemode as it is");
         }
 
-        World world = plugin.getServer().getWorld(session.getWorldUniqueIdentifier());
+        World world = plugin.getServer().getWorld(session.worldUniqueIdentifier());
         if (world == null) {
             // A missing world may load later; the row stays so a future join can finish the restore.
             StyledLog.warn(plugin.getComponentLogger(), LOG_PREFIX,
@@ -502,8 +502,8 @@ public class ReplayManagerImp implements ReplayManager {
         }
 
         Location originalLocation = new Location(world,
-                session.getX(), session.getY(), session.getZ(),
-                (float) session.getYaw(), (float) session.getPitch());
+                session.x(), session.y(), session.z(),
+                (float) session.yaw(), (float) session.pitch());
         PluginTeleport.perform(player, originalLocation);
 
         sessionsModule.deleteByViewer(player.getUniqueId());

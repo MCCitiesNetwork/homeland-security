@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code /hs performance on|off} - the per-player performance mode.
@@ -44,10 +45,11 @@ public record PerformanceCommand(@NotNull HomelandSecurity plugin) implements Ho
     }
 
     private void toggle(@NotNull CommandContext<Source> context, boolean on) {
-        Player player = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.PERFORMANCE_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.PERFORMANCE_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player player = asPlayer.get();
 
         plugin.getPerformanceModeManager().setEnabled(player, on);
         // Confirms the state either way: repeating the command is an idempotent no-op, not an error.

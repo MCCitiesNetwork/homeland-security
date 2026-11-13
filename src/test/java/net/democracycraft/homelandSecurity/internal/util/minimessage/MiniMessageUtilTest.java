@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import java.util.HashMap;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -118,5 +119,39 @@ class MiniMessageUtilTest {
         assertThat(plain(MiniMessageUtil.parseOrPlain("%a%", placeholders)))
                 .as("a value must not be re-scanned for placeholders; that is substitution again")
                 .isEqualTo("%b%");
+    }
+
+    @Test
+    @DisplayName("a slot takes a built component, while values beside it stay literal")
+    void aSlotTakesAComponentAndValuesStayLiteral() {
+        Component line = Component.text("kept line", NamedTextColor.YELLOW);
+
+        Component rendered = MiniMessageUtil.parseOrPlain("Case %case%:%lines%",
+                Map.of("%case%", "<red>ABC"), Map.of("%lines%", line));
+
+        assertThat(plain(rendered)).isEqualTo("Case <red>ABC:kept line");
+    }
+
+    @Test
+    @DisplayName("a blank chat template is switched off, and a blank value takes its fallback")
+    void blankTemplatesAndValues() {
+        assertThat(MiniMessageUtil.chat("  ", Map.of())).isEmpty();
+        assertThat(MiniMessageUtil.chat(null, Map.of())).isEmpty();
+        assertThat(MiniMessageUtil.chat("Hi %name%", Map.of("%name%", "Ann")).map(MiniMessageUtilTest::plain))
+                .contains("Hi Ann");
+        assertThat(MiniMessageUtil.valueOr(" ", "No reason")).isEqualTo("No reason");
+        assertThat(MiniMessageUtil.valueOr(null, null)).isEmpty();
+        assertThat(MiniMessageUtil.valueOr("Murder", "No reason")).isEqualTo("Murder");
+    }
+
+    @Test
+    @DisplayName("a chat line takes slots, and a blank one is still switched off")
+    void chatTakesSlots() {
+        Component line = Component.text("kept line", NamedTextColor.YELLOW);
+
+        assertThat(MiniMessageUtil.chat("Case %case%:%lines%", Map.of("%case%", "<red>ABC"), Map.of("%lines%", line))
+                .map(MiniMessageUtilTest::plain))
+                .contains("Case <red>ABC:kept line");
+        assertThat(MiniMessageUtil.chat(" ", Map.of(), Map.of("%lines%", line))).isEmpty();
     }
 }

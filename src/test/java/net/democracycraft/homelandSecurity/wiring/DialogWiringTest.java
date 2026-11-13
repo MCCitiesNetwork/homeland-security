@@ -5,196 +5,226 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.classgraph.ClassGraph;
 import io.github.classgraph.ScanResult;
 import java.io.InputStream;
-import java.lang.reflect.Method;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiFunction;
 
-import net.democracycraft.democracyLib.internal.dialog.factory.DialogDefinition;
-import net.democracycraft.democracyLib.internal.dialog.factory.DialogFactoryImp;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialog;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
-import org.objenesis.ObjenesisStd;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 /**
- * Checks every dialog controller without opening one.
+ * Checks every menu without opening one.
  * <p>
- * {@code DialogFactory} reflects lazily, when a screen is opened. Nothing runs at startup, so a
- * malformed menu is discovered by the first player to click through to it, in production. This runs
- * the same validation at build time.
+ * A {@link MenuDialog} builds its own Paper dialog, and each button carries its handler inline, so a
+ * handler can no longer point at a button that does not exist. What is still silent is a live button
+ * built with no action: clicking it only closes the screen, and a dialog covers the chat box, so the
+ * player is told nothing.
  * <p>
- * {@code DialogFactoryImp.parse} is the seam: its own documentation says it "must not touch Paper
- * registries and is safe to call in unit tests". It raises wrong return types, non-void handlers,
- * duplicate ids and duplicate handlers. The two things it does <em>not</em> check are the two this
- * class adds, because both are silent - not even a warning.
+ * So a menu makes a button only through {@code MenuDialogs}: {@code button} for one that does
+ * something and {@code exit}, {@code backExit} or {@code cancelExit} for the exit slot. This reads each
+ * menu's bytecode - its superclasses, lambdas and nested classes included - and fails on any call to
+ * {@code ActionButton.Builder.build()} or {@code DialogAction.customClick}, since either one is a
+ * button made some other way. Building a dialog needs a running server, so the bytecode is what there
+ * is to read.
+ * <p>
+ * The same reading keeps every screen on the shared layout. No menu sets a button's width, since
+ * every button is the style's width. No menu builds its own {@code DialogType.multiAction}, since
+ * {@code MenuDialogs.screen} builds the one column and the exit slot. And every menu is a
+ * {@link NavigableMenu}, since Back is the trail's to answer.
  */
 class DialogWiringTest {
 
-    /**
-     * Ids allowed to carry no action at all.
-     * <p>
-     * A builder with no action produces a button with a null action, and the dialog is built with
-     * {@code afterAction(CLOSE)}, so clicking it closes the screen. That is the ordinary cancel
-     * button, and it is correct. Keep this list short: everything on it is a button whose label
-     * promises nothing but dismissal.
-     * <p>
-     * Six buttons across the 36 controllers rely on this, all of them named exactly "cancel" or
-     * "close". Every other button in the tree either has a handler or wires {@code .action(...)}
-     * itself, so adding an id here should be rare and should be argued for.
-     */
-    private static final Set<String> CLOSE_ONLY = Set.of("cancel", "close");
+    private static final String ACTION_BUTTON_BUILDER = "io/papermc/paper/registry/data/dialog/ActionButton$Builder";
+    private static final String DIALOG_ACTION = "io/papermc/paper/registry/data/dialog/action/DialogAction";
+    private static final String DIALOG_TYPE = "io/papermc/paper/registry/data/dialog/type/DialogType";
 
     @TestFactory
-    @DisplayName("every dialog controller is structurally valid")
-    List<DynamicTest> everyControllerParses() {
+    @DisplayName("every button a menu makes goes through MenuDialogs")
+    List<DynamicTest> everyButtonGoesThroughMenuDialogs() {
         List<DynamicTest> tests = new ArrayList<>();
-        for (Class<?> controller : controllers()) {
-            tests.add(DynamicTest.dynamicTest(controller.getSimpleName(), () -> parse(controller)));
-        }
-        return tests;
-    }
-
-    @TestFactory
-    @DisplayName("every button handler has a button")
-    List<DynamicTest> everyHandlerHasAButton() {
-        List<DynamicTest> tests = new ArrayList<>();
-        for (Class<?> controller : controllers()) {
-            tests.add(DynamicTest.dynamicTest(controller.getSimpleName(), () -> {
-                DialogDefinition definition = parse(controller);
-                Set<String> buttonIds = new TreeSet<>();
-                definition.buttons().forEach(button -> buttonIds.add(button.id()));
-
-                Set<String> orphans = new TreeSet<>();
-                definition.handlers().stream()
-                        .map(DialogDefinition.ButtonHandlerMethod::buttonId)
-                        .filter(id -> !buttonIds.contains(id))
-                        .forEach(orphans::add);
-
-                assertThat(orphans)
-                        .as("""
-                                %s declares @DialogButtonHandler for these ids and has no \
-                                @DialogButton with them.
-
-                                The factory keys handlers by button id and only ever looks one up \
-                                while building a button, so a handler nobody looks up is discarded \
-                                without a word. The method reads as live code and never runs.""",
-                                controller.getSimpleName())
-                        .isEmpty();
-            }));
-        }
-        return tests;
-    }
-
-    @TestFactory
-    @DisplayName("no button is dead")
-    List<DynamicTest> noButtonIsDead() {
-        List<DynamicTest> tests = new ArrayList<>();
-        for (Class<?> controller : controllers()) {
-            tests.add(DynamicTest.dynamicTest(controller.getSimpleName(), () -> {
-                DialogDefinition definition = parse(controller);
-                Set<String> handled = new TreeSet<>();
-                definition.handlers().forEach(handler -> handled.add(handler.buttonId()));
-
-                Set<String> dead = new TreeSet<>();
-                for (DialogDefinition.ButtonMethod button : definition.buttons()) {
-                    if (handled.contains(button.id())
-                            || CLOSE_ONLY.contains(button.id())
-                            || wiresItsOwnAction(controller, button.method())) {
-                        continue;
-                    }
-                    dead.add(button.id() + " (" + button.method().getName() + ")");
+        for (Class<?> menu : builtMenus()) {
+            tests.add(DynamicTest.dynamicTest(menu.getSimpleName(), () -> {
+                Set<String> offending = new TreeSet<>();
+                for (Class<?> type = menu; type != null && type != Object.class; type = type.getSuperclass()) {
+                    offending.addAll(callsIn(type, DialogWiringTest::rawButtonCall));
                 }
 
-                assertThat(dead)
+                assertThat(offending)
                         .as("""
-                                %s renders these buttons with no handler and no inline .action(...).
+                                %s makes a button without MenuDialogs, in these methods.
 
-                                They are live and clickable and do nothing. A dialog covers the chat \
-                                box, so there is nowhere for an explanation to appear either - which \
-                                is the failure CLAUDE.md's dialog rule exists to prevent. Give the \
-                                button a @DialogButtonHandler, wire .action(...) on the builder, or \
-                                return null from the provider so it is not rendered at all.""",
-                                controller.getSimpleName())
+                                ActionButton.Builder.build() with no action gives a live button that \
+                                does nothing but close the screen, and a dialog covers the chat box, \
+                                so there is nowhere for an explanation to appear either - the failure \
+                                CLAUDE.md's dialog rule exists to prevent. A raw DialogAction.customClick \
+                                skips the exception logging and the click lifetime MenuDialogs gives \
+                                every button. Use MenuDialogs.button for a button that does something, \
+                                MenuDialogs.exit, backExit or cancelExit for the exit slot, or pass \
+                                null so it is not rendered.""",
+                                menu.getSimpleName())
                         .isEmpty();
             }));
         }
         return tests;
+    }
+
+    @TestFactory
+    @DisplayName("no menu sets a button's width")
+    List<DynamicTest> noMenuSetsAButtonWidth() {
+        return everyMenuAvoids(DialogWiringTest::widthCall, """
+                %s sets a button's width itself, in these methods.
+
+                Every button is the button-width in dialog-style.yml, so the buttons of one screen \
+                line up. Make the button with MenuDialogs.button or MenuDialogs.exit, which set the \
+                width, and remove the menu's own width setting.""");
+    }
+
+    @TestFactory
+    @DisplayName("no menu builds its own multi-action dialog")
+    List<DynamicTest> noMenuBuildsItsOwnMultiAction() {
+        return everyMenuAvoids(DialogWiringTest::multiActionCall, """
+                %s builds a DialogType.multiAction itself, in these methods.
+
+                Every screen has its buttons in one column and its Back, Cancel or Close in the exit \
+                slot. Build the dialog with MenuDialogs.screen, which lays it out that way.""");
+    }
+
+    @TestFactory
+    @DisplayName("every menu is a NavigableMenu")
+    List<DynamicTest> everyMenuIsNavigable() {
+        List<DynamicTest> tests = new ArrayList<>();
+        for (Class<?> menu : builtMenus()) {
+            tests.add(DynamicTest.dynamicTest(menu.getSimpleName(), () -> assertThat(NavigableMenu.class)
+                    .as("""
+                            %s is a MenuDialog but not a NavigableMenu.
+
+                            A screen that is not on the trail cannot be gone back to, and its own \
+                            Back has to guess where the player came from. Implement NavigableMenu, \
+                            open it with MenuNavigator.open or openRoot, and use MenuDialogs.backExit \
+                            or cancelExit for its exit.""", menu.getSimpleName())
+                    .isAssignableFrom(menu)));
+        }
+        return tests;
+    }
+
+    /** One test per menu, failing on any call {@code check} names, with {@code message} as its reason. */
+    private static List<DynamicTest> everyMenuAvoids(
+            BiFunction<String, String, String> check, String message) {
+        List<DynamicTest> tests = new ArrayList<>();
+        for (Class<?> menu : builtMenus()) {
+            tests.add(DynamicTest.dynamicTest(menu.getSimpleName(), () -> {
+                Set<String> offending = new TreeSet<>();
+                for (Class<?> type = menu; type != null && type != Object.class; type = type.getSuperclass()) {
+                    offending.addAll(callsIn(type, check));
+                }
+                assertThat(offending).as(message, menu.getSimpleName()).isEmpty();
+            }));
+        }
+        return tests;
+    }
+
+    // ------------------------------------------------------------------ the calls each check refuses
+
+    private static String rawButtonCall(String owner, String callee) {
+        if (owner.equals(ACTION_BUTTON_BUILDER) && callee.equals("build")) {
+            return "ActionButton.Builder.build()";
+        }
+        if (owner.equals(DIALOG_ACTION) && callee.equals("customClick")) {
+            return "DialogAction.customClick";
+        }
+        return null;
+    }
+
+    private static String widthCall(String owner, String callee) {
+        return owner.equals(ACTION_BUTTON_BUILDER) && callee.equals("width") ? "ActionButton.Builder.width" : null;
+    }
+
+    private static String multiActionCall(String owner, String callee) {
+        return owner.equals(DIALOG_TYPE) && callee.equals("multiAction") ? "DialogType.multiAction" : null;
     }
 
     // ------------------------------------------------------------------ machinery
 
-    private static List<Class<?>> controllers() {
+    /** Every concrete menu that builds its own dialog. */
+    private static List<Class<?>> builtMenus() {
         try (ScanResult scan = new ClassGraph()
                 .acceptPackages("net.democracycraft.homelandSecurity")
-                .enableAnnotationInfo()
+                .enableClassInfo()
                 .scan()) {
-            // Found from bytecode and loaded only once matched. A blind walk would run the static
-            // initialisers of all 600-odd classes, several of which call HomelandSecurity.getInstance().
+            // Loaded only once matched: loading every class in the plugin would initialise ones
+            // that need a running server.
             List<Class<?>> found = new ArrayList<>(
-                    scan.getClassesWithAnnotation("net.democracycraft.democracyLib.api.dialog.Dialog")
+                    scan.getClassesImplementing(MenuDialog.class.getName())
+                            .filter(info -> !info.isAbstract() && !info.isInterface())
                             .loadClasses());
-            found.sort(Comparator.comparing(Class::getSimpleName));
             if (found.isEmpty()) {
-                throw new IllegalStateException("no @Dialog controllers found - the scan is not working");
+                throw new IllegalStateException("no menus found - the scan is not working");
             }
+            found.sort(Comparator.comparing(Class::getSimpleName));
             return found;
         }
     }
 
     /**
-     * Allocates without running a constructor. Every menu's constructor wants the plugin, and
-     * {@code parse} never calls a provider method - it only reads the {@code @DialogConfigProvider}
-     * field, and tolerates that being null.
+     * The methods of {@code type} and of the classes nested in it that make a call {@code check}
+     * names. {@code check} takes the call's owner and method name, and gives what to report or null.
+     * A lambda is a method of the class it is written in, so it is read with the rest; an anonymous
+     * or inner class is a class file of its own, and is followed.
      */
-    private static DialogDefinition parse(Class<?> controller) throws Exception {
-        return DialogFactoryImp.parse(OBJENESIS.newInstance(controller));
-    }
+    private static Set<String> callsIn(Class<?> type, BiFunction<String, String, String> check) throws Exception {
+        String outer = type.getName().replace('.', '/');
+        Set<String> offending = new TreeSet<>();
+        Set<String> seen = new HashSet<>();
+        Deque<String> pending = new ArrayDeque<>(List.of(outer));
 
-    private static final ObjenesisStd OBJENESIS = new ObjenesisStd();
-
-    /**
-     * Whether the button's own method calls {@code .action(...)} on the builder.
-     * <p>
-     * Deliberately shallow: it reads the declaring method and nothing it calls. Factoring button
-     * construction into a shared helper would therefore read as a dead button. Nothing in the tree
-     * does that today; when something does, give it a handler or add it to the allowlist rather than
-     * building call-graph analysis for this.
-     */
-    private static boolean wiresItsOwnAction(Class<?> controller, Method method) throws Exception {
-        String resource = controller.getName().replace('.', '/') + ".class";
-        AtomicBoolean found = new AtomicBoolean();
-
-        try (InputStream in = controller.getClassLoader().getResourceAsStream(resource)) {
-            if (in == null) {
-                throw new IllegalStateException("no bytecode for " + controller.getName());
+        while (!pending.isEmpty()) {
+            String className = pending.pop();
+            if (!seen.add(className)) {
+                continue;
             }
-            new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
-                @Override
-                public MethodVisitor visitMethod(int access, String name, String descriptor,
-                                                 String signature, String[] exceptions) {
-                    if (!name.equals(method.getName())) {
-                        return null;
-                    }
-                    return new MethodVisitor(Opcodes.ASM9) {
-                        @Override
-                        public void visitMethodInsn(int opcode, String owner, String callee,
-                                                    String calleeDescriptor, boolean isInterface) {
-                            if (callee.equals("action")) {
-                                found.set(true);
-                            }
-                        }
-                    };
+            try (InputStream in = type.getClassLoader().getResourceAsStream(className + ".class")) {
+                if (in == null) {
+                    throw new IllegalStateException("no bytecode for " + className);
                 }
-            }, ClassReader.SKIP_FRAMES);
+                String simpleName = className.substring(className.lastIndexOf('/') + 1);
+                new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitInnerClass(String name, String outerName, String innerName, int access) {
+                        if (name.startsWith(outer + "$")) {
+                            pending.push(name);
+                        }
+                    }
+
+                    @Override
+                    public MethodVisitor visitMethod(int access, String name, String descriptor,
+                                                     String signature, String[] exceptions) {
+                        return new MethodVisitor(Opcodes.ASM9) {
+                            @Override
+                            public void visitMethodInsn(int opcode, String owner, String callee,
+                                                        String calleeDescriptor, boolean isInterface) {
+                                String found = check.apply(owner, callee);
+                                if (found != null) {
+                                    offending.add(simpleName + "#" + name + " calls " + found);
+                                }
+                            }
+                        };
+                    }
+                }, ClassReader.SKIP_FRAMES);
+            }
         }
-        return found.get();
+        return offending;
     }
 }

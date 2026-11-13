@@ -5,10 +5,11 @@ import net.democracycraft.homelandSecurity.api.gameplay.minigame.Minigame;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameManager;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameState;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
+import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
@@ -23,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.UUID;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -187,7 +188,7 @@ public record MinigameAdminCommand(@NotNull HomelandSecurity plugin) implements 
             String playerName = minigame.getPlayer().getName();
             String state = minigame.getState().name();
             int remaining = minigame.getRemainingTimeSeconds();
-            String time = String.format("%02d:%02d", remaining / 60, remaining % 60);
+            String time = DurationUtil.clock(remaining);
 
             Messages.send(sender, MessageKeys.ADMIN_MG_LIST_ENTRY,
                     Messages.value("player", playerName),
@@ -201,9 +202,8 @@ public record MinigameAdminCommand(@NotNull HomelandSecurity plugin) implements 
     // Helpers
 
     /**
-     * A verb and the player it acts on. The target stays a plain string because the resolver behind
-     * it accepts a UUID and an offline name through Mojang, neither of which Cloud's player parsers
-     * reach - and {@code all} is not a player at all.
+     * A verb and the player it acts on. The target stays a plain string because {@code all} is not a
+     * player at all, and a name that is not online is answered as having no minigame.
      */
     private @NotNull Command.Builder<Source> targeted(
             @NotNull Command.Builder<Source> base,
@@ -236,49 +236,23 @@ public record MinigameAdminCommand(@NotNull HomelandSecurity plugin) implements 
         });
     }
 
+    /**
+     * Runs {@code action} on the minigame of the online player named {@code target}. A minigame belongs
+     * to a player who is on the server, so a name that is not online is answered as having none, on the
+     * main thread, with no lookup.
+     */
     private void resolveAndExecute(@NotNull CommandSender sender, @NotNull String target, @NotNull Consumer<Minigame> action) {
-        // Try to resolve as UUID first
-        try {
-            UUID uuid = UUID.fromString(target);
-            Minigame minigame = minigameManager().getMinigameByPlayer(uuid);
-            if (minigame == null) {
-                Messages.send(sender, MessageKeys.ADMIN_MG_NONE_FOR_THAT_PLAYER);
-                return;
-            }
-            action.accept(minigame);
-            return;
-        } catch (IllegalArgumentException ignored) {
-            // Not a UUID, try as name
-        }
-
-        // Try online player
-        Player onlinePlayer = Bukkit.getPlayerExact(target);
-        if (onlinePlayer != null) {
-            Minigame minigame = minigameManager().getMinigameByPlayer(onlinePlayer);
-            if (minigame == null) {
-                Messages.send(sender, MessageKeys.ADMIN_MG_NONE_FOR_PLAYER, Messages.value("player", target));
-                return;
-            }
-            action.accept(minigame);
+        Optional<Player> named = CommandPlayers.onlineOrTell(sender, target, MessageKeys.ADMIN_MG_NONE_FOR_PLAYER);
+        if (named.isEmpty()) {
             return;
         }
-
-        // Use Mojang service for offline lookup
-        plugin.getMojangService().getUUID(target).thenAccept(uuid -> {
-            if (uuid == null) {
-                Messages.send(sender, MessageKeys.COMMON_PLAYER_NOT_FOUND, Messages.value("player", target));
-                return;
-            }
-
-            Minigame minigame = minigameManager().getMinigameByPlayer(uuid);
-            if (minigame == null) {
-                Messages.send(sender, MessageKeys.ADMIN_MG_NONE_FOR_PLAYER, Messages.value("player", target));
-                return;
-            }
-
-            // Execute on main thread
-            plugin.getServer().getScheduler().runTask(plugin, () -> action.accept(minigame));
-        });
+        Player player = named.get();
+        Minigame minigame = minigameManager().getMinigameByPlayer(player);
+        if (minigame == null) {
+            Messages.send(sender, MessageKeys.ADMIN_MG_NONE_FOR_PLAYER, Messages.value("player", player.getName()));
+            return;
+        }
+        action.accept(minigame);
     }
 
     private @NotNull MinigameManager minigameManager() {

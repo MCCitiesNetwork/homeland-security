@@ -69,7 +69,7 @@ public class JailSentenceListener implements Listener {
                     jailingManager.resumeSentence(player.getUniqueId());
 
                     String jailRegionIdentifier = jailingManager.getActiveSentence(player.getUniqueId())
-                            .map(row -> row.getJailRegionIdentifier() != null ? row.getJailRegionIdentifier() : "unknown")
+                            .map(row -> row.jailRegionIdentifier() != null ? row.jailRegionIdentifier() : "unknown")
                             .orElse("unknown");
 
                     // A jailed player who is not a fugitive belongs inside their facility - but one

@@ -38,15 +38,7 @@ public final class CriminalRecordPlaceholders {
         placeholders.put("%created_at%", DisplayValues.dateTime(record.getCreatedAtEpochMs()));
         placeholders.put("%wanted_level%", String.valueOf(record.getWantedLevel()));
         placeholders.put("%involved_count%", String.valueOf(record.getInvolvedInvestigations().size()));
-        placeholders.put("%debt%", Cents.format(plugin.getPayoutService(), owed(record, plugin)));
+        placeholders.put("%debt%", Cents.format(plugin.getPayoutService(), DebtPlaceholders.owedBy(plugin, record.getOwnerUniqueIdentifier())));
         return placeholders;
-    }
-
-    private static long owed(@NotNull CriminalRecord record, @NotNull HomelandSecurity plugin) {
-        try {
-            return plugin.getFineDebts().outstandingCents(record.getOwnerUniqueIdentifier());
-        } catch (IllegalStateException notLoadedYet) {
-            return 0L;
-        }
     }
 }

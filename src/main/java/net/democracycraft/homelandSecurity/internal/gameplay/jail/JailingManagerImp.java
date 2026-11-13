@@ -23,10 +23,9 @@ import net.democracycraft.homelandSecurity.api.service.RegionService;
 import net.democracycraft.homelandSecurity.internal.data.config.game.JailingConfig;
 import net.democracycraft.homelandSecurity.internal.data.record.JailHistoryDtoImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.item.HandCuffsImp;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDaoRepository;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailInventoryDaoRepository;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailHistoryMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailHistoryRow;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -37,7 +36,6 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.sql.PreparedStatement;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -45,6 +43,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 /**
  * Implementation of {@link JailingManager} that uses {@link PoliceRegionManager}
@@ -76,7 +75,7 @@ public final class JailingManagerImp implements JailingManager {
 
     private final PoliceRegionManager policeRegionManager;
     private final RegionService regionService;
-    private final JailHistoryDaoRepository jailHistoryDaoRepository;
+    private final @NotNull HomelandDatabase database;
     private final HomelandSecurity plugin;
     private final @NotNull EventPublisher events;
     private final @NotNull List<JailHistoryDto> jailHistoryDtos;
@@ -88,9 +87,9 @@ public final class JailingManagerImp implements JailingManager {
     private final @NotNull JailInventoryVault inventoryVault;
 
     /**
-     * The active sentence per player: the mutable entity of their latest {@code JAIL} row.
+     * The active sentence per player: their latest {@code JAIL} row, as it is being served.
      */
-    private final Map<UUID, JailHistoryDaoImpl> activeSentences = new ConcurrentHashMap<>();
+    private final Map<UUID, ActiveSentence> activeSentences = new ConcurrentHashMap<>();
 
     private @Nullable BukkitRunnable servingTask;
     private long lastAutosaveAt;
@@ -98,20 +97,19 @@ public final class JailingManagerImp implements JailingManager {
     public JailingManagerImp(
             @NotNull PoliceRegionManager policeRegionManager,
             @NotNull RegionService regionService,
-            @NotNull JailHistoryDaoRepository jailHistoryDaoRepository,
-            @NotNull JailInventoryDaoRepository jailInventoryDaoRepository,
+            @NotNull HomelandDatabase database,
             @NotNull HomelandSecurity plugin,
             @NotNull EventPublisher events
     ) {
         this.policeRegionManager = Objects.requireNonNull(policeRegionManager, "policeRegionManager");
         this.regionService = Objects.requireNonNull(regionService, "regionService");
-        this.jailHistoryDaoRepository = jailHistoryDaoRepository;
+        this.database = Objects.requireNonNull(database, "database");
         this.plugin = plugin;
         this.events = Objects.requireNonNull(events, "events");
         this.jailHistoryDtos = new CopyOnWriteArrayList<>();
         this.recordManager = plugin.getPlayerRecordManager();
         this.fugitiveManager = new FugitiveManagerImp(this, plugin, events);
-        this.inventoryVault = new JailInventoryVault(plugin, jailInventoryDaoRepository);
+        this.inventoryVault = new JailInventoryVault(plugin, database);
     }
 
     /**
@@ -135,14 +133,14 @@ public final class JailingManagerImp implements JailingManager {
                     : saveAllSentences();
 
             flushed
-                    .thenCompose(_ -> jailHistoryDaoRepository.loadAllAsync())
-                    .thenAccept(jailHistoryDaos -> {
+                    .thenCompose(_ -> database.query(JailHistoryMapper.class, JailHistoryMapper::selectAll))
+                    .thenAccept(jailHistoryRows -> {
                         jailHistoryDtos.clear(); // clean for re-loading
                         activeSentences.clear();
-                        for (JailHistoryDao jailHistoryDao : jailHistoryDaos) {
-                            jailHistoryDtos.add(JailHistoryDto.loadEntry(jailHistoryDao));
+                        for (JailHistoryRow jailHistoryRow : jailHistoryRows) {
+                            jailHistoryDtos.add(JailHistoryDto.loadEntry(jailHistoryRow));
                         }
-                        restoreActiveSentences(jailHistoryDaos);
+                        restoreActiveSentences(jailHistoryRows);
                         StyledLog.info(plugin.getComponentLogger(), Component.text()
                                 .append(Component.text("[Jail] ", NamedTextColor.GOLD))
                                 .append(Component.text("Preloaded ", NamedTextColor.GRAY))
@@ -202,48 +200,49 @@ public final class JailingManagerImp implements JailingManager {
      * Rows persisted as serving restore <em>paused</em>: the downtime between shutdown and now was
      * not served, and the sentence resumes when the player joins.
      */
-    private void restoreActiveSentences(@NotNull Collection<JailHistoryDao> jailHistoryDaos) {
-        Map<UUID, JailHistoryDao> latestJailByPlayer = new HashMap<>();
+    private void restoreActiveSentences(@NotNull Collection<JailHistoryRow> jailHistoryRows) {
+        Map<UUID, JailHistoryRow> latestJailByPlayer = new HashMap<>();
         Map<UUID, Long> lastReleasedAtByPlayer = new HashMap<>();
 
-        for (JailHistoryDao dao : jailHistoryDaos) {
-            UUID playerUniqueIdentifier = dao.getCriminalUniqueIdentifier();
-            if (JailHistoryDto.JailHistoryType.JAIL.getId().equals(dao.getEventType())) {
-                latestJailByPlayer.merge(playerUniqueIdentifier, dao,
-                        (a, b) -> a.getEventAtEpochMs() >= b.getEventAtEpochMs() ? a : b);
-            } else if (JailHistoryDto.JailHistoryType.RELEASE.getId().equals(dao.getEventType())) {
-                lastReleasedAtByPlayer.merge(playerUniqueIdentifier, dao.getEventAtEpochMs(), Math::max);
+        for (JailHistoryRow row : jailHistoryRows) {
+            UUID playerUniqueIdentifier = row.criminalUniqueIdentifier();
+            if (JailHistoryDto.JailHistoryType.JAIL.getId().equals(row.eventType())) {
+                latestJailByPlayer.merge(playerUniqueIdentifier, row,
+                        (a, b) -> a.eventAtEpochMs() >= b.eventAtEpochMs() ? a : b);
+            } else if (JailHistoryDto.JailHistoryType.RELEASE.getId().equals(row.eventType())) {
+                lastReleasedAtByPlayer.merge(playerUniqueIdentifier, row.eventAtEpochMs(), Math::max);
             }
         }
 
-        for (Map.Entry<UUID, JailHistoryDao> jailing : latestJailByPlayer.entrySet()) {
-            JailHistoryDao latest = jailing.getValue();
+        for (Map.Entry<UUID, JailHistoryRow> jailing : latestJailByPlayer.entrySet()) {
+            JailHistoryRow latest = jailing.getValue();
             long lastReleasedAt = lastReleasedAtByPlayer.getOrDefault(jailing.getKey(), Long.MIN_VALUE);
 
-            boolean stillOwed = lastReleasedAt < latest.getEventAtEpochMs()
-                    && latest.getRemainingMs() != null
-                    && latest.getRemainingMs() > 0;
+            boolean stillOwed = lastReleasedAt < latest.eventAtEpochMs()
+                    && latest.remainingMs() != null
+                    && latest.remainingMs() > 0;
 
             if (!stillOwed) {
                 continue;
             }
 
-            JailHistoryDaoImpl entity = JailHistoryDaoImpl.builder()
-                    .changeUuid(latest.getChangeUuid())
-                    .criminalUniqueIdentifier(latest.getCriminalUniqueIdentifier())
-                    .eventType(latest.getEventType())
-                    .eventAtEpochMs(latest.getEventAtEpochMs())
-                    .actorIdentifier(latest.getActorIdentifier())
-                    .reason(latest.getReason())
-                    .jailRegionIdentifier(latest.getJailRegionIdentifier())
-                    .sentenceLengthMs(latest.getSentenceLengthMs())
-                    .metadata(latest.getMetadata())
-                    .remainingMs(latest.getRemainingMs())
-                    .checkpointAtEpochMs(latest.getCheckpointAtEpochMs())
-                    .serving(false)
-                    .build();
+            // Restored paused, and with no release reason, which a JAIL row is never written with.
+            JailHistoryRow paused = new JailHistoryRow(
+                    latest.changeUuid(),
+                    latest.criminalUniqueIdentifier(),
+                    latest.eventType(),
+                    latest.eventAtEpochMs(),
+                    latest.actorIdentifier(),
+                    latest.reason(),
+                    latest.jailRegionIdentifier(),
+                    latest.sentenceLengthMs(),
+                    null,
+                    latest.metadata(),
+                    latest.remainingMs(),
+                    latest.checkpointAtEpochMs(),
+                    false);
 
-            activeSentences.put(latest.getCriminalUniqueIdentifier(), entity);
+            activeSentences.put(latest.criminalUniqueIdentifier(), new ActiveSentence(paused));
         }
     }
 
@@ -271,8 +270,8 @@ public final class JailingManagerImp implements JailingManager {
     private void tickSentences() {
         List<UUID> expired = new ArrayList<>();
 
-        for (Map.Entry<UUID, JailHistoryDaoImpl> entry : activeSentences.entrySet()) {
-            JailHistoryDaoImpl row = entry.getValue();
+        for (Map.Entry<UUID, ActiveSentence> entry : activeSentences.entrySet()) {
+            ActiveSentence row = entry.getValue();
             if (!Boolean.TRUE.equals(row.getServing())) {
                 continue;
             }
@@ -290,11 +289,9 @@ public final class JailingManagerImp implements JailingManager {
         long now = System.currentTimeMillis();
         if (now - lastAutosaveAt >= autosaveIntervalMillis()) {
             lastAutosaveAt = now;
-            for (JailHistoryDaoImpl row : activeSentences.values()) {
-                if (Boolean.TRUE.equals(row.getServing())) {
-                    saveSentenceRow(row);
-                }
-            }
+            saveSentenceRows(activeSentences.values().stream()
+                    .filter(row -> Boolean.TRUE.equals(row.getServing()))
+                    .toList());
         }
     }
 
@@ -302,7 +299,7 @@ public final class JailingManagerImp implements JailingManager {
      * Materializes elapsed serving time into the row: {@code remaining -= now - checkpoint}.
      * No-op while paused, and always driven by measured wall clock, never an assumed period.
      */
-    private void advance(@NotNull JailHistoryDaoImpl row) {
+    private void advance(@NotNull ActiveSentence row) {
         if (!Boolean.TRUE.equals(row.getServing())) {
             return;
         }
@@ -315,12 +312,31 @@ public final class JailingManagerImp implements JailingManager {
         row.setCheckpointAtEpochMs(now);
     }
 
-    private @NotNull CompletableFuture<Void> saveSentenceRow(@NotNull JailHistoryDaoImpl row) {
-        return jailHistoryDaoRepository.saveAsync(row)
-                .<Void>thenApply(_ -> null)
+    private @NotNull CompletableFuture<Void> saveSentenceRow(@NotNull ActiveSentence row) {
+        JailHistoryRow snapshot = row.toRow();
+        return database.update(JailHistoryMapper.class, mapper -> mapper.upsert(snapshot))
                 .exceptionally(ex -> {
                     StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to save sentence row for "
                             + row.getCriminalUniqueIdentifier() + ": " + ex.getMessage(), NamedTextColor.RED));
+                    return null;
+                });
+    }
+
+    /**
+     * Writes these sentence rows whole, as one batch. Whole rather than only the working columns:
+     * this is also what retries a first write that failed, and a row amended since.
+     */
+    private @NotNull CompletableFuture<Void> saveSentenceRows(@NotNull Collection<ActiveSentence> rows) {
+        if (rows.isEmpty()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        List<JailHistoryRow> snapshots = rows.stream().map(ActiveSentence::toRow).toList();
+        return database.batch(JailHistoryMapper.class, mapper -> snapshots.forEach(mapper::upsert))
+                .exceptionally(ex -> {
+                    StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to save the sentence rows of "
+                            + snapshots.stream().map(row -> row.criminalUniqueIdentifier().toString())
+                                    .collect(Collectors.joining(", "))
+                            + ": " + ex.getMessage(), NamedTextColor.RED));
                     return null;
                 });
     }
@@ -336,13 +352,13 @@ public final class JailingManagerImp implements JailingManager {
     }
 
     @Override
-    public @NotNull Optional<JailHistoryDao> getActiveSentence(@NotNull UUID playerUniqueIdentifier) {
-        return Optional.ofNullable(activeSentences.get(playerUniqueIdentifier));
+    public @NotNull Optional<JailHistoryRow> getActiveSentence(@NotNull UUID playerUniqueIdentifier) {
+        return Optional.ofNullable(activeSentences.get(playerUniqueIdentifier)).map(ActiveSentence::toRow);
     }
 
     @Override
     public @NotNull OptionalLong getRemainingSentenceMs(@NotNull UUID playerUniqueIdentifier) {
-        JailHistoryDaoImpl row = activeSentences.get(playerUniqueIdentifier);
+        ActiveSentence row = activeSentences.get(playerUniqueIdentifier);
         if (row == null) {
             return OptionalLong.empty();
         }
@@ -363,7 +379,7 @@ public final class JailingManagerImp implements JailingManager {
             @NotNull String actorIdentifier,
             @NotNull String reason
     ) {
-        JailHistoryDaoImpl row = activeSentences.get(playerUniqueIdentifier);
+        ActiveSentence row = activeSentences.get(playerUniqueIdentifier);
         if (row == null || amountMs < 0) {
             return CompletableFuture.completedFuture(null);
         }
@@ -402,7 +418,7 @@ public final class JailingManagerImp implements JailingManager {
 
     @Override
     public @NotNull CompletableFuture<Void> pauseSentence(@NotNull UUID playerUniqueIdentifier) {
-        JailHistoryDaoImpl row = activeSentences.get(playerUniqueIdentifier);
+        ActiveSentence row = activeSentences.get(playerUniqueIdentifier);
         if (row == null || !Boolean.TRUE.equals(row.getServing())) {
             return CompletableFuture.completedFuture(null);
         }
@@ -414,7 +430,7 @@ public final class JailingManagerImp implements JailingManager {
 
     @Override
     public @NotNull CompletableFuture<Void> resumeSentence(@NotNull UUID playerUniqueIdentifier) {
-        JailHistoryDaoImpl row = activeSentences.get(playerUniqueIdentifier);
+        ActiveSentence row = activeSentences.get(playerUniqueIdentifier);
         if (row == null || Boolean.TRUE.equals(row.getServing())) {
             return CompletableFuture.completedFuture(null);
         }
@@ -426,7 +442,7 @@ public final class JailingManagerImp implements JailingManager {
 
     @Override
     public @NotNull CompletableFuture<Void> releaseSentence(@NotNull UUID playerUniqueIdentifier, @NotNull String actorIdentifier, @NotNull String reason) {
-        JailHistoryDaoImpl row = activeSentences.remove(playerUniqueIdentifier);
+        ActiveSentence row = activeSentences.remove(playerUniqueIdentifier);
         if (row == null) {
             return CompletableFuture.completedFuture(null);
         }
@@ -514,7 +530,7 @@ public final class JailingManagerImp implements JailingManager {
             return false;
         }
 
-        JailHistoryDaoImpl active = activeSentences.get(playerUniqueIdentifier);
+        ActiveSentence active = activeSentences.get(playerUniqueIdentifier);
         boolean released = active != null && changeUuids.contains(active.getChangeUuid());
         if (released) {
             endSentenceQuietly(playerUniqueIdentifier);
@@ -570,7 +586,7 @@ public final class JailingManagerImp implements JailingManager {
         Boolean serving = false;
         boolean released = false;
 
-        JailHistoryDaoImpl active = activeSentences.get(playerUniqueIdentifier);
+        ActiveSentence active = activeSentences.get(playerUniqueIdentifier);
         if (active != null && active.getChangeUuid().equals(jailChangeUuid)) {
             advance(active);
             long left = Math.max(0L, (active.getRemainingMs() == null ? 0L : active.getRemainingMs()) - removeMs);
@@ -632,7 +648,7 @@ public final class JailingManagerImp implements JailingManager {
 
     private void deleteHistoryRows(@NotNull Set<UUID> changeUuids) {
         for (UUID changeUuid : changeUuids) {
-            jailHistoryDaoRepository.deleteByKeyAsync(changeUuid)
+            database.update(JailHistoryMapper.class, mapper -> mapper.delete(changeUuid))
                     .exceptionally(ex -> {
                         StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to delete jail history row "
                                 + changeUuid + ": " + ex.getMessage(), NamedTextColor.RED));
@@ -741,7 +757,7 @@ public final class JailingManagerImp implements JailingManager {
             boolean absent
     ) {
         UUID prisonerUniqueIdentifier = prisoner.getUniqueId();
-        JailHistoryDaoImpl sentenceRow = activeSentences.get(prisonerUniqueIdentifier);
+        ActiveSentence sentenceRow = activeSentences.get(prisonerUniqueIdentifier);
         if (sentenceRow == null) {
             return CompletableFuture.completedFuture(0L); // nothing to be recaptured into
         }
@@ -853,12 +869,9 @@ public final class JailingManagerImp implements JailingManager {
 
     @Override
     public @NotNull CompletableFuture<Void> saveAllSentences() {
-        List<CompletableFuture<Void>> saves = new ArrayList<>();
-        for (JailHistoryDaoImpl row : activeSentences.values()) {
-            advance(row);
-            saves.add(saveSentenceRow(row));
-        }
-        return CompletableFuture.allOf(saves.toArray(new CompletableFuture<?>[0]));
+        List<ActiveSentence> rows = new ArrayList<>(activeSentences.values());
+        rows.forEach(this::advance);
+        return saveSentenceRows(rows);
     }
 
     @Override
@@ -868,35 +881,28 @@ public final class JailingManagerImp implements JailingManager {
         }
 
         // Only the three working columns change while a sentence is served, so a targeted UPDATE
-        // by primary key is enough - and it runs on this thread, bypassing the scheduler the async
-        // repository needs (unavailable during disable).
-        String updateStatement = "UPDATE `jail_history` SET `remaining_ms` = ?, `checkpoint_at_epoch_ms` = ?, `serving` = ? WHERE `change_uuid` = ?";
+        // by primary key is enough. Waited for here: the server is going down, and the database
+        // is closed only after this returns.
+        List<ActiveSentence> rows = new ArrayList<>(activeSentences.values());
+        rows.forEach(this::advance);
 
-        int flushed = 0;
         try {
-            flushed = plugin.getMySQLManager().executeWithConnection(connection -> {
-                int written = 0;
-                try (PreparedStatement statement = connection.prepareStatement(updateStatement)) {
-                    for (JailHistoryDaoImpl row : activeSentences.values()) {
-                        advance(row);
-                        statement.setLong(1, row.getRemainingMs() == null ? 0L : row.getRemainingMs());
-                        statement.setLong(2, row.getCheckpointAtEpochMs() == null ? System.currentTimeMillis() : row.getCheckpointAtEpochMs());
-                        statement.setBoolean(3, Boolean.TRUE.equals(row.getServing()));
-                        statement.setString(4, row.getChangeUuid().toString());
-                        statement.addBatch();
-                        written++;
-                    }
-                    statement.executeBatch();
+            database.batch(JailHistoryMapper.class, mapper -> {
+                for (ActiveSentence row : rows) {
+                    mapper.updateServing(
+                            row.getChangeUuid(),
+                            row.getRemainingMs() == null ? 0L : row.getRemainingMs(),
+                            row.getCheckpointAtEpochMs() == null ? System.currentTimeMillis() : row.getCheckpointAtEpochMs(),
+                            Boolean.TRUE.equals(row.getServing()));
                 }
-                return written;
-            });
+            }).join();
         } catch (Exception exception) {
             StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to flush jail sentences on shutdown: "
                     + exception.getMessage(), NamedTextColor.RED));
             return;
         }
 
-        StyledLog.info(plugin.getComponentLogger(), jailLog("Flushed " + flushed + " active sentence(s) on shutdown.", NamedTextColor.GREEN));
+        StyledLog.info(plugin.getComponentLogger(), jailLog("Flushed " + rows.size() + " active sentence(s) on shutdown.", NamedTextColor.GREEN));
 
         // Belongings the property room took but could not store live only in memory until this
         // runs, so it goes down the same thread and the same connection as the sentences.
@@ -980,8 +986,8 @@ public final class JailingManagerImp implements JailingManager {
             return recapture(entry, reason, metadata, teleportLocation.get(), absent);
         }
 
-        // Checked only now, because a recapture reads no length. The dialog slider already floors
-        // at 1, but the public API must refuse this too: a zero-length sentence expires on the
+        // Checked only now, because a recapture reads no length. The jailing form already refuses
+        // a zero length, but the public API must refuse it too: a zero-length sentence expires on the
         // next tick and zeroes the wanted level.
         if (sentenceMs <= 0) {
             Messages.send(officer, MessageKeys.JAIL_SENTENCE_TOO_SHORT);
@@ -1010,7 +1016,7 @@ public final class JailingManagerImp implements JailingManager {
                     jailHistoryDtos.add(dto);
 
                     // The persisted JAIL row is also the active sentence: same entity, one write path.
-                    JailHistoryDaoImpl sentenceRow = historyRowOf(dto);
+                    ActiveSentence sentenceRow = new ActiveSentence(historyRowOf(dto));
 
                     if (absent) {
                         // Sentenced in absentia: the clock must not run while they are gone. Their
@@ -1020,7 +1026,8 @@ public final class JailingManagerImp implements JailingManager {
 
                     activeSentences.put(jailed.getUniqueId(), sentenceRow);
 
-                    jailHistoryDaoRepository.saveAsync(sentenceRow)
+                    JailHistoryRow firstWrite = sentenceRow.toRow();
+                    database.update(JailHistoryMapper.class, mapper -> mapper.upsert(firstWrite))
                             .exceptionally(ex -> {
                                 StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to save the jail sentence row of "
                                         + jailed.getName() + "; keeping it in memory and retrying on autosave. Cause: "
@@ -1119,26 +1126,27 @@ public final class JailingManagerImp implements JailingManager {
      * The persistable row behind a history entry. One mapping, so a new column is added once rather
      * than in each of the three places an entry is written.
      */
-    private static @NotNull JailHistoryDaoImpl historyRowOf(@NotNull JailHistoryDto dto) {
-        return JailHistoryDaoImpl.builder()
-                .changeUuid(dto.changeUuid())
-                .criminalUniqueIdentifier(dto.criminalUniqueIdentifier())
-                .eventType(dto.eventType().getId())
-                .eventAtEpochMs(dto.eventAtEpochMs())
-                .actorIdentifier(dto.actorIdentifier())
-                .reason(dto.reason())
-                .jailRegionIdentifier(dto.jailRegionIdentifier())
-                .sentenceLengthMs(dto.sentenceLengthMs())
-                .metadata(dto.metadata())
-                .remainingMs(dto.remainingMs())
-                .checkpointAtEpochMs(dto.checkpointAtEpochMs())
-                .serving(dto.serving())
-                .build();
+    private static @NotNull JailHistoryRow historyRowOf(@NotNull JailHistoryDto dto) {
+        return new JailHistoryRow(
+                dto.changeUuid(),
+                dto.criminalUniqueIdentifier(),
+                dto.eventType().getId(),
+                dto.eventAtEpochMs(),
+                dto.actorIdentifier(),
+                dto.reason(),
+                dto.jailRegionIdentifier(),
+                dto.sentenceLengthMs(),
+                null,
+                dto.metadata(),
+                dto.remainingMs(),
+                dto.checkpointAtEpochMs(),
+                dto.serving());
     }
 
     /** Writes a history entry, best effort; the in-memory list is the copy players read from. */
     private void saveHistoryRow(@NotNull JailHistoryDto dto, @NotNull String describeEntry) {
-        jailHistoryDaoRepository.saveAsync(historyRowOf(dto))
+        JailHistoryRow row = historyRowOf(dto);
+        database.update(JailHistoryMapper.class, mapper -> mapper.upsert(row))
                 .exceptionally(ex -> {
                     StyledLog.error(plugin.getComponentLogger(), jailLog("Failed to save " + describeEntry
                             + ": " + ex.getMessage(), NamedTextColor.RED));

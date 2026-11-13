@@ -56,7 +56,7 @@ public class JailMineListener implements Listener {
         // Credits require an actively serving clock. This also closes the relog window where the
         // fugitive flag has not been restored from the database yet (the row is still paused).
         boolean serving = jailingManager.getActiveSentence(miner.getUniqueId())
-                .map(row -> Boolean.TRUE.equals(row.getServing()))
+                .map(row -> Boolean.TRUE.equals(row.serving()))
                 .orElse(false);
         if (!serving) {
             return;

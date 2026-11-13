@@ -57,17 +57,18 @@ public interface InvestigationProgressManager {
     CompletableFuture<Void> restoreSession(@NotNull UUID sessionId);
 
     /**
-     * Rehydrates the persisted, still-active progress sessions of an investigation back into memory.
+     * Rehydrates the persisted, still-active progress sessions of these investigations back into
+     * memory, read together rather than one investigation at a time.
      * <p>
      * Sessions live in memory during normal play and are only mirrored to the database, so without this
      * a restart would lose every detective's start time and accumulated clue set. Terminal sessions
      * (completed, canceled or timed out) are deliberately skipped.
      *
-     * @param investigationId the investigation whose sessions should be restored
+     * @param investigationIds the investigations whose sessions should be restored
      * @return a future completing once the sessions have been restored
      */
     @NotNull
-    CompletableFuture<Void> restoreSessionsForInvestigation(@NotNull UUID investigationId);
+    CompletableFuture<Void> restoreSessionsForInvestigations(@NotNull Collection<UUID> investigationIds);
 
     @NotNull
     CompletableFuture<Void> closeSession(@NotNull UUID sessionId, @NotNull SessionStatus finalStatus);

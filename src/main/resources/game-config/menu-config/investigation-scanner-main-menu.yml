@@ -1,11 +1,8 @@
-# The width of the tool title area in the menu
-title-width: 200
+# The title's area, before the subject
+title-area: 'SCANNER'
 
-# The width of the tool description area in the menu
-description-width: 300
-
-# The MiniMessage title of the tool menu
-title-mini-message: '<gold><b>Investigation Scanner</b></gold>'
+# The title's subject, after the area
+title-subject: 'Evidence'
 
 # Line above the evidence the detective is carrying. Placeholder: %count%. Leave empty for no header.
 carried-evidence-header-mini-message: '<gray>Carrying <white>%count%<gray> piece(s) of evidence:'
@@ -16,19 +13,10 @@ carried-evidence-line-mini-message: '<white>%clue_name% <dark_gray>|<gray> %case
 # Shown instead of the list when nothing on the detective is evidence.
 carried-evidence-none-mini-message: '<gray><i>You are not carrying any evidence to analyse.'
 
-# Width of the carried-evidence body in pixels
-carried-evidence-width: 300
+# Label of the button that analyses every piece of evidence carried, in one batch. The screen
+# closes and the bench works for a time that grows with the number of pieces. Not shown when the
+# detective carries no evidence. Its colour comes from dialog-style.yml.
+analyse-label: 'Analyse All Evidence'
 
-# Button that analyses every piece of evidence carried, in one batch.
-# One press commits the whole batch: the bench then works for a time that scales with how much
-# was brought in, rather than paying out per click.
-analyse-button-mini-message: '<aqua><b>Analyse All Evidence</b>'
-
-# The width of the analyse button
-analyse-button-width: 240
-
-# Button that closes the bench screen without analysing anything
-close-button-mini-message: '<gray>Close'
-
-# The width of the close button
-close-button-width: 116
+# Shown at the top of the screen when Analyse is pressed with no evidence carried
+nothing-carried-status: 'You are not carrying any evidence to analyse.'

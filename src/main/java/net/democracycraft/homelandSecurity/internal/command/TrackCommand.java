@@ -14,6 +14,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code /hs track cancel} - calls off the wanted-player tracking compass.
@@ -46,10 +47,11 @@ public record TrackCommand(@NotNull HomelandSecurity plugin) implements Homeland
     private void cancelTracking(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
         // Same reason as the processing guide: the compass is an action bar on a screen.
-        Player officer = CommandPlayers.playerOrTell(sender, MessageKeys.PROCESSING_PLAYERS_ONLY);
-        if (officer == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.PROCESSING_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player officer = asPlayer.get();
 
         boolean wasTracking = plugin.getPlayerTrackingManager().stopTracking(officer.getUniqueId());
         Messages.send(officer, wasTracking ? MessageKeys.TRACKING_STOPPED : MessageKeys.TRACKING_NOT_RUNNING);

@@ -5,7 +5,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.internal.data.config.game.JailingConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailProperty;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.ServingRegions;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailHistoryRow;
 import org.bukkit.Location;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
@@ -282,7 +282,7 @@ public class JailPropertyListener implements Listener {
         }
 
         return jailingManager.getActiveSentence(player.getUniqueId())
-                .map(JailHistoryDao::getChangeUuid)
+                .map(JailHistoryRow::changeUuid)
                 .orElse(null);
     }
 

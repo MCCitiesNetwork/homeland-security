@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.tool.item;
 
-import com.google.common.base.Optional;
+import java.util.Optional;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.scene.CrimeScene;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.item.MagnifiedGlass;
@@ -34,7 +34,7 @@ public class MagnifiedGlassImp extends ItemToolImp<MagnifiedGlassConfig,PlayerIn
 
     @Override
     public Optional<BukkitRunnable> getRunnable() {
-        return Optional.fromNullable(runnable);
+        return Optional.ofNullable(runnable);
     }
 
     @Override

@@ -1,21 +1,20 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenSettings;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 
 /**
- * The settings in {@code game-config/menu-config/jail/processing-confirm-menu.yml}, as Configurate
- * reads them. {@link ProcessingRoomConfirmMenuConfig} is built from this and is what the plugin
- * uses; what each setting does is written above it in the file.
+ * The settings in {@code game-config/menu-config/jail/processing-confirm-menu.yml}, as Configurate reads them. A screen
+ * reads them through {@code ScreenText}; what each setting does is written above it in the file.
  */
 @ConfigSerializable
 public record ProcessingRoomConfirmMenuSettings(
-        @Setting("menu-title-minimessage") String menuTitleMiniMessage,
-        @Setting("confirm-button-minimessage") String confirmButtonMiniMessage,
-        @Setting("confirm-button-width") int confirmButtonWidth,
-        @Setting("cancel-button-minimessage") String cancelButtonMiniMessage,
-        @Setting("cancel-button-width") int cancelButtonWidth,
+        @Setting("title-area") String titleArea,
+        @Setting("title-subject") String titleSubject,
+        @Setting("title-area-alone") String titleAreaAlone,
+        @Setting("confirm-button-label") String confirmButtonLabel,
         @Setting("info-text-minimessage") String infoTextMiniMessage,
-        @Setting("info-text-width") int infoTextWidth
-) {
+        @Setting("alone-text") String aloneText
+) implements ScreenSettings {
 }

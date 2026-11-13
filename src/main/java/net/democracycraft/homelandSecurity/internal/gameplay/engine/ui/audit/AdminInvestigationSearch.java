@@ -2,7 +2,9 @@ package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
+import net.democracycraft.homelandSecurity.internal.util.Identified;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -14,7 +16,7 @@ import java.util.UUID;
  * {@link net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager},
  * so a new angle is a new constant plus its manager method - no menu or command change.
  */
-public enum AdminInvestigationSearch {
+public enum AdminInvestigationSearch implements Identified {
 
     SUSPECT {
         @Override
@@ -50,12 +52,7 @@ public enum AdminInvestigationSearch {
     }
 
     /** Parses an option id back to a constant. */
-    public static @NotNull Optional<AdminInvestigationSearch> fromId(@NotNull String id) {
-        for (AdminInvestigationSearch type : values()) {
-            if (type.id().equalsIgnoreCase(id)) {
-                return Optional.of(type);
-            }
-        }
-        return Optional.empty();
+    public static @NotNull Optional<AdminInvestigationSearch> fromId(@Nullable String id) {
+        return Identified.byIdIgnoringCase(AdminInvestigationSearch.class, id);
     }
 }

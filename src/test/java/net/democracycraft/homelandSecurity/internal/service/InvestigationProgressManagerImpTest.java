@@ -114,7 +114,7 @@ class InvestigationProgressManagerImpTest {
     /** Loads one running session the way a boot does, through the repository. */
     private @NotNull UUID restore(@NotNull InvestigationProgressSessionDto session) {
         stored.sessions = List.of(session);
-        manager.restoreSessionsForInvestigation(investigation).join();
+        manager.restoreSessionsForInvestigations(List.of(investigation)).join();
         return session.sessionId();
     }
 
@@ -131,7 +131,7 @@ class InvestigationProgressManagerImpTest {
         private List<InvestigationProgressSessionDto> sessions = List.of();
 
         @Override
-        public @NotNull CompletableFuture<Collection<InvestigationProgressSessionDto>> listByInvestigation(@NotNull UUID investigationId) {
+        public @NotNull CompletableFuture<Collection<InvestigationProgressSessionDto>> listByInvestigations(@NotNull Collection<UUID> investigationIds) {
             return CompletableFuture.completedFuture(sessions);
         }
     }

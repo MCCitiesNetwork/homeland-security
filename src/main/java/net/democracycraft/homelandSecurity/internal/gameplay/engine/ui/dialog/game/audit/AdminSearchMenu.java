@@ -1,138 +1,191 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.audit;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminInvestigationSearch;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminSearchResolution;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminSearches;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.audit.AdminSearchMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
-import net.kyori.adventure.text.event.ClickCallback;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.audit.VoidedListMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The admin search input: a text field for a player (name or UUID) and a single-option cycle for
- * the search type, submitted by a Search button that runs the query and opens the results.
+ * The case search form: a player, by name or UUID, the search type and the resolution. Search runs
+ * the query and opens the results on top of the form, so their Back returns here with the same
+ * player filled in.
  */
-@Dialog
-public class AdminSearchMenu extends HomelandSecurityMenu<AdminSearchMenuConfig> {
+public class AdminSearchMenu implements NavigableMenu {
+
+    /** The node {@code /hs search} asks for, which the screens under this one share. */
+    public static final HomelandSecurityPermission PERMISSION = HomelandSecurityPermission.SEARCH;
 
     private static final String PLAYER_INPUT = "player";
     private static final String TYPE_INPUT = "type";
     private static final String RESOLUTION_INPUT = "resolution";
 
     private final @NotNull HomelandSecurity plugin;
-    private final @NotNull AdminInvestigationSearch initialType;
-    private final @NotNull AdminSearchResolution initialResolution;
+    private final @NotNull Player viewer;
+    private final @NotNull AdminSearchMenuConfig text;
 
-    public AdminSearchMenu(
-            @NotNull AdminSearchMenuConfig config,
+    /*
+     * What the form shows. Search sets them to what was typed, so going back to the form shows it
+     * again. Read and written on the main thread only.
+     */
+    private @NotNull AdminInvestigationSearch type;
+    private @NotNull AdminSearchResolution resolution;
+    private @NotNull String query;
+
+    private AdminSearchMenu(
             @NotNull HomelandSecurity plugin,
-            @NotNull AdminInvestigationSearch initialType,
-            @NotNull AdminSearchResolution initialResolution
+            @NotNull Player viewer,
+            @NotNull AdminInvestigationSearch type,
+            @NotNull AdminSearchResolution resolution,
+            @NotNull String query
     ) {
-        super(config);
         this.plugin = plugin;
-        this.initialType = initialType;
-        this.initialResolution = initialResolution;
+        this.viewer = viewer;
+        this.text = new AdminSearchMenuConfig(plugin.getAdminSearchMenuConfig(), Map.of());
+        this.type = type;
+        this.resolution = resolution;
+        this.query = query;
     }
 
-    /** Opens the input screen with the given type and resolution pre-selected. */
+    /** Opens the form with the given type and resolution chosen, as the start of a fresh trail. */
     public static void open(
             @NotNull HomelandSecurity plugin,
             @NotNull Player viewer,
             @NotNull AdminInvestigationSearch initialType,
             @NotNull AdminSearchResolution initialResolution
     ) {
-        Map<String, String> placeholders = Map.of(
-                "%type%", initialType.id(), "%resolution%", initialResolution.id(), "%query%", "");
-        AdminSearchMenu menu = new AdminSearchMenu(
-                new AdminSearchMenuConfig(plugin.getAdminSearchMenuConfig(), placeholders),
-                plugin, initialType, initialResolution);
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(menu);
-        if (dialog != null) {
-            viewer.showDialog(dialog);
-        }
+        MenuNavigator.openRoot(viewer, of(plugin, viewer, initialType, initialResolution, ""));
     }
 
-    @net.democracycraft.democracyLib.api.dialog.DialogInput(id = PLAYER_INPUT, order = 1)
-    public DialogInput getPlayerInput() {
-        return DialogInput.text(
-                PLAYER_INPUT,
-                config.getPlayerInputWidth(),
-                config.getPlayerInputLabel(),
-                true,
-                "",
-                config.getPlayerInputMaxLength(),
-                null
-        );
+    /** The form with everything filled in. */
+    static @NotNull AdminSearchMenu of(
+            @NotNull HomelandSecurity plugin,
+            @NotNull Player viewer,
+            @NotNull AdminInvestigationSearch type,
+            @NotNull AdminSearchResolution resolution,
+            @NotNull String query
+    ) {
+        return new AdminSearchMenu(plugin, viewer, type, resolution, query);
     }
 
-    @net.democracycraft.democracyLib.api.dialog.DialogInput(id = TYPE_INPUT, order = 2)
-    public DialogInput getTypeInput() {
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return of(plugin, viewer, type, resolution, query);
+    }
+
+    /** What {@code /hs search} asks. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return PERMISSION.has(player);
+    }
+
+    @Override
+    public @NotNull Component subject() {
+        return text.title();
+    }
+
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        DialogStyle current = plugin.getDialogStyle();
+        return MenuDialogs.screen(
+                this,
+                current,
+                Breadcrumb.title(current, text.area(), text.title()),
+                status,
+                List.of(),
+                List.of(playerInput(current), typeInput(current), resolutionInput(current)),
+                Arrays.asList(voidedButton(current), searchButton(current)),
+                MenuDialogs.backExit(current, viewer));
+    }
+
+    private @NotNull DialogInput playerInput(@NotNull DialogStyle style) {
+        return MenuDialogs.textBox(style, PLAYER_INPUT, text.text(text.settings().playerInputLabelMiniMessage()),
+                query, text.settings().playerInputMaxLength());
+    }
+
+    private @NotNull DialogInput typeInput(@NotNull DialogStyle style) {
         return DialogInput.singleOption(
                 TYPE_INPUT,
-                config.getTypeInputWidth(),
-                List.of(
-                        SingleOptionDialogInput.OptionEntry.create(
-                                AdminInvestigationSearch.SUSPECT.id(), config.getTypeSuspectLabel(),
-                                initialType == AdminInvestigationSearch.SUSPECT),
-                        SingleOptionDialogInput.OptionEntry.create(
-                                AdminInvestigationSearch.VICTIM.id(), config.getTypeVictimLabel(),
-                                initialType == AdminInvestigationSearch.VICTIM),
-                        SingleOptionDialogInput.OptionEntry.create(
-                                AdminInvestigationSearch.DETECTIVE.id(), config.getTypeDetectiveLabel(),
-                                initialType == AdminInvestigationSearch.DETECTIVE)
-                ),
-                config.getTypeInputLabel(),
+                style.bodyWidth(),
+                List.of(typeOption(AdminInvestigationSearch.SUSPECT),
+                        typeOption(AdminInvestigationSearch.VICTIM),
+                        typeOption(AdminInvestigationSearch.DETECTIVE)),
+                text.text(text.settings().typeInputLabelMiniMessage()),
                 true
         );
     }
 
-    @net.democracycraft.democracyLib.api.dialog.DialogInput(id = RESOLUTION_INPUT, order = 3)
-    public DialogInput getResolutionInput() {
+    private @NotNull SingleOptionDialogInput.OptionEntry typeOption(@NotNull AdminInvestigationSearch option) {
+        return SingleOptionDialogInput.OptionEntry.create(option.id(), text.typeLabel(option), type == option);
+    }
+
+    private @NotNull DialogInput resolutionInput(@NotNull DialogStyle style) {
         return DialogInput.singleOption(
                 RESOLUTION_INPUT,
-                config.getResolutionInputWidth(),
-                List.of(
-                        SingleOptionDialogInput.OptionEntry.create(
-                                AdminSearchResolution.DEFAULT.id(), config.getResolutionDefaultLabel(),
-                                initialResolution == AdminSearchResolution.DEFAULT),
-                        SingleOptionDialogInput.OptionEntry.create(
-                                AdminSearchResolution.SELF_DEFENCE.id(), config.getResolutionSelfDefenceLabel(),
-                                initialResolution == AdminSearchResolution.SELF_DEFENCE)
-                ),
-                config.getResolutionInputLabel(),
+                style.bodyWidth(),
+                List.of(resolutionOption(AdminSearchResolution.DEFAULT),
+                        resolutionOption(AdminSearchResolution.SELF_DEFENCE)),
+                text.text(text.settings().resolutionInputLabelMiniMessage()),
                 true
         );
     }
 
-    @DialogButton(id = "search", order = 1)
-    public ActionButton.Builder getSearchButton() {
-        return ActionButton.builder(config.getSearchButton())
-                .width(config.getSearchButtonWidth())
-                .action(DialogAction.customClick((response, audience) -> {
-                    if (!(audience instanceof Player admin)) return;
+    private @NotNull SingleOptionDialogInput.OptionEntry resolutionOption(@NotNull AdminSearchResolution option) {
+        return SingleOptionDialogInput.OptionEntry.create(option.id(), text.resolutionLabel(option), resolution == option);
+    }
 
-                    String query = response.getText(PLAYER_INPUT);
-                    String typeId = response.getText(TYPE_INPUT);
-                    AdminInvestigationSearch type = AdminInvestigationSearch.fromId(typeId == null ? "" : typeId)
-                            .orElse(initialType);
-                    String resolutionId = response.getText(RESOLUTION_INPUT);
-                    AdminSearchResolution resolution = AdminSearchResolution.fromId(resolutionId == null ? "" : resolutionId);
+    private @Nullable MenuButton searchButton(@NotNull DialogStyle style) {
+        return MenuDialogs.button(style, ButtonRole.ACTION, text.text(text.settings().searchLabel()), null,
+                (player, response) -> search(player, response.getText(TYPE_INPUT), response.getText(RESOLUTION_INPUT),
+                        MenuDialogs.typed(response, PLAYER_INPUT)));
+    }
 
-                    AdminSearches.run(plugin, admin, type, resolution, query == null ? "" : query.trim());
-                }, ClickCallback.Options.builder().build()));
+    private void search(@NotNull Player admin, @Nullable String typeId, @Nullable String resolutionId,
+            @NotNull String typed) {
+        this.type = AdminInvestigationSearch.fromId(typeId == null ? "" : typeId).orElse(type);
+        this.resolution = AdminSearchResolution.fromId(resolutionId == null ? "" : resolutionId);
+        this.query = typed;
+
+        if (query.isEmpty()) {
+            MenuNavigator.replace(admin, reopen(), StatusLine.error(text.text(text.settings().noQueryStatus())));
+            return;
+        }
+        AdminSearches.run(plugin, admin, MenuNavigator.Placement.ON_TOP, type, resolution, query);
+    }
+
+    /**
+     * Opens the Voided list on top of the form. Left out for anybody without the review node, and
+     * until the voids have loaded. The label lives with the list, in {@code voided-list-menu.yml}.
+     */
+    private @Nullable MenuButton voidedButton(@NotNull DialogStyle style) {
+        if (!VoidedListMenu.PERMISSION.has(viewer) || plugin.findRecordVoider().isEmpty()) {
+            return null;
+        }
+        VoidedListMenuSettings voided = plugin.getVoidedListMenuConfig();
+        return MenuDialogs.button(style, ButtonRole.OPEN,
+                new ScreenText<>(voided, Map.of()).text(voided.adminSearchButtonLabel()), null,
+                (reviewer, _) -> VoidedListMenu.open(reviewer, plugin, MenuNavigator.Placement.ON_TOP));
     }
 }

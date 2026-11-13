@@ -10,8 +10,7 @@ import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.internal.util.component.ComponentUtil;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FugitiveStatusDao;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.FugitiveStatusRow;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.FugitiveStatusModule;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
@@ -36,7 +35,7 @@ public class FugitiveManagerImp implements FugitiveManager {
     public static final String ESCAPE_ACTOR = "system:fugitive";
 
     private final @NotNull JailingManager jailingManager;
-    private final @NotNull List<FugitiveStatusDao> fugitiveStatus;
+    private final @NotNull List<FugitiveStatusRow> fugitiveStatus;
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull EventPublisher events;
     private final @NotNull FugitiveStatusModule fugitiveStatusModule;
@@ -47,7 +46,7 @@ public class FugitiveManagerImp implements FugitiveManager {
 
     /**
      * @param jailingManager the jailing manager containing this fugitiveManager
-     * @param plugin {@link DatabaseBootstrap} must be initialized first
+     * @param plugin its database must be open already
      */
     public FugitiveManagerImp(@NotNull JailingManager jailingManager, @NotNull HomelandSecurity plugin, @NotNull EventPublisher events) {
         this.jailingManager = jailingManager;
@@ -56,13 +55,12 @@ public class FugitiveManagerImp implements FugitiveManager {
         // Both structures are touched from the main thread and from DB-completion threads, so they
         // must be concurrent; Bukkit-facing decisions still hop to the main thread at the call sites.
         this.fugitiveStatus = new CopyOnWriteArrayList<>();
-        this.fugitiveStatusModule = new FugitiveStatusModule(
-                this.plugin.getDatabaseBootstrap().getFugitiveStatusDaoRepository());
+        this.fugitiveStatusModule = new FugitiveStatusModule(this.plugin.getHomelandDatabase());
     }
 
-    private @NotNull Optional<FugitiveStatusDao> getCachedStatus(@NotNull UUID playerUniqueIdentifier) {
+    private @NotNull Optional<FugitiveStatusRow> getCachedStatus(@NotNull UUID playerUniqueIdentifier) {
         return this.fugitiveStatus.stream()
-                .filter(status -> status.getPlayerUniqueIdentifier().equals(playerUniqueIdentifier))
+                .filter(status -> status.playerUniqueIdentifier().equals(playerUniqueIdentifier))
                 .findFirst();
     }
 
@@ -73,7 +71,7 @@ public class FugitiveManagerImp implements FugitiveManager {
                 .forEach(this::scanFugitive);
 
         return this.fugitiveStatus.stream()
-                .map(status -> this.plugin.getServer().getPlayer(status.getPlayerUniqueIdentifier()))
+                .map(status -> this.plugin.getServer().getPlayer(status.playerUniqueIdentifier()))
                 .filter(Objects::nonNull)
                 .toList();
     }
@@ -85,7 +83,7 @@ public class FugitiveManagerImp implements FugitiveManager {
 
     @Override
     public void removeFugitive(@NotNull Player player) {
-        this.fugitiveStatus.removeIf(status -> status.getPlayerUniqueIdentifier().equals(player.getUniqueId()));
+        this.fugitiveStatus.removeIf(status -> status.playerUniqueIdentifier().equals(player.getUniqueId()));
         // Logged off: the count stops here and picks up from the saved total when they return.
         this.timeAtLarge.stop(player.getUniqueId());
     }
@@ -93,10 +91,10 @@ public class FugitiveManagerImp implements FugitiveManager {
     /**
      * Upserts the local runtime cache. When {@code knownStatus} is null (public
      * API / manual call) a fresh entry is started from now. When called with the
-     * DAO returned by {@link #updateStatus(Player)}, the persisted value is used
+     * row returned by {@link #updateStatus(Player)}, the persisted value is used
      * as-is so the cache never drifts from the database.
      */
-    private void cacheFugitive(@NotNull Player player, @Nullable FugitiveStatusDao knownStatus) {
+    private void cacheFugitive(@NotNull Player player, @Nullable FugitiveStatusRow knownStatus) {
         if (this.getCachedStatus(player.getUniqueId()).isPresent()) {
             return;
         }
@@ -104,12 +102,12 @@ public class FugitiveManagerImp implements FugitiveManager {
         if (knownStatus != null) {
             this.fugitiveStatus.add(knownStatus);
             // Carries on from what earlier sessions of this escape counted.
-            this.timeAtLarge.start(player.getUniqueId(), knownStatus.getTimeAsFugitive());
+            this.timeAtLarge.start(player.getUniqueId(), knownStatus.timeAsFugitive());
             return;
         }
 
         this.timeAtLarge.start(player.getUniqueId(), 0L);
-        this.fugitiveStatus.add(FugitiveStatusModule.buildStatusEntry(
+        this.fugitiveStatus.add(new FugitiveStatusRow(
                 player.getUniqueId(),
                 0L,
                 true
@@ -409,7 +407,7 @@ public class FugitiveManagerImp implements FugitiveManager {
     @Override
     public boolean isFugitive(@NotNull Player player) {
         return this.getCachedStatus(player.getUniqueId())
-                .map(FugitiveStatusDao::isFugitive)
+                .map(FugitiveStatusRow::isFugitive)
                 .orElse(false);
     }
 
@@ -443,7 +441,7 @@ public class FugitiveManagerImp implements FugitiveManager {
     @Override
     public @NotNull CompletableFuture<Void> clearFugitive(@NotNull UUID playerUniqueIdentifier) {
         this.timeAtLarge.stop(playerUniqueIdentifier);
-        this.fugitiveStatus.removeIf(status -> status.getPlayerUniqueIdentifier().equals(playerUniqueIdentifier));
+        this.fugitiveStatus.removeIf(status -> status.playerUniqueIdentifier().equals(playerUniqueIdentifier));
         // A pending grace countdown makes no sense for someone no longer escapable from anything.
         this.cancelGraceCountdown(playerUniqueIdentifier);
 
@@ -453,7 +451,7 @@ public class FugitiveManagerImp implements FugitiveManager {
 
         // The count goes back to zero, so a later escape is charged for itself alone.
         return fugitiveStatusModule.updateFugitiveStatus(
-                FugitiveStatusModule.buildStatusEntry(playerUniqueIdentifier, 0L, false));
+                new FugitiveStatusRow(playerUniqueIdentifier, 0L, false));
     }
 
     /**
@@ -481,15 +479,15 @@ public class FugitiveManagerImp implements FugitiveManager {
      * not fugitive holds nothing for this escape; rows written before the count was reset at
      * recapture still carry every earlier escape's total.
      */
-    private static long savedTimeAtLargeMs(@NotNull FugitiveStatusDao status) {
-        return status.isFugitive() ? status.getTimeAsFugitive() : 0L;
+    private static long savedTimeAtLargeMs(@NotNull FugitiveStatusRow status) {
+        return status.isFugitive() ? status.timeAsFugitive() : 0L;
     }
 
     /**
      * Persists the fugitive status, only ever escalating the flag: once fugitive, the persisted
      * flag stays true until {@link #clearFugitive(Player)}. Non-fugitives are left untouched.
      */
-    public @NotNull CompletableFuture<FugitiveStatusDao> updateStatus(@NotNull Player player) {
+    public @NotNull CompletableFuture<FugitiveStatusRow> updateStatus(@NotNull Player player) {
         UUID playerUniqueIdentifier = player.getUniqueId();
         // Taken now, not when the database answers, so the saved count is the count at this moment.
         OptionalLong counted = this.timeAtLarge.checkpoint(playerUniqueIdentifier);
@@ -506,8 +504,8 @@ public class FugitiveManagerImp implements FugitiveManager {
                         : CompletableFuture.completedFuture(status));
     }
 
-    private @NotNull CompletableFuture<FugitiveStatusDao> saveFugitive(@NotNull UUID playerUniqueIdentifier, long atLargeMs) {
-        var newStatus = FugitiveStatusModule.buildStatusEntry(playerUniqueIdentifier, atLargeMs, true);
+    private @NotNull CompletableFuture<FugitiveStatusRow> saveFugitive(@NotNull UUID playerUniqueIdentifier, long atLargeMs) {
+        var newStatus = new FugitiveStatusRow(playerUniqueIdentifier, atLargeMs, true);
         return fugitiveStatusModule.updateFugitiveStatus(newStatus).thenApply(_ -> newStatus);
     }
 }

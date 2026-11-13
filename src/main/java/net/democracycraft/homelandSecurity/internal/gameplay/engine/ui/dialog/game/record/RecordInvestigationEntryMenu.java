@@ -1,83 +1,83 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
+import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
-import net.democracycraft.homelandSecurity.api.gameplay.record.PlayerRecord;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.InvestigationRows;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.InvestigationScreens;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationEntryMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.RecordInvestigationEntryMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseBoardContents;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseScreens;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.SingleCaseScreen;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collection;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
- * The stop between a record's case list and the case itself: what the record can say about one
- * investigation - its state, when it opened, how much it holds - with the door into the full case
- * screen behind it.
+ * What a record says about one case: its state, when it opened and how many clues it holds.
  * <p>
- * The door only exists for a viewer the case would let in anyway: one of its detectives, or the
- * override permission - the same rule the case board applies. For everyone else the entry is the
- * whole story and the button simply is not there.
+ * Open Investigation is there only for a viewer whose case board would open the case
+ * ({@link CaseBoardContents#opensFor}). It looks the case up again and opens it the way their case
+ * board would, through {@code CaseScreens.openById}.
+ * <p>
+ * Its ways in need different nodes - a record's case list the record's rule, Player File Cases
+ * {@code record.criminal.other}, Admin Search {@code search}, the audit {@code audit} on a record the
+ * viewer may read - so the screen is gated by whichever its opener hands it.
  */
-@Dialog
-public class RecordInvestigationEntryMenu extends HomelandSecurityMenu<RecordInvestigationEntryMenuConfig>
-        implements NavigableMenu {
+public class RecordInvestigationEntryMenu implements SingleCaseScreen {
 
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull Player viewer;
     private final @NotNull Investigation<?, ?> investigation;
-    private final @NotNull RecordInvestigationListMenu.RecordType recordType;
-    private final @NotNull PlayerRecord record;
     private final @NotNull String playerName;
-    private final @NotNull Collection<Investigation<?, ?>> investigations;
-    private final int returnPage;
-    private final int itemsPerPage;
+    private final @NotNull Predicate<Player> mayRead;
+    private final @NotNull ScreenText<RecordInvestigationEntryMenuSettings> text;
 
-    public RecordInvestigationEntryMenu(
-            @NotNull RecordInvestigationEntryMenuConfig config,
+    private RecordInvestigationEntryMenu(
             @NotNull HomelandSecurity plugin,
             @NotNull Player viewer,
             @NotNull Investigation<?, ?> investigation,
-            @NotNull RecordInvestigationListMenu.RecordType recordType,
-            @NotNull PlayerRecord record,
             @NotNull String playerName,
-            @NotNull Collection<Investigation<?, ?>> investigations,
-            int returnPage,
-            int itemsPerPage
-    ) {
-        super(config);
+            @NotNull Predicate<Player> mayRead) {
         this.plugin = plugin;
         this.viewer = viewer;
         this.investigation = investigation;
-        this.recordType = recordType;
-        this.record = record;
         this.playerName = playerName;
-        this.investigations = investigations;
-        this.returnPage = returnPage;
-        this.itemsPerPage = itemsPerPage;
+        this.mayRead = mayRead;
+        this.text = new ScreenText<>(plugin.getRecordInvestigationEntryMenuConfig(),
+                entryPlaceholders(investigation, playerName));
     }
 
-    /** The literal placeholder set the entry templates render from. */
-    public static @NotNull Map<String, String> entryPlaceholders(
+    /**
+     * Opens the entry on top of the screen the viewer is on.
+     *
+     * @param mayRead the opener's gate, such as the record's own rule or the admin search's node
+     */
+    public static void open(@NotNull Player viewer, @NotNull HomelandSecurity plugin,
+                            @NotNull Investigation<?, ?> investigation, @NotNull String playerName,
+                            @NotNull Predicate<Player> mayRead) {
+        MenuNavigator.open(viewer, new RecordInvestigationEntryMenu(plugin, viewer, investigation, playerName, mayRead));
+    }
+
+    /** The placeholders the entry's text is rendered from. */
+    private static @NotNull Map<String, String> entryPlaceholders(
             @NotNull Investigation<?, ?> investigation,
             @NotNull String playerName
     ) {
@@ -88,84 +88,49 @@ public class RecordInvestigationEntryMenu extends HomelandSecurityMenu<RecordInv
         return placeholders;
     }
 
-    @DialogBody(id = "entry_detail", order = 1)
-    public PlainMessageDialogBody getEntryDetail() {
-        // The styled inlays compose into the template before parsing, so the status colour
-        // applies; everything else arrives through the bound placeholder map.
-        String composed = MiniMessageUtil.composeTemplate(
-                config.getEntryDetailMiniMessage(), InvestigationRows.styled(investigation));
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
-                config.getEntryDetail(composed), config.getEntryDetailWidth());
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new RecordInvestigationEntryMenu(plugin, viewer, investigation, playerName, mayRead);
     }
 
-    /**
-     * The door into the case, shown only to a viewer the case would admit: one of its detectives,
-     * or the override permission - the return-null-to-hide contract for actions that do not apply.
-     */
-    @DialogButton(id = "open_investigation", order = 1)
-    public @Nullable ActionButton.Builder getOpenInvestigationButton() {
-        if (!canOpenInvestigation(viewer)) {
-            return null; // returning null hides the button
-        }
-        return ActionButton.builder(config.getOpenInvestigationButton())
-                .width(config.getOpenInvestigationButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "open_investigation")
-    public void handleOpenInvestigation(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        // Re-checked on click: the button was built when the dialog was.
-        if (!canOpenInvestigation(player)) return;
-
-        // Pushed onto the trail this entry opened on, so the case's Back returns to this entry.
-        InvestigationScreens.open(player, plugin, investigation, false);
-    }
-
-    private boolean canOpenInvestigation(@NotNull Player player) {
-        return investigation.isDetective(player.getUniqueId())
-                || HomelandSecurityPermission.INVESTIGATION_OVERRIDE.has(player);
+    /** The gate its opener handed it. */
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return mayRead.test(player);
     }
 
     @Override
-    public @NotNull NavigableMenu reopen() {
-        return new RecordInvestigationEntryMenu(
-                new RecordInvestigationEntryMenuConfig(
-                        plugin.getRecordInvestigationEntryMenuConfig(),
-                        entryPlaceholders(investigation, playerName)),
-                plugin, viewer, investigation, recordType, record, playerName,
-                investigations, returnPage, itemsPerPage);
+    public @NotNull Component subject() {
+        return text.title();
     }
 
-    @DialogButton(id = "back", order = 2)
-    public ActionButton.Builder getBackButton() {
-        return ActionButton.builder(config.getBackButton())
-                .width(config.getBackButtonWidth());
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        DialogStyle current = plugin.getDialogStyle();
+        // The styled parts compose into the template before parsing, so the status colour applies.
+        Component detail = text.text(MiniMessageUtil.composeTemplate(
+                text.settings().entryDetailMiniMessage(), InvestigationRows.styled(investigation)));
+        return MenuDialogs.screen(
+                this,
+                current,
+                Breadcrumb.title(current, text.area(), text.title()),
+                status,
+                List.of(MenuDialogs.text(current, detail)),
+                List.of(),
+                Arrays.asList(openInvestigationButton(current)),
+                MenuDialogs.backExit(current, viewer));
     }
 
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
+    /** Left out for a viewer whose case board would not open the case. */
+    private @Nullable MenuButton openInvestigationButton(@NotNull DialogStyle current) {
+        return MenuDialogs.button(current, ButtonRole.OPEN, text.text(text.settings().openInvestigationLabel()), null,
+                viewer, player -> CaseBoardContents.opensFor(player, investigation),
+                (player, _) -> CaseScreens.openById(player, plugin, investigation.getUniqueIdentifier(), playerName,
+                        mayRead));
+    }
 
-        // The record case list lives in the record flow, not the trail; leave the trail and
-        // rebuild it on the page this entry was opened from.
-        MenuNavigator.forget(player);
-
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%player_name%", playerName);
-        placeholders.put("%current_page%", String.valueOf(returnPage + 1));
-        placeholders.put("%investigation_count%", String.valueOf(investigations.size()));
-        placeholders.put("%total_pages%", String.valueOf(
-                Math.max(1, (int) Math.ceil((double) investigations.size() / itemsPerPage))));
-
-        RecordInvestigationListMenu listMenu = new RecordInvestigationListMenu(
-                plugin, record, recordType,
-                new RecordInvestigationListMenuConfig(plugin.getRecordInvestigationListMenuConfig(), placeholders),
-                playerName, List.copyOf(investigations), returnPage, itemsPerPage);
-
-        io.papermc.paper.dialog.Dialog dialog = DialogFactory.create(listMenu);
-        if (dialog != null) {
-            player.showDialog(dialog);
-        }
+    @Override
+    public @NotNull UUID caseId() {
+        return investigation.getUniqueIdentifier();
     }
 }

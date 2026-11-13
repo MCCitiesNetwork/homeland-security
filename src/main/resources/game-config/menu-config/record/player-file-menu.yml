@@ -1,0 +1,69 @@
+# The player file: one screen for staff about one player, opened with /hs player <name>, from
+# Home's Look Up a Player, and from /hs record criminal or police <name>. It shows the player's
+# record and opens their cases, wanted points, jailings and debts. Below those are the staff actions
+# the viewer may use. Each needs the permission its command needs.
+
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name%
+title-area: 'PLAYER %player_name%'
+# The subject part of the title, after the area. The screens opened from here name it on their back
+# button. Placeholders: %player_name%
+title-subject: 'File'
+# Body line with the player's wanted level and the wanted points they still answer for.
+# Placeholders: %wanted_level%, %outstanding_points%
+wanted-minimessage: '<gray>Wanted level: <yellow>%wanted_level% <dark_gray>| <gray>Outstanding wanted points: <yellow>%outstanding_points%'
+# Body line while the player is serving a sentence. Placeholders: %remaining% (time left)
+jail-serving-minimessage: '<gray>Jail: <white>serving, %remaining% left'
+# Body line while the player is an online fugitive. Placeholders: %remaining% (time left on the sentence they escaped)
+jail-fugitive-minimessage: '<gray>Jail: <red>escaped<gray>, <white>%remaining%<gray> left on the sentence'
+# Body line while the player has no sentence.
+jail-free-minimessage: '<gray>Jail: <white>not in jail'
+# Body line with the fines charged at an earlier jailing and not yet paid. Placeholders: %debt%
+# (zero when nothing is owed)
+unpaid-debt-minimessage: '<gray>Unpaid fines: <red>%debt%'
+# Body line with how many cases name the player in each role.
+# Placeholders: %suspect_count%, %victim_count%, %detective_count%
+cases-minimessage: '<gray>Cases: <white>%suspect_count%<gray> as suspect, <white>%victim_count%<gray> as victim, <white>%detective_count%<gray> as detective'
+# Body line with the kills counted against the player across every victim, from
+# kill-limit-config.yml. Left out when total-kill-limit is off. Placeholders: %kills%,
+# %limit% (total-kill-limit), %decay% (total-decay-minutes)
+kills-total-minimessage: '<gray>Kills in total: <white>%kills%<gray> of <white>%limit%<gray>, one fewer every <white>%decay%'
+# Body line for each victim the player has kills of, from kill-limit-config.yml. Left out when
+# per-victim-kill-limit is off. Placeholders: %victim%, %kills%, %limit% (per-victim-kill-limit),
+# %decay% (per-victim-decay-minutes)
+kills-victim-minimessage: '<gray>Kills of <white>%victim%<gray>: <white>%kills%<gray> of <white>%limit%<gray>, one fewer every <white>%decay%'
+# Button that opens every case naming the player. Placeholders: %count% (the cases)
+cases-label: 'Cases (%count%)'
+# Button that opens the wanted points the player still answers for.
+wanted-points-label: 'Wanted Points'
+# Button that opens the player's jailings.
+jail-history-label: 'Jail History'
+# Button that opens the player's unpaid fines. Needs homelandsecurity.debt.others.
+# Placeholders: %count% (the unpaid fines)
+debts-label: 'Debts (%count%)'
+# Button that opens the File Charges form. Needs homelandsecurity.wanted.create.
+file-charges-label: 'File Charges'
+# Button that opens the jail list. Needs homelandsecurity.admin.tools and homelandsecurity.admin.jail.
+# Shown while the player is online and not serving a sentence, or has escaped one.
+send-to-jail-label: 'Send to Jail'
+# Button that asks to track the player. Needs homelandsecurity.officer. Shown while the player is
+# online, and not on the viewer's own file.
+track-label: 'Track'
+# The same button while the viewer is already tracking this player, where it asks to stop.
+stop-track-label: 'Stop Tracking'
+# Button that asks to clear the player's wanted points. Needs homelandsecurity.admin.tools. Shown
+# while the player's wanted level is above zero.
+clear-wanted-label: 'Clear Wanted Points'
+# Button that asks to forgive every fine the player owes. Needs homelandsecurity.admin.tools. Shown
+# while the player owes fines.
+forgive-label: 'Forgive All'
+# Button that opens the Adjust Sentence form. Needs homelandsecurity.admin.tools and
+# homelandsecurity.admin.jail. Shown while the player is serving a sentence.
+adjust-sentence-label: 'Adjust Sentence'
+# Button that asks to release the player. Needs homelandsecurity.admin.tools and
+# homelandsecurity.admin.jail. Shown while the player is serving a sentence.
+release-label: 'Release'
+# Status line when a button no longer applies to the player, for example a sentence that ended
+# while the file was open.
+no-longer-applies-status: 'That no longer applies to %player_name%.'
+# Status line when Send to Jail is clicked but no jail regions are set up.
+no-jails-status: 'No jail regions are configured.'

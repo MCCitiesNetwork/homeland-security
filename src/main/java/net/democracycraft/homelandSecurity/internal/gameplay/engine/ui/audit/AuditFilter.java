@@ -7,14 +7,17 @@ import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigat
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.InvestigationRows;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.audit.AuditEntryMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.audit.AuditEntryMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.AttackDetailMenus;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.InvestigationScreens;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseScreens;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListRow;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseAttribution;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The lenses an audit menu rotates between: given the same {@link AuditContext}, each turns it
@@ -30,53 +33,53 @@ public enum AuditFilter {
     /** The related cases; a click opens the investigation. */
     INVESTIGATION {
         @Override
-        public @NotNull List<AuditRow> rows(
+        public @NotNull List<ListRow> rows(
                 @NotNull HomelandSecurity plugin,
                 @NotNull AuditContext context,
                 @NotNull AuditEntryMenuConfig config
         ) {
-            List<AuditRow> rows = new ArrayList<>();
+            List<ListRow> rows = new ArrayList<>();
             for (Investigation<?, ?> investigation : context.investigations()) {
-                rows.add(new AuditRow(
-                        InvestigationRows.label(config.getInvestigationRowMiniMessage(), investigation),
-                        config.getRowWidth(),
+                UUID caseId = investigation.getUniqueIdentifier();
+                rows.add(ListRow.button(
+                        InvestigationRows.label(config.settings().investigationRowMiniMessage(), investigation),
                         // Pushed onto the trail the audit menu opened, so the case's Back returns
                         // to the audit list.
-                        player -> InvestigationScreens.open(player, plugin, investigation, false)));
+                        (player, _) -> CaseScreens.openById(player, plugin, caseId, context.playerName(),
+                                viewer -> AuditEntryMenu.mayAudit(viewer, context.record()))));
             }
             return rows;
         }
 
         @Override
         public @NotNull Component modeButtonLabel(@NotNull AuditEntryMenuConfig config) {
-            return config.getModeInvestigationLabel();
+            return config.text(config.settings().modeInvestigationLabel());
         }
     },
 
     /** The attacks of the related cases; a click opens the attack's detail screen. */
     ATTACK {
         @Override
-        public @NotNull List<AuditRow> rows(
+        public @NotNull List<ListRow> rows(
                 @NotNull HomelandSecurity plugin,
                 @NotNull AuditContext context,
                 @NotNull AuditEntryMenuConfig config
         ) {
-            List<AuditRow> rows = new ArrayList<>();
+            List<ListRow> rows = new ArrayList<>();
             for (Investigation<?, ?> investigation : context.investigations()) {
                 if (!(investigation instanceof MurderInvestigation murder)) {
                     continue; // only murder cases carry a fight; other case types add their own filters
                 }
-                var victimId = murder.getVictim().getUniqueIdentifier();
+                UUID victimId = murder.getVictim().getUniqueIdentifier();
                 for (AttackDto attack : CaseAttribution.attacksInvolving(murder.getFight(), victimId)) {
                     // Only attacks with a detail menu are listed - a row that opens nothing is a
                     // dead button under a dialog.
                     if (!AttackDetailMenus.hasDetail(attack)) {
                         continue;
                     }
-                    rows.add(new AuditRow(
-                            config.getAttackRow(attack, murder),
-                            config.getRowWidth(),
-                            player -> AttackDetailMenus.open(plugin, player, attack)));
+                    rows.add(ListRow.button(
+                            config.attackRow(attack, murder),
+                            (player, _) -> AttackDetailMenus.open(plugin, player, attack)));
                 }
             }
             return rows;
@@ -84,36 +87,35 @@ public enum AuditFilter {
 
         @Override
         public @NotNull Component modeButtonLabel(@NotNull AuditEntryMenuConfig config) {
-            return config.getModeAttackLabel();
+            return config.text(config.settings().modeAttackLabel());
         }
     },
 
     /** The custom wanted charges - manual /wanted create and admin entries; a click opens the charge. */
     CUSTOM {
         @Override
-        public @NotNull List<AuditRow> rows(
+        public @NotNull List<ListRow> rows(
                 @NotNull HomelandSecurity plugin,
                 @NotNull AuditContext context,
                 @NotNull AuditEntryMenuConfig config
         ) {
-            List<AuditRow> rows = new ArrayList<>();
+            List<ListRow> rows = new ArrayList<>();
             for (WantedLevelHistoryEntryDto charge : context.customEntries()) {
-                rows.add(new AuditRow(
-                        config.getCustomRow(charge),
-                        config.getRowWidth(),
-                        player -> CustomChargeMenus.open(plugin, player, context.record(), context.playerName(), charge)));
+                rows.add(ListRow.button(
+                        config.customRow(charge),
+                        (player, _) -> CustomChargeMenus.open(plugin, player, context.record(), context.playerName(), charge)));
             }
             return rows;
         }
 
         @Override
         public @NotNull Component modeButtonLabel(@NotNull AuditEntryMenuConfig config) {
-            return config.getModeCustomLabel();
+            return config.text(config.settings().modeCustomLabel());
         }
     };
 
     /** The rows this lens produces for the audit context. */
-    public abstract @NotNull List<AuditRow> rows(
+    public abstract @NotNull List<ListRow> rows(
             @NotNull HomelandSecurity plugin,
             @NotNull AuditContext context,
             @NotNull AuditEntryMenuConfig config

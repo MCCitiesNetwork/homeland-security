@@ -1,0 +1,50 @@
+# Case Admin: the staff tools for one case. Holders of homelandsecurity.admin.tools open it from the
+# case screen. It does what /hs admin investigation does: set the status, add and remove detectives,
+# show each detective's progress, and delete the case.
+# Button labels carry no colour: each button's role sets it.
+
+# The area named in the title (MiniMessage). Placeholders: %case_reference%, %victim_name%
+title-area: 'CASE %case_reference%'
+# What this screen is called in its title, and on the Back button of a screen opened from it (MiniMessage). Placeholders: as the area
+title-subject: 'Case admin'
+# The case's status (MiniMessage). Placeholders: %investigation_status%, and those of the area
+status-minimessage: '<gray>Status: %investigation_status%'
+# How many detectives are on the case, above one line per detective (MiniMessage). Placeholders: %detective_count%
+detectives-minimessage: '<gray>Detectives: <white>%detective_count%'
+# One line per detective (MiniMessage). Placeholders: %detective_name%, %progress% (their progress points on this case, as /hs admin investigation progress counts them)
+detective-line-minimessage: '<white>%detective_name% <dark_gray>| <gray>Progress: <white>%progress%'
+# Shown instead of the detective lines when nobody is on the case (MiniMessage).
+no-detectives-minimessage: '<gray><i>No detectives'
+# Label of the status option (MiniMessage). Shown only to holders of homelandsecurity.investigation.status.
+status-input-label: 'Status'
+# Label of the box where a player is typed to add them as a detective (MiniMessage). A name or a UUID is read.
+add-detective-input-label: 'Add a detective <gray>(name or UUID)'
+# Longest text the add box takes. A UUID is 36 characters. Less than 1 is read as 1.
+add-detective-input-max-length: 36
+# Button that adds the player typed in the add box (MiniMessage).
+add-detective-label: 'Add detective'
+# Button that saves the chosen status (MiniMessage). Shown only to holders of homelandsecurity.investigation.status.
+save-status-label: 'Save status'
+# One button per detective, opening the confirmation that takes them off the case (MiniMessage). Placeholders: %detective_name%
+remove-detective-label: 'Remove %detective_name%'
+# Button that opens the case's item clues, which /hs admin investigation clues hands out (MiniMessage).
+# Placeholders: %clue_count% (item clues on the case)
+clues-label: 'Item clues (%clue_count%)'
+# One button per detective, opening the form that sets their progress points (MiniMessage). Placeholders: %detective_name%
+set-progress-label: 'Set progress of %detective_name%'
+# Button that opens the delete confirmation (MiniMessage). Shown only once the record eraser is ready.
+delete-label: 'Delete case'
+# Shown at the top once the status is saved (MiniMessage). Placeholders: %investigation_status% (the new status), and those of the area
+status-saved-minimessage: 'Case %case_reference% is now %investigation_status%.'
+# Shown at the top once a detective is added (MiniMessage). Placeholders: %detective_name%
+detective-added-minimessage: 'Added %detective_name% to the case.'
+# Shown at the top when Add detective is pressed with the box empty (MiniMessage).
+missing-name-minimessage: 'Type a player''s name or UUID to add a detective.'
+# Shown at the top when no account matches what was typed (MiniMessage). Placeholders: %typed_name%
+player-not-found-minimessage: 'No account named %typed_name% has played here.'
+# Shown at the top when the player typed is already on the case (MiniMessage). Placeholders: %detective_name%
+already-on-case-minimessage: '%detective_name% is already a detective on this case.'
+# Shown at the top when the case was voided, deleted or replaced while the screen was open (MiniMessage). Placeholders: as the area
+case-gone-minimessage: 'Case %case_reference% is no longer in play.'
+# Shown at the top when what deleting would take off the records could not be worked out (MiniMessage). Placeholders: %error%
+preview-failed-minimessage: 'Could not work out what deleting the case takes off the records: %error%'

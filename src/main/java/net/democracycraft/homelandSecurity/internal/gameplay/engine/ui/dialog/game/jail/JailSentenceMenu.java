@@ -1,26 +1,32 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailSentenceMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import io.papermc.paper.dialog.Dialog;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailSentenceMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
- * Read-only dialog showing a prisoner's active sentence: whether the clock is running, the time
- * remaining, and the sentencing facts.
+ * Shows a prisoner's active sentence: whether the clock is running, the time left, and where and
+ * why. It changes nothing.
  * <p>
- * Values are read at construction — the dialog framework has no in-place refresh, so reopening
- * the menu re-reads the (live) remaining time. The menu mutates nothing.
+ * The values are read when the screen is opened; opening it again reads the time left again.
  */
-@Dialog
-public class JailSentenceMenu extends HomelandSecurityMenu<JailSentenceMenuConfig> {
+public class JailSentenceMenu implements NavigableMenu {
 
     /**
-     * The sentence clock's state at the moment the menu was opened.
+     * The sentence clock's state when the screen was opened.
      */
     public enum SentenceState {
         SERVING,
@@ -28,49 +34,67 @@ public class JailSentenceMenu extends HomelandSecurityMenu<JailSentenceMenuConfi
         FUGITIVE
     }
 
+    private final @NotNull HomelandSecurity plugin;
+    private final @NotNull ScreenText<JailSentenceMenuSettings> text;
     private final @NotNull SentenceState state;
+    private final @NotNull Player viewer;
 
-    public JailSentenceMenu(@NotNull JailSentenceMenuConfig config, @NotNull SentenceState state) {
-        super(config);
+    private JailSentenceMenu(
+            @NotNull HomelandSecurity plugin,
+            @NotNull ScreenText<JailSentenceMenuSettings> text,
+            @NotNull SentenceState state,
+            @NotNull Player viewer
+    ) {
+        this.plugin = plugin;
+        this.text = text;
         this.state = state;
+        this.viewer = viewer;
     }
 
-    public Component getTitle() {
-        return config.title();
+    /**
+     * Opens the sentence screen as the start of a new trail.
+     *
+     * @param text the screen's text, with the prisoner and the sentence bound
+     */
+    public static void open(
+            @NotNull HomelandSecurity plugin,
+            @NotNull ScreenText<JailSentenceMenuSettings> text,
+            @NotNull SentenceState state,
+            @NotNull Player viewer
+    ) {
+        MenuNavigator.openRoot(viewer, new JailSentenceMenu(plugin, text, state, viewer));
     }
 
-    @DialogBody(id = "status_line", order = 1)
-    public io.papermc.paper.registry.data.dialog.body.DialogBody getStatusLine() {
-        Component status = switch (state) {
-            case SERVING -> config.getStatusServing();
-            case PAUSED -> config.getStatusPaused();
-            case FUGITIVE -> config.getStatusFugitive();
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        DialogStyle current = plugin.getDialogStyle();
+        JailSentenceMenuSettings settings = text.settings();
+        String stateLine = switch (state) {
+            case SERVING -> settings.statusServingMiniMessage();
+            case PAUSED -> settings.statusPausedMiniMessage();
+            case FUGITIVE -> settings.statusFugitiveMiniMessage();
         };
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(status, bodyWidth());
+        return MenuDialogs.screen(
+                this,
+                current,
+                Breadcrumb.title(current, text.area(), text.title()),
+                status,
+                List.of(
+                        MenuDialogs.text(current, text.text(stateLine)),
+                        MenuDialogs.text(current, text.text(settings.remainingLineMiniMessage())),
+                        MenuDialogs.text(current, text.text(settings.infoLineMiniMessage()))),
+                List.of(),
+                List.of(),
+                MenuDialogs.backExit(current, viewer));
     }
 
-    @DialogBody(id = "remaining_line", order = 2)
-    public io.papermc.paper.registry.data.dialog.body.DialogBody getRemainingLine() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getRemainingLine(), bodyWidth());
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new JailSentenceMenu(plugin, text, state, viewer);
     }
 
-    @DialogBody(id = "info_line", order = 3)
-    public io.papermc.paper.registry.data.dialog.body.DialogBody getInfoLine() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(config.getInfoLine(), bodyWidth());
-    }
-
-    @DialogButton(id = "close", order = 1)
-    public ActionButton.Builder getCloseButton() {
-        ActionButton.Builder builder = ActionButton.builder(config.getCloseButton());
-        int width = config.getCloseButtonWidth();
-        if (width >= 1 && width <= 1024) {
-            builder.width(width);
-        }
-        return builder;
-    }
-
-    private int bodyWidth() {
-        int width = config.getBodyWidth();
-        return (width >= 1 && width <= 1024) ? width : 200;
+    @Override
+    public @NotNull Component subject() {
+        return text.title();
     }
 }

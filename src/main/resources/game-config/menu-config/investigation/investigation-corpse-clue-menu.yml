@@ -1,9 +1,11 @@
-# The width of the clue title area in the menu
-clue-title-width: 480
-# The width of the clue description area in the menu
-clue-description-width: 460
-# The MiniMessage title of the clue menu, includes %clue_name% placeholder
-clue-menu-title-minimessage: '<dark_gray>Remains: <blue>%clue_name%'
+# One body, opened from a row of the evidence list.
+# Placeholders on every line: %case_reference%, %investigation_title%, %victim_name%, %clue_name%,
+# %clue_description%, %clue_type%, %location%
+
+# The area named in the title
+title-area: 'CASE %case_reference%'
+# What this screen is called in its title
+title-subject: '%clue_name%'
 # The MiniMessage name of the clue, includes %clue_name% placeholder
 clue-name-minimessage: '<gray>Recovered: <white>%clue_name%'
 # The MiniMessage description of the clue, includes %clue_description% placeholder
@@ -14,7 +16,3 @@ owner-info-mini-message: '<gray>Identified as: <white>%owner_name%'
 corpse-head-display-height: 16
 # The width of the corpse head display in the clue menu
 corpse-head-display-width: 16
-# Text for the back button that returns to the clue list. Placeholders: %investigation_title%, %victim_name%, %clue_name%, %clue_description%, %clue_type%, %location%
-back-button-minimessage: '<gray>« Back'
-# Width of the back button in pixels
-back-button-width: 116

@@ -1,7 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.tool.item;
 
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import com.google.common.base.Optional;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
@@ -31,6 +30,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -56,9 +56,21 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
     /**
      * The officer holding this player's cuffs, while both the cuff and the officer last.
      */
-    public static java.util.Optional<Player> getCuffingOfficer(@NotNull UUID cuffedUniqueIdentifier) {
+    public static Optional<Player> getCuffingOfficer(@NotNull UUID cuffedUniqueIdentifier) {
         HandcuffTask task = activeTasks.get(cuffedUniqueIdentifier);
-        return java.util.Optional.ofNullable(task != null ? task.actorPlayer : null);
+        return Optional.ofNullable(task != null ? task.actorPlayer : null);
+    }
+
+    /**
+     * The player this officer holds in handcuffs, if any. When they hold several, one of them.
+     */
+    public static Optional<Player> findCuffedBy(@NotNull UUID officerUniqueIdentifier) {
+        for (HandcuffTask task : activeTasks.values()) {
+            if (task.actorPlayer.getUniqueId().equals(officerUniqueIdentifier)) {
+                return Optional.of(task.targetPlayer);
+            }
+        }
+        return Optional.empty();
     }
 
     /**
@@ -257,11 +269,11 @@ public class HandCuffsImp extends ItemToolImp<HandCuffsConfig, PlayerInteractAtE
     @Override
     public Optional<BukkitRunnable> getRunnable() {
         // no single runnable since we manage multiple
-        return Optional.absent();
+        return Optional.empty();
     }
 
     public @NotNull Optional<BukkitRunnable> getRunnable(@NotNull UUID targetId) {
-        return Optional.fromNullable(activeTasks.get(targetId));
+        return Optional.ofNullable(activeTasks.get(targetId));
     }
 
     public HandCuffsConfig getHandCuffsConfig() {

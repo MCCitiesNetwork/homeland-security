@@ -1,17 +1,11 @@
-# MiniMessage for the menu title
-menu-title-minimessage: '<gold>Confirm <gray>jailing'
-# MiniMessage for the send to jail button
-send-to-jail-button-minimessage: '<aqua><b>Send to Jail</b>'
-# width of the send to jail button in pixels
-send-to-jail-button-width: 116
-# MiniMessage for the cancel button. Placeholders: %player_name%, %jail_name%
-cancel-button-minimessage: '<gray>Cancel'
-# Width of the cancel button in pixels
-cancel-button-width: 116
-# Line of text above the form (MiniMessage). Placeholders: %player_name%, %jail_name%
-info-text-minimessage: '<gray>Fill this form to <gold>jail <gray>the player'
-# Width of the info text in pixels
-info-text-width: 130
+# The area at the start of the title (MiniMessage). Placeholders: %player_name% (the suspect), %jail_name%
+title-area: 'JAIL %player_name%'
+# The subject after the area in the title (MiniMessage). Placeholders: %player_name%, %jail_name%
+title-subject: '%jail_name%'
+# Lines above the form, naming the suspect and the jail (MiniMessage). Placeholders: %player_name%, %jail_name%, %wanted_level%
+summary-text: '<gray>Suspect: <white>%player_name%<newline><gray>Jail: <white>%jail_name%<newline><gray>Wanted points: <white>%wanted_level%'
+# Label of the button that jails the suspect (MiniMessage). The button sets the colour. Placeholders: %player_name%, %jail_name%
+send-button-label: 'Send to jail'
 # Shown instead of the jail time fields when the player is a fugitive. They go back to the sentence they escaped, plus a minute for each minute they spent at large, and the plugin works that out - there is nothing for the officer to set. Placeholders: %player_name%, %jail_name%, %owed% (left on the sentence they escaped), %at_large% (time at large, counted while online), %total% (what they will serve). Leave empty to show nothing, though the jail time fields stay hidden either way.
 fugitive-return-minimessage: '<gray>Fugitive: back to the sentence they escaped.<newline><white>%owed%</white> left + <white>%at_large%</white> at large = <gold>%total%</gold> to serve'
 # Most characters the jailing reason box accepts
@@ -20,35 +14,19 @@ jailing-reason-input-max-length: 1200
 jailing-reason-input-max-lines: 32
 # Height of the jailing reason box in pixels
 jailing-reason-input-max-height: 85
-# Width of the jailing reason box in pixels
-jailing-reason-input-width: 175
 # Label above the jailing reason box (MiniMessage)
-jailing-reason-input-label-minimessage: '<dark_gray>Type your jailing reason...'
-# MiniMessage for the time amount input label
-time-amount-input-label-minimessage: '<yellow>Jail time'
-# Width of the time amount input in pixels
-time-amount-input-width: 170
-# Maximum length for the time amount input
-time-amount-input-max-length: 50
-# Highest number the jail time slider goes up to, in whichever unit is selected. 0 or missing uses
-# 200. The floor is always 1: a zero-length sentence would expire on the next tick and read as a
-# pardon.
-time-amount-max: 200
-# MiniMessage for the time unit input label
-time-unit-input-label-minimessage: '<gray>Time unit:'
-# Width of the time unit input in pixels
-time-unit-input-width: 150
-# MiniMessage for the 'seconds' option label
-time-unit-seconds-label-minimessage: '<gray>Seconds'
-# MiniMessage for the 'minutes' option label
-time-unit-minutes-label-minimessage: '<gray>Minutes'
-# MiniMessage for the 'hours' option label
-time-unit-hours-label-minimessage: '<yellow>Hours'
-# MiniMessage for the 'days' option label
-time-unit-days-label-minimessage: '<red>Days'
+reason-input-label: 'Reason'
+# Label above the jail time box (MiniMessage). The grey part is the format hint.
+time-input-label: 'Jail time <gray>(30m, 2h, 1d)'
+# Shown at the top of the form when the jail time box does not hold a length of time (MiniMessage)
+time-refused-text: 'Jail time: write 30m for minutes, 2h for hours or 1d for days.'
+# Shown at the top of the form when the suspect is offline (MiniMessage). Placeholders: %player_name%, %jail_name%
+target-offline-text: '%player_name% is offline.'
+# Sent in chat when the jailing did not go through, after the line saying why; the form closes so both can be read (MiniMessage). Placeholders: %player_name%, %jail_name%
+jail-failed-text: 'Could not jail %player_name%.'
 # Reason the box starts filled with, which the officer may overwrite. Plain text, NOT MiniMessage: it goes into a text box, not a chat line. Placeholders: %player_name%, %jail_name%, %wanted_level%, %wanted_reasons% (every reason filed since their last jailing; earlier ones were already served for). Leave empty to start with an empty box.
 auto-reason: 'Detained at wanted level %wanted_level%: reasons: %wanted_reasons%'
-# Minutes of sentence per wanted point, for a charge that carries no time of its own - every charge filed before charges had time. A charge with time adds exactly that instead. The slider starts at what the target's outstanding charges add up to, and the officer may change it. Zero prices those untimed charges at nothing.
+# Minutes of sentence per wanted point, for a charge that carries no time of its own - every charge filed before charges had time. A charge with time adds exactly that instead. The jail time box starts at what the target's outstanding charges add up to, and the officer may change it. Zero prices those untimed charges at nothing.
 minutes-per-wanted-point: 15
 # What goes between the reasons in %wanted_reasons%. Blank uses a comma and a space.
 wanted-reasons-separator: ' | '

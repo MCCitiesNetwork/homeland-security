@@ -10,6 +10,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
+import net.democracycraft.homelandSecurity.fixtures.TestDatabases;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
 import net.democracycraft.homelandSecurity.internal.util.database.HomelandSecuritySchemaMigrator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -53,14 +55,11 @@ class SchemaMigrationIT {
     }
 
     private static void migrate() throws Exception {
-        new HomelandSecuritySchemaMigrator().migrate(
-                MYSQL.getHost(),
-                MYSQL.getFirstMappedPort(),
-                MYSQL.getDatabaseName(),
-                MYSQL.getUsername(),
-                MYSQL.getPassword(),
-                false,
-                LOGGER);
+        // Through the plugin's own pool, as the boot does: the migrator closes the connection it is
+        // handed, which returns it to the pool.
+        try (HomelandDatabase database = TestDatabases.open(MYSQL)) {
+            new HomelandSecuritySchemaMigrator().migrate(database.dataSource(), LOGGER);
+        }
     }
 
     private static List<String> tableNames(Connection connection) throws Exception {
@@ -91,7 +90,7 @@ class SchemaMigrationIT {
     @Test
     @DisplayName("a brand-new database migrates without the tables existing")
     void aBrandNewDatabaseMigrates() {
-        // The state a first boot is in. Migrations run before DatabaseBootstrap creates anything, so
+        // The state a first boot is in. Migrations run before the tables are created, so
         // every step has to tolerate its table being absent - a bare ALTER would stop the plugin.
         assertThatCode(SchemaMigrationIT::migrate).doesNotThrowAnyException();
     }
@@ -548,6 +547,77 @@ class SchemaMigrationIT {
 
         try (Connection connection = connect()) {
             assertThat(columnNames(connection, "wanted_level_history")).contains("fine_cents");
+        }
+    }
+
+    private static void createRecordVoidsWithoutReview(Statement statement) throws Exception {
+        // The table as production has it before V8.
+        statement.execute("""
+                CREATE TABLE `record_voids` (
+                  `void_uuid` VARCHAR(36) NOT NULL,
+                  `void_kind` VARCHAR(16) NOT NULL,
+                  `investigation_unique_identifier` VARCHAR(36),
+                  `voided_at_epoch_ms` BIGINT NOT NULL,
+                  `voided_by_unique_identifier` VARCHAR(36) NOT NULL,
+                  `reason` TEXT NOT NULL,
+                  `records_erased` BOOLEAN NOT NULL,
+                  `jailings_erased` INT NOT NULL,
+                  `players_released` INT NOT NULL,
+                  `fine_cents_cancelled` BIGINT NOT NULL,
+                  PRIMARY KEY (`void_uuid`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""");
+    }
+
+    @Test
+    @DisplayName("V8 gives existing voids their review columns, empty, so every one is left to review")
+    void v8AddsTheReviewColumns() throws Exception {
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            createRecordVoidsWithoutReview(statement);
+            statement.execute("INSERT INTO `record_voids` VALUES"
+                    + " ('void-1', 'CASE', NULL, 1712345678000, 'dhs-1', 'Bystanders', TRUE, 2, 1, 4200)");
+        }
+
+        migrate();
+
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            assertThat(columnNames(connection, "record_voids"))
+                    .contains("reviewed_at_epoch_ms", "reviewed_by_unique_identifier");
+
+            try (ResultSet rows = statement.executeQuery(
+                    "SELECT `reason`, `reviewed_at_epoch_ms`, `reviewed_by_unique_identifier` FROM `record_voids`")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).as("the existing row survives").isEqualTo("Bystanders");
+                rows.getLong(2);
+                assertThat(rows.wasNull()).as("an existing void has not been reviewed").isTrue();
+                assertThat(rows.getString(3)).isNull();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("V8 runs on a database with no record_voids table")
+    void v8RunsWithoutTheTable() throws Exception {
+        assertThatCode(SchemaMigrationIT::migrate).doesNotThrowAnyException();
+
+        try (Connection connection = connect()) {
+            assertThat(tableNames(connection)).doesNotContain("record_voids");
+        }
+    }
+
+    @Test
+    @DisplayName("V8 leaves voids that already have the review columns alone")
+    void v8DoesNothingWhenTheColumnsAreThere() throws Exception {
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            createRecordVoidsWithoutReview(statement);
+            statement.execute("ALTER TABLE `record_voids` ADD COLUMN `reviewed_at_epoch_ms` BIGINT NULL,"
+                    + " ADD COLUMN `reviewed_by_unique_identifier` VARCHAR(36) NULL");
+        }
+
+        assertThatCode(SchemaMigrationIT::migrate).doesNotThrowAnyException();
+
+        try (Connection connection = connect()) {
+            assertThat(columnNames(connection, "record_voids"))
+                    .contains("reviewed_at_epoch_ms", "reviewed_by_unique_identifier");
         }
     }
 }

@@ -3,6 +3,7 @@ package net.democracycraft.homelandSecurity.internal.command;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.util.Failures;
 import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
@@ -10,12 +11,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.incendo.cloud.paper.util.sender.Source;
+import org.incendo.cloud.permission.Permission;
 import org.incendo.cloud.suggestion.SuggestionProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -31,6 +35,21 @@ import java.util.function.Supplier;
 public final class CommandPlayers {
 
     private CommandPlayers() {
+    }
+
+    /**
+     * The Cloud permission any one of {@code permissions} grants: the gate of a command whose exact
+     * node is decided in its handler, or which opens a screen with an any-of rule.
+     */
+    public static @NotNull Permission anyOf(@NotNull HomelandSecurityPermission... permissions) {
+        return anyOf(List.of(permissions));
+    }
+
+    /** {@link #anyOf(HomelandSecurityPermission...)}, for a rule held as a list. */
+    public static @NotNull Permission anyOf(@NotNull Collection<HomelandSecurityPermission> permissions) {
+        return Permission.anyOf(permissions.stream()
+                .map(permission -> Permission.permission(permission.getPermission()))
+                .toList());
     }
 
     /** Every online player's name. */
@@ -69,30 +88,30 @@ public final class CommandPlayers {
     }
 
     /**
-     * The sender as a player. Any other sender is told why not, and gets null.
+     * The sender as a player. Any other sender is told why not, and gets nothing.
      *
      * @param playersOnlyKey the message saying why this needs a player
      */
-    public static @Nullable Player playerOrTell(@NotNull CommandSender sender, @NotNull String playersOnlyKey) {
+    public static @NotNull Optional<Player> playerOrTell(@NotNull CommandSender sender, @NotNull String playersOnlyKey) {
         if (sender instanceof Player player) {
-            return player;
+            return Optional.of(player);
         }
         Messages.send(sender, playersOnlyKey);
-        return null;
+        return Optional.empty();
     }
 
     /**
      * The online player with exactly this name. When there is none, the sender asking is told, and
-     * gets null.
+     * gets nothing.
      *
      * @param offlineKey the message saying that player isn't online, given the name as {@code <player>}
      */
-    public static @Nullable Player onlineOrTell(@NotNull CommandSender asking, @NotNull String name, @NotNull String offlineKey) {
+    public static @NotNull Optional<Player> onlineOrTell(@NotNull CommandSender asking, @NotNull String name, @NotNull String offlineKey) {
         Player target = Bukkit.getPlayerExact(name);
         if (target == null) {
             Messages.send(asking, offlineKey, Messages.value("player", name));
         }
-        return target;
+        return Optional.ofNullable(target);
     }
 
     /**
@@ -134,8 +153,26 @@ public final class CommandPlayers {
             @NotNull String input,
             @NotNull Consumer<PlayerTargetResolver.ResolvedTarget> action
     ) {
+        withTarget(plugin, sender, input, MessageKeys.WANTED_RESOLVE_FAILED, action);
+    }
+
+    /**
+     * {@link #withTarget(HomelandSecurity, CommandSender, String, Consumer)}, telling the sender
+     * {@code lookupFailedKey} when the lookup fails. The key is given {@code <player>} and
+     * {@code <error>}.
+     */
+    public static void withTarget(
+            @NotNull HomelandSecurity plugin,
+            @NotNull CommandSender sender,
+            @NotNull String input,
+            @NotNull String lookupFailedKey,
+            @NotNull Consumer<PlayerTargetResolver.ResolvedTarget> action
+    ) {
         PlayerTargetResolver.resolve(plugin, input)
                 .thenAccept(target -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    if (sender instanceof Player viewer && !viewer.isOnline()) {
+                        return;
+                    }
                     if (target == null) {
                         Messages.send(sender, MessageKeys.COMMON_PLAYER_NOT_FOUND, Messages.value("player", input));
                         return;
@@ -143,9 +180,14 @@ public final class CommandPlayers {
                     action.accept(target);
                 }))
                 .exceptionally(throwable -> {
-                    plugin.getServer().getScheduler().runTask(plugin, () -> Messages.send(sender, MessageKeys.WANTED_RESOLVE_FAILED,
-                            Messages.value("player", input),
-                            Messages.value("error", throwable.getMessage())));
+                    plugin.getServer().getScheduler().runTask(plugin, () -> {
+                        if (sender instanceof Player viewer && !viewer.isOnline()) {
+                            return;
+                        }
+                        Messages.send(sender, lookupFailedKey,
+                                Messages.value("player", input),
+                                Messages.value("error", Failures.messageOf(throwable)));
+                    });
                     return null;
                 });
     }

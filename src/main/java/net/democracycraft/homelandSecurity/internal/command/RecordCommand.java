@@ -1,18 +1,15 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.CriminalRecordPlaceholders;
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.CriminalRecordMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.PoliceRecordMenuConfig;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.CriminalRecordMenu;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.LoadingRecordMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.PlayerFileMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.PoliceRecordMenu;
-import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.util.Failures;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.democracycraft.homelandSecurity.internal.util.permission.SelfOrOther;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -21,19 +18,17 @@ import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.parser.standard.StringParser;
 import org.incendo.cloud.paper.util.sender.Source;
-import org.incendo.cloud.permission.Permission;
 import org.jetbrains.annotations.NotNull;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
  * {@code /hs record police|criminal [player]} - opens a player's police or criminal record.
+ * <p>
+ * A player who may read other players' criminal records gets the player file for anybody else,
+ * from either kind: it holds both records' cases. Their own record still opens as it did.
  * <p>
  * The record kind is a literal rather than an argument because the two kinds are gated by
  * different permissions, and a literal is the only place Cloud can hang a permission that
@@ -47,25 +42,17 @@ public record RecordCommand(@NotNull HomelandSecurity plugin) implements Homelan
         Objects.requireNonNull(plugin, "plugin");
     }
 
-    /** A record kind and the pair of permissions that decide who may read it. */
+    /** A record kind and the rule its screen reads, which decides who may read it. */
     private enum Kind {
-        POLICE("police",
-                HomelandSecurityPermission.RECORD_POLICE_SELF,
-                HomelandSecurityPermission.RECORD_POLICE_OTHER),
-        CRIMINAL("criminal",
-                HomelandSecurityPermission.RECORD_CRIMINAL_SELF,
-                HomelandSecurityPermission.RECORD_CRIMINAL_OTHER);
+        POLICE("police", PoliceRecordMenu.READ),
+        CRIMINAL("criminal", CriminalRecordMenu.READ);
 
         private final @NotNull String literal;
-        private final @NotNull HomelandSecurityPermission self;
-        private final @NotNull HomelandSecurityPermission other;
+        private final @NotNull SelfOrOther read;
 
-        Kind(@NotNull String literal,
-             @NotNull HomelandSecurityPermission self,
-             @NotNull HomelandSecurityPermission other) {
+        Kind(@NotNull String literal, @NotNull SelfOrOther read) {
             this.literal = literal;
-            this.self = self;
-            this.other = other;
+            this.read = read;
         }
     }
 
@@ -81,14 +68,12 @@ public record RecordCommand(@NotNull HomelandSecurity plugin) implements Homelan
                 // A name, not an online player: the resolver behind it accepts UUIDs and accounts
                 // that have never joined this server, which no Bukkit player parser would match.
                 // Names are offered only to senders who may read somebody else's record.
-                .optional(TARGET, StringParser.stringParser(), CommandPlayers.onlineNamesFor(kind.other))
+                .optional(TARGET, StringParser.stringParser(), CommandPlayers.onlineNamesFor(kind.read.other()))
                 .commandDescription(Description.of("Views a " + kind.literal + " record"))
                 // Which of the two permissions applies depends on whose record was asked for, and
                 // that is only known once the optional argument has parsed - so the node carries
                 // the any-of gate the old module declared, and the handler makes the exact call.
-                .permission(Permission.anyOf(
-                        Permission.permission(kind.self.getPermission()),
-                        Permission.permission(kind.other.getPermission())))
+                .permission(CommandPlayers.anyOf(kind.read.any()))
                 .handler(context -> execute(context, kind))
                 .build();
     }
@@ -105,7 +90,7 @@ public record RecordCommand(@NotNull HomelandSecurity plugin) implements Homelan
 
         boolean isOther = targetArg != null
                 && (!(sender instanceof Player) || !sender.getName().equalsIgnoreCase(targetArg));
-        if (!(isOther ? kind.other : kind.self).has(sender)) {
+        if (!kind.read.allows(sender, !isOther)) {
             Messages.send(sender, MessageKeys.RECORD_NO_PERMISSION);
             return;
         }
@@ -118,29 +103,25 @@ public record RecordCommand(@NotNull HomelandSecurity plugin) implements Homelan
 
         // Any valid account resolves, online or not: online match, UUID literal, the offline
         // cache, and finally a Mojang lookup for players never seen on this server.
-        PlayerTargetResolver.resolve(plugin, targetArg)
-                .thenAccept(target -> Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (target == null) {
-                        Messages.send(sender, MessageKeys.COMMON_PLAYER_NOT_FOUND, Messages.value("player", targetArg));
-                        return;
-                    }
-                    openRecord(sender, kind, target.uniqueIdentifier(), target.name());
-                }))
-                .exceptionally(ex -> {
-                    Bukkit.getScheduler().runTask(plugin, () ->
-                            Messages.send(sender, MessageKeys.COMMON_PLAYER_LOOKUP_FAILED, Messages.value("error", ex.getMessage())));
-                    return null;
-                });
+        CommandPlayers.withTarget(plugin, sender, targetArg, MessageKeys.COMMON_PLAYER_LOOKUP_FAILED,
+                target -> openRecord(sender, kind, target.uniqueIdentifier(), target.name()));
     }
 
     private void openRecord(@NotNull CommandSender sender, @NotNull Kind kind, @NotNull UUID targetUniqueId, @NotNull String targetName) {
-        // The record load is a round-trip to the database, so a player gets something on screen
-        // while it runs.
+        if (sender instanceof Player player && PlayerFileMenu.opensFileOf(player, targetUniqueId)) {
+            PlayerFileMenu.open(player, plugin, targetUniqueId, targetName, MenuNavigator.Placement.ROOT);
+            return;
+        }
+
+        // A player gets the record as a screen, with the engine's loading screen while it loads and a
+        // failure shown on the screen. The console reads it as lines in chat.
         if (sender instanceof Player player) {
-            Dialog loadingDialog = DialogFactory.create(new LoadingRecordMenu());
-            if (loadingDialog != null) {
-                player.showDialog(loadingDialog);
+            if (kind == Kind.POLICE) {
+                PoliceRecordMenu.open(player, plugin, targetUniqueId, targetName, MenuNavigator.Placement.ROOT);
+            } else {
+                CriminalRecordMenu.open(player, plugin, targetUniqueId, targetName, MenuNavigator.Placement.ROOT);
             }
+            return;
         }
 
         if (kind == Kind.POLICE) {
@@ -153,36 +134,18 @@ public record RecordCommand(@NotNull HomelandSecurity plugin) implements Homelan
     private void showPoliceRecord(@NotNull CommandSender sender, @NotNull UUID uniqueId, @NotNull String playerName) {
         plugin.getPlayerRecordManager().getOrCreatePoliceRecord(uniqueId)
                 .thenAccept(policeRecord -> Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (sender instanceof Player player) {
-                        Map<String, String> placeholders = new HashMap<>();
-                        placeholders.put("%player_name%", playerName);
-                        placeholders.put("%created_at%", formatTimestamp(policeRecord.getCreatedAtEpochMs()));
-                        placeholders.put("%completed_count%", String.valueOf(policeRecord.getCompletedInvestigations().size()));
-
-                        PoliceRecordMenuConfig config = new PoliceRecordMenuConfig(
-                                plugin.getPoliceRecordMenuConfig(), placeholders);
-
-                        Dialog dialog = DialogFactory.create(
-                                new PoliceRecordMenu(policeRecord, config, playerName, plugin));
-                        if (dialog != null) {
-                            player.showDialog(dialog);
-                        }
-                        return;
-                    }
-
                     // The account id used to be listed here. The header already names the officer,
                     // which is the identity a reader needs, and a raw UUID is what ab8705b took off
                     // screen.
                     Messages.send(sender, MessageKeys.RECORD_POLICE_HEADER, Messages.value("player", playerName));
                     Messages.send(sender, MessageKeys.RECORD_CREATED,
-                            Messages.value("created", formatTimestamp(policeRecord.getCreatedAtEpochMs())));
+                            Messages.value("created", DisplayValues.dateTime(policeRecord.getCreatedAtEpochMs())));
                     Messages.send(sender, MessageKeys.RECORD_COMPLETED_INVESTIGATIONS,
                             Messages.value("count", String.valueOf(policeRecord.getCompletedInvestigations().size())));
                 }))
                 .exceptionally(ex -> {
-                    // Without this the player is left staring at the loading dialog with no feedback.
                     Bukkit.getScheduler().runTask(plugin, () ->
-                            Messages.send(sender, MessageKeys.RECORD_POLICE_LOAD_FAILED, Messages.value("error", ex.getMessage())));
+                            Messages.send(sender, MessageKeys.RECORD_POLICE_LOAD_FAILED, Messages.value("error", Failures.messageOf(ex))));
                     return null;
                 });
     }
@@ -190,37 +153,18 @@ public record RecordCommand(@NotNull HomelandSecurity plugin) implements Homelan
     private void showCriminalRecord(@NotNull CommandSender sender, @NotNull UUID uniqueId, @NotNull String playerName) {
         plugin.getPlayerRecordManager().getOrCreateCriminalRecord(uniqueId)
                 .thenAccept(criminalRecord -> Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (sender instanceof Player player) {
-                        Map<String, String> placeholders = CriminalRecordPlaceholders.of(criminalRecord, playerName, plugin);
-
-                        CriminalRecordMenuConfig config = new CriminalRecordMenuConfig(
-                                plugin.getCriminalRecordMenuConfig(), placeholders);
-
-                        Dialog dialog = DialogFactory.create(
-                                new CriminalRecordMenu(criminalRecord, config, playerName, plugin));
-                        if (dialog != null) {
-                            player.showDialog(dialog);
-                        }
-                        return;
-                    }
-
                     Messages.send(sender, MessageKeys.RECORD_CRIMINAL_HEADER, Messages.value("player", playerName));
                     Messages.send(sender, MessageKeys.RECORD_CREATED,
-                            Messages.value("created", formatTimestamp(criminalRecord.getCreatedAtEpochMs())));
+                            Messages.value("created", DisplayValues.dateTime(criminalRecord.getCreatedAtEpochMs())));
                     Messages.send(sender, MessageKeys.RECORD_WANTED_LEVEL,
                             Messages.value("level", String.valueOf(criminalRecord.getWantedLevel())));
                     Messages.send(sender, MessageKeys.RECORD_INVOLVED_INVESTIGATIONS,
                             Messages.value("count", String.valueOf(criminalRecord.getInvolvedInvestigations().size())));
                 }))
                 .exceptionally(ex -> {
-                    // Without this the player is left staring at the loading dialog with no feedback.
                     Bukkit.getScheduler().runTask(plugin, () ->
-                            Messages.send(sender, MessageKeys.RECORD_CRIMINAL_LOAD_FAILED, Messages.value("error", ex.getMessage())));
+                            Messages.send(sender, MessageKeys.RECORD_CRIMINAL_LOAD_FAILED, Messages.value("error", Failures.messageOf(ex))));
                     return null;
                 });
-    }
-
-    private static @NotNull String formatTimestamp(long epochMs) {
-        return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date(epochMs));
     }
 }

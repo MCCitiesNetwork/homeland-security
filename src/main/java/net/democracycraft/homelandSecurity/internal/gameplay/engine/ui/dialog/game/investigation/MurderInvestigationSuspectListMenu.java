@@ -1,174 +1,190 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.ItemDialogBody;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.homelandSecurity.api.util.PlayerNames;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
-import net.democracycraft.homelandSecurity.internal.util.weapon.WeaponLabels;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.Attacker;
 import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpetrator;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationSuspectListMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.SuspectDetailMenuConfig;
+import net.democracycraft.homelandSecurity.api.util.DisplayValues;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.InvestigationSuspectListMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.SuspectDetailMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListPage;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListRow;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListScreen;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListView;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.democracycraft.homelandSecurity.internal.util.weapon.WeaponLabels;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Menu that displays a paginated list of suspects for a murder investigation.
- * Maintains the resolved victim name to properly navigate back to MurderInvestigationDetailMenu.
+ * The suspect list of a murder: one row per suspect, each opening what the case has on them.
  */
-@Dialog
-public class MurderInvestigationSuspectListMenu extends InvestigationMenu<MurderInvestigation, InvestigationSuspectListMenuConfig>
-        implements NavigableMenu {
+public class MurderInvestigationSuspectListMenu extends ListScreen<Perpetrator> implements SingleCaseScreen {
 
-    private final HomelandSecurity plugin;
-    private final InvestigationManager investigationManager;
-    private final String victimName;
-    private final List<? extends Perpetrator> suspects;
-    private final int currentPage;
-    private final int itemsPerPage;
+    private final @NotNull HomelandSecurity plugin;
+    private final @NotNull MurderInvestigation investigation;
+    private final @NotNull String victimName;
+    private final @NotNull List<Perpetrator> suspects;
+
+    private @Nullable Map<String, String> placeholders;
+    private @Nullable ScreenText<InvestigationSuspectListMenuSettings> text;
 
     public MurderInvestigationSuspectListMenu(
             @NotNull HomelandSecurity plugin,
             @NotNull MurderInvestigation investigation,
-            @NotNull InvestigationSuspectListMenuConfig config,
-            @NotNull InvestigationManager investigationManager,
             @NotNull String victimName,
-            int currentPage,
-            int itemsPerPage
+            @NotNull Player viewer,
+            @NotNull ListView view
     ) {
-        super(investigation, config);
+        this(plugin, investigation, victimName, viewer, view, null, null);
+    }
+
+    private MurderInvestigationSuspectListMenu(
+            @NotNull HomelandSecurity plugin,
+            @NotNull MurderInvestigation investigation,
+            @NotNull String victimName,
+            @NotNull Player viewer,
+            @NotNull ListView view,
+            @Nullable Map<String, String> placeholders,
+            @Nullable ScreenText<InvestigationSuspectListMenuSettings> text
+    ) {
+        super(plugin::getDialogStyle, viewer, view);
         this.plugin = plugin;
-        this.investigationManager = investigationManager;
+        this.investigation = investigation;
         this.victimName = victimName;
         this.suspects = new ArrayList<>(investigation.getPerpetrators());
-        this.currentPage = currentPage;
-        this.itemsPerPage = itemsPerPage;
-    }
-
-    private int getTotalPages() {
-        return Math.max(1, (int) Math.ceil((double) suspects.size() / itemsPerPage));
-    }
-
-    private List<? extends Perpetrator> getCurrentPageSuspects() {
-        int start = currentPage * itemsPerPage;
-        int end = Math.min(start + itemsPerPage, suspects.size());
-        if (start >= suspects.size()) {
-            return List.of();
-        }
-        return suspects.subList(start, end);
-    }
-
-    @DialogBody(id = "suspect_list_info", order = 4)
-    public PlainMessageDialogBody getSuspectListInfo() {
-        String info = "Page " + (currentPage + 1) + " of " + getTotalPages() + " | Total suspects: " + suspects.size();
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(Component.text(info));
+        this.placeholders = placeholders;
+        this.text = text;
     }
 
     /**
-     * One head per suspect on the page: rendering only the first hid every other suspect.
+     * This same list at another view: a page turn or Apply. The suspects are read from the case as
+     * it stands now, since they are added while it is worked. The case's placeholders were worked out
+     * when the list opened and are carried over rather than worked out again.
      */
-    @DialogBody(id = "suspect_head_display", order = 5)
-    public List<ItemDialogBody> getSuspectHeadDisplay() {
-        List<ItemDialogBody> heads = new ArrayList<>();
+    @Override
+    protected @NotNull ListScreen<Perpetrator> at(@NotNull ListView view) {
+        return new MurderInvestigationSuspectListMenu(plugin, investigation, victimName, viewer, view,
+                placeholders(), text());
+    }
 
-        for (Perpetrator suspect : getCurrentPageSuspects()) {
-            UUID suspectUuid = suspect.getUniqueIdentifier();
+    /** This list with its case's placeholders worked out again. Coming back from a suspect goes through here. */
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new MurderInvestigationSuspectListMenu(plugin, investigation, victimName, viewer, view);
+    }
 
-            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-            head.editMeta(meta -> {
-                if (meta instanceof SkullMeta skullMeta) {
-                    PlayerProfile profile = Bukkit.createProfile(suspectUuid);
-                    skullMeta.setPlayerProfile(profile);
-                }
-            });
+    @Override
+    protected @NotNull Collection<Perpetrator> items() {
+        return suspects;
+    }
 
-            heads.add(io.papermc.paper.registry.data.dialog.body.DialogBody.item(head)
-                    .width(config.getSuspectHeadDisplayWidth())
-                    .height(config.getSuspectHeadDisplayHeight())
-                    .showTooltip(true)
-                    .build());
+    private @NotNull InvestigationSuspectListMenuSettings settings() {
+        return plugin.getInvestigationMenuConfigProvider().getInvestigationSuspectListMenuConfig();
+    }
+
+    /** The case's placeholders, worked out the first time they are needed. */
+    private @NotNull Map<String, String> placeholders() {
+        if (placeholders == null) {
+            placeholders = investigation.getPlaceholders();
         }
+        return placeholders;
+    }
 
-        return heads;
+    @Override
+    protected @NotNull ScreenText<InvestigationSuspectListMenuSettings> text() {
+        if (text == null) {
+            text = new ScreenText<>(settings(), placeholders());
+        }
+        return text;
+    }
+
+    @Override
+    public @NotNull Component subject() {
+        return new ScreenText<>(settings(), CaseScreens.titlePlaceholders(investigation)).title();
+    }
+
+    /** The case's name and status, then one head per suspect on the page. */
+    @Override
+    protected @NotNull List<? extends @Nullable DialogBody> header(@NotNull DialogStyle style) {
+        ScreenText<InvestigationSuspectListMenuSettings> text = text();
+        List<DialogBody> header = new ArrayList<>();
+        header.add(MenuDialogs.text(style, text.text(text.settings().investigationNameMiniMessage())));
+        header.add(MenuDialogs.text(style,
+                CaseScreens.statusLine(text, text.settings().investigationStatusMiniMessage(), investigation)));
+        for (Perpetrator suspect : shown().items()) {
+            header.add(head(text.settings(), suspect.getUniqueIdentifier()));
+        }
+        return header;
+    }
+
+    @Override
+    protected @NotNull Component emptyLine() {
+        return text().text(text().settings().noSuspectsMiniMessage());
+    }
+
+    @Override
+    protected @Nullable Component countLine(@NotNull ListPage<Perpetrator> page) {
+        return text().text(text().settings().countMiniMessage(), Map.of("%count%", String.valueOf(page.matches())));
+    }
+
+    @Override
+    protected @NotNull ListRow row(@NotNull Perpetrator suspect) {
+        String suspectName = PlayerNames.displayName(suspect.getUniqueIdentifier());
+        return ListRow.button(
+                text().text(text().settings().suspectItemButtonMiniMessage(), Map.of("%suspect_name%", suspectName)),
+                (player, _) -> openSuspectDetail(player, suspect, suspectName));
+    }
+
+    private static @NotNull DialogBody head(@NotNull InvestigationSuspectListMenuSettings settings, @NotNull UUID suspectUuid) {
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        head.editMeta(meta -> {
+            if (meta instanceof SkullMeta skullMeta) {
+                PlayerProfile profile = Bukkit.createProfile(suspectUuid);
+                skullMeta.setPlayerProfile(profile);
+            }
+        });
+        return DialogBody.item(head)
+                .width(settings.suspectHeadDisplayWidth())
+                .height(settings.suspectHeadDisplayHeight())
+                .showTooltip(true)
+                .build();
     }
 
     /**
-     * One row per suspect, using the configured {@code suspect-item-button-minimessage} template.
-     * Clicking a row opens {@link SuspectDetailMenu} for that suspect.
-     * <p>
-     * Rows are a button list, so no {@code @DialogButtonHandler} can tell them apart: each carries
-     * its own built action, and the suspect it was made for is captured in the click lambda.
+     * Sums up what this case has on one suspect and opens their detail screen. The fight is walked
+     * here, so the detail screen is described in YAML with the numbers already bound.
      */
-    @DialogButton(id = "suspect_items", order = 3)
-    public List<ActionButton> getSuspectButtons() {
-        List<? extends Perpetrator> pageSuspects = getCurrentPageSuspects();
-
-        if (pageSuspects.isEmpty()) {
-            return List.of(
-                    ActionButton.builder(config.getNoSuspectsMessage())
-                            .width(config.getSuspectItemButtonWidth())
-                            .build()
-            );
-        }
-
-        List<ActionButton> buttons = new ArrayList<>();
-        for (Perpetrator suspect : pageSuspects) {
-            String suspectName = resolveSuspectName(suspect.getUniqueIdentifier());
-
-            buttons.add(ActionButton.builder(
-                            config.getSuspectItemButton(Map.of("%suspect_name%", suspectName)))
-                    .width(config.getSuspectItemButtonWidth())
-                    .action(DialogAction.customClick((_, audience) -> {
-                        if (audience instanceof Player clicking) {
-                            openSuspectDetail(clicking, suspect, suspectName);
-                        }
-                    }, ClickCallback.Options.builder().build()))
-                    .build());
-        }
-
-        return buttons;
-    }
-
-    /**
-     * Summarizes what this investigation has on one suspect and opens their detail screen.
-     * <p>
-     * The fight is walked here rather than in the detail menu: a dialog renders synchronously, and
-     * pre-binding the numbers as placeholders is what lets the whole screen be described in YAML.
-     */
-    private void openSuspectDetail(@NotNull Player viewer, @NotNull Perpetrator suspect, @NotNull String suspectName) {
+    private void openSuspectDetail(@NotNull Player player, @NotNull Perpetrator suspect, @NotNull String suspectName) {
         UUID suspectId = suspect.getUniqueIdentifier();
+        SuspectDetailMenuSettings detail = plugin.getInvestigationMenuConfigProvider().getSuspectDetailMenuConfig();
 
         List<AttackDto> attacks = suspect instanceof Attacker attacker
                 ? attacker.getAttacks().stream()
@@ -180,29 +196,25 @@ public class MurderInvestigationSuspectListMenu extends InvestigationMenu<Murder
         double totalDamage = attacks.stream().mapToDouble(AttackDto::getDamage).sum();
         boolean lethalBlow = attacks.stream().anyMatch(AttackDto::wasLethal);
 
-        Map<String, String> placeholders = new HashMap<>(investigation.getPlaceholders());
-        placeholders.put("%victim_name%", victimName);
-        placeholders.put("%suspect_name%", suspectName);
-        placeholders.put("%suspect_uuid%", suspectId.toString());
-        placeholders.put("%attack_count%", String.valueOf(attacks.size()));
-        placeholders.put("%total_damage%", String.format(Locale.ROOT, "%.1f", totalDamage));
-        placeholders.put("%lethal_blow%", lethalBlow ? "Yes" : "No");
-        placeholders.put("%weapon%", resolveWeapon(attacks));
-        placeholders.put("%location_at_crime%", formatLocation(suspect.getLocationAtCrime()));
+        Map<String, String> detailPlaceholders = new HashMap<>(placeholders());
+        detailPlaceholders.put("%victim_name%", victimName);
+        detailPlaceholders.put("%suspect_name%", suspectName);
+        detailPlaceholders.put("%suspect_uuid%", suspectId.toString());
+        detailPlaceholders.put("%attack_count%", String.valueOf(attacks.size()));
+        detailPlaceholders.put("%total_damage%", String.format(Locale.ROOT, "%.1f", totalDamage));
+        detailPlaceholders.put("%lethal_blow%", DisplayValues.yesNo(lethalBlow));
+        detailPlaceholders.put("%weapon%", resolveWeapon(attacks).orElse(detail.noWeaponText()));
+        detailPlaceholders.put("%location_at_crime%",
+                formatLocation(suspect.getLocationAtCrime(), detail.unknownWorldText()));
 
-        SuspectDetailMenuConfig detailConfig = new SuspectDetailMenuConfig(
-                plugin.getInvestigationMenuConfigProvider().getSuspectDetailMenuConfig(),
-                placeholders
-        );
-
-        MenuNavigator.open(viewer, new SuspectDetailMenu(suspectId, detailConfig));
+        MenuNavigator.open(player, new SuspectDetailMenu(plugin, suspectId, detailPlaceholders, player));
     }
 
     /**
      * Names the weapon of the suspect's last recorded attack, which for a murder is the one that
-     * matters. Attacks that carry no weapon (fists, an anonymous hit) read as bare hands.
+     * matters. Empty when none of their attacks carried a weapon.
      */
-    private static @NotNull String resolveWeapon(@NotNull List<AttackDto> attacks) {
+    private static @NotNull Optional<String> resolveWeapon(@NotNull List<AttackDto> attacks) {
         for (int index = attacks.size() - 1; index >= 0; index--) {
             // A hazard's item is what put the victim in its way. It is the nearest thing a fall has
             // to a weapon, and without it somebody launched with a fishing rod reads as bare hands.
@@ -212,93 +224,19 @@ public class MurderInvestigationSuspectListMenu extends InvestigationMenu<Murder
                 default -> Optional.empty();
             };
             if (weapon.isPresent()) {
-                return weapon.get();
+                return weapon;
             }
         }
-        return "bare hands";
+        return Optional.empty();
     }
 
-    private static @NotNull String formatLocation(@NotNull Location location) {
-        String worldName = location.getWorld() != null ? location.getWorld().getName() : "unknown";
+    private static @NotNull String formatLocation(@NotNull Location location, @NotNull String unknownWorld) {
+        String worldName = location.getWorld() != null ? location.getWorld().getName() : unknownWorld;
         return worldName + " " + location.getBlockX() + ", " + location.getBlockY() + ", " + location.getBlockZ();
     }
 
-    /**
-     * Resolves a display name without blocking: the live name when online, the server's cached
-     * profile name otherwise, and the configured unknown-player text as a last resort.
-     */
-    private @NotNull String resolveSuspectName(@NotNull UUID suspectUuid) {
-        return PlayerNames.displayName(suspectUuid);
-    }
-
-    /**
-     * This same list at another page, read from the case as it stands now - suspects are added to a
-     * case while it is being worked.
-     */
-    private @NotNull MurderInvestigationSuspectListMenu atPage(int page) {
-        return new MurderInvestigationSuspectListMenu(
-                plugin, investigation, config, investigationManager, victimName, page, itemsPerPage);
-    }
-
     @Override
-    public @NotNull NavigableMenu reopen() {
-        return atPage(currentPage);
-    }
-
-    /**
-     * Swaps this list for another page of it. Dialogs have no in-place refresh, but paging is the
-     * same screen, so it replaces rather than deepening the trail.
-     */
-    private void showPage(@NotNull Player viewer, int page) {
-        MenuNavigator.replace(viewer, atPage(page));
-    }
-
-    @DialogButton(id = "previous_page", order = 1)
-    public @Nullable ActionButton.Builder getPreviousPageButton() {
-        // A dialog covers the chat box, so a refusal the player cannot see reads as a dead
-        // button. Render no button at the ends of the list instead.
-        if (currentPage <= 0) return null;
-
-        return ActionButton.builder(config.getPreviousPageButton())
-                .width(config.getPreviousPageButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "previous_page")
-    public void handlePreviousPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        if (currentPage > 0) {
-            showPage(player, currentPage - 1);
-        }
-    }
-
-    @DialogButton(id = "next_page", order = 2)
-    public @Nullable ActionButton.Builder getNextPageButton() {
-        if (currentPage >= getTotalPages() - 1) return null;
-
-        return ActionButton.builder(config.getNextPageButton())
-                .width(config.getNextPageButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "next_page")
-    public void handleNextPage(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        if (currentPage < getTotalPages() - 1) {
-            showPage(player, currentPage + 1);
-        }
-    }
-
-    @DialogButton(id = "back", order = 4)
-    public ActionButton.Builder getBackButton() {
-        return ActionButton.builder(config.getBackButton())
-                .width(config.getBackButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        MenuNavigator.back(player);
+    public @NotNull UUID caseId() {
+        return investigation.getUniqueIdentifier();
     }
 }

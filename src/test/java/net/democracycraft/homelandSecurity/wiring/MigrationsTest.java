@@ -3,7 +3,6 @@ package net.democracycraft.homelandSecurity.wiring;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.minecraftcitiesnetwork.pluginInfrastructure.sql.MigrationStep;
-import java.lang.reflect.Field;
 import java.security.MessageDigest;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,8 +15,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.democracycraft.democracyLib.api.database.MySQLManager;
-import net.democracycraft.democracyLib.api.database.DaoCrud;
 import net.democracycraft.homelandSecurity.internal.util.database.HomelandSecuritySchemaMigrator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -118,7 +115,7 @@ class MigrationsTest {
     @Test
     @DisplayName("every table a migration names is a table that exists")
     void everyTableAMigrationNamesExists() throws Exception {
-        Set<String> real = new TreeSet<>(daoTableNames());
+        Set<String> real = new TreeSet<>(SchemaSnapshotTest.createdTables());
         real.addAll(tablesTheMigrationsCreateThemselves());
         real.add("schema_version"); // the migrator's own bookkeeping, created before any step runs
 
@@ -143,19 +140,6 @@ class MigrationsTest {
                         + "wrong name too. A test can only tell you the migration agrees with "
                         + "itself; this is what tells you it agrees with the schema.")
                 .isEmpty();
-    }
-
-    /** The tables the DAOs declare, read off the same field the generated DDL is built from. */
-    private static Set<String> daoTableNames() throws Exception {
-        Field tableName = DaoCrud.class.getDeclaredField("tableName");
-        tableName.setAccessible(true);
-
-        Set<String> names = new TreeSet<>();
-        for (Class<?> repository : SchemaSnapshotTest.repositoryClasses()) {
-            Object instance = repository.getConstructor(MySQLManager.class).newInstance((MySQLManager) null);
-            names.add((String) tableName.get(instance));
-        }
-        return names;
     }
 
     /** A migration may make a table of its own - somewhere to park rows a change displaces. */
@@ -219,7 +203,7 @@ class MigrationsTest {
     @Test
     @DisplayName("no migration assumes its table already exists")
     void noMigrationAssumesItsTableExists() throws Exception {
-        // Migrations run before DatabaseBootstrap creates the tables, so on a first boot the table a
+        // Migrations run before the tables are created, so on a first boot the table a
         // step refers to is not there yet. A bare ALTER would fail and stop the plugin starting.
         List<String> unguarded = new ArrayList<>();
         for (MigrationStep step : HomelandSecuritySchemaMigrator.STEPS) {

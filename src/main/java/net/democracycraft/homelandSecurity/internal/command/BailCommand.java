@@ -1,16 +1,12 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.data.config.game.BailConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.BailMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.BailMenu;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
-import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailHistoryRow;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.kyori.adventure.text.Component;
@@ -22,7 +18,6 @@ import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.paper.util.sender.Source;
 import org.incendo.cloud.parser.standard.StringParser;
-import org.incendo.cloud.permission.Permission;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,14 +47,12 @@ public record BailCommand(@NotNull HomelandSecurity plugin) implements HomelandS
                 .commandDescription(Description.of("Pays your own or another prisoner's bail"))
                 // Any-of gate only: which of the two nodes is actually required depends on whether
                 // a target was named, so the self/other split is decided in the handler.
-                .permission(Permission.anyOf(
-                        Permission.permission(HomelandSecurityPermission.JAIL_BAIL.getPermission()),
-                        Permission.permission(HomelandSecurityPermission.JAIL_BAIL_SELF.getPermission())))
+                .permission(CommandPlayers.anyOf(BailMenu.MAY_PAY.any()))
                 // A free string rather than a player parser: bail may be paid for somebody who is
                 // offline, or who has never joined, and PlayerTargetResolver reaches Mojang for them.
                 // Prisoners are suggested only to a sender who may pay somebody else's bail.
                 .optional("player", StringParser.stringParser(), CommandPlayers.prisonerNamesFor(
-                        HomelandSecurityPermission.JAIL_BAIL::has, plugin::getJailingManager))
+                        sender -> BailMenu.MAY_PAY.allows(sender, false), plugin::getJailingManager))
                 .handler(this::execute)
                 .build();
     }
@@ -79,8 +72,7 @@ public record BailCommand(@NotNull HomelandSecurity plugin) implements HomelandS
                         Messages.value("usage", "/hs bail <player>"));
                 return;
             }
-            if (!HomelandSecurityPermission.JAIL_BAIL_SELF.has(sender)
-                    && !HomelandSecurityPermission.JAIL_BAIL.has(sender)) {
+            if (!BailMenu.MAY_PAY.allows(sender, true)) {
                 Messages.send(sender, MessageKeys.BAIL_OWN_NO_PERMISSION);
                 return;
             }
@@ -89,33 +81,21 @@ public record BailCommand(@NotNull HomelandSecurity plugin) implements HomelandS
         }
 
         // Paying for somebody else is the wider permission.
-        if (!HomelandSecurityPermission.JAIL_BAIL.has(sender)) {
+        if (!BailMenu.MAY_PAY.allows(sender, false)) {
             Messages.send(sender, MessageKeys.BAIL_OTHERS_NO_PERMISSION);
             return;
         }
 
         String typed = target.get();
-        PlayerTargetResolver.resolve(plugin, typed)
-                .thenAccept(resolved -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (resolved == null) {
-                        Messages.send(sender, MessageKeys.COMMON_PLAYER_NOT_FOUND, Messages.value("player", typed));
-                        return;
-                    }
-                    showBail(sender, resolved.uniqueIdentifier(), resolved.name());
-                }))
-                .exceptionally(ex -> {
-                    plugin.getServer().getScheduler().runTask(plugin, () ->
-                            Messages.send(sender, MessageKeys.COMMON_PLAYER_LOOKUP_FAILED,
-                                    Messages.value("error", ex.getMessage())));
-                    return null;
-                });
+        CommandPlayers.withTarget(plugin, sender, typed, MessageKeys.COMMON_PLAYER_LOOKUP_FAILED,
+                resolved -> showBail(sender, resolved.uniqueIdentifier(), resolved.name()));
     }
 
     private void showBail(@NotNull CommandSender sender, @NotNull UUID prisonerId, @NotNull String prisonerName) {
         JailingManager jailingManager = plugin.getJailingManager();
 
         long remainingMs = jailingManager.getRemainingSentenceMs(prisonerId).orElse(0L);
-        JailHistoryDao row = jailingManager.getActiveSentence(prisonerId).orElse(null);
+        JailHistoryRow row = jailingManager.getActiveSentence(prisonerId).orElse(null);
         OptionalDouble price = plugin.getBailService().calculateBail(prisonerId);
 
         BailConfig bailConfig = bailConfig();
@@ -128,23 +108,19 @@ public record BailCommand(@NotNull HomelandSecurity plugin) implements HomelandS
         );
 
         if (bailConfig == null || !bailConfig.isOperational()) {
-            sender.sendMessage(orFallback(menuConfig.getBailsDisabledMessage(),
+            sender.sendMessage(orFallback(menuConfig.bailsDisabledMessage(),
                     Component.text("Bails are not available right now.", NamedTextColor.YELLOW)));
             return;
         }
 
         if (price.isEmpty() || remainingMs <= 0) {
-            sender.sendMessage(orFallback(menuConfig.getNotJailedMessage(),
+            sender.sendMessage(orFallback(menuConfig.notJailedMessage(),
                     Component.text(prisonerName + " has no sentence to pay off.", NamedTextColor.YELLOW)));
             return;
         }
 
         if (sender instanceof Player viewer) {
-            Dialog dialog = DialogFactory.create(
-                    new BailMenu(menuConfig, plugin, prisonerId, prisonerName));
-            if (dialog != null) {
-                viewer.showDialog(dialog);
-            }
+            BailMenu.open(plugin, menuConfig, viewer, prisonerId);
             return;
         }
 
@@ -160,11 +136,11 @@ public record BailCommand(@NotNull HomelandSecurity plugin) implements HomelandS
             long remainingMs,
             @NotNull String amountText,
             @Nullable BailConfig bailConfig,
-            @Nullable JailHistoryDao row
+            @Nullable JailHistoryRow row
     ) {
-        // Read each nullable column once: the accessors are DAO proxies.
-        String jailRegion = row == null ? null : row.getJailRegionIdentifier();
-        String reason = row == null ? null : row.getReason();
+        // A prisoner with no jail row on record still gets a screen, with the fallbacks below.
+        String jailRegion = row == null ? null : row.jailRegionIdentifier();
+        String reason = row == null ? null : row.reason();
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%player_name%", prisonerName);

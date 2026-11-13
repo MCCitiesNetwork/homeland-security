@@ -1,0 +1,15 @@
+# Asks before a voided case is deleted outright. Deleting removes the case and every fight, attack
+# and clue under it, and every void naming it. It cannot be undone. Only holders of
+# homelandsecurity.admin.tools see the button.
+
+# The area name in the confirmation's title, before the » (MiniMessage)
+title-area: 'VOIDED'
+# The confirmation's subject in its title, after the » (MiniMessage). Placeholders: %case_reference%
+title-subject: 'Delete Case %case_reference%'
+# What deleting does (MiniMessage). Placeholders: %case_reference%, %charges% (how many wanted entries the void took off)
+info-text-minimessage: '<gray>Delete voided case <white>%case_reference%<gray>?<newline><gray>This removes the case with its fights, attacks and clues, and every void naming it, including the record of the <white>%charges%<gray> wanted entries it took off.<newline><red>This cannot be undone.'
+# Button that deletes the case (MiniMessage). Its colour comes from dialog-style.yml.
+confirm-label: 'Delete Case'
+# Shown at the top of the Voided list once the case is deleted (MiniMessage). Placeholders: %case_reference%
+# Why a delete was refused or failed is said by the voided lines in messages.yml, which every void screen shares.
+deleted-status: 'Deleted voided case %case_reference%.'

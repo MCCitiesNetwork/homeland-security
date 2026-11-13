@@ -1,10 +1,10 @@
-# Menu title
-title: '<dark_red><b>Restricted Access</b></dark_red>'
+# Shown when a detective opens a part of a case they have not unlocked yet.
+
+# The area named in the title. Placeholders: %case_reference% and the case's other placeholders
+title-area: 'CASE %case_reference%'
+
+# What this screen is called in its title. Placeholders: %section%
+title-subject: '%section% locked'
 
 # body/help text. placeholders (%current-progress%, %required-progress%, %section%)
 body-text: '<gray>You have not unlocked the <yellow>%section%</yellow> yet. Your current progress is <red>%current-progress%</red> out of <green>%required-progress%</green> required.</gray>'
-
-# OK button text
-ok-button: '<gray>Close'
-# Width of the OK button in pixels
-ok-button-width: 116

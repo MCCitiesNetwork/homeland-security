@@ -2,8 +2,9 @@ package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.InvestigationScannerLocationsDaoImpl;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.InvestigationScannerLocationRow;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.InvestigationScannerLocationMapper;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
@@ -21,10 +22,10 @@ public class InvestigationScannerLocations {
      * Looked up on each use, not resolved once.
      * <p>
      * This is built during {@code onEnable} and the database is not started until {@code lateInit},
-     * so there is no bootstrap to hold at construction time. Taking one by value here would throw on
+     * so there is no database to hold at construction time. Taking one by value here would throw on
      * startup; taking the whole plugin was how that was avoided before.
      */
-    private final Supplier<DatabaseBootstrap> databaseBootstrap;
+    private final Supplier<HomelandDatabase> database;
 
     private final ComponentLogger logger;
 
@@ -33,10 +34,10 @@ public class InvestigationScannerLocations {
     private volatile boolean loaded = false;
 
     public InvestigationScannerLocations(
-            @NotNull Supplier<DatabaseBootstrap> databaseBootstrap,
+            @NotNull Supplier<HomelandDatabase> database,
             @NotNull ComponentLogger logger
     ) {
-        this.databaseBootstrap = Objects.requireNonNull(databaseBootstrap, "databaseBootstrap");
+        this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -98,11 +99,15 @@ public class InvestigationScannerLocations {
 
         UUID freshUuid = UUID.randomUUID();
 
-        var dao = buildDao(freshUuid, location);
+        InvestigationScannerLocationRow row = new InvestigationScannerLocationRow(
+                freshUuid,
+                location.getBlockX(),
+                location.getBlockY(),
+                location.getBlockZ(),
+                location.getWorld().getUID());
 
-        return databaseBootstrap.get()
-                .getInvestigationScannerLocationsDaoRepository()
-                .insertAsync(dao)
+        return database.get()
+                .update(InvestigationScannerLocationMapper.class, mapper -> mapper.insert(row))
                 .thenApply(_ -> {
                     cachedLocations.add(location);
                     return freshUuid;
@@ -122,28 +127,15 @@ public class InvestigationScannerLocations {
             return CompletableFuture.completedFuture(false);
         }
 
-        return databaseBootstrap.get()
-                .getInvestigationScannerLocationsDaoRepository()
-                .findByColumnAsync("world_unique_identifier", location.getWorld().getUID())
-                .thenCompose(daos -> {
-                    var match = daos.stream()
-                            .filter(dao ->
-                                    dao.getXCoordinate() == location.getBlockX() &&
-                                            dao.getYCoordinate() == location.getBlockY() &&
-                                            dao.getZCoordinate() == location.getBlockZ()
-                            )
-                            .findFirst();
-
-                    return match.map(investigationScannerLocationsDao -> databaseBootstrap.get()
-                            .getInvestigationScannerLocationsDaoRepository()
-                            .deleteAsync(investigationScannerLocationsDao)
-                            .thenApply(success -> {
-                                if (success) {
-                                    cachedLocations.removeIf(loc -> isSameBlock(loc, location));
-                                }
-                                return success;
-                            })).orElseGet(() -> CompletableFuture.completedFuture(false));
-
+        UUID world = location.getWorld().getUID();
+        return database.get()
+                .write(InvestigationScannerLocationMapper.class, mapper -> mapper.deleteAt(
+                        world, location.getBlockX(), location.getBlockY(), location.getBlockZ()) > 0)
+                .thenApply(deleted -> {
+                    if (deleted) {
+                        cachedLocations.removeIf(loc -> isSameBlock(loc, location));
+                    }
+                    return deleted;
                 })
                 .exceptionally(ex -> {
                     StyledLog.error(logger, "ScannerManager", "Failed to unregister scanner location.", ex);
@@ -153,33 +145,19 @@ public class InvestigationScannerLocations {
 
 
     private @NotNull CompletableFuture<List<Location>> fetchFromDatabase() {
-        return databaseBootstrap.get()
-                .getInvestigationScannerLocationsDaoRepository()
-                .loadAllAsync()
-                .thenApply(daos ->
-                        daos.stream()
-                                .map(dao -> LocationDto.of(
-                                        dao.getWorldUniqueIdentifier(),
-                                        dao.getXCoordinate(),
-                                        dao.getYCoordinate(),
-                                        dao.getZCoordinate()
+        return database.get()
+                .query(InvestigationScannerLocationMapper.class, InvestigationScannerLocationMapper::selectAll)
+                .thenApply(rows ->
+                        rows.stream()
+                                .map(row -> LocationDto.of(
+                                        row.worldUniqueIdentifier(),
+                                        row.xCoordinate(),
+                                        row.yCoordinate(),
+                                        row.zCoordinate()
                                 ).asBukkitLocation())
                                 .filter(Objects::nonNull)
                                 .collect(Collectors.toList())
                 );
-    }
-
-    private InvestigationScannerLocationsDaoImpl buildDao(
-            @NotNull UUID uuid,
-            @NotNull Location location
-    ) {
-        return InvestigationScannerLocationsDaoImpl.builder()
-                .uniqueIdentifier(uuid)
-                .worldUniqueIdentifier(location.getWorld().getUID())
-                .xCoordinate(location.getBlockX())
-                .yCoordinate(location.getBlockY())
-                .zCoordinate(location.getBlockZ())
-                .build();
     }
 
     private boolean isSameBlock(@NotNull Location a, @NotNull Location b) {

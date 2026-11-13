@@ -2,9 +2,9 @@ package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
 import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebt;
 import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebtStore;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FineDebtDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FineDebtDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FineDebtDaoRepository;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.FineDebtMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.FineDebtRow;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -18,66 +18,68 @@ import java.util.concurrent.CompletableFuture;
  */
 public class FineDebtModule implements FineDebtStore {
 
-    private final @NotNull FineDebtDaoRepository repository;
+    private final @NotNull HomelandDatabase database;
 
-    public FineDebtModule(@NotNull FineDebtDaoRepository repository) {
-        this.repository = Objects.requireNonNull(repository, "repository");
+    public FineDebtModule(@NotNull HomelandDatabase database) {
+        this.database = Objects.requireNonNull(database, "database");
     }
 
+    /** Completes once the row is committed, which is what a collection waits for before it transfers. */
     @Override
     public @NotNull CompletableFuture<Void> save(@NotNull FineDebt debt) {
-        return repository.saveAsync(toRow(debt)).thenRun(() -> {});
+        FineDebtRow row = toRow(debt);
+        return database.update(FineDebtMapper.class, mapper -> mapper.upsert(row));
     }
 
     /** Every debt that still has something to collect, which is all the plugin holds in memory. */
     @Override
     public @NotNull CompletableFuture<List<FineDebt>> loadUnsettled() {
-        return repository.findByColumnAsync("settled", false)
+        return database.query(FineDebtMapper.class, FineDebtMapper::selectUnsettled)
                 .thenApply(rows -> rows.stream().map(FineDebtModule::fromRow).toList());
     }
 
     /** Every debt a jailing levied, settled or not: what erasing a case it answered for may refund. */
     @Override
     public @NotNull CompletableFuture<List<FineDebt>> loadByJailing(@NotNull UUID jailChangeUuid) {
-        return repository.findByColumnAsync("jail_change_uuid", jailChangeUuid)
+        return database.query(FineDebtMapper.class, mapper -> mapper.selectByJailing(jailChangeUuid))
                 .thenApply(rows -> rows.stream().map(FineDebtModule::fromRow).toList());
     }
 
     @Contract("_ -> new")
-    public static @NotNull FineDebtDao toRow(@NotNull FineDebt debt) {
-        return FineDebtDaoImpl.builder()
-                .debtUuid(debt.debtUuid())
-                .debtorUniqueIdentifier(debt.debtor())
-                .government(debt.government())
-                .jailChangeUuid(debt.jailChangeUuid())
-                .reason(debt.reason())
-                .amountCents(debt.amountCents())
-                .paidCents(debt.paidCents())
-                .refundedCents(debt.refundedCents())
-                .leviedAtEpochMs(debt.leviedAtEpochMs())
-                .settled(debt.settled())
-                .settledAtEpochMs(debt.settledAtEpochMs())
-                .attemptNumber(debt.attemptNumber())
-                .pendingAttemptCents(debt.pendingAttemptCents())
-                .build();
+    public static @NotNull FineDebtRow toRow(@NotNull FineDebt debt) {
+        return new FineDebtRow(
+                debt.debtUuid(),
+                debt.debtor(),
+                debt.government(),
+                debt.jailChangeUuid(),
+                debt.reason(),
+                debt.amountCents(),
+                debt.paidCents(),
+                debt.refundedCents(),
+                debt.leviedAtEpochMs(),
+                debt.settled(),
+                debt.settledAtEpochMs(),
+                debt.attemptNumber(),
+                debt.pendingAttemptCents()
+        );
     }
 
     @Contract("_ -> new")
-    public static @NotNull FineDebt fromRow(@NotNull FineDebtDao row) {
+    public static @NotNull FineDebt fromRow(@NotNull FineDebtRow row) {
         return new FineDebt(
-                row.getDebtUuid(),
-                row.getDebtorUniqueIdentifier(),
-                row.getGovernment(),
-                row.getJailChangeUuid(),
-                row.getReason(),
-                row.getAmountCents(),
-                row.getPaidCents(),
-                row.getRefundedCents(),
-                row.getLeviedAtEpochMs(),
+                row.debtUuid(),
+                row.debtorUniqueIdentifier(),
+                row.government(),
+                row.jailChangeUuid(),
+                row.reason(),
+                row.amountCents(),
+                row.paidCents(),
+                row.refundedCents(),
+                row.leviedAtEpochMs(),
                 // The settled column is only the index loadUnsettled filters on; the time decides.
-                row.getSettledAtEpochMs(),
-                row.getAttemptNumber(),
-                row.getPendingAttemptCents()
+                row.settledAtEpochMs(),
+                row.attemptNumber(),
+                row.pendingAttemptCents()
         );
     }
 }

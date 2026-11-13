@@ -1,0 +1,41 @@
+# Home: the screen a bare /hs opens. It has one button for each screen the player may use.
+
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name%
+title-area: 'HOME'
+# The subject part of the title, after the area. Placeholders: %player_name%
+title-subject: '%player_name%'
+# What the screens opened from here name on their back button. Placeholders: %player_name%
+back-subject: 'Home'
+# Body line with the player's wanted level and the fines they have not paid.
+# Placeholders: %player_name%, %wanted_level%, %debt% (zero when nothing is owed)
+summary-minimessage: '<gray>Wanted level: <yellow>%wanted_level% <dark_gray>| <gray>Unpaid fines: <red>%debt%'
+# Button that opens My Status. Needs homelandsecurity.record.criminal.self.
+my-status-label: 'My Status'
+# Button that opens My Debts. Needs homelandsecurity.debt.
+my-debts-label: 'My Debts'
+# Button that opens the case board. Needs homelandsecurity.detective or homelandsecurity.investigation.list.
+# Placeholders: %count% (open cases on the board that a detective holds: the player's own, and
+# other detectives' when the player may see them)
+case-board-label: 'Case Board (%count%)'
+# Button that opens Emergency Calls. Needs homelandsecurity.detective.
+# Placeholders: %count% (emergency calls whose case no detective has claimed)
+emergency-calls-label: 'Emergency Calls (%count%)'
+# Button that opens Most Wanted. Needs homelandsecurity.wanted.view.
+# Placeholders: %count% (wanted players who are online)
+most-wanted-label: 'Most Wanted (%count%)'
+# Button that opens Look Up a Player, which opens a player's file. Needs
+# homelandsecurity.record.criminal.other.
+look-up-label: 'Look Up a Player'
+# Button that opens every unpaid fine. Needs homelandsecurity.debt.others.
+# Placeholders: %count% (unpaid fines of every player)
+outstanding-debts-label: 'Outstanding Debts (%count%)'
+# Button that opens the Voided list. Needs homelandsecurity.void.review.
+# Placeholders: %count% (voids left to review)
+voided-label: 'Voided (%count%)'
+# Button that opens the duel challenge form. Needs homelandsecurity.duel.
+duel-label: 'Duel'
+# Button that opens the player's settings. Every player has it.
+settings-label: 'Settings'
+# Button that opens Admin Tools: scanners, minigames, missed shots and reload. Needs
+# homelandsecurity.admin.tools.
+admin-label: 'Admin Tools'

@@ -1,151 +1,133 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.ItemDialogBody;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackerAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.HazardAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.ProjectileAttackDto;
 import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.WeaponAttackMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.WeaponAttackMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 
-@Dialog
-public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfig> implements NavigableMenu {
+/**
+ * One attack: who hit whom, how hard, when and where, and with what.
+ */
+public class WeaponAttackMenu implements NavigableMenu {
 
-    private final AttackerAttackDto attack;
+    private final @NotNull HomelandSecurity plugin;
+    private final @NotNull AttackerAttackDto attack;
+    private final @NotNull Map<String, String> fragments;
+    private final @NotNull Player viewer;
+    private final @NotNull ScreenText<WeaponAttackMenuSettings> text;
 
     /**
-     * @param attack a weapon attack, or damage a hazard dealt after the attacker put the victim in
-     *               its way; anything else shows no weapon
+     * @param attack       a weapon attack, or damage a hazard dealt after the attacker put the victim
+     *                     in its way; anything else shows no weapon
+     * @param placeholders the attack's values
+     * @param fragments    the hit and lethality badges, inlined before parsing
      */
     public WeaponAttackMenu(
+            @NotNull HomelandSecurity plugin,
             @NotNull AttackerAttackDto attack,
-            @NotNull WeaponAttackMenuConfig config) {
-        super(config);
+            @NotNull Map<String, String> placeholders,
+            @NotNull Map<String, String> fragments,
+            @NotNull Player viewer) {
+        this(plugin, attack, fragments, viewer, new ScreenText<>(
+                plugin.getInvestigationMenuConfigProvider().getWeaponAttackMenuConfig(), placeholders));
+    }
+
+    private WeaponAttackMenu(
+            @NotNull HomelandSecurity plugin,
+            @NotNull AttackerAttackDto attack,
+            @NotNull Map<String, String> fragments,
+            @NotNull Player viewer,
+            @NotNull ScreenText<WeaponAttackMenuSettings> text) {
+        this.plugin = plugin;
         this.attack = attack;
+        this.fragments = fragments;
+        this.viewer = viewer;
+        this.text = text;
     }
 
     @Override
     public @NotNull NavigableMenu reopen() {
-        return new WeaponAttackMenu(attack, config);
+        return new WeaponAttackMenu(plugin, attack, fragments, viewer, text);
     }
 
-    @DialogBody(id = "attacker_info", order = 1)
-    public PlainMessageDialogBody getAttackerInfoBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getAttackerInfo(), config.getAttackerInfoWidth());
-    }
-
-    @DialogBody(id = "victim_info", order = 2)
-    public PlainMessageDialogBody getVictimInfoBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getVictimInfo(), config.getVictimInfoWidth());
-    }
-
-    @DialogBody(id = "damage_info", order = 3)
-    public PlainMessageDialogBody getDamageInfoBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getDamageInfo(), config.getDamageInfoWidth());
-    }
-
-    @DialogBody(id = "time_info", order = 4)
-    public PlainMessageDialogBody getTimeInfoBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getTimeInfo(), config.getTimeInfoWidth());
-    }
-
-    @DialogBody(id = "location_info", order = 5)
-    public PlainMessageDialogBody getLocationInfoBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getLocationInfo(), config.getLocationInfoWidth());
+    @Override
+    public @NotNull Component subject() {
+        return line(text.settings().titleSubject());
     }
 
     /**
-     * How the shot was fired: distance and facing. Only a projectile attack has them, so a swing
-     * shows nothing here rather than a line of blanks.
+     * A template with the plugin's own markup fragments inlined before it is parsed: the hit and
+     * lethality badges, which carry their own colour. Bound as values their tags would be shown.
      */
-    @DialogBody(id = "shot_info", order = 6)
-    public @Nullable PlainMessageDialogBody getShotInfoBody() {
-        if (!(attack instanceof ProjectileAttackDto)) {
-            return null;
-        }
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getShotInfo(), config.getShotInfoWidth());
+    private @NotNull Component line(@NotNull String template) {
+        return text.text(MiniMessageUtil.composeTemplate(template, fragments));
     }
 
     /**
-     * What the world hurt them with. Only a hazard attack has one, so a swing or a shot shows
-     * nothing here.
+     * The shot and hazard lines exclude each other, and so do the weapon item and the no-weapon
+     * line: an attack shows at most one of each pair.
      */
-    @DialogBody(id = "hazard_info", order = 6)
-    public @Nullable PlainMessageDialogBody getHazardInfoBody() {
-        if (!(attack instanceof HazardAttackDto)) {
-            return null;
-        }
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getHazardInfo(), config.getHazardInfoWidth());
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        WeaponAttackMenuSettings settings = text.settings();
+        DialogStyle current = plugin.getDialogStyle();
+        ItemStack weapon = weaponStack();
+        boolean hasWeapon = weapon.getType() != Material.AIR;
+        return MenuDialogs.screen(
+                this, current,
+                Breadcrumb.title(current, line(settings.titleArea()), subject()),
+                status,
+                Arrays.asList(
+                        MenuDialogs.text(current, line(settings.attackerInfoMiniMessage())),
+                        MenuDialogs.text(current, line(settings.victimInfoMiniMessage())),
+                        MenuDialogs.text(current, line(settings.damageInfoMiniMessage())),
+                        MenuDialogs.text(current, line(settings.timeInfoMiniMessage())),
+                        MenuDialogs.text(current, line(settings.locationInfoMiniMessage())),
+                        attack instanceof HazardAttackDto
+                                ? MenuDialogs.text(current, line(settings.hazardInfoMiniMessage())) : null,
+                        attack instanceof ProjectileAttackDto
+                                ? MenuDialogs.text(current, line(settings.shotInfoMiniMessage())) : null,
+                        MenuDialogs.text(current, line(settings.weaponLabelMiniMessage())),
+                        hasWeapon ? null : MenuDialogs.text(current, line(settings.noWeaponMiniMessage())),
+                        hasWeapon ? weaponDisplay(settings, weapon) : null),
+                List.of(),
+                List.of(),
+                MenuDialogs.backExit(current, viewer));
     }
 
-    // Weapon display section
-
-    @DialogBody(id = "weapon_label", order = 7)
-    public PlainMessageDialogBody getWeaponLabelBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getWeaponLabel(), config.getWeaponLabelWidth());
-    }
-
-    /**
-     * Shows the actual item if available (Just like ItemClueScannerMenu)
-     */
-    @DialogBody(id = "weapon_item_display", order = 8)
-    public @Nullable ItemDialogBody getWeaponItemDisplay() {
-        ItemStack weaponStack = weaponStack();
-
-        if (weaponStack.getType() == Material.AIR) {
-            return null;
-        }
-
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .item(weaponStack)
-                .height(config.getWeaponItemHeight())
-                .width(config.getWeaponItemWidth())
+    private static @NotNull DialogBody weaponDisplay(@NotNull WeaponAttackMenuSettings settings, @NotNull ItemStack weapon) {
+        return DialogBody.item(weapon)
+                .height(settings.weaponItemHeight())
+                .width(settings.weaponItemWidth())
                 .showDecorations(true)
                 .showTooltip(true)
                 .build();
     }
 
     /**
-     * Shows the "No Weapon" message if the item is missing
-     */
-    @DialogBody(id = "no_weapon_message", order = 8)
-    public @Nullable PlainMessageDialogBody getNoWeaponMessageBody() {
-        ItemStack weaponStack = weaponStack();
-
-        if (weaponStack.getType() != Material.AIR) {
-            return null; // Don't show text if we have an item
-        }
-
-        return io.papermc.paper.registry.data.dialog.body.DialogBody
-                .plainMessage(config.getNoWeaponMessage(), config.getWeaponLabelWidth()); // Reuse width or add new config
-    }
-
-    /**
-     * The item this attack was made with. For a hazard that is what put the victim in its way - the
-     * fishing rod, the wind charge - since the hazard itself is not an item.
+     * The item this attack was made with. For a hazard that is what put the victim in its way, the
+     * fishing rod or the wind charge, since the hazard itself is not an item.
      */
     private @NotNull ItemStack weaponStack() {
         return switch (attack) {
@@ -154,20 +136,4 @@ public class WeaponAttackMenu extends HomelandSecurityMenu<WeaponAttackMenuConfi
             default -> new ItemStack(Material.AIR);
         };
     }
-
-    // --- NAVIGATION ---
-
-    @DialogButton(id = "back", order = 10)
-    public ActionButton.Builder getBackButton() {
-        return ActionButton.builder(config.getBackButton())
-                .width(config.getBackButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        MenuNavigator.back(player);
-    }
-
 }

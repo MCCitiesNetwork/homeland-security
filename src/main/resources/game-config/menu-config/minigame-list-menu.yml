@@ -1,0 +1,30 @@
+# Minigames: every minigame /hs admin minigame list shows, opened from Admin Tools. Needs
+# homelandsecurity.admin.tools. Pausing, resuming, cancelling and ending one stay commands.
+
+# The area part of the title, shown first in bold (MiniMessage).
+title-area: 'ADMIN'
+# The subject part of the title, after the area (MiniMessage).
+title-subject: 'Minigames'
+# How many minigames there are (MiniMessage). Placeholders: %count%
+count-minimessage: '<gray>Minigames: <white>%count%'
+# One line per minigame (MiniMessage). Placeholders: %player_name%, %state% (one of the state labels
+# below), %time% (time left, as minutes:seconds)
+row-minimessage: '<white>%player_name% <dark_gray>| <gray>%state% <dark_gray>| <white>%time%'
+# Shown instead of the list when no minigame is running (MiniMessage).
+empty-minimessage: '<gray><i>No minigames are running'
+# State of a minigame that has not started yet.
+pending-state: 'Pending'
+# State of a minigame being played.
+running-state: 'Running'
+# State of a paused minigame.
+paused-state: 'Paused'
+# State of a minigame the player finished.
+completed-state: 'Completed'
+# State of a minigame whose time ran out.
+timed-out-state: 'Timed out'
+# State of a cancelled minigame.
+cancelled-state: 'Cancelled'
+# State of a minigame an admin ended as a win.
+forced-win-state: 'Forced win'
+# State of a minigame an admin ended as a loss.
+forced-loss-state: 'Forced loss'

@@ -14,10 +14,21 @@ public final class DurationUtil {
     }
 
     // parseMillis lived here and was deleted. Nothing called it: admin commands parse a duration
-    // through Cloud's own DurationParser, the jail dialog takes a number and a unit from two inputs,
+    // through Cloud's own DurationParser, the jail dialog reads its time box through TypedAmounts,
     // and jail-mine-config goes through plugin-infrastructure's DurationParserUtil - which is the
     // network's shared grammar and the right place for any new duration parsing. What is left here
     // is format, which nothing else provides.
+
+    /**
+     * Formats seconds as minutes and seconds, as {@code 05:07}: how a minigame shows its time left,
+     * in its action bar, on the Minigames screen and in {@code /hs admin minigame list}.
+     *
+     * @param seconds the time in seconds; negative values read as zero
+     */
+    public static @NotNull String clock(int seconds) {
+        int total = Math.max(0, seconds);
+        return String.format("%02d:%02d", total / 60, total % 60);
+    }
 
     /**
      * Formats a duration as e.g. {@code 1h 23m 45s}, dropping leading zero units.

@@ -1,0 +1,17 @@
+# Missed Shots: the counters /hs admin shots shows, behind missed-shot judging. Opened from Admin
+# Tools. Needs homelandsecurity.admin.tools.
+
+# The area part of the title, shown first in bold (MiniMessage).
+title-area: 'ADMIN'
+# The subject part of the title, after the area (MiniMessage).
+title-subject: 'Missed Shots'
+# Which firearms plugin is in use (MiniMessage). Placeholders: %plugin%
+firearms-minimessage: '<gray>Firearms plugin: <white>%plugin%'
+# Shots judged since the server started (MiniMessage). Placeholders: %count%
+judged-minimessage: '<gray>Shots judged since boot: <white>%count%'
+# Shots dropped before they were judged, by reason (MiniMessage). Placeholders: %cooldown%, %cap% (tick cap), %queue% (queue full)
+dropped-minimessage: '<gray>Dropped. Cooldown: <white>%cooldown%<gray>, tick cap: <white>%cap%<gray>, queue full: <white>%queue%'
+# Work still waiting (MiniMessage). Placeholders: %queued% (shots waiting for the worker), %guns% (gun shots in flight), %hits% (hits awaiting their damage event)
+in-flight-minimessage: '<gray>Waiting for the worker: <white>%queued%<gray>. Gun shots in flight: <white>%guns%<gray>. Hits awaiting their damage event: <white>%hits%'
+# Button that reads the counters again (MiniMessage).
+refresh-label: 'Refresh'

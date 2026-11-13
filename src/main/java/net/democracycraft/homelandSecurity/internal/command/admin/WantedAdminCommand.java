@@ -11,16 +11,17 @@ import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
 import net.democracycraft.homelandSecurity.internal.gameplay.record.CaseRecordEraser;
+import net.democracycraft.homelandSecurity.internal.gameplay.record.StaffReasons;
 import net.democracycraft.homelandSecurity.internal.service.Cents;
+import net.democracycraft.homelandSecurity.internal.util.Actors;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
+import net.democracycraft.homelandSecurity.internal.util.Failures;
 import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.brigadier.suggestion.TooltipSuggestion;
 import org.incendo.cloud.context.CommandContext;
@@ -63,8 +64,8 @@ import java.util.function.Consumer;
  *       tab-completes, with the charge's points, time and date in its tooltip.</li>
  *   <li>{@code clear} takes the level to zero, which settles every outstanding charge.</li>
  * </ul>
- * A delete leaves no trace, which is the difference from the Remove Charge button on the wanted
- * history screen: that one files a removal under a reason, and is what officers get. A deleted charge
+ * A delete leaves no trace, which is the difference from the Void Charge button on the wanted
+ * entry screen: that one takes off the same, but keeps the charge under a reason for review. A deleted charge
  * takes with it whatever it alone led to - a jailing that answered only for it, that jailing's
  * release and escape - and a jailing it shared with other charges stays, with the charge's reason and
  * minutes taken out of it. That is {@link CaseRecordEraser}, the same rule a deleted case goes by.
@@ -158,7 +159,7 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
             return;
         }
 
-        String actor = actorIdentifier(sender);
+        String actor = Actors.identifier(sender);
         withRecord(sender, playerArg, record -> {
             int oldLevel = record.getWantedLevel();
             record.recordWantedLevelChange(actor, reason, null, points, null, minutes, fineCents);
@@ -245,10 +246,11 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
      */
     private @NotNull SuggestionProvider<Source> chargeSuggestions() {
         return (context, input) -> {
-            UUID playerId = knownPlayerId(context.get(PLAYER));
-            if (playerId == null) {
+            Optional<UUID> known = PlayerTargetResolver.knownId(context.get(PLAYER));
+            if (known.isEmpty()) {
                 return CompletableFuture.completedFuture(List.<Suggestion>of());
             }
+            UUID playerId = known.get();
 
             String typed = input.remainingInput().toLowerCase(Locale.ROOT);
             try {
@@ -274,15 +276,6 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
             suggestions.add(TooltipSuggestion.suggestion(charge.name(), MessageComponentSerializer.message().serialize(tooltip)));
         }
         return suggestions;
-    }
-
-    private @Nullable UUID knownPlayerId(@NotNull String name) {
-        Player online = plugin.getServer().getPlayerExact(name);
-        if (online != null) {
-            return online.getUniqueId();
-        }
-        OfflinePlayer cached = plugin.getServer().getOfflinePlayerIfCached(name);
-        return cached != null ? cached.getUniqueId() : null;
     }
 
     /**
@@ -315,8 +308,8 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
                 return;
             }
 
-            Optional<CaseRecordEraser> eraser = CaseRecordEraser.of(plugin);
-            if (eraser.isEmpty()) {
+            CaseRecordEraser eraser = plugin.findCaseRecordEraser().orElse(null);
+            if (eraser == null) {
                 Messages.send(sender, MessageKeys.ADMIN_WANTED_ERASER_UNAVAILABLE);
                 return;
             }
@@ -325,7 +318,7 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
             WantedLevelHistoryEntryDto charge = named.charge();
 
             if (!confirmed) {
-                CaseRecordEraser.Preview preview = eraser.get().previewCharge(record, charge.changeUuid());
+                CaseRecordEraser.Preview preview = eraser.previewCharge(record, charge.changeUuid());
                 Messages.send(sender, MessageKeys.ADMIN_WANTED_CHARGE_DELETE_PREVIEW,
                         Messages.value("player", playerArg),
                         Messages.value("reason", named.name()),
@@ -337,18 +330,14 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
                     Messages.send(sender, MessageKeys.ADMIN_WANTED_CHARGE_DELETE_FINES,
                             Messages.value("amount", Cents.format(plugin.getPayoutService(), preview.fineCents())));
                 }
-                for (var plan : preview.plans()) {
-                    for (var kept : plan.keptJailings()) {
-                        sendKeptJailing(sender, kept.jailing().eventAtEpochMs(), kept.minutesToRemove());
-                    }
-                }
+                preview.keptJailings().forEach(kept -> sendKeptJailing(sender, kept.jailedAtEpochMs(), kept.minutesRemoved()));
                 Messages.send(sender, MessageKeys.ADMIN_WANTED_CHARGE_DELETE_CONFIRM_HINT,
                         Messages.value("reason", named.name()));
                 return;
             }
 
             int oldLevel = record.getWantedLevel();
-            CaseRecordEraser.Outcome outcome = eraser.get().eraseCharge(record, charge.changeUuid());
+            CaseRecordEraser.Outcome outcome = eraser.eraseCharge(record, charge.changeUuid());
             int newLevel = record.getWantedLevel();
 
             Messages.send(sender, MessageKeys.ADMIN_WANTED_CHARGE_DELETED,
@@ -372,10 +361,10 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
         CommandSender sender = context.sender().source();
         String playerArg = context.get(PLAYER);
 
-        String actor = actorIdentifier(sender);
+        String actor = Actors.identifier(sender);
         withRecord(sender, playerArg, record -> {
             int oldLevel = record.getWantedLevel();
-            record.release(actor, "Admin wanted clear");
+            record.release(actor, StaffReasons.WANTED_CLEARED);
             reportLevel(sender, record, playerArg, oldLevel);
         });
     }
@@ -428,7 +417,7 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
     }
 
     private static @Nullable Void saveFailed(@NotNull CommandSender sender, @NotNull Throwable throwable) {
-        Messages.send(sender, MessageKeys.ADMIN_WANTED_SAVE_FAILED, Messages.value("error", throwable.getMessage()));
+        Messages.send(sender, MessageKeys.ADMIN_WANTED_SAVE_FAILED, Messages.value("error", Failures.messageOf(throwable)));
         return null;
     }
 
@@ -438,32 +427,13 @@ public record WantedAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
      * erasure can release and teleport a prisoner.
      */
     private void withRecord(@NotNull CommandSender sender, @NotNull String playerArg, @NotNull Consumer<CriminalRecord> action) {
-        resolvePlayerUuid(playerArg).thenAccept(uuid -> {
-            if (uuid == null) {
-                Messages.send(sender, MessageKeys.COMMON_PLAYER_NOT_FOUND, Messages.value("player", playerArg));
-                return;
-            }
-
-            plugin.getPlayerRecordManager().getOrCreateCriminalRecord(uuid)
-                    .thenAccept(record -> plugin.getServer().getScheduler().runTask(plugin, () -> action.accept(record)))
-                    .exceptionally(ex -> {
-                        Messages.send(sender, MessageKeys.ADMIN_WANTED_RECORD_LOAD_FAILED, Messages.value("error", ex.getMessage()));
-                        return null;
-                    });
-        }).exceptionally(ex -> {
-            Messages.send(sender, MessageKeys.COMMON_PLAYER_LOOKUP_FAILED, Messages.value("error", ex.getMessage()));
-            return null;
-        });
-    }
-
-    private static @NotNull String actorIdentifier(@NotNull CommandSender sender) {
-        return sender instanceof Player playerSender
-                ? "player:" + playerSender.getName()
-                : "admin:console";
-    }
-
-    private @NotNull CompletableFuture<UUID> resolvePlayerUuid(@NotNull String playerArg) {
-        return PlayerTargetResolver.resolve(plugin, playerArg)
-                .thenApply(target -> target != null ? target.uniqueIdentifier() : null);
+        CommandPlayers.withTarget(plugin, sender, playerArg, MessageKeys.COMMON_PLAYER_LOOKUP_FAILED, target ->
+                plugin.getPlayerRecordManager().getOrCreateCriminalRecord(target.uniqueIdentifier())
+                        .thenAccept(record -> plugin.getServer().getScheduler().runTask(plugin, () -> action.accept(record)))
+                        .exceptionally(ex -> {
+                            Messages.send(sender, MessageKeys.ADMIN_WANTED_RECORD_LOAD_FAILED,
+                                    Messages.value("error", Failures.messageOf(ex)));
+                            return null;
+                        }));
     }
 }

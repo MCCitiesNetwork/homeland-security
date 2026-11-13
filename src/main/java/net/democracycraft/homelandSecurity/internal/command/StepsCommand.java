@@ -19,6 +19,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The step action bar's switches.
@@ -60,10 +61,11 @@ public record StepsCommand(@NotNull HomelandSecurity plugin) implements Homeland
 
     private void setEnabled(@NotNull CommandContext<Source> context, boolean enabled) {
         CommandSender sender = context.sender().source();
-        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.STEPS_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.STEPS_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player player = asPlayer.get();
 
         DetectiveStepManager stepManager = stepManager(sender);
         if (stepManager == null) {
@@ -76,10 +78,11 @@ public record StepsCommand(@NotNull HomelandSecurity plugin) implements Homeland
 
     private void set(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.STEPS_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.STEPS_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player player = asPlayer.get();
 
         DetectiveStepManager stepManager = stepManager(sender);
         if (stepManager == null) {

@@ -1,7 +1,5 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.corpse;
 
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
@@ -10,9 +8,8 @@ import net.democracycraft.homelandSecurity.api.gameplay.engine.events.corpse.Hom
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.InvestigationStatus;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.MurderInvestigation;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.game.ClueSearchInitMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.ClaimCaseConfirmMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.ClaimCaseConfirmMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.search.ClueSearchInitMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseClaim;
 import net.democracycraft.homelandSecurity.internal.service.EmergencyReporting;
@@ -94,23 +91,9 @@ public class CorpseInteractListener implements Listener {
             return;
         }
 
-        Map<String, String> placeholders = investigation.getPlaceholders();
-        placeholders.put("%victim_name%", PlainTextComponentSerializer.plainText()
-                .serialize(investigation.getCorpse().getKeyedDescribable().getName()));
-
-        Dialog dialog = DialogFactory.create(new ClaimCaseConfirmMenu(
-                new ClaimCaseConfirmMenuConfig(api.getClaimCaseConfirmMenuConfig(), placeholders),
-                claiming -> CaseClaim.attempt(claiming, api, investigation.getUniqueIdentifier(),
-                        // Start the search.
-                        () -> openClueSearchMenu(investigation, claiming)),
-                Player::closeDialog
-        ));
-
-        if (dialog == null) {
-            Messages.send(player, MessageKeys.EMERGENCY_CLAIM_MENU_FAILED);
-            return;
-        }
-        player.showDialog(dialog);
+        MenuNavigator.openRoot(player, ClaimCaseConfirmMenu.forCase(api, investigation,
+                // Start the search.
+                claiming -> openClueSearchMenu(investigation, claiming)));
     }
 
     /**
@@ -165,8 +148,6 @@ public class CorpseInteractListener implements Listener {
             placeholders.put("%clue_description%", PlainTextComponentSerializer.plainText().serialize(corpse.getKeyedDescribable().getDescription()));
             placeholders.put("%owner_name%", PlainTextComponentSerializer.plainText().serialize(corpse.getKeyedDescribable().getName()));
 
-            ClueSearchInitMenuConfig menuConfig = new ClueSearchInitMenuConfig(api.getClueSearchInitMenuConfig(), placeholders);
-
             new BukkitRunnable(){
                 @Override
                 public void run() {
@@ -175,12 +156,8 @@ public class CorpseInteractListener implements Listener {
                        return;
                     }
 
-                    Dialog menu = DialogFactory.create(new ClueSearchInitMenu<>(corpse, menuConfig, investigation));
-                    if (menu == null) {
-                        Messages.send(player, MessageKeys.SEARCH_MENU_FAILED);
-                        return;
-                    }
-                    player.showDialog(menu);
+                    MenuNavigator.openRoot(player,
+                            new ClueSearchInitMenu(api, corpse, investigation, player, placeholders));
                 }
             }.runTask(api);
         }

@@ -1,7 +1,9 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit;
 
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
+import net.democracycraft.homelandSecurity.internal.util.Identified;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 
@@ -10,7 +12,7 @@ import java.util.Locale;
  * filter, narrowing the same result set. Modular the same way - a new resolution angle is a new
  * constant plus its config label.
  */
-public enum AdminSearchResolution {
+public enum AdminSearchResolution implements Identified {
 
     /** No restriction on resolution: every case the who-filter matched. */
     DEFAULT {
@@ -42,12 +44,7 @@ public enum AdminSearchResolution {
     }
 
     /** Parses an option id back to a constant, defaulting to {@link #DEFAULT}. */
-    public static @NotNull AdminSearchResolution fromId(@NotNull String id) {
-        for (AdminSearchResolution resolution : values()) {
-            if (resolution.id().equalsIgnoreCase(id)) {
-                return resolution;
-            }
-        }
-        return DEFAULT;
+    public static @NotNull AdminSearchResolution fromId(@Nullable String id) {
+        return Identified.byIdIgnoringCase(AdminSearchResolution.class, id).orElse(DEFAULT);
     }
 }

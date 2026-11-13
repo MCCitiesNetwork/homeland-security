@@ -1,52 +1,27 @@
-# The MiniMessage title of the menu. Placeholders: %player_name%
-menu-title-minimessage: '<dark_gray>Outstanding Wanted Points: <blue>%player_name%'
-# Width of the menu title in pixels
-menu-title-width: 480
-# Shown in place of the list when this player has no wanted level history at all.
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name%
+title-area: 'RECORD %player_name%'
+# The subject part of the title on the list of wanted points the player still answers for. Screens opened from here name it on their back button. Placeholders: %player_name%
+title-subject: 'Wanted Points'
+# The subject part of the title on the list of wanted points the player no longer answers for, because they were served, removed or cleared. Placeholders: %player_name%
+past-title-subject: 'Past Wanted Points'
+# Shown in the body when this player has no outstanding wanted points.
 no-history-message-minimessage: '<gray><i>No outstanding wanted points'
 # One outstanding award: what it was for and what it is worth, which is what tells two of them
-# apart. When it was filed, who filed it and the case behind it are on the screen the row opens -
-# the row's job is to be picked, not to be read instead. Placeholders: %reason%, %points%,
+# apart. When it was filed, who filed it and the case behind it are on the screen the row opens.
+# Placeholders: %reason%, %points%,
 # %sentence% (the jail time the charge adds), %fine% (what the charge is fined at jailing), %date%, %wanted_level%, %previous_wanted_level%,
 # %officer%, %investigation%, %case_reference%, %status%, %metadata% (the note recorded with the
 # change, already labelled, e.g. Victim: Steve)
 history-entry-minimessage: '<white>%reason% <red>+%points% <gray>%sentence%'
-# Width of each history entry button in pixels
-history-entry-width: 240
-# The MiniMessage title of the past points list: every charge the player no longer answers for,
-# because it was served, removed or cleared. Placeholders: %player_name%
-past-menu-title-minimessage: '<dark_gray>Past Wanted Points: <blue>%player_name%'
-# Shown in place of the past points list when there is nothing on it.
+# Shown in the body when the past points list has nothing on it.
 no-past-message-minimessage: '<gray><i>No past wanted points'
 # One past charge: what it was for and how it ended. Same placeholders as history-entry-minimessage.
 past-entry-minimessage: '<white>%reason% <red>+%points% <dark_gray>| <gray>%status%'
 # Button on the outstanding list that switches to the past points list.
-past-button-minimessage: '<gold>Past Points'
+past-label: 'Past Points'
 # Button on the past points list that switches back to the outstanding list.
-outstanding-button-minimessage: '<gold>Outstanding Points'
-# Width of the button that switches between the two lists, in pixels
-switch-button-width: 150
-# Page information text. Placeholders: %current_page%, %total_pages%
-page-info-minimessage: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
-# Width of the page info text in pixels
-page-info-width: 160
-# Text for the previous page button
-previous-page-button-minimessage: '<dark_aqua>« Previous'
-# Width of the previous page button in pixels
-previous-page-button-width: 116
-# Text for the next page button
-next-page-button-minimessage: '<dark_aqua>Next »'
-# Width of the next page button in pixels
-next-page-button-width: 116
-# Text for the back button (returns to criminal record)
-back-button-minimessage: '<gray>« Back'
-# Width of the back button in pixels
-back-button-width: 116
-# Text for the tracking toggle, shown only to police officers. Placeholders: %player_name%
-track-button-minimessage: '<gold>Track %player_name%'
-# Text of the same button while you are already following this player, where the click calls the
-# hunt off rather than starting one. Placeholders: %player_name%. Blank falls back to the track
-# text.
-cancel-track-button-minimessage: '<yellow>Cancel track on %player_name%'
-# Width of the track button in pixels
-track-button-width: 150
+outstanding-label: 'Outstanding Points'
+# Button that starts tracking this player. Shown only to police officers, and not on their own record. Placeholders: %player_name%
+track-label: 'Track %player_name%'
+# The same button while the officer is already tracking this player, where a click asks to stop the track. Placeholders: %player_name%
+stop-track-label: 'Stop tracking %player_name%'

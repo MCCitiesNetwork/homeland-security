@@ -1,24 +1,26 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
-import net.democracycraft.democracyLib.api.data.SkinDto;
-import net.democracycraft.homelandSecurity.api.data.LocationDto;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import net.democracycraft.homelandSecurity.internal.util.npc.Skins;
 import net.democracycraft.homelandSecurity.api.data.TimestampDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.PlayerCorpseDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.corpse.TameableCorpseDto;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.PlayerCorpseClueDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.PlayerCorpseClueDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.TameableCorpseClueDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.TameableCorpseClueDaoImpl;
+import net.democracycraft.homelandSecurity.internal.util.database.FirstPerCase;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.CaseScope;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.ClueColumns;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.CorpseClueMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.PlayerCorpseClueRow;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.TameableCorpseClueRow;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.ClueType;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationSaveModule;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MurderInvestigationDtoBuilder;
+import net.democracycraft.homelandSecurity.internal.util.database.repo.StoredCaseRows;
+import org.apache.ibatis.session.SqlSession;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,104 +31,60 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class CorpseCluesModule implements InvestigationSaveModule {
 
-    @Override
-    public @NotNull CompletableFuture<Void> saveAsync(
-            @NotNull MurderInvestigationDto dto,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    ) {
+    private final HomelandDatabase database;
 
+    public CorpseCluesModule(@NotNull HomelandDatabase database) {
+        this.database = database;
+    }
+
+    /**
+     * Written once; a corpse already stored is left as it is. A skin found later is written by
+     * {@link #saveSkinsAsync}, not here.
+     */
+    @Override
+    public void save(@NotNull SqlSession session, @NotNull MurderInvestigationDto dto, @NotNull StoredCaseRows stored) {
+        if (stored.hasCorpse()) {
+            return;
+        }
         if (dto.corpse() instanceof TameableCorpseDto tameable) {
-            return saveTameableCorpse(dto, tameable, databaseBootstrap);
+            session.getMapper(CorpseClueMapper.class).insertTameableIfAbsent(toTameableRow(dto.uniqueIdentifier(), tameable));
         } else if (dto.corpse() instanceof PlayerCorpseDto player) {
-            return savePlayerCorpse(dto, player, databaseBootstrap);
+            session.getMapper(CorpseClueMapper.class).insertPlayerIfAbsent(toPlayerRow(dto.uniqueIdentifier(), player));
         }
-
-        // Unknown corpse type - complete without error
-        return CompletableFuture.completedFuture(null);
+        // An unknown corpse type has no table, so there is nothing more to write for it.
+        stored.corpseWritten();
     }
 
+    /**
+     * One query per corpse table for every case in scope, both sent together, handed to each case's
+     * builder. A case has one corpse; should a table hold two, the first in clue order is taken.
+     */
     @Override
-    public @NotNull CompletableFuture<Void> loadAsync(
-            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    ) {
+    public @NotNull CompletableFuture<Loaded> loadAsync(@NotNull CaseScope scope) {
+        CompletableFuture<List<PlayerCorpseClueRow>> players = database
+                .query(CorpseClueMapper.class, mapper -> mapper.selectPlayerCorpsesIn(scope));
+        CompletableFuture<List<TameableCorpseClueRow>> pets = database
+                .query(CorpseClueMapper.class, mapper -> mapper.selectTameableCorpsesIn(scope));
 
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
-
-        for (UUID investigationId : builders.keySet()) {
-            // Try to load player corpse first
-            CompletableFuture<Void> playerFuture = databaseBootstrap.getPlayerCorpseClueDaoRepository()
-                    .findByColumnAsync("investigation_uuid", investigationId)
-                    .thenAccept(corpses -> {
-                        if (!corpses.isEmpty()) {
-                            PlayerCorpseClueDao dao = corpses.getFirst();
-                            MurderInvestigationDtoBuilder builder = builders.get(investigationId);
-                            if (builder != null) {
-                                PlayerCorpseDto corpseDto = fromPlayerCorpseEntity(dao);
-                                builder.corpse(corpseDto);
-                            }
-                        }
-                    });
-
-            // Try to load tameable corpse
-            CompletableFuture<Void> tameableFuture = databaseBootstrap.getTameableCorpseClueDaoRepository()
-                    .findByColumnAsync("investigation_uuid", investigationId)
-                    .thenAccept(corpses -> {
-                        if (!corpses.isEmpty()) {
-                            TameableCorpseClueDao dao = corpses.getFirst();
-                            MurderInvestigationDtoBuilder builder = builders.get(investigationId);
-                            if (builder != null) {
-                                TameableCorpseDto corpseDto = fromTameableCorpseEntity(dao);
-                                builder.corpse(corpseDto);
-                            }
-                        }
-                    });
-
-            futures.add(playerFuture);
-            futures.add(tameableFuture);
-        }
-
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
+        return players.thenCombine(pets, this::loaded);
     }
 
-    private @NotNull CompletableFuture<Void> savePlayerCorpse(
-            @NotNull MurderInvestigationDto dto,
-            @NotNull PlayerCorpseDto corpse,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    ) {
-
-        return databaseBootstrap.getPlayerCorpseClueDaoRepository()
-                .findByColumnAsync("clue_unique_identifier", corpse.getUniqueIdentifier())
-                .thenCompose(existing -> {
-                    if (!existing.isEmpty()) {
-                        return CompletableFuture.completedFuture(null);
-                    }
-
-                    SkinDto skin = corpse.skin();
-                    PlayerCorpseClueDaoImpl entity = PlayerCorpseClueDaoImpl.builder()
-                            .investigationUniqueIdentifier(dto.uniqueIdentifier())
-                            .uniqueIdentifier(corpse.getUniqueIdentifier())
-                            .clueType(ClueType.PLAYER_CORPSE.name())
-                            .key(corpse.keyedDescribable().keyValue())
-                            .namespace(corpse.keyedDescribable().keyNamespace())
-                            .name(corpse.keyedDescribable().describable().namePlainText())
-                            .description(corpse.keyedDescribable().describable().descriptionPlainText())
-                            .worldUniqueIdentifier(corpse.location().world())
-                            .x(corpse.location().x())
-                            .y(corpse.location().y())
-                            .z(corpse.location().z())
-                            .yaw(0.0f)
-                            .pitch(0.0f)
-                            .ownerUniqueIdentifier(corpse.getEntityUniqueIdentifier())
-                            .timeOfDeathEpochMs(corpse.getTimeOfDeath().toEpochMilliUtc())
-                            .skinValue(skin == null ? null : skin.value())
-                            .skinSignature(skin == null ? null : skin.signature())
-                            .build();
-
-                    return databaseBootstrap.getPlayerCorpseClueDaoRepository()
-                            .saveAsync(entity)
-                            .thenApply(_ -> null);
-                });
+    private @NotNull Loaded loaded(@NotNull List<PlayerCorpseClueRow> playerRows,
+                                   @NotNull List<TameableCorpseClueRow> petRows) {
+        return builders -> {
+            FirstPerCase.of(playerRows, PlayerCorpseClueRow::investigationUuid).forEach((investigation, row) -> {
+                MurderInvestigationDtoBuilder builder = builders.get(investigation);
+                if (builder != null) {
+                    builder.corpse(fromPlayerCorpseEntity(row));
+                }
+            });
+            FirstPerCase.of(petRows, TameableCorpseClueRow::investigationUuid).forEach((investigation, row) -> {
+                MurderInvestigationDtoBuilder builder = builders.get(investigation);
+                if (builder != null) {
+                    builder.corpse(fromTameableCorpseEntity(row));
+                }
+            });
+        };
     }
 
     /**
@@ -136,105 +94,70 @@ public final class CorpseCluesModule implements InvestigationSaveModule {
      */
     public @NotNull CompletableFuture<Void> saveSkinAsync(
             @NotNull UUID corpseUniqueIdentifier,
-            @NotNull SkinDto skin,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    ) {
-        var repository = databaseBootstrap.getPlayerCorpseClueDaoRepository();
-        return repository.loadAsync(corpseUniqueIdentifier).thenCompose(found -> {
-            if (found.isEmpty()) {
-                return CompletableFuture.completedFuture(null);
-            }
-            PlayerCorpseClueDao row = found.get();
-            PlayerCorpseClueDaoImpl withSkin = PlayerCorpseClueDaoImpl.builder()
-                    .investigationUniqueIdentifier(row.getInvestigationUniqueIdentifier())
-                    .uniqueIdentifier(row.getUniqueIdentifier())
-                    .clueType(row.getClueType())
-                    .key(row.getKey())
-                    .namespace(row.getNamespace())
-                    .name(row.getName())
-                    .description(row.getDescription())
-                    .worldUniqueIdentifier(row.getWorldUniqueIdentifier())
-                    .x(row.getX())
-                    .y(row.getY())
-                    .z(row.getZ())
-                    .yaw(row.getYaw())
-                    .pitch(row.getPitch())
-                    .ownerUniqueIdentifier(row.getOwnerUniqueIdentifier())
-                    .timeOfDeathEpochMs(row.getTimeOfDeathEpochMs())
-                    .skinValue(skin.value())
-                    .skinSignature(skin.signature())
-                    .build();
-            return repository.updateAsync(withSkin).thenApply(_ -> null);
-        });
+            @NotNull ProfileProperty skin) {
+        return saveSkinsAsync(Map.of(corpseUniqueIdentifier, skin));
     }
 
-    private @NotNull CompletableFuture<Void> saveTameableCorpse(
-            @NotNull MurderInvestigationDto dto,
-            @NotNull TameableCorpseDto corpse,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    ) {
+    /** {@link #saveSkinAsync} for many corpses at once, as one batch: the boot finds them all together. */
+    public @NotNull CompletableFuture<Void> saveSkinsAsync(
+            @NotNull Map<UUID, ProfileProperty> skinsByCorpse) {
+        if (skinsByCorpse.isEmpty()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        Map<UUID, ProfileProperty> skins = Map.copyOf(skinsByCorpse);
+        return database.batch(CorpseClueMapper.class, mapper ->
+                skins.forEach((corpse, skin) -> mapper.updatePlayerSkin(corpse, skin.getValue(), skin.getSignature())));
+    }
 
-        return databaseBootstrap.getTameableCorpseClueDaoRepository()
-                .findByColumnAsync("clue_unique_identifier", corpse.getUniqueIdentifier())
-                .thenCompose(existing -> {
-                    if (!existing.isEmpty()) {
-                        return CompletableFuture.completedFuture(null);
-                    }
+    private static @NotNull PlayerCorpseClueRow toPlayerRow(@NotNull UUID investigationId, @NotNull PlayerCorpseDto corpse) {
+        ProfileProperty skin = corpse.skin();
+        return PlayerCorpseClueRow.of(
+                ClueColumns.of(investigationId, corpse, ClueType.PLAYER_CORPSE.name()),
+                corpse.getEntityUniqueIdentifier(),
+                corpse.getTimeOfDeath().toEpochMilliUtc(),
+                skin == null ? null : skin.getValue(),
+                skin == null ? null : skin.getSignature());
+    }
 
-                    TameableCorpseClueDaoImpl entity = TameableCorpseClueDaoImpl.builder()
-                            .investigationUniqueIdentifier(dto.uniqueIdentifier())
-                            .uniqueIdentifier(corpse.getUniqueIdentifier())
-                            .clueType(ClueType.TAMEABLE_CORPSE.name())
-                            .key(corpse.keyedDescribable().keyValue())
-                            .namespace(corpse.keyedDescribable().keyNamespace())
-                            .name(corpse.keyedDescribable().describable().namePlainText())
-                            .description(corpse.keyedDescribable().describable().descriptionPlainText())
-                            .worldUniqueIdentifier(corpse.location().world())
-                            .x(corpse.location().x())
-                            .y(corpse.location().y())
-                            .z(corpse.location().z())
-                            .yaw(0.0f)
-                            .pitch(0.0f)
-                            .ownerUniqueIdentifier(corpse.getEntityUniqueIdentifier())
-                            .timeOfDeathEpochMs(corpse.getTimeOfDeath().toEpochMilliUtc())
-                            .entityUniqueIdentifier(corpse.getEntityUniqueIdentifier())
-                            .entityType(corpse.getEntityType())
-                            .tameableOwnerUniqueIdentifier(corpse.getTameableOwnerUniqueIdentifier().toString())
-                            .petSerializedComponentName(corpse.getPetSerializedComponentName())
-                            .collarColor(corpse.getCollarColor())
-                            .build();
-
-                    return databaseBootstrap.getTameableCorpseClueDaoRepository()
-                            .saveAsync(entity)
-                            .thenApply(_ -> null);
-                });
+    private static @NotNull TameableCorpseClueRow toTameableRow(@NotNull UUID investigationId, @NotNull TameableCorpseDto corpse) {
+        return TameableCorpseClueRow.of(
+                ClueColumns.of(investigationId, corpse, ClueType.TAMEABLE_CORPSE.name()),
+                corpse.getEntityUniqueIdentifier(),
+                corpse.getTimeOfDeath().toEpochMilliUtc(),
+                corpse.getEntityUniqueIdentifier(),
+                corpse.getEntityType(),
+                corpse.getTameableOwnerUniqueIdentifier(),
+                corpse.getPetSerializedComponentName(),
+                corpse.getCollarColor());
     }
 
     @Contract("_ -> new")
-    private @NotNull PlayerCorpseDto fromPlayerCorpseEntity(@NotNull PlayerCorpseClueDao dao) {
+    private @NotNull PlayerCorpseDto fromPlayerCorpseEntity(@NotNull PlayerCorpseClueRow row) {
+        ClueColumns clue = row.clue();
         return PlayerCorpseDto.of(
-                dao.getInvestigationUniqueIdentifier(),
-                dao.getOwnerUniqueIdentifier(), // entityUniqueIdentifier
-                dao.getUniqueIdentifier(),
-                TimestampDto.of(dao.getTimeOfDeathEpochMs()),
-                LocationDto.of(dao.getWorldUniqueIdentifier(), dao.getX(), dao.getY(), dao.getZ()),
-                dao.getName(),
-                Skins.of(dao.getSkinValue(), dao.getSkinSignature())
+                clue.investigationUuid(),
+                row.ownerEntityUniqueIdentifier(), // entityUniqueIdentifier
+                clue.clueUniqueIdentifier(),
+                TimestampDto.of(row.timeOfDeathEpochMs()),
+                clue.location(),
+                clue.name(),
+                Skins.of(row.skinValue(), row.skinSignature())
         );
     }
 
     @Contract("_ -> new")
-    private @NotNull TameableCorpseDto fromTameableCorpseEntity(@NotNull TameableCorpseClueDao dao) {
+    private @NotNull TameableCorpseDto fromTameableCorpseEntity(@NotNull TameableCorpseClueRow row) {
+        ClueColumns clue = row.clue();
         return TameableCorpseDto.of(
-                dao.getInvestigationUniqueIdentifier(),
-                UUID.fromString(dao.getTameableOwnerUniqueIdentifier()),
-                dao.getUniqueIdentifier(),
-                TimestampDto.of(dao.getTimeOfDeathEpochMs()),
-                LocationDto.of(dao.getWorldUniqueIdentifier(), dao.getX(), dao.getY(), dao.getZ()),
-                dao.getEntityUniqueIdentifier(),
-                dao.getEntityType(),
-                dao.getPetSerializedComponentName(),
-                dao.getCollarColor()
+                clue.investigationUuid(),
+                row.tameableOwnerUuid(),
+                clue.clueUniqueIdentifier(),
+                TimestampDto.of(row.timeOfDeathEpochMs()),
+                clue.location(),
+                row.entityUuid(),
+                row.entityType(),
+                row.petSerializedComponentName(),
+                row.collarColor()
         );
     }
 

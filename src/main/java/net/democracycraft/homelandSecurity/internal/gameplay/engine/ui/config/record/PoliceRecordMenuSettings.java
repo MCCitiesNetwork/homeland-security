@@ -1,26 +1,20 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenSettings;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 
 /**
- * The settings in {@code game-config/menu-config/record/police-record-menu.yml}, as Configurate
- * reads them. {@link PoliceRecordMenuConfig} is built from this and is what the plugin uses; what
- * each setting does is written above it in the file.
+ * The settings in {@code game-config/menu-config/record/police-record-menu.yml}, as Configurate reads them. A screen
+ * reads them through {@code ScreenText}; what each setting does is written above it in the file.
  */
 @ConfigSerializable
 public record PoliceRecordMenuSettings(
-        @Setting("menu-title-minimessage") String menuTitleMiniMessage,
-        @Setting("menu-title-width") int menuTitleWidth,
+        @Setting("title-area") String titleArea,
+        @Setting("title-subject") String titleSubject,
         @Setting("player-name-minimessage") String playerNameMiniMessage,
-        @Setting("player-name-width") int playerNameWidth,
         @Setting("created-at-minimessage") String createdAtMiniMessage,
-        @Setting("created-at-width") int createdAtWidth,
-        @Setting("close-button-minimessage") String closeButtonMiniMessage,
-        @Setting("close-button-width") int closeButtonWidth,
         @Setting("completed-investigations-label-minimessage") String completedInvestigationsLabelMiniMessage,
-        @Setting("completed-investigations-label-width") int completedInvestigationsLabelWidth,
-        @Setting("view-investigations-button-minimessage") String viewInvestigationsButtonMiniMessage,
-        @Setting("view-investigations-button-width") int viewInvestigationsButtonWidth
-) {
+        @Setting("case-archive-label") String caseArchiveLabel
+) implements ScreenSettings {
 }

@@ -4,7 +4,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.investigation.CaseA
 import java.util.function.Supplier;
 import net.democracycraft.homelandSecurity.internal.data.config.investigation.InvestigationLifecycleConfig;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.democracycraft.democracyLib.api.data.SkinDto;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.damage.AttackDto;
@@ -30,7 +30,8 @@ import net.democracycraft.homelandSecurity.internal.gameplay.investigation.clues
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.perpetrator.MurderPerpetratorImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.investigation.SelfDefenceResolver;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.victim.MurderVictimImp;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.CaseScope;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.*;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -44,14 +45,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -68,9 +70,9 @@ import java.util.logging.Logger;
  */
 public final class MurderInvestigationPersistenceService implements InvestigationPersistenceService<MurderInvestigationDto> {
     private static final int MAX_SAVE_RETRIES = 2;
-    private static final long SAVE_RETRY_DELAY_MS = 300L;
+    private static final Duration SAVE_RETRY_DELAY = Duration.ofMillis(300);
 
-    private final DatabaseBootstrap databaseBootstrap;
+    private final HomelandDatabase database;
     private final Logger logger;
     private final HomelandSecurity plugin;
 
@@ -92,31 +94,42 @@ public final class MurderInvestigationPersistenceService implements Investigatio
      */
     private final Supplier<InvestigationLifecycleConfig> lifecycleConfig;
 
+    /**
+     * What of each case is known to be stored, so a save writes only what is new or changed. Filled
+     * by the load, and by each save once it commits.
+     */
+    private final Map<UUID, StoredCaseRows> storedRows = new ConcurrentHashMap<>();
+
+    /**
+     * The save of each case still running. A case's saves run one after another: each works out what
+     * to write from what the one before it stored, and two at once could leave the database holding
+     * an older status than the one recorded as stored.
+     */
+    private final Map<UUID, CompletableFuture<Void>> savesInFlight = new ConcurrentHashMap<>();
+
     public MurderInvestigationPersistenceService(
-            @NotNull DatabaseBootstrap databaseBootstrap,
+            @NotNull HomelandDatabase database,
             @NotNull HomelandSecurity plugin
     ) {
-        this.databaseBootstrap = databaseBootstrap;
+        this.database = database;
         this.logger = plugin.getLogger();
         this.plugin = plugin;
         this.lifecycleConfig = plugin::getInvestigationLifecycleConfig;
         this.modules = List.of(
-                new MurderInvestigationModule(),
-                new MurderSubtypeModule(),
-                new FightModule(),
-                new AttacksModule(),
-                new CorpseCluesModule(),
-                new ItemCluesModule(),
-                new DetectivesModule()
+                new MurderInvestigationModule(database),
+                new MurderSubtypeModule(database),
+                new FightModule(database),
+                new AttacksModule(database),
+                new CorpseCluesModule(database),
+                new ItemCluesModule(database),
+                new DetectivesModule(database)
         );
     }
 
     @Override
     public @NotNull CompletableFuture<Void> loadAllAsync() {
-        Map<UUID, MurderInvestigationDtoBuilder> builders = new ConcurrentHashMap<>();
-
-        return executeLoadModulesSequentially(builders, 0)
-                .thenCompose(_ -> buildDtosFromBuilders(builders))
+        return loadDtosAsync()
+                .thenCompose(loaded -> convertDtosOnMainThread(loaded.dtos(), loaded.failedCount()))
                 .exceptionally(ex -> {
                     logger.log(Level.SEVERE, "Failed to load investigations", ex);
                     return null;
@@ -124,26 +137,17 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     }
 
     /**
-     * Builds DTOs from the loaded builders and processes them.
-     *
-     * @param builders the map of investigation UUID to DTO builders
-     * @return a future that completes when all investigations are loaded
+     * Reads every murder case off the database, without putting any of them into the game, and
+     * remembers each one read as stored.
      */
-    private @NotNull CompletableFuture<Void> buildDtosFromBuilders(@NotNull Map<UUID, MurderInvestigationDtoBuilder> builders) {
-        BuildResult buildResult = buildDtoList(builders);
-
-        return lookUpMissingSkins(buildResult.dtos())
-                .thenCompose(playerSkins -> convertDtosOnMainThread(
-                        buildResult.dtos(),
-                        buildResult.failedCount(),
-                        playerSkins
-                ));
+    public @NotNull CompletableFuture<BuildResult> loadDtosAsync() {
+        return loadBuildersAsync().thenApply(this::buildDtoList);
     }
 
     /**
      * Result of building DTOs from builders.
      */
-    private record BuildResult(@NotNull List<MurderInvestigationDto> dtos, int failedCount) {}
+    public record BuildResult(@NotNull List<MurderInvestigationDto> dtos, int failedCount) {}
 
     /**
      * Builds DTO list from builders, counting failures.
@@ -160,7 +164,9 @@ public final class MurderInvestigationPersistenceService implements Investigatio
             MurderInvestigationDtoBuilder builder = entry.getValue();
             if (builder.isComplete()) {
                 try {
-                    dtos.add(builder.build());
+                    MurderInvestigationDto dto = builder.build();
+                    dtos.add(dto);
+                    storedRows.put(dto.uniqueIdentifier(), StoredCaseRows.loaded(dto));
                 } catch (Exception e) {
                     logger.log(Level.WARNING,
                             "Failed to build investigation DTO for " + entry.getKey(), e);
@@ -176,47 +182,62 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     }
 
     /**
-     * Looks up the skin of every player corpse saved without one - a corpse from before skins were
-     * kept, or a Bedrock player's whose skin arrived after the save - and writes each one found back
-     * to its row, so it is asked for once and not on every boot.
+     * Looks up the skin of each body the boot put back in the world that was saved without one - a
+     * corpse from before skins were kept, or a Bedrock player's whose skin arrived after the save.
+     * Each corpse wears its skin as it arrives, and those found are written back together, so each
+     * is asked for once and not on every boot.
+     * <p>
+     * Nothing waits for this. A body in a case that keeps no scene is not looked up here: it is
+     * looked up the first time something shows it, through {@link #recoverSkin}.
      *
-     * @param dtos the list of DTOs to process
-     * @return the skins found, by player
+     * @param skinless the corpses of active scenes that have no skin, each already claimed by
+     *                 {@link PlayerCorpseImp#beginSkinLookup()}
      */
-    private @NotNull CompletableFuture<Map<UUID, SkinDto>> lookUpMissingSkins(@NotNull List<MurderInvestigationDto> dtos) {
-        List<PlayerCorpseDto> skinless = dtos.stream()
-                .map(MurderInvestigationDto::corpse)
-                .filter(corpse -> corpse instanceof PlayerCorpseDto playerCorpse && playerCorpse.skin() == null)
-                .map(PlayerCorpseDto.class::cast)
-                .toList();
-
-        Map<UUID, CompletableFuture<SkinDto>> lookups = new HashMap<>();
-        for (PlayerCorpseDto corpse : skinless) {
-            lookups.computeIfAbsent(corpse.getEntityUniqueIdentifier(),
-                    player -> plugin.getMojangService().getSkin(player).exceptionally(_ -> null));
+    private void lookUpMissingSkins(@NotNull List<PlayerCorpseImp> skinless) {
+        if (skinless.isEmpty()) {
+            return;
+        }
+        Map<UUID, CompletableFuture<ProfileProperty>> lookups = new HashMap<>();
+        Map<UUID, ProfileProperty> skinsByCorpse = new ConcurrentHashMap<>();
+        List<CompletableFuture<Void>> worn = new ArrayList<>();
+        for (PlayerCorpseImp corpse : skinless) {
+            CompletableFuture<ProfileProperty> lookup = lookups.computeIfAbsent(corpse.getEntityUniqueIdentifier(),
+                    player -> plugin.getProfileService().getSkin(player).exceptionally(_ -> null));
+            worn.add(lookup.thenAccept(skin -> {
+                if (skin != null) {
+                    corpse.wear(skin);
+                    skinsByCorpse.put(corpse.getUniqueIdentifier(), skin);
+                }
+            }));
         }
 
-        return CompletableFuture.allOf(lookups.values().toArray(new CompletableFuture<?>[0])).thenApply(_ -> {
-            Map<UUID, SkinDto> found = new HashMap<>();
-            lookups.forEach((player, lookup) -> {
-                SkinDto skin = lookup.join();
-                if (skin != null) {
-                    found.put(player, skin);
-                }
-            });
-            CorpseCluesModule corpses = new CorpseCluesModule();
-            for (PlayerCorpseDto corpse : skinless) {
-                SkinDto skin = found.get(corpse.getEntityUniqueIdentifier());
-                if (skin != null) {
-                    corpses.saveSkinAsync(corpse.getUniqueIdentifier(), skin, databaseBootstrap)
-                            .exceptionally(failed -> {
-                                logger.log(Level.WARNING, "Failed to save the skin of corpse " + corpse.getUniqueIdentifier(), failed);
-                                return null;
-                            });
-                }
-            }
-            return found;
-        });
+        // Written back as one batch: one statement per corpse sent separately is what boot must
+        // never do, with thousands of cases on the server.
+        CompletableFuture.allOf(worn.toArray(new CompletableFuture<?>[0]))
+                .thenCompose(_ -> new CorpseCluesModule(database).saveSkinsAsync(skinsByCorpse))
+                .exceptionally(failed -> {
+                    logger.log(Level.WARNING, "Failed to save the skins of " + skinsByCorpse.size() + " corpses", failed);
+                    return null;
+                });
+    }
+
+    /**
+     * Looks up the skin of one corpse saved without one, when something shows it, and writes it back
+     * to the corpse's row.
+     */
+    private @NotNull CompletableFuture<@Nullable ProfileProperty> recoverSkin(@NotNull PlayerCorpseDto corpse) {
+        return plugin.getProfileService().getSkin(corpse.getEntityUniqueIdentifier())
+                .exceptionally(_ -> null)
+                .thenApply(skin -> {
+                    if (skin != null) {
+                        new CorpseCluesModule(database).saveSkinAsync(corpse.getUniqueIdentifier(), skin)
+                                .exceptionally(failed -> {
+                                    logger.log(Level.WARNING, "Failed to save the skin of corpse " + corpse.getUniqueIdentifier(), failed);
+                                    return null;
+                                });
+                    }
+                    return skin;
+                });
     }
 
     /**
@@ -224,20 +245,20 @@ public final class MurderInvestigationPersistenceService implements Investigatio
      *
      * @param dtos the list of DTOs to convert
      * @param initialFailedCount the initial count of failed builds
-     * @param playerSkins pre-loaded player skins by UUID
      * @return a future that completes when all conversions are done
      */
     private @NotNull CompletableFuture<Void> convertDtosOnMainThread(
             @NotNull List<MurderInvestigationDto> dtos,
-            int initialFailedCount,
-            @NotNull Map<UUID, SkinDto> playerSkins
+            int initialFailedCount
     ) {
         CompletableFuture<Void> future = new CompletableFuture<>();
 
         Bukkit.getScheduler().runTask(plugin, () -> {
-            LoadStats stats = convertAndRegisterInvestigations(dtos, initialFailedCount, playerSkins);
+            List<PlayerCorpseImp> skinless = new ArrayList<>();
+            LoadStats stats = convertAndRegisterInvestigations(dtos, initialFailedCount, skinless);
             StyledLog.info(plugin.getComponentLogger(), "Investigations", String.format("Loaded %d investigations (%d failed)",
                     stats.loadedCount(), stats.failedCount()));
+            lookUpMissingSkins(skinless);
             future.complete(null);
         });
 
@@ -255,23 +276,29 @@ public final class MurderInvestigationPersistenceService implements Investigatio
      *
      * @param dtos the list of DTOs to convert
      * @param initialFailedCount the initial count of failed builds
-     * @param playerSkins pre-loaded player skins by UUID
+     * @param skinless filled with the skinless player corpses of the cases whose scene is put back
      * @return the loading statistics
      */
-    @Contract("_,_,_,_ -> new")
+    @Contract("_,_,_ -> new")
     private @NotNull LoadStats convertAndRegisterInvestigations(
             @NotNull List<MurderInvestigationDto> dtos,
             int initialFailedCount,
-            @NotNull Map<UUID, SkinDto> playerSkins
+            @NotNull List<PlayerCorpseImp> skinless
     ) {
         int loadedCount = 0;
         int failedCount = initialFailedCount;
 
         for (MurderInvestigationDto dto : dtos) {
             try {
-                MurderInvestigation investigation = toDomainSync(dto, playerSkins);
+                MurderInvestigation investigation = toDomainSync(dto);
                 if (investigation != null) {
                     registerInvestigation(investigation);
+                    // The same test registerInvestigation activates the scene by.
+                    if (investigation.getStatus().requiresActiveScene()
+                            && investigation.getCorpse() instanceof PlayerCorpseImp corpse
+                            && corpse.beginSkinLookup()) {
+                        skinless.add(corpse);
+                    }
                 }
                 loadedCount++;
             } catch (Exception e) {
@@ -282,6 +309,25 @@ public final class MurderInvestigationPersistenceService implements Investigatio
         }
 
         return new LoadStats(loadedCount, failedCount);
+    }
+
+    /**
+     * Builds the case without registering it, saving it, or activating a scene. Building spawns
+     * nothing: a corpse builds its NPC only when a scene asks for it. Main thread.
+     *
+     * @return the case, or empty if it cannot be built
+     */
+    public @NotNull Optional<MurderInvestigation> buildUnregistered(@NotNull MurderInvestigationDto dto) {
+        return Optional.ofNullable(toDomainSync(dto));
+    }
+
+    /**
+     * Registers a reinstated case as the boot would, and records its rows as stored, so its next
+     * save writes only what changed. Main thread.
+     */
+    public void registerReinstated(@NotNull MurderInvestigation investigation, @NotNull MurderInvestigationDto dto) {
+        storedRows.put(dto.uniqueIdentifier(), StoredCaseRows.loaded(dto));
+        registerInvestigation(investigation);
     }
 
     /**
@@ -317,18 +363,15 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     /**
      * Converts a MurderInvestigationDto to a MurderInvestigation domain object.
      * <p>
-     * This method must be called on the main thread since it spawns entities.
-     * Player names and skins should be preloaded to avoid blocking.
+     * Called on the main thread, since it looks worlds up. It spawns nothing: the corpse holds a
+     * factory for its NPC, which runs only when a scene is activated.
+     * A corpse saved without a skin is built without one; its skin is looked up later.
      *
      * @param dto the DTO to convert
-     * @param playerSkins preloaded player skins by UUID
      * @return the domain object, or null if conversion fails
      */
     @Nullable
-    private MurderInvestigation toDomainSync(
-            @NotNull MurderInvestigationDto dto,
-            @NotNull Map<UUID, SkinDto> playerSkins
-    ) {
+    private MurderInvestigation toDomainSync(@NotNull MurderInvestigationDto dto) {
         try {
             // Validate corpse type
             if (!(dto.corpse() instanceof EntityCorpseDto entityCorpseDto)) {
@@ -353,8 +396,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                 return null;
             }
 
-            // Build corpse using pre-loaded Mojang data
-            Corpse<? extends EntityCorpseDto> corpse = buildCorpseSync(dto, crimeLocation, playerSkins);
+            Corpse<? extends EntityCorpseDto> corpse = buildCorpseSync(dto, crimeLocation);
             if (corpse == null) {
                 StyledLog.warn(plugin.getComponentLogger(),
                         Component.text()
@@ -449,7 +491,8 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                     clues,
                     corpse,
                     dto.fight(),
-                    dto.detectives()
+                    dto.detectives(),
+                    dto.createdAt()
             );
 
         } catch (Exception e) {
@@ -494,17 +537,16 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     }
 
     /**
-     * Builds a Corpse from the DTO using pre-loaded Mojang data.
+     * Builds a Corpse from the DTO.
      * Must be called on the main thread.
      */
     @Nullable
     private Corpse<? extends EntityCorpseDto> buildCorpseSync(
             @NotNull MurderInvestigationDto dto,
-            @NotNull Location location,
-            @NotNull Map<UUID, SkinDto> playerSkins
+            @NotNull Location location
     ) {
         if (dto.corpse() instanceof PlayerCorpseDto playerDto) {
-            return buildPlayerCorpseSync(dto, playerDto, location, playerSkins);
+            return buildPlayerCorpseSync(dto, playerDto, location);
         } else if (dto.corpse() instanceof TameableCorpseDto tameableDto) {
             return buildTameableCorpse(dto, tameableDto, location);
         }
@@ -514,32 +556,29 @@ public final class MurderInvestigationPersistenceService implements Investigatio
 
 
     /**
-     * Builds a PlayerCorpse using pre-loaded Mojang data.
+     * Builds a PlayerCorpse.
      * Must be called on the main thread.
      */
     @Nullable
     private Corpse<PlayerCorpseDto> buildPlayerCorpseSync(
             @NotNull MurderInvestigationDto dto,
             @NotNull PlayerCorpseDto playerDto,
-            @NotNull Location location,
-            @NotNull Map<UUID, SkinDto> playerSkins
+            @NotNull Location location
     ) {
         try {
-            UUID playerUuid = playerDto.getEntityUniqueIdentifier();
-
-            // The name and skin the player died with; a corpse saved before skins were takes the
-            // one looked up for it, or none.
+            // The name and skin the player died with. A corpse saved without a skin looks one up
+            // later: at boot when its scene is put back, otherwise when something shows it.
             String name = playerDto.keyedDescribable().describable().namePlainText();
-            SkinDto skin = playerDto.skin() != null ? playerDto.skin() : playerSkins.get(playerUuid);
 
             return new PlayerCorpseImp(
                     dto.uniqueIdentifier(),
-                    playerUuid,
+                    playerDto.getEntityUniqueIdentifier(),
                     playerDto.getUniqueIdentifier(),
                     playerDto.getTimeOfDeath(),
                     location,
                     name,
-                    skin,
+                    playerDto.skin(),
+                    this::recoverSkin,
                     plugin
             );
         } catch (Exception e) {
@@ -615,16 +654,25 @@ public final class MurderInvestigationPersistenceService implements Investigatio
         );
     }
 
+    /**
+     * Writes what of the case is new or changed since it was last stored, in one transaction, after
+     * any save of the same case still running.
+     */
     @Override
     public @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto) {
-        return executeSaveWithRetry(dto, 0);
+        UUID id = dto.uniqueIdentifier();
+        CompletableFuture<Void> save = savesInFlight.compute(id, (_, previous) ->
+                (previous == null ? CompletableFuture.<Void>completedFuture(null) : previous.exceptionally(_ -> null))
+                        .thenCompose(_ -> executeSaveWithRetry(dto, 0)));
+        save.whenComplete((_, _) -> savesInFlight.remove(id, save));
+        return save;
     }
 
     private @NotNull CompletableFuture<Void> executeSaveWithRetry(
             @NotNull MurderInvestigationDto dto,
             int retryCount
     ) {
-        return executeSaveModulesSequentially(dto, 0)
+        return writeChanges(dto)
                 .handle((_, ex) -> {
                     if (ex == null) {
                         return CompletableFuture.<Void>completedFuture(null);
@@ -641,8 +689,7 @@ public final class MurderInvestigationPersistenceService implements Investigatio
                                 root.getMessage()
                         ));
 
-                        return CompletableFuture
-                                .runAsync(() -> {}, CompletableFuture.delayedExecutor(SAVE_RETRY_DELAY_MS, TimeUnit.MILLISECONDS))
+                        return database.after(SAVE_RETRY_DELAY)
                                 .thenCompose(_ -> executeSaveWithRetry(dto, nextRetry));
                     }
 
@@ -686,53 +733,92 @@ public final class MurderInvestigationPersistenceService implements Investigatio
     }
 
     /**
-     * Executes load modules sequentially.
-     * The first module (BaseInvestigation) populates the builders map with investigation UUIDs,
-     * then subsequent modules add their data to the existing builders.
+     * Reads every module's rows and hands them to one builder per case. The base module's query
+     * runs first, because its rows decide which cases there are; the other modules' queries then
+     * run together on the database pool. Their rows are applied afterwards on one thread, in module
+     * order, so no builder is written to by two threads and each ends exactly as a load of one
+     * module after another leaves it.
      */
-    private CompletableFuture<Void> executeLoadModulesSequentially(
-            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-            int moduleIndex
-    ) {
-        if (moduleIndex >= modules.size()) {
-            return CompletableFuture.completedFuture(null);
-        }
-
-        InvestigationSaveModule module = modules.get(moduleIndex);
-
-        return module.loadAsync(builders, databaseBootstrap)
-                .thenCompose(_ -> executeLoadModulesSequentially(builders, moduleIndex + 1))
-                .exceptionally(ex -> {
-                    logger.log(Level.SEVERE,
-                            String.format("Failed to load investigations in module %s",
-                                    module.getModuleName()),
-                            ex);
-                    throw new RuntimeException("Load failed in module: " + module.getModuleName(), ex);
-                });
+    public @NotNull CompletableFuture<Map<UUID, MurderInvestigationDtoBuilder>> loadBuildersAsync() {
+        return loadBuilders(CaseScope.live());
     }
 
     /**
-     * Executes save modules sequentially to maintain FK integrity.
-     * Uses recursive approach to chain CompletableFutures.
+     * Reads one murder case off the database and builds it exactly as the boot builds it, voided or
+     * not, for review. The case is not put into the game, and it is not remembered as stored: this
+     * service saves only the cases it loaded at boot or registered since.
+     *
+     * @param caseId the case to read
+     * @return the case, or empty when there is no murder case with this id or its rows are incomplete
      */
-    private CompletableFuture<Void> executeSaveModulesSequentially(
-            @NotNull MurderInvestigationDto dto,
-            int moduleIndex
-    ) {
-        if (moduleIndex >= modules.size()) {
-            return CompletableFuture.completedFuture(null);
-        }
+    public @NotNull CompletableFuture<Optional<MurderInvestigationDto>> loadOneDtoAsync(@NotNull UUID caseId) {
+        return loadBuilders(CaseScope.one(caseId)).thenApply(builders -> {
+            MurderInvestigationDtoBuilder builder = builders.get(caseId);
+            if (builder == null) {
+                return Optional.empty();
+            }
+            if (!builder.isComplete()) {
+                logger.warning("Incomplete investigation data for " + caseId);
+                return Optional.empty();
+            }
+            return Optional.of(builder.build());
+        });
+    }
 
-        InvestigationSaveModule module = modules.get(moduleIndex);
+    /**
+     * Runs one load of every module for the cases in scope: the base module first, the rest
+     * together, their rows applied in module order on one thread.
+     */
+    private @NotNull CompletableFuture<Map<UUID, MurderInvestigationDtoBuilder>> loadBuilders(
+            @NotNull CaseScope scope) {
+        Map<UUID, MurderInvestigationDtoBuilder> builders = new ConcurrentHashMap<>();
+        InvestigationSaveModule base = modules.getFirst();
+        return read(base, scope)
+                .thenCompose(cases -> {
+                    cases.applyTo(builders);
+                    List<InvestigationSaveModule> rest = modules.subList(1, modules.size());
+                    List<CompletableFuture<InvestigationSaveModule.Loaded>> reads =
+                            rest.stream().map(module -> read(module, scope)).toList();
+                    return CompletableFuture.allOf(reads.toArray(new CompletableFuture<?>[0]))
+                            .thenApply(_ -> {
+                                for (CompletableFuture<InvestigationSaveModule.Loaded> read : reads) {
+                                    read.join().applyTo(builders);
+                                }
+                                return builders;
+                            });
+                });
+    }
 
-        return module.saveAsync(dto, databaseBootstrap)
-                .thenCompose(_ -> executeSaveModulesSequentially(dto, moduleIndex + 1))
+    private @NotNull CompletableFuture<InvestigationSaveModule.Loaded> read(
+            @NotNull InvestigationSaveModule module,
+            @NotNull CaseScope scope) {
+        return module.loadAsync(scope).exceptionally(ex -> {
+            logger.log(Level.SEVERE, String.format("Failed to load investigations in module %s", module.getModuleName()), ex);
+            throw new RuntimeException("Load failed in module: " + module.getModuleName(), ex);
+        });
+    }
+
+    /**
+     * Writes what of the case is not yet stored, every module in module order - parent tables first,
+     * for the foreign keys - in one transaction. What it wrote is recorded as stored only once the
+     * transaction commits, so a save that fails, or a crash before the commit, leaves every row it
+     * did not get to for the next save.
+     */
+    private CompletableFuture<Void> writeChanges(@NotNull MurderInvestigationDto dto) {
+        UUID id = dto.uniqueIdentifier();
+        StoredCaseRows known = storedRows.get(id);
+        StoredCaseRows written = known == null ? StoredCaseRows.none() : known.copy();
+
+        return database
+                .batchTransaction(session -> {
+                    for (InvestigationSaveModule module : modules) {
+                        module.save(session, dto, written);
+                    }
+                })
+                .thenRun(() -> storedRows.put(id, written))
                 .exceptionally(ex -> {
-                    logger.log(Level.SEVERE,
-                            String.format("Failed to save investigation %s in module %s",
-                                    dto.uniqueIdentifier(), module.getModuleName()),
-                            ex);
-                    throw new RuntimeException("Save failed in module: " + module.getModuleName(), ex);
+                    logger.log(Level.SEVERE, "Failed to save investigation " + id, ex);
+                    throw new RuntimeException("Save failed for investigation " + id, ex);
                 });
     }
 

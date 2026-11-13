@@ -21,6 +21,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code /hs tool <namespace> <key>} - puts an investigation tool item in your own inventory.
@@ -42,7 +43,7 @@ public record ToolCommand(@NotNull HomelandSecurity plugin) implements HomelandS
         return builder
                 .literal("tool")
                 .commandDescription(Description.of("Gives yourself an investigation tool item"))
-                .permission("homelandsecurity.tool")
+                .permission(HomelandSecurityPermission.CORE_TOOL.getPermission())
                 .required(NAMESPACE, StringParser.stringParser(), namespaceSuggestions())
                 .required(KEY, StringParser.stringParser(), keySuggestions())
                 .handler(this::execute)
@@ -74,10 +75,11 @@ public record ToolCommand(@NotNull HomelandSecurity plugin) implements HomelandS
 
     private void execute(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.TOOL_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.TOOL_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player player = asPlayer.get();
 
         // Giving tools is its own permission on top of the command's main one.
         if (!HomelandSecurityPermission.CORE_TOOL_GIVE.has(player)) {

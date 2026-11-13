@@ -8,9 +8,12 @@ import net.democracycraft.homelandSecurity.internal.data.config.yaml.BundledYaml
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.ComponentLike;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.regex.Pattern;
 
 
 /**
@@ -37,6 +40,9 @@ public final class Messages {
 
     /** Key of the shared prefix in {@code messages.yml}. */
     private static final String PREFIX_KEY = "prefix";
+
+    /** The {@code <prefix>} a chat line opens with, and the space after it. */
+    private static final Pattern LEADING_PREFIX = Pattern.compile("^\\s*<prefix>\\s*");
 
     private Messages() {
     }
@@ -74,6 +80,15 @@ public final class Messages {
      */
     public static void send(@NotNull Audience audience, @NotNull String key, @NotNull TagResolver... resolvers) {
         audience.sendMessage(of(key, resolvers));
+    }
+
+    /**
+     * The message for a key without the shared prefix in front of it, for a line shown at the top of
+     * a dialog rather than in chat. A missing key renders as the key itself, as {@link #of} does.
+     */
+    public static @NotNull Component withoutPrefix(@NotNull String key, @NotNull TagResolver... resolvers) {
+        String bare = LEADING_PREFIX.matcher(CONTAINER.miniMessageFormattedFor(key)).replaceFirst("");
+        return MiniMessage.miniMessage().deserialize(bare, resolvers);
     }
 
     /**

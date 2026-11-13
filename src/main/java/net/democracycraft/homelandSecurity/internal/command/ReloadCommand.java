@@ -1,6 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.data.config.PluginReload;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
@@ -27,7 +29,7 @@ public record ReloadCommand(@NotNull HomelandSecurity plugin) implements Homelan
         return builder
                 .literal("reload")
                 .commandDescription(Description.of("Reloads the plugin's configs and tools"))
-                .permission("homelandsecurity.reload")
+                .permission(HomelandSecurityPermission.CORE_RELOAD.getPermission())
                 .handler(this::execute)
                 .build();
     }
@@ -36,24 +38,18 @@ public record ReloadCommand(@NotNull HomelandSecurity plugin) implements Homelan
         CommandSender sender = context.sender().source();
 
         Messages.send(sender, MessageKeys.RELOAD_STARTED);
-        plugin.reloadHomelandSecurity()
-                .thenRun(() -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    // Tools are rebuilt from the configs that just loaded, so only once the
-                    // investigation manager they belong to is up.
-                    if (plugin.isInvestigationManagerReady()) {
-                        plugin.reloadTools();
+        PluginReload.run(plugin)
+                .thenAccept(outcome -> {
+                    if (outcome.toolsReloaded()) {
                         Messages.send(sender, MessageKeys.RELOAD_FINISHED, Messages.value(
-                                "clues", String.valueOf(plugin.getToolRegistry().getAllTools().size())));
+                                "clues", String.valueOf(outcome.clues())));
                     } else {
                         Messages.send(sender, MessageKeys.RELOAD_FINISHED_WITHOUT_TOOLS);
                     }
-
-                    plugin.getJailingManager().load();
                     Messages.send(sender, MessageKeys.RELOAD_JAIL_HISTORY_LOADED);
-
-                    plugin.getInvestigationScannerLocations().reloadAsync()
+                    outcome.scannersReloaded()
                             .thenRun(() -> Messages.send(sender, MessageKeys.RELOAD_SCANNER_LOCATIONS_LOADED));
-                }))
+                })
                 .exceptionally(throwable -> {
                     StyledLog.error(plugin.getComponentLogger(), "Reload",
                             "An error occurred while reloading the config.", throwable);

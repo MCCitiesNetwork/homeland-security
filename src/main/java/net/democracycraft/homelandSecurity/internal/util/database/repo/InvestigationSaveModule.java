@@ -1,7 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo;
 
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.CaseScope;
+import org.apache.ibatis.session.SqlSession;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
@@ -14,41 +15,46 @@ import java.util.concurrent.CompletableFuture;
  * Each module handles saving and loading a normalized subset of the investigation data (e.g., base investigation,
  * murder-specific fields, fights, attacks, clues, corpse clues).
  * <p>
- * Modules are executed sequentially to maintain referential integrity (parent tables first when saving,
- * child tables can be loaded in parallel after parent data is available).
+ * Saves run one module after another, parent tables first. A load is split in two: the module's
+ * query, which may run beside the other modules' queries, and {@link Loaded#applyTo}, which hands
+ * the rows to the builders and runs on one thread, in module order.
  */
 public interface InvestigationSaveModule {
 
     /**
-     * Saves the relevant portion of the investigation DTO to the database asynchronously.
+     * Writes this module's part of the case, where it is new or has changed since it was stored,
+     * inside the one transaction a save of the case runs in. Off the main thread.
      *
-     * @param dto                the murder investigation DTO to persist
-     * @param databaseBootstrap  provides access to generated DAO repositories
-     * @return a CompletableFuture that completes when the save operation finishes
+     * @param session the save's session; the caller commits it
+     * @param dto     the case as it is now
+     * @param stored  what is known to be stored, which this marks with what it writes. It is a copy,
+     *                kept only once the transaction commits
      */
-    @NotNull CompletableFuture<Void> saveAsync(
-            @NotNull MurderInvestigationDto dto,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    );
+    void save(@NotNull SqlSession session, @NotNull MurderInvestigationDto dto, @NotNull StoredCaseRows stored);
 
     /**
-     * Loads data from the database and populates the investigation builder map.
-     * <p>
-     * Each module loads its relevant data and adds it to the builders map, keyed by investigation UUID.
-     * The builders accumulate data from all modules until a complete DTO can be constructed.
+     * Reads this module's rows for the cases in scope, off the main thread, in one query per table.
+     * Nothing touches a builder until the returned rows are applied, and the rows are handled the
+     * same whatever the scope, so one case builds exactly as the boot builds it.
      *
-     * @param builders           map of investigation UUID to builder accumulating loaded data
-     * @param databaseBootstrap  provides access to generated DAO repositories
-     * @return a CompletableFuture that completes when the load operation finishes
+     * @param scope the cases to read: {@link CaseScope#live()} at boot, {@link CaseScope#one} for review
+     * @return the rows read, ready to be applied to the builders
      */
-    @NotNull CompletableFuture<Void> loadAsync(
-            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    );
+    @NotNull CompletableFuture<Loaded> loadAsync(@NotNull CaseScope scope);
 
     /**
      * Descriptive name of this module for logging purposes.
      */
     @NotNull String getModuleName();
-}
 
+    /** Rows a module has read, waiting to be handed to the builders. */
+    @FunctionalInterface
+    interface Loaded {
+
+        /**
+         * Hands the rows to the builders, keyed by investigation UUID. The base module makes the
+         * builders; every other module fills in the ones it finds.
+         */
+        void applyTo(@NotNull Map<UUID, MurderInvestigationDtoBuilder> builders);
+    }
+}

@@ -1,27 +1,20 @@
 package net.democracycraft.homelandSecurity.internal.command.admin;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 import org.incendo.cloud.permission.Permission;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.function.Consumer;
-
 /**
  * Shared plumbing for the admin jail commands.
  * <p>
- * All three of them do the same three things before they can act: resolve a name that may belong to
- * an offline or never-seen player, hop back to the main thread with the result, and identify the
- * staff member for the audit trail. That is what lives here, so the commands are left with only the
- * part that differs between them.
+ * The permission they share and the jailing manager they wait on. A player argument goes through
+ * {@code CommandPlayers.withTarget}, as every command's does.
  */
 final class JailAdminSupport {
 
@@ -34,34 +27,6 @@ final class JailAdminSupport {
             .and(Permission.permission(HomelandSecurityPermission.ADMIN_JAIL.getPermission()));
 
     private JailAdminSupport() {
-    }
-
-    /**
-     * Resolves a player argument and hands the result to {@code action} on the main thread.
-     * <p>
-     * The hop is not optional: resolution can finish on a Mojang lookup thread, and everything these
-     * commands do next touches Bukkit or fires events.
-     *
-     * @param plugin the plugin, for the resolver and the scheduler
-     * @param sender who to tell when the name resolves to nobody
-     * @param input  the name or UUID as typed
-     * @param action what to do with the resolved target
-     */
-    static void withTarget(
-            @NotNull HomelandSecurity plugin,
-            @NotNull CommandSender sender,
-            @NotNull String input,
-            @NotNull Consumer<PlayerTargetResolver.ResolvedTarget> action
-    ) {
-        CommandPlayers.withTarget(plugin, sender, input, action);
-    }
-
-    /**
-     * Identifies the staff member for the audit trail, following the plugin's convention of storing
-     * an actor as text rather than a UUID.
-     */
-    static @NotNull String actorIdentifier(@NotNull CommandSender sender) {
-        return sender instanceof Player player ? "player:" + player.getName() : "admin:console";
     }
 
     /**

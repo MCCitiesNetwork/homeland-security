@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.service.integration;
 
 import static net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.ESSENTIALS_MAIL;
+import static net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.NAMEBOOK;
 import static net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.PLACEHOLDER_API;
 import static net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.PLAYER_NOTIFICATIONS;
 import static net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.TREASURY_API;
@@ -11,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Set;
 import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.EconomyBacking;
 import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.FirearmBacking;
+import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.NameBacking;
 import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.OfflineMessageBacking;
 import net.democracycraft.homelandSecurity.internal.service.integration.IntegrationResolver.PayoutBacking;
 import org.junit.jupiter.api.DisplayName;
@@ -101,11 +103,17 @@ class IntegrationResolverTest {
     }
 
     @Test
+    void namesPreferNamebookAndFallBackToPaper() {
+        assertThat(with(NAMEBOOK).preferredNameBacking()).isEqualTo(NameBacking.NAMEBOOK);
+        assertThat(with().preferredNameBacking()).isEqualTo(NameBacking.PAPER);
+    }
+
+    @Test
     @DisplayName("resolving asks only about API classes, never plugin names")
     void resolvingProbesApiClassesOnly() {
         // Probing the API class rather than the plugin name is what lets a fork shipping the same
         // API work. Each constant is a type name, not "Vault" or "Treasury".
-        assertThat(Set.of(TREASURY_API, VAULT_ECONOMY, PLAYER_NOTIFICATIONS, ESSENTIALS_MAIL, PLACEHOLDER_API, WEAPON_MECHANICS_API))
+        assertThat(Set.of(TREASURY_API, VAULT_ECONOMY, PLAYER_NOTIFICATIONS, ESSENTIALS_MAIL, PLACEHOLDER_API, WEAPON_MECHANICS_API, NAMEBOOK))
                 .allSatisfy(name -> assertThat(name).contains("."));
     }
 }

@@ -3,16 +3,15 @@
 ## How to change a table
 
 `CREATE TABLE IF NOT EXISTS` creates a table that is absent and does **nothing at all** to one that
-is present. So editing a `@Column` on a DAO interface reaches a fresh database and never reaches
-production, silently — the reads just come back empty.
+is present. So editing a table in `src/main/resources/schema/tables.sql` reaches a fresh database
+and never reaches production, silently — the reads just come back empty.
 
-Every change to an existing table therefore needs two things in the same commit:
+Every change to an existing table therefore needs these in the same commit:
 
-1. The DAO edit.
+1. The edit to `tables.sql`, and to the mapper SQL and row record that read the column.
 2. A migration: a `.sql` file in `src/main/resources/migrations/` and a `MigrationStep` appended to
    `HomelandSecuritySchemaMigrator.STEPS`.
-
-Then re-run `SchemaSnapshotTest` and commit the regenerated `expected-schema.sql`.
+3. The same statement in `expected-schema.sql`, which `SchemaSnapshotTest` holds `tables.sql` to.
 
 `MigrationsTest` checks the list is coherent; `SchemaSnapshotTest` makes the schema change visible in
 review. Neither can tell you the migration is *correct* — that still needs reading.
@@ -36,8 +35,8 @@ recorded version, so correcting a file in place changes what a fresh database ge
 whatsoever for one that already passed it. `migration-checksums.txt` holds a hash per file and
 `MigrationsTest` fails the build on an edit; a new file needs a new line there.
 
-`MigrationsTest` also refuses a step naming a table that does not exist. Table names come from
-`@Table` and do not all follow the underscore convention — `murder-investigations` has a hyphen —
+`MigrationsTest` also refuses a step naming a table that `tables.sql` does not create. Table names
+do not all follow the underscore convention — `murder-investigations` has a hyphen —
 and a step aimed at a name nothing answers to runs cleanly, matches nothing, and has its version
 recorded regardless.
 
@@ -76,11 +75,10 @@ before, because there was no way to change a column that already existed, so bot
 ## Not covered by anything
 
 Nothing compares the schema in production with the schema the code describes. `SchemaSnapshotTest`
-generates DDL from the DAOs and diffs it against a file generated from the DAOs, opening no database
-at all; `SchemaMigrationIT` runs the migrations against tables the tests themselves create, in
+diffs the shipped DDL against a checked-in copy of itself, opening no database at all; `SchemaMigrationIT` runs the migrations against tables the tests themselves create, in
 whatever state the author imagined. Migrations are the only bridge between the two, and their tests
 can only confirm a migration agrees with itself — which is exactly how V2 passed while doing nothing,
 and how a database carrying both column names went unnoticed until saving failed on a live server.
 
 Closing this needs a fixture: production's real schema (`mysqldump --no-data`), migrated, then
-asserted equal to the generated DDL.
+asserted equal to the shipped DDL.

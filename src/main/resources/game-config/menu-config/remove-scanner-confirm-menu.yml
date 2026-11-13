@@ -1,0 +1,15 @@
+# Asks before a scanner is removed from the Scanners screen. It does what /hs admin scanner remove
+# does for that block. Needs homelandsecurity.admin.tools and homelandsecurity.admin.scanner.manage.
+
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %world%, %x%, %y%, %z%
+title-area: 'ADMIN'
+# The subject part of the title, after the area (MiniMessage). Placeholders: as the area
+title-subject: 'Remove Scanner'
+# What removing does (MiniMessage). Placeholders: as the area
+info-minimessage: '<gray>Remove the scanner at <white>%world% %x%, %y%, %z%<gray>?'
+# Button that removes the scanner (MiniMessage).
+confirm-label: 'Remove Scanner'
+# Status line on the Scanners screen once the scanner is removed. Placeholders: as the area
+removed-status: 'Scanner removed at %x%, %y%, %z%.'
+# Status line on the Scanners screen when there was no scanner at that block any more. Placeholders: as the area
+none-there-status: 'There is no scanner at %x%, %y%, %z%.'

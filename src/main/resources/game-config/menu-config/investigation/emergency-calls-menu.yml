@@ -1,0 +1,16 @@
+# Emergency calls: every report filed with /911 whose case no detective has claimed yet, newest
+# first. Opened with /hs calls by holders of homelandsecurity.detective. Each row opens the screen
+# that claims that case.
+
+# The area part of the title, shown first in bold (MiniMessage).
+title-area: 'CASES'
+# The subject part of the title, after the area. The claim screen names it on its back button (MiniMessage).
+title-subject: 'Emergency calls'
+# How many calls are waiting, above the rows (MiniMessage). Placeholders: %count%
+count-minimessage: '<gray>Unanswered calls: <white>%count%'
+# Shown instead of the rows when no call is waiting (MiniMessage).
+none-minimessage: '<gray><i>No emergency calls are waiting.'
+# One row (MiniMessage). Placeholders: %reporter% (who made the call), %world%, %x%, %y%, %z% (the case's crime scene), %age% (how long ago the call was made), %reference% (the case reference)
+row-minimessage: '<white>%reporter% <dark_gray>| <gray>%world% %x%, %y%, %z% <dark_gray>| <gray>%age%'
+# Stands in for %world% when the crime scene's world is not loaded (plain text).
+unknown-world-text: 'unknown world'

@@ -2,8 +2,10 @@
 # given for and what it costs, never as a before-and-after pair of levels, which describes the
 # bookkeeping rather than the crime.
 
-# The MiniMessage title of the menu. Placeholders: %player_name%, %date%
-menu-title-minimessage: '<dark_gray>Wanted Point: <blue>%player_name%'
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name%, %date%, %reason%
+title-area: 'RECORD %player_name%'
+# The subject part of the title, after the area. Screens opened from here name it on their back button. Same placeholders as title-area.
+title-subject: 'Wanted Point'
 
 # Body showing a charge that came from a case. Placeholders: %player_name%, %points%, %sentence% (the jail time this charge adds), %fine% (what it is fined when the player is jailed for it), %date%, %officer%, %reason%, %investigation% (the case's title, or unknown-case-text when the case is no longer on file), %case_reference% (the case's reference, e.g. 8F14-E45F), %status% (one of the status texts below), %metadata%
 entry-detail-case-minimessage: '<gray>Reason: <white>%reason%<newline><gray>Case: <white>%investigation% <dark_gray>(<white>%case_reference%<dark_gray>)<newline><gray>Worth: <red>+%points% <gray>wanted<newline><gray>Jail time: <white>%sentence%<newline><gray>Fine: <white>%fine%<newline><gray>Filed: <white>%date%<newline><gray>By: <white>%officer%<newline><gray>Status: <white>%status%'
@@ -30,21 +32,10 @@ status-removed-minimessage: 'Removed by %by% %when%: %why%'
 # The wanted level went to zero before anyone was jailed for it, for example an admin clear. %by% is who cleared it.
 status-cleared-minimessage: 'Cleared by %by% %when%'
 
-# Width of the detail body in pixels
-entry-detail-width: 460
-
 # Button that opens the audit search for this entry (its related investigations and their attacks). Only shown to the audit permission.
-audit-button-minimessage: '<gold>Audit Charge'
-# Width of the audit button in pixels
-audit-button-width: 150
+audit-label: 'Audit Charge'
 
-# Button that removes this one charge: its points come off the wanted level and its time off the next sentence. Asks for a reason first. Only shown to the homelandsecurity.wanted.remove permission, and only while the charge is still outstanding.
-remove-button-minimessage: '<red>Remove Charge'
-# Width of the remove button in pixels
-remove-button-width: 150
-
-# Text for the back button (returns to the list the charge was opened from)
-back-button-minimessage: '<gray>« Back'
-
-# Width of the back button in pixels
-back-button-width: 116
+# Button that voids this one charge: it comes off the record as a delete would take it, outstanding or served, and the void is kept for review. Asks for a reason first. Only shown to the homelandsecurity.void permission, and only while the charge has something left to take off.
+void-label: 'Void Charge'
+# Button that deletes this one charge as /hs admin wanted <player> delete <reason> confirm does: it comes off the record as if it was never filed, and no record of it is kept for review. Opens a confirmation first. Only shown to homelandsecurity.admin.tools, and only once the jail has loaded.
+delete-label: 'Delete Charge'

@@ -1,8 +1,7 @@
 package net.democracycraft.homelandSecurity.api;
 
 import com.github.retrooper.packetevents.PacketEventsAPI;
-import net.democracycraft.democracyLib.api.database.MySQLManager;
-import net.democracycraft.democracyLib.api.service.mojang.MojangService;
+import net.democracycraft.homelandSecurity.api.service.ProfileService;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.FightManager;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
@@ -45,10 +44,9 @@ public interface HomelandSecurityApi {
 
     @NotNull InvestigationManager getInvestigationManager();
 
-    @NotNull MojangService<HomelandSecurity> getMojangService();
+    /** Names and skins for every kind of account, Java and Bedrock alike. */
+    @NotNull ProfileService getProfileService();
 
-    /** Database manager for persistence operations. */
-    @NotNull MySQLManager getMySQLManager();
 
     @NotNull FightManager getFightManager();
 

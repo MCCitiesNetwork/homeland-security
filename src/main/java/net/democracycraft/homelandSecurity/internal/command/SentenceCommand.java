@@ -1,15 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailSentenceMenuConfig;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailSentenceMenuSettings;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.JailSentenceMenu;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
-import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailHistoryRow;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.kyori.adventure.text.Component;
@@ -23,7 +21,6 @@ import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.paper.util.sender.Source;
 import org.incendo.cloud.parser.standard.StringParser;
-import org.incendo.cloud.permission.Permission;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,10 +49,8 @@ public record SentenceCommand(@NotNull HomelandSecurity plugin) implements Homel
                 .commandDescription(Description.of("Shows your own or another player's jail sentence"))
                 // Any-of gate: a detective or admin may read others' sentences even without the
                 // self node, so the node this sender actually needs is decided in the handler.
-                .permission(Permission.anyOf(
-                        Permission.permission(HomelandSecurityPermission.JAIL_SENTENCE_SELF.getPermission()),
-                        Permission.permission(HomelandSecurityPermission.DETECTIVE.getPermission()),
-                        Permission.permission(HomelandSecurityPermission.ADMIN_TOOLS.getPermission())))
+                .permission(CommandPlayers.anyOf(HomelandSecurityPermission.JAIL_SENTENCE_SELF,
+                        HomelandSecurityPermission.DETECTIVE, HomelandSecurityPermission.ADMIN_TOOLS))
                 // A free string rather than a player parser: a sentence outlives the prisoner's
                 // session, so PlayerTargetResolver must be free to resolve an offline account.
                 // Prisoners are suggested only to a sender who may read somebody else's sentence.
@@ -91,20 +86,8 @@ public record SentenceCommand(@NotNull HomelandSecurity plugin) implements Homel
         }
 
         String typed = target.get();
-        PlayerTargetResolver.resolve(plugin, typed)
-                .thenAccept(resolved -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (resolved == null) {
-                        Messages.send(sender, MessageKeys.COMMON_PLAYER_NOT_FOUND, Messages.value("player", typed));
-                        return;
-                    }
-                    showSentence(sender, resolved.uniqueIdentifier(), resolved.name());
-                }))
-                .exceptionally(ex -> {
-                    plugin.getServer().getScheduler().runTask(plugin, () ->
-                            Messages.send(sender, MessageKeys.COMMON_PLAYER_LOOKUP_FAILED,
-                                    Messages.value("error", ex.getMessage())));
-                    return null;
-                });
+        CommandPlayers.withTarget(plugin, sender, typed, MessageKeys.COMMON_PLAYER_LOOKUP_FAILED,
+                resolved -> showSentence(sender, resolved.uniqueIdentifier(), resolved.name()));
     }
 
     private boolean canViewOthers(@NotNull CommandSender sender) {
@@ -118,13 +101,13 @@ public record SentenceCommand(@NotNull HomelandSecurity plugin) implements Homel
         var activeSentence = jailingManager.getActiveSentence(targetId);
         long remainingMs = jailingManager.getRemainingSentenceMs(targetId).orElse(0L);
 
-        JailSentenceMenuConfig config = new JailSentenceMenuConfig(
+        ScreenText<JailSentenceMenuSettings> text = new ScreenText<>(
                 plugin.getJailMenuConfigProvider().getJailSentenceMenuConfig(),
                 buildPlaceholders(targetName, remainingMs, activeSentence.orElse(null))
         );
 
         if (activeSentence.isEmpty() || remainingMs <= 0) {
-            Component notServing = config.getNotServing();
+            Component notServing = text.text(text.settings().notServingMiniMessage());
             // An unfilled template renders empty and the command would answer with silence;
             // a command must always respond, so fall back to a plain default.
             if (PlainTextComponentSerializer.plainText().serialize(notServing).isBlank()) {
@@ -134,13 +117,10 @@ public record SentenceCommand(@NotNull HomelandSecurity plugin) implements Homel
             return;
         }
 
-        JailSentenceMenu.SentenceState state = resolveState(targetId, activeSentence.get().getServing());
+        JailSentenceMenu.SentenceState state = resolveState(targetId, activeSentence.get().serving());
 
         if (sender instanceof Player viewer) {
-            Dialog dialog = DialogFactory.create(new JailSentenceMenu(config, state));
-            if (dialog != null) {
-                viewer.showDialog(dialog);
-            }
+            JailSentenceMenu.open(plugin, text, state, viewer);
             return;
         }
 
@@ -150,9 +130,9 @@ public record SentenceCommand(@NotNull HomelandSecurity plugin) implements Homel
         Messages.send(sender, MessageKeys.SENTENCE_STATUS, Messages.markup("status", stateLabel(state)));
         Messages.send(sender, MessageKeys.SENTENCE_REMAINING, Messages.value("remaining", DurationUtil.format(remainingMs)));
         Messages.send(sender, MessageKeys.SENTENCE_JAIL,
-                Messages.value("jail", row.getJailRegionIdentifier() != null ? row.getJailRegionIdentifier() : "unknown"));
+                Messages.value("jail", row.jailRegionIdentifier() != null ? row.jailRegionIdentifier() : "unknown"));
         Messages.send(sender, MessageKeys.SENTENCE_REASON,
-                Messages.value("reason", row.getReason() != null ? row.getReason() : "none recorded"));
+                Messages.value("reason", row.reason() != null ? row.reason() : "none recorded"));
     }
 
     // The state is an internal UI enum, so its wording lives in messages.yml rather than
@@ -179,13 +159,13 @@ public record SentenceCommand(@NotNull HomelandSecurity plugin) implements Homel
     private @NotNull Map<String, String> buildPlaceholders(
             @NotNull String targetName,
             long remainingMs,
-            @Nullable JailHistoryDao row
+            @Nullable JailHistoryRow row
     ) {
         // Read each nullable column once: re-calling the accessor after the null check leaves the
         // value unproven for the compiler, and the sentence length would unbox unchecked.
-        Long sentenceLengthMs = row == null ? null : row.getSentenceLengthMs();
-        String jailRegion = row == null ? null : row.getJailRegionIdentifier();
-        String reason = row == null ? null : row.getReason();
+        Long sentenceLengthMs = row == null ? null : row.sentenceLengthMs();
+        String jailRegion = row == null ? null : row.jailRegionIdentifier();
+        String reason = row == null ? null : row.reason();
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%player_name%", targetName);

@@ -1,91 +1,100 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.body.ItemDialogBody;
-import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.SuspectDetailMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.SuspectDetailMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * What the investigation has on one suspect, opened from their row in the suspect list.
+ * What the case has on one suspect, opened from their row in the suspect list.
  * <p>
- * Read-only, and everything it shows arrives pre-bound as config placeholders: the suspect's attacks
- * are summarised by the list before this menu is built, so nothing here has to resolve a name or walk
- * the fight while a screen is on display.
- * <p>
- * Back is {@link MenuNavigator}'s problem, which is why this screen holds the suspect and nothing
- * else. It used to carry the plugin, the case, the manager, the victim's name and the list's page
- * and page size purely so it could rebuild the list it came from.
+ * Read-only. Everything it shows arrives bound as placeholders: the suspect list sums up the
+ * suspect's attacks before this screen is built.
  */
-@Dialog
-public class SuspectDetailMenu extends HomelandSecurityMenu<SuspectDetailMenuConfig> implements NavigableMenu {
+public class SuspectDetailMenu implements NavigableMenu {
 
+    private static final int HEAD_SIZE = 32;
+
+    private final @NotNull HomelandSecurity plugin;
     private final @NotNull UUID suspectUniqueIdentifier;
+    private final @NotNull Player viewer;
+    private final @NotNull ScreenText<SuspectDetailMenuSettings> text;
 
     public SuspectDetailMenu(
+            @NotNull HomelandSecurity plugin,
             @NotNull UUID suspectUniqueIdentifier,
-            @NotNull SuspectDetailMenuConfig config
+            @NotNull Map<String, String> placeholders,
+            @NotNull Player viewer
     ) {
-        super(config);
+        this(plugin, suspectUniqueIdentifier, viewer, new ScreenText<>(
+                plugin.getInvestigationMenuConfigProvider().getSuspectDetailMenuConfig(), placeholders));
+    }
+
+    private SuspectDetailMenu(
+            @NotNull HomelandSecurity plugin,
+            @NotNull UUID suspectUniqueIdentifier,
+            @NotNull Player viewer,
+            @NotNull ScreenText<SuspectDetailMenuSettings> text
+    ) {
+        this.plugin = plugin;
         this.suspectUniqueIdentifier = suspectUniqueIdentifier;
+        this.viewer = viewer;
+        this.text = text;
     }
 
     @Override
     public @NotNull NavigableMenu reopen() {
-        return new SuspectDetailMenu(suspectUniqueIdentifier, config);
+        return new SuspectDetailMenu(plugin, suspectUniqueIdentifier, viewer, text);
     }
 
-    /**
-     * The suspect's head, so a detective recognises who they are looking at without reading a name.
-     */
-    @DialogBody(id = "suspect_head", order = 1)
-    public ItemDialogBody getSuspectHead() {
+    @Override
+    public @NotNull Component subject() {
+        return text.title();
+    }
+
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        DialogStyle current = plugin.getDialogStyle();
+        return MenuDialogs.screen(
+                this, current,
+                Breadcrumb.title(current, text.area(), text.title()),
+                status,
+                List.of(suspectHead(), MenuDialogs.text(current, text.text(text.settings().suspectDetailMiniMessage()))),
+                List.of(),
+                List.of(),
+                MenuDialogs.backExit(current, viewer));
+    }
+
+    /** The suspect's head, so a detective recognises who they are looking at without reading a name. */
+    private @NotNull DialogBody suspectHead() {
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
         head.editMeta(meta -> {
             if (meta instanceof SkullMeta skullMeta) {
                 skullMeta.setPlayerProfile(Bukkit.createProfile(suspectUniqueIdentifier));
             }
         });
-
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.item(head)
-                .width(32)
-                .height(32)
+        return DialogBody.item(head)
+                .width(HEAD_SIZE)
+                .height(HEAD_SIZE)
                 .showTooltip(false)
                 .build();
-    }
-
-    @DialogBody(id = "suspect_detail", order = 2)
-    public PlainMessageDialogBody getSuspectDetailBody() {
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
-                config.getSuspectDetail(), config.getSuspectDetailWidth()
-        );
-    }
-
-    @DialogButton(id = "back", order = 1)
-    public ActionButton.Builder getBackButton() {
-        return ActionButton.builder(config.getBackButton())
-                .width(config.getBackButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "back")
-    public void handleBack(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        MenuNavigator.back(player);
     }
 }

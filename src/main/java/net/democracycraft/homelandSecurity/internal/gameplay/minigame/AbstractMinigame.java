@@ -1,6 +1,7 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.minigame;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.minigame.MinigameState;
@@ -528,8 +529,6 @@ public abstract class AbstractMinigame implements TimedMinigame, TitledMinigame 
      * Formats seconds into MM:SS format.
      */
     protected String formatTime(int seconds) {
-        int minutes = seconds / 60;
-        int secs = seconds % 60;
-        return String.format("%02d:%02d", minutes, secs);
+        return DurationUtil.clock(seconds);
     }
 }

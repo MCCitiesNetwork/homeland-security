@@ -1,9 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PlayerSettingsDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PlayerSettingsDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PlayerSettingsDaoRepository;
-import org.jetbrains.annotations.Contract;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.PlayerSettingsMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.PlayerSettingsRow;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
@@ -18,24 +17,24 @@ public class PlayerSettingsModule {
     /** A player who has never chosen: their death is a crime until they say otherwise. */
     private static final boolean DEFAULT_CONSENT_TO_KILLS = false;
 
-    private final @NotNull PlayerSettingsDaoRepository repository;
+    private final @NotNull HomelandDatabase database;
 
-    public PlayerSettingsModule(@NotNull PlayerSettingsDaoRepository repository) {
-        this.repository = Objects.requireNonNull(repository, "repository");
+    public PlayerSettingsModule(@NotNull HomelandDatabase database) {
+        this.database = Objects.requireNonNull(database, "database");
     }
 
-    public @NotNull CompletableFuture<Void> updateSettings(@NotNull PlayerSettingsDao settings) {
-        return repository.saveAsync(settings).thenRun(() -> {});
+    public @NotNull CompletableFuture<Void> updateSettings(@NotNull PlayerSettingsRow settings) {
+        return database.update(PlayerSettingsMapper.class, mapper -> mapper.upsert(settings));
     }
 
     /**
      * The player's settings row, or a fresh default when they have none yet. The default is not
      * written back here - the row lands in the table on their first real change.
      */
-    public @NotNull CompletableFuture<PlayerSettingsDao> getOrCreateSettings(@NotNull UUID playerUniqueIdentifier) {
-        return repository.findByColumnAsync("player_unique_identifier", playerUniqueIdentifier)
-                .thenApply(list -> list.stream().findFirst().orElse(buildSettingsEntry(
-                        playerUniqueIdentifier, DEFAULT_PERFORMANCE_MODE, DEFAULT_CONSENT_TO_KILLS)));
+    public @NotNull CompletableFuture<PlayerSettingsRow> getOrCreateSettings(@NotNull UUID playerUniqueIdentifier) {
+        return database.query(PlayerSettingsMapper.class, mapper -> mapper.select(playerUniqueIdentifier))
+                .thenApply(settings -> settings != null ? settings : new PlayerSettingsRow(
+                        playerUniqueIdentifier, DEFAULT_PERFORMANCE_MODE, DEFAULT_CONSENT_TO_KILLS));
     }
 
     /**
@@ -48,8 +47,8 @@ public class PlayerSettingsModule {
             @NotNull UUID playerUniqueIdentifier,
             boolean performanceMode) {
         return getOrCreateSettings(playerUniqueIdentifier)
-                .thenCompose(current -> updateSettings(buildSettingsEntry(
-                        playerUniqueIdentifier, performanceMode, current.isConsentToKills())));
+                .thenCompose(current -> updateSettings(new PlayerSettingsRow(
+                        playerUniqueIdentifier, performanceMode, current.consentToKills())));
     }
 
     /**
@@ -60,20 +59,7 @@ public class PlayerSettingsModule {
             @NotNull UUID playerUniqueIdentifier,
             boolean consentToKills) {
         return getOrCreateSettings(playerUniqueIdentifier)
-                .thenCompose(current -> updateSettings(buildSettingsEntry(
-                        playerUniqueIdentifier, current.isPerformanceMode(), consentToKills)));
-    }
-
-    @Contract("_,_,_ -> new")
-    public static @NotNull PlayerSettingsDao buildSettingsEntry(
-            @NotNull UUID playerUniqueIdentifier,
-            boolean performanceMode,
-            boolean consentToKills
-    ) {
-        return PlayerSettingsDaoImpl.builder()
-                .playerUniqueIdentifier(playerUniqueIdentifier)
-                .performanceMode(performanceMode)
-                .consentToKills(consentToKills)
-                .build();
+                .thenCompose(current -> updateSettings(new PlayerSettingsRow(
+                        playerUniqueIdentifier, current.performanceMode(), consentToKills)));
     }
 }

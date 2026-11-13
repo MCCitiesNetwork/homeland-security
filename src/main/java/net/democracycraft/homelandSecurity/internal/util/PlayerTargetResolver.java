@@ -1,12 +1,15 @@
 package net.democracycraft.homelandSecurity.internal.util;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.internal.service.AccountLookups;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -14,10 +17,18 @@ import java.util.concurrent.CompletableFuture;
  * Resolves a player argument (name or UUID) into a target for commands that show or mutate player
  * data. Resolution order: exact online match, UUID literal, the server's offline-player cache, and
  * finally a Mojang account lookup — so a valid account resolves even if the player is offline or
- * has never joined this server. Only a name no Mojang account owns resolves to null.
+ * has never joined this server. Only a name no account owns resolves to null.
  * <p>
- * The returned future may complete on a Mojang service thread; callers that touch Bukkit state
- * with the result must hop back to the main thread.
+ * A lookup that could not be made, such as one whose name service is unreachable, fails the future
+ * instead, and so does one that has not answered within {@link #LOOKUP_TIMEOUT}, waited on through
+ * {@link Delays}. An unreachable name service is not the same as nobody by that name. It asks
+ * through {@link AccountLookups}, which tells the two apart, where the published
+ * {@code ProfileService} answers null for both.
+ * <p>
+ * The returned future may complete on a Mojang service thread. A screen hands it to
+ * {@code MenuNavigator.show}, which shows the loading screen while it waits, builds on the main
+ * thread and logs a failure once. A command hops back with {@code CommandPlayers.withTarget}, which
+ * says the lookup failed.
  */
 public final class PlayerTargetResolver {
 
@@ -31,15 +42,52 @@ public final class PlayerTargetResolver {
      */
     public record ResolvedTarget(@NotNull UUID uniqueIdentifier, @NotNull String name, boolean online) {}
 
+    /** How long an account lookup may take before it is reported as failed rather than waited on. */
+    static final Duration LOOKUP_TIMEOUT = Duration.ofSeconds(15);
+
     private PlayerTargetResolver() {
     }
 
     /**
-     * Resolves the given name or UUID string, or null when no account matches.
+     * The player this server knows by exactly {@code name}: one online, or one in its offline-player
+     * cache. Asks no name service, so it never waits. Empty when the server knows nobody by that name.
+     */
+    public static @NotNull Optional<UUID> knownId(@NotNull String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) {
+            return Optional.of(online.getUniqueId());
+        }
+        return Optional.ofNullable(Bukkit.getOfflinePlayerIfCached(name)).map(OfflinePlayer::getUniqueId);
+    }
+
+    /**
+     * Whether {@link #knownId} finds {@code name}. A find box that also takes a case reference reads
+     * such a name as the player, since a name such as "Cafe" is also the start of a reference.
+     */
+    public static boolean knowsName(@NotNull String name) {
+        return knownId(name).isPresent();
+    }
+
+    /**
+     * Resolves the given name or UUID string, or null when no account matches. Fails when the
+     * account lookup fails or does not answer in time.
      */
     public static @NotNull CompletableFuture<@Nullable ResolvedTarget> resolve(
             @NotNull HomelandSecurity plugin,
             @NotNull String input
+    ) {
+        return resolve(plugin.getAccountLookups(), input, LOOKUP_TIMEOUT, plugin.getHomelandDatabase());
+    }
+
+    /**
+     * {@link #resolve(HomelandSecurity, String)}, against {@code accounts}, with its own time limit
+     * waited on through {@code delays}.
+     */
+    static @NotNull CompletableFuture<@Nullable ResolvedTarget> resolve(
+            @NotNull AccountLookups accounts,
+            @NotNull String input,
+            @NotNull Duration timeout,
+            @NotNull Delays delays
     ) {
         // Exact online match by name.
         Player online = Bukkit.getPlayerExact(input);
@@ -47,18 +95,18 @@ public final class PlayerTargetResolver {
             return CompletableFuture.completedFuture(new ResolvedTarget(online.getUniqueId(), online.getName(), true));
         }
 
-        // UUID literal: accepted as-is, with the display name resolved through Mojang.
-        try {
-            UUID uuid = UUID.fromString(input);
+        // UUID literal: accepted as-is, with the display name resolved through Mojang. The id is the
+        // answer, so a name lookup that fails only leaves the input standing in for the name.
+        Optional<UUID> literal = NameLookups.uuid(input);
+        if (literal.isPresent()) {
+            UUID uuid = literal.get();
             Player onlineById = Bukkit.getPlayer(uuid);
             if (onlineById != null) {
                 return CompletableFuture.completedFuture(new ResolvedTarget(uuid, onlineById.getName(), true));
             }
-            return plugin.getMojangService().getName(uuid)
+            return delays.within(accounts.nameOrFailure(uuid), timeout)
                     .thenApply(name -> new ResolvedTarget(uuid, name != null ? name : input, false))
                     .exceptionally(_ -> new ResolvedTarget(uuid, input, false));
-        } catch (IllegalArgumentException notAUuid) {
-            // fall through to name-based resolution
         }
 
         // The server's own offline-player cache: no network round-trip for known players.
@@ -70,9 +118,9 @@ public final class PlayerTargetResolver {
                     false));
         }
 
-        // Mojang account lookup: a valid name resolves even if never seen on this server.
-        return plugin.getMojangService().getUUID(input)
-                .thenApply(uuid -> uuid == null ? null : new ResolvedTarget(uuid, input, false))
-                .exceptionally(_ -> null);
+        // Account lookup: a valid name resolves even if never seen on this server. Null is nobody by
+        // that name; a failure or a lookup still running at the time limit fails the future.
+        return delays.within(accounts.uuidOrFailure(input), timeout)
+                .thenApply(found -> found == null ? null : new ResolvedTarget(found, input, false));
     }
 }

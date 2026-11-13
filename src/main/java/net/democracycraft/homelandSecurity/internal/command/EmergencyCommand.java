@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -71,7 +72,7 @@ public final class EmergencyCommand implements HomelandSecurityCommandBean {
                 // rather than a second node means it never becomes a separate command to maintain.
                 emergency.literal("menu", "open")
                         .commandDescription(Description.of("Open the emergency reports menu"))
-                        .permission(HomelandSecurityPermission.DETECTIVE.getPermission())
+                        .permission(InvestigationCommand.caseBoardPermission())
                         .handler(this::menu)
                         .build(),
                 emergency.literal("view")
@@ -101,7 +102,7 @@ public final class EmergencyCommand implements HomelandSecurityCommandBean {
                         .build(),
                 manager.commandBuilder("cases")
                         .commandDescription(Description.of("Open the emergency reports menu"))
-                        .permission(HomelandSecurityPermission.DETECTIVE.getPermission())
+                        .permission(InvestigationCommand.caseBoardPermission())
                         .handler(this::menu)
                         .build()
         );
@@ -109,10 +110,11 @@ public final class EmergencyCommand implements HomelandSecurityCommandBean {
 
     private void submit(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.EMERGENCY_SUBMIT_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.EMERGENCY_SUBMIT_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player player = asPlayer.get();
 
         CorpseTargetResolver targetResolver = resolver(player);
         if (targetResolver == null) {
@@ -158,16 +160,14 @@ public final class EmergencyCommand implements HomelandSecurityCommandBean {
 
     private void menu(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
-        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.EMERGENCY_MENU_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.EMERGENCY_MENU_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player player = asPlayer.get();
 
-        try {
-            CaseBoardMenu.open(player, plugin);
-        } catch (IllegalStateException configNotLoadedYet) {
-            Messages.send(sender, MessageKeys.EMERGENCY_MENU_UNAVAILABLE);
-        }
+        // Before the cases have loaded, the board shows the not-ready line instead of opening.
+        CaseBoardMenu.open(player, plugin);
     }
 
     private void view(@NotNull CommandContext<Source> context) {

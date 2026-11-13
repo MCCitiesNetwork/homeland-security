@@ -26,6 +26,13 @@ class DurationUtilTest {
     }
 
     @Test
+    void clockWritesMinutesAndSeconds() {
+        assertThat(DurationUtil.clock(307)).isEqualTo("05:07");
+        assertThat(DurationUtil.clock(3725)).isEqualTo("62:05");
+        assertThat(DurationUtil.clock(-3)).isEqualTo("00:00");
+    }
+
+    @Test
     void formatsNegativeAsZero() {
         assertThat(DurationUtil.format(-5000)).isEqualTo("0s");
     }

@@ -1,42 +1,57 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record;
 
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ReasonSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenSettings;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import org.spongepowered.configurate.objectmapping.meta.Setting;
 
 /**
- * The settings in {@code game-config/menu-config/record/wanted-create-menu.yml}, as Configurate
- * reads them. {@link WantedCreateMenuConfig} is built from this and is what the plugin uses; what
- * each setting does is written above it in the file.
+ * The settings in {@code game-config/menu-config/record/wanted-create-menu.yml}, as Configurate reads them. A screen
+ * reads them through {@code ScreenText}; what each setting does is written above it in the file.
  */
 @ConfigSerializable
 public record WantedCreateMenuSettings(
-        @Setting("menu-title-minimessage") String menuTitleMiniMessage,
+        @Setting("title-area") String titleArea,
+        @Setting("title-subject") String titleSubject,
         @Setting("info-text-minimessage") String infoTextMiniMessage,
-        @Setting("info-text-width") int infoTextWidth,
-        @Setting("input-width") int inputWidth,
         @Setting("reason-label-minimessage") String reasonLabelMiniMessage,
         @Setting("reason-input-max-length") int reasonInputMaxLength,
         @Setting("reason-input-lines") int reasonInputLines,
         @Setting("reason-input-height") int reasonInputHeight,
         @Setting("victim-label-minimessage") String victimLabelMiniMessage,
         @Setting("victim-input-max-length") int victimInputMaxLength,
-        @Setting("sentence-amount-input-label-minimessage") String sentenceAmountInputLabelMiniMessage,
-        @Setting("sentence-amount-initial") int sentenceAmountInitial,
-        @Setting("sentence-amount-max") int sentenceAmountMax,
-        @Setting("sentence-unit-input-label-minimessage") String sentenceUnitInputLabelMiniMessage,
-        @Setting("sentence-unit-minutes-label-minimessage") String sentenceUnitMinutesLabelMiniMessage,
-        @Setting("sentence-unit-hours-label-minimessage") String sentenceUnitHoursLabelMiniMessage,
-        @Setting("sentence-unit-days-label-minimessage") String sentenceUnitDaysLabelMiniMessage,
-        @Setting("fine-amount-input-label-minimessage") String fineAmountInputLabelMiniMessage,
-        @Setting("fine-amount-initial") int fineAmountInitial,
-        @Setting("fine-amount-max") int fineAmountMax,
-        @Setting("fine-amount-step") int fineAmountStep,
-        @Setting("confirm-button-minimessage") String confirmButtonMiniMessage,
-        @Setting("confirm-button-width") int confirmButtonWidth,
-        @Setting("cancel-button-minimessage") String cancelButtonMiniMessage,
-        @Setting("cancel-button-width") int cancelButtonWidth,
-        @Setting("created-with-fine-minimessage") String createdMiniMessage,
-        @Setting("unknown-victim-minimessage") String unknownVictimMiniMessage,
-        @Setting("missing-reason-minimessage") String missingReasonMiniMessage
-) {
+        @Setting("jail-time-label") String jailTimeLabel,
+        @Setting("jail-time-initial") String jailTimeInitial,
+        @Setting("fine-label") String fineLabel,
+        @Setting("fine-initial") String fineInitial,
+        @Setting("file-label") String fileLabel,
+        @Setting("filed-status") String filedStatus,
+        @Setting("missing-reason-status") String missingReasonStatus,
+        @Setting("missing-victim-status") String missingVictimStatus,
+        @Setting("jail-time-refused-status") String jailTimeRefusedStatus,
+        @Setting("fine-refused-status") String fineRefusedStatus,
+        @Setting("unknown-victim-status") String unknownVictimStatus,
+        @Setting("record-load-failed-status") String recordLoadFailedStatus
+) implements ScreenSettings {
+
+    /** What the client allows a multi-line text box: at most this many lines, at most this tall. */
+    public static final int MOST_REASON_LINES = 100;
+    public static final int TALLEST_REASON_HEIGHT = 512;
+
+    /** A UUID is this long, and the victim box accepts one. */
+    public static final int UUID_LENGTH = 36;
+
+    /** Long enough for any jail time or fine an officer would type. */
+    public static final int AMOUNT_MAX_LENGTH = 16;
+
+    public WantedCreateMenuSettings {
+        reasonInputMaxLength = ReasonSettings.maxLength(reasonInputMaxLength);
+        reasonInputLines = Math.clamp(reasonInputLines, 1, MOST_REASON_LINES);
+        reasonInputHeight = Math.clamp(reasonInputHeight, 1, TALLEST_REASON_HEIGHT);
+        // Never shorter than a UUID: the box accepts one, and a cut UUID names nobody.
+        victimInputMaxLength = Math.max(UUID_LENGTH, victimInputMaxLength);
+        jailTimeInitial = MiniMessageUtil.valueOr(jailTimeInitial, "");
+        fineInitial = MiniMessageUtil.valueOr(fineInitial, "");
+    }
 }

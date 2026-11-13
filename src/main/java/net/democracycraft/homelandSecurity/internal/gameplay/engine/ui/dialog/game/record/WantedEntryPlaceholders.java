@@ -11,6 +11,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.re
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.WantedChargeLedger;
 import net.democracycraft.homelandSecurity.internal.service.Cents;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
+import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,9 +39,18 @@ public record WantedEntryPlaceholders(
 ) {
 
     public WantedEntryPlaceholders {
-        // Not Map.copyOf: a setting read from an operator's file can be null.
-        placeholders = Collections.unmodifiableMap(new HashMap<>(placeholders));
-        fragments = Collections.unmodifiableMap(new HashMap<>(fragments));
+        placeholders = withoutNulls(placeholders);
+        fragments = withoutNulls(fragments);
+    }
+
+    /**
+     * {@code values} with a null read as blank. A setting read from an operator's file can be null,
+     * which bound text cannot be, so every screen that shows a charge gets the values already clean.
+     */
+    private static @NotNull Map<String, String> withoutNulls(@NotNull Map<String, String> values) {
+        Map<String, String> clean = new HashMap<>(values);
+        clean.replaceAll((_, value) -> value == null ? "" : value);
+        return Collections.unmodifiableMap(clean);
     }
 
     /**
@@ -72,23 +82,24 @@ public record WantedEntryPlaceholders(
         placeholders.put("%wanted_level%", String.valueOf(entry.newWantedLevel()));
         placeholders.put("%previous_wanted_level%", String.valueOf(entry.previousWantedLevel()));
         placeholders.put("%date%", DisplayValues.since(entry.changedAtEpochMs()));
+        placeholders.put("%filed%", DisplayValues.dateTime(entry.changedAtEpochMs()));
         placeholders.put("%points%", String.valueOf(entry.newWantedLevel() - entry.previousWantedLevel()));
         placeholders.put("%sentence%", DurationUtil.format(TimeUnit.MINUTES.toMillis(
                 WantedChargeLedger.sentenceMinutesOf(entry, minutesPerUntimedPoint))));
         placeholders.put("%fine%", Cents.format(plugin.getPayoutService(), WantedChargeLedger.fineCentsOf(entry)));
         placeholders.put("%officer%", actor(entry.actorIdentifier(), resolvedActorNames, text));
-        placeholders.put("%reason%", orIfBlank(entry.reason(), text.noReasonText()));
+        placeholders.put("%reason%", MiniMessageUtil.valueOr(entry.reason(), text.noReasonText()));
         placeholders.put("%investigation%", caseTitle(plugin, caseId, text));
         placeholders.put("%case_reference%", caseId == null ? text.noneText() : CaseReference.of(caseId));
         // Printed as stored: the note carries its own label, so the screen does not need to know
         // what a given kind of entry chose to record there.
-        placeholders.put("%metadata%", orIfBlank(entry.metadata(), text.noneText()));
+        placeholders.put("%metadata%", MiniMessageUtil.valueOr(entry.metadata(), text.noneText()));
 
         // What the status line fills in. Blank where its outcome has nothing to say.
         WantedLevelHistoryEntryDto by = outcome.by();
         placeholders.put("%when%", outcome.atEpochMs() > 0L ? DisplayValues.since(outcome.atEpochMs()) : "");
         placeholders.put("%by%", by == null ? "" : actor(by.actorIdentifier(), resolvedActorNames, text));
-        placeholders.put("%why%", by == null ? "" : orIfBlank(by.reason(), text.noReasonText()));
+        placeholders.put("%why%", by == null ? "" : MiniMessageUtil.valueOr(by.reason(), text.noReasonText()));
 
         String status = switch (outcome.outcome()) {
             case OUTSTANDING -> text.statusOutstandingMiniMessage();
@@ -111,15 +122,10 @@ public record WantedEntryPlaceholders(
         if (caseId == null) {
             return text.noneText();
         }
-        try {
-            var investigation = plugin.getInvestigationManager().getInvestigation(caseId);
-            if (investigation != null) {
-                return InvestigationTitles.display(investigation.getTitle());
-            }
-        } catch (IllegalStateException notReady) {
-            // fall through to the unknown-case text
-        }
-        return text.unknownCaseText();
+        return plugin.findInvestigationManager()
+                .map(manager -> manager.getInvestigation(caseId))
+                .map(investigation -> InvestigationTitles.display(investigation.getTitle()))
+                .orElse(text.unknownCaseText());
     }
 
     private static @NotNull String actor(
@@ -129,9 +135,5 @@ public record WantedEntryPlaceholders(
             return text.noneText();
         }
         return PlayerNames.displayActor(actorIdentifier, resolvedActorNames.get(actorIdentifier));
-    }
-
-    private static @NotNull String orIfBlank(@Nullable String value, @NotNull String fallback) {
-        return value != null && !value.isBlank() ? value : fallback;
     }
 }

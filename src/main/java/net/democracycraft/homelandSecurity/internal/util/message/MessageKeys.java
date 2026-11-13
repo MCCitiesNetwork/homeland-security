@@ -49,8 +49,7 @@ public final class MessageKeys {
     public static final String STEPS_ACTION_BAR_DISABLED = "steps.action-bar-disabled";
     // investigation
     public static final String INVESTIGATION_LOADING = "investigation.loading";
-    public static final String INVESTIGATION_NOT_VIEWABLE = "investigation.not-viewable";
-    public static final String INVESTIGATION_STATUS_OVERRIDE = "investigation.status-override";
+    public static final String INVESTIGATION_NOT_ON_BOARD = "investigation.not-on-board";
     public static final String INVESTIGATION_UNKNOWN_TYPE = "investigation.unknown-type";
     public static final String INVESTIGATION_HEADER = "investigation.header";
     public static final String INVESTIGATION_REFERENCE = "investigation.reference";
@@ -117,7 +116,6 @@ public final class MessageKeys {
     public static final String ADMIN_MG_LIST_HEADER = "admin.minigame.list-header";
     public static final String ADMIN_MG_LIST_ENTRY = "admin.minigame.list-entry";
     public static final String ADMIN_MG_LIST_TOTAL = "admin.minigame.list-total";
-    public static final String ADMIN_MG_NONE_FOR_THAT_PLAYER = "admin.minigame.none-for-that-player";
     public static final String ADMIN_MG_NONE_FOR_PLAYER = "admin.minigame.none-for-player";
 
 
@@ -130,7 +128,6 @@ public final class MessageKeys {
     public static final String EMERGENCY_CLAIM_CASE_TAKEN = "emergency-claim.case-taken";
     public static final String EMERGENCY_CLAIM_AT_LIMIT = "emergency-claim.at-limit";
     public static final String EMERGENCY_CLAIM_PROGRESS_TRACKING_FAILED = "emergency-claim.progress-tracking-failed";
-    public static final String EMERGENCY_CLAIM_MENU_FAILED = "emergency-claim.menu-failed";
 
     // jail
     public static final String JAIL_SENTENCE_TOO_SHORT = "jail.sentence-too-short";
@@ -145,14 +142,12 @@ public final class MessageKeys {
 
     // surrender
     public static final String SURRENDER_PLAYERS_ONLY = "surrender.players-only";
-    public static final String SURRENDER_NO_PERMISSION = "surrender.no-permission";
     public static final String SURRENDER_DISABLED = "surrender.disabled";
     public static final String SURRENDER_NOT_WANTED = "surrender.not-wanted";
     public static final String SURRENDER_NOT_IN_PROCESSING_ROOM = "surrender.not-in-processing-room";
     public static final String SURRENDER_ALREADY_SERVING = "surrender.already-serving";
     public static final String SURRENDER_FUGITIVE_REFUSED = "surrender.fugitive-refused";
     public static final String SURRENDER_NO_JAIL = "surrender.no-jail";
-    public static final String SURRENDER_MENU_FAILED = "surrender.menu-failed";
     public static final String SURRENDER_FAILED = "surrender.failed";
 
     // tool
@@ -202,7 +197,6 @@ public final class MessageKeys {
     public static final String ADMIN_CLUES_PLAYERS_ONLY = "admin.investigation.clues-players-only";
     public static final String ADMIN_CLUES_NONE = "admin.investigation.clues-none";
     public static final String ADMIN_CLUES_GIVEN = "admin.investigation.clues-given";
-    public static final String ADMIN_SEARCH_NO_QUERY = "admin.investigation.search-no-query";
 
     // emergency
     public static final String EMERGENCY_REJECT_OPEN = "emergency.reject-open";
@@ -219,7 +213,6 @@ public final class MessageKeys {
     public static final String EMERGENCY_SELF_REPORT_AVAILABLE = "emergency.self-report-available";
     public static final String EMERGENCY_SELF_REPORT_EXPIRED = "emergency.self-report-expired";
     public static final String EMERGENCY_MENU_PLAYERS_ONLY = "emergency.menu-players-only";
-    public static final String EMERGENCY_MENU_UNAVAILABLE = "emergency.menu-unavailable";
     public static final String EMERGENCY_LIST_HEADER = "emergency.list-header";
     public static final String EMERGENCY_LIST_ENTRY = "emergency.list-entry";
     public static final String EMERGENCY_REPORT_HEADER = "emergency.report-header";
@@ -239,6 +232,8 @@ public final class MessageKeys {
     public static final String RECORD_WANTED_LEVEL = "record.wanted-level";
     public static final String RECORD_POLICE_LOAD_FAILED = "record.police-load-failed";
     public static final String RECORD_CRIMINAL_LOAD_FAILED = "record.criminal-load-failed";
+    public static final String STATUS_PLAYERS_ONLY = "record.status-players-only";
+    public static final String RECORD_FILE_PLAYERS_ONLY = "record.file-players-only";
 
     // wanted
     public static final String WANTED_PLAYERS_ONLY = "wanted.players-only";
@@ -251,16 +246,11 @@ public final class MessageKeys {
     public static final String STEPS_NOT_A_DETECTIVE = "steps.not-a-detective";
 
     // record
-    public static final String RECORD_NO_COMPLETED_INVESTIGATIONS = "record.no-completed-investigations";
-    public static final String RECORD_ENTRY_TITLE = "record.entry-title";
-    public static final String RECORD_ENTRY_STATUS = "record.entry-status";
-    public static final String RECORD_ENTRY_CLUES = "record.entry-clues";
 
     // wanted
     public static final String WANTED_ENTRY_SAVE_FAILED = "wanted.entry-save-failed";
 
     // jail
-    public static final String JAIL_TARGET_OFFLINE = "jail.target-offline";
     public static final String JAIL_NO_LONGER_CUFFED = "jail.no-longer-cuffed";
     public static final String JAIL_CUFFED = "jail.cuffed";
     public static final String JAIL_UNCUFFED = "jail.uncuffed";
@@ -270,11 +260,9 @@ public final class MessageKeys {
     // investigation
     public static final String INVESTIGATION_GUIDED_TO_SCENE = "investigation.guided-to-scene";
     public static final String INVESTIGATION_SCENE_GUIDANCE_UNAVAILABLE = "investigation.scene-guidance-unavailable";
-    public static final String INVESTIGATION_CLOSED = "investigation.closed";
     public static final String INVESTIGATION_ALREADY_REPORTED = "investigation.already-reported";
 
     // steps
-    public static final String STEPS_NOW_FOLLOWING_THIS = "steps.now-following-this";
     public static final String STEPS_NEXT_UNSEARCHED = "steps.next-unsearched";
 
     // tool
@@ -284,15 +272,10 @@ public final class MessageKeys {
     public static final String MINIGAME_FORCE_WON = "minigame.force-won";
     public static final String MINIGAME_FORCE_LOST = "minigame.force-lost";
 
-    // clue
-    public static final String CLUE_NO_DETAIL_VIEW = "clue.no-detail-view";
-
     // search
     public static final String SEARCH_ALREADY_SEARCHED = "search.already-searched";
-    public static final String SEARCH_ALREADY_IN_MINIGAME = "search.already-in-minigame";
     public static final String SEARCH_NOT_DETECTIVE = "search.not-detective";
     public static final String SEARCH_NO_PERMISSION = "search.no-permission";
-    public static final String SEARCH_MENU_FAILED = "search.menu-failed";
     public static final String SEARCH_NOT_SEARCHABLE_UNREPORTED = "search.not-searchable-unreported";
     public static final String SEARCH_NOT_SEARCHABLE_UNCLAIMED = "search.not-searchable-unclaimed";
     public static final String SEARCH_NOT_SEARCHABLE_SEARCHED = "search.not-searchable-searched";
@@ -305,8 +288,6 @@ public final class MessageKeys {
     public static final String SCANNER_UNAVAILABLE = "scanner.unavailable";
     public static final String WANTED_WORLD_BLACKLISTED = "wanted.world-blacklisted";
     public static final String WANTED_WORLD_EJECTED = "wanted.world-ejected";
-    public static final String WANTED_LOAD_FAILED = "wanted.load-failed";
-    public static final String BAIL_PAY_FAILED = "bail.pay-failed";
     public static final String SCANNER_NOTHING_CARRIED = "scanner.nothing-carried";
     public static final String SCANNER_RESULT_CASE_LINE = "scanner.result-case-line";
     public static final String SCANNER_REFUSED_CASE_CLOSED = "scanner.refused-case-closed";
@@ -317,7 +298,6 @@ public final class MessageKeys {
     public static final String PROCESSING_RECORD_LOAD_FAILED_FOR = "processing.record-load-failed-for";
     public static final String PROCESSING_QUIT_IN_CUSTODY = "processing.quit-in-custody";
     public static final String PROCESSING_NOT_WANTED = "processing.not-wanted";
-    public static final String PROCESSING_JAIL_MENU_FAILED = "processing.jail-menu-failed";
     public static final String PROCESSING_PLAYERS_ONLY = "processing.players-only";
     public static final String PROCESSING_GUIDE_OFF = "processing.guide-off";
     public static final String PROCESSING_GUIDE_NOT_RUNNING = "processing.guide-not-running";
@@ -378,6 +358,9 @@ public final class MessageKeys {
     public static final String CONSENT_IN_COMBAT = "consent.in-combat";
     public static final String CONSENT_PLAYERS_ONLY = "consent.players-only";
 
+    // settings
+    public static final String SETTINGS_PLAYERS_ONLY = "settings.players-only";
+
     // fight
     public static final String FIGHT_STARTED_ATTACKER = "fight.started-attacker";
     public static final String FIGHT_STARTED_ATTACKER_SHOT = "fight.started-attacker-shot";
@@ -389,7 +372,8 @@ public final class MessageKeys {
 
     // duel
     public static final String DUEL_CHALLENGE_SENT = "duel.challenge-sent";
-    public static final String DUEL_CHALLENGED = "duel.challenged";
+    public static final String DUEL_CHALLENGE_RECEIVED = "duel.challenge-received";
+    public static final String DUEL_VIEW_BUTTON = "duel.view-button";
     public static final String DUEL_ACCEPT_BUTTON = "duel.accept-button";
     public static final String DUEL_DECLINE_BUTTON = "duel.decline-button";
     public static final String DUEL_STARTED = "duel.started";
@@ -401,8 +385,6 @@ public final class MessageKeys {
     public static final String DUEL_ENDED_BY = "duel.ended-by";
     public static final String DUEL_ENDED_BY_YOU = "duel.ended-by-you";
     public static final String DUEL_ENDED_QUIT = "duel.ended-quit";
-    public static final String DUEL_STATUS_NONE = "duel.status-none";
-    public static final String DUEL_STATUS_DUELLING = "duel.status-duelling";
     public static final String DUEL_NO_CHALLENGE = "duel.no-challenge";
     public static final String DUEL_TARGET_OFFLINE = "duel.target-offline";
     public static final String DUEL_SELF = "duel.self";
@@ -414,10 +396,8 @@ public final class MessageKeys {
     public static final String DUEL_PLAYERS_ONLY = "duel.players-only";
 
     // tracking
-    public static final String TRACKING_STARTED = "tracking.started";
     public static final String TRACKING_STOPPED = "tracking.stopped";
     public static final String TRACKING_NOT_RUNNING = "tracking.not-running";
-    public static final String TRACKING_TARGET_OFFLINE = "tracking.target-offline";
     public static final String TRACKING_TARGET_LOST = "tracking.target-lost";
 
 
@@ -426,7 +406,6 @@ public final class MessageKeys {
     public static final String ADMIN_JAIL_TARGET_OFFLINE = "admin.jail.target-offline";
     public static final String ADMIN_JAIL_USE_SENTENCE = "admin.jail.use-sentence";
     public static final String ADMIN_JAIL_NO_REGIONS = "admin.jail.no-regions";
-    public static final String ADMIN_JAIL_MENU_FAILED = "admin.jail.menu-failed";
 
     // admin.release
     public static final String ADMIN_RELEASE_NOT_SERVING = "admin.release.not-serving";
@@ -447,8 +426,26 @@ public final class MessageKeys {
     public static final String DEBT_UNNAMED_GOVERNMENT = "debt.unnamed-government";
     public static final String DEBT_NO_REASON = "debt.no-reason";
     public static final String DEBT_PAY_NOTHING_TAKEN = "debt.pay-nothing-taken";
+    public static final String DEBT_LOADING = "debt.loading";
     public static final String DEBT_UNAVAILABLE = "debt.unavailable";
     public static final String DEBT_PLAYERS_ONLY = "debt.players-only";
     public static final String DEBT_OTHERS_NO_PERMISSION = "debt.others-no-permission";
+    public static final String DEBT_OWN_NO_PERMISSION = "debt.own-no-permission";
     public static final String DEBT_FORGIVEN = "debt.forgiven";
+
+    // voided
+    public static final String VOIDED_FAILED = "voided.failed";
+    public static final String VOIDED_RECORDS_NOT_CLEARED = "voided.records-not-cleared";
+    public static final String VOIDED_REFUSAL_REASON_BLANK = "voided.refusal.reason-blank";
+    public static final String VOIDED_REFUSAL_CASE_NOT_LOADED = "voided.refusal.case-not-loaded";
+    public static final String VOIDED_REFUSAL_ALREADY_VOIDED = "voided.refusal.already-voided";
+    public static final String VOIDED_REFUSAL_NOTHING_TO_TAKE_OFF = "voided.refusal.nothing-to-take-off";
+    public static final String VOIDED_REFUSAL_IN_PROGRESS = "voided.refusal.in-progress";
+    public static final String VOIDED_REFUSAL_NOT_VOIDED = "voided.refusal.not-voided";
+    public static final String VOIDED_REFUSAL_RECORDS_ALREADY_CLEARED = "voided.refusal.records-already-cleared";
+    public static final String VOIDED_REFUSAL_RECORDS_NOT_CLEARED = "voided.refusal.records-not-cleared";
+    public static final String VOIDED_REFUSAL_ALREADY_UPHELD = "voided.refusal.already-upheld";
+    public static final String VOIDED_REFUSAL_NOT_A_CASE_VOID = "voided.refusal.not-a-case-void";
+    public static final String VOIDED_REFUSAL_CASE_ROWS_GONE = "voided.refusal.case-rows-gone";
+    public static final String VOIDED_PLAYERS_ONLY = "voided.players-only";
 }

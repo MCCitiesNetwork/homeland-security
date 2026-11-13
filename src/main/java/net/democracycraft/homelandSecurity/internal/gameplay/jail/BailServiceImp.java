@@ -6,6 +6,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.BailService;
 import net.democracycraft.homelandSecurity.api.service.EconomyService;
 import net.democracycraft.homelandSecurity.internal.data.config.game.BailConfig;
+import net.democracycraft.homelandSecurity.internal.util.Actors;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -23,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class BailServiceImp implements BailService {
 
-    private static final String BAIL_ACTOR_PREFIX = "player:";
     private static final String BAIL_REASON = "Bail paid";
 
     private final @NotNull HomelandSecurity plugin;
@@ -85,18 +85,20 @@ public class BailServiceImp implements BailService {
                         });
                     }
 
-                    // Release on the main thread: the release flow fires PlayerReleasedEvent.
-                    plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    // Release on the main thread: the release flow fires PlayerReleasedEvent. Released at
+                    // once when the charge finished there, as Vault's does, so the screen that reports
+                    // the payment is rebuilt with the prisoner already out and no Pay left on it.
+                    Runnable release = () -> {
                         // Read the jail before releasing: the active sentence is gone afterwards.
                         String jailRegion = plugin.getJailingManager().getActiveSentence(prisonerUniqueIdentifier)
                                 .map(row -> {
-                                    String stored = row.getJailRegionIdentifier();
+                                    String stored = row.jailRegionIdentifier();
                                     return stored != null ? stored : "unknown";
                                 })
                                 .orElse("unknown");
 
                         plugin.getJailingManager()
-                                .releaseSentence(prisonerUniqueIdentifier, BAIL_ACTOR_PREFIX + payer.getName(), BAIL_REASON)
+                                .releaseSentence(prisonerUniqueIdentifier, Actors.identifier(payer), BAIL_REASON)
                                 .exceptionally(throwable -> {
                                     StyledLog.error(plugin.getComponentLogger(), "Bail",
                                             "Charged " + payer.getName() + " for the bail of " + prisonerUniqueIdentifier
@@ -111,7 +113,20 @@ public class BailServiceImp implements BailService {
                                 jailRegion);
                         events.publish(new BailPaidEvent(
                                 prisonerUniqueIdentifier, payer, amount, config.formatAmount(amount), jailRegion));
-                    });
+                    };
+                    if (plugin.getServer().isPrimaryThread()) {
+                        // The payer is charged by now, so a release that throws is logged, never
+                        // reported as a failed payment that invites paying again.
+                        try {
+                            release.run();
+                        } catch (RuntimeException releaseFailure) {
+                            StyledLog.error(plugin.getComponentLogger(), "Bail",
+                                    "Charged " + payer.getName() + " for the bail of " + prisonerUniqueIdentifier
+                                            + " but the release failed: " + releaseFailure.getMessage());
+                        }
+                    } else {
+                        plugin.getServer().getScheduler().runTask(plugin, release);
+                    }
 
                     return BailResult.success(amount);
                 })

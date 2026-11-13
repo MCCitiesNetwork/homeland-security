@@ -19,6 +19,7 @@ import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.MurderVicti
 import net.democracycraft.homelandSecurity.api.gameplay.roles.victim.Victim;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.perpetrator.MurderPerpetratorImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.roles.victim.MurderVictimImp;
+import net.democracycraft.homelandSecurity.internal.util.Failures;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
@@ -28,7 +29,6 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 
 public class MurderInvestigationFactoryImp implements MurderInvestigationFactory {
 
@@ -89,9 +89,7 @@ public class MurderInvestigationFactoryImp implements MurderInvestigationFactory
                     fight
             );
         }, plugin.getServer().getScheduler().getMainThreadExecutor(plugin)).exceptionally(throwable -> {
-            Throwable cause = throwable instanceof CompletionException && throwable.getCause() != null
-                    ? throwable.getCause()
-                    : throwable;
+            Throwable cause = Failures.unwrap(throwable);
             StyledLog.error(plugin.getComponentLogger(), "Investigations",
                     "Failed to create investigation: " + describe(cause), cause);
             return null;

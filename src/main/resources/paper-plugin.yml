@@ -55,6 +55,12 @@ dependencies:
       load: BEFORE
       join-classpath: true
       required: false
+    # Names Java players the server has never seen, from its own cache and database. Without it,
+    # those names come from the server's profile cache and then Mojang.
+    Namebook:
+      load: BEFORE
+      join-classpath: true
+      required: false
     # Pays officers and detectives out of a government treasury, with the reason in that
     # government's ledger. Without it, payouts are off; bail still charges through Vault.
     Treasury:
@@ -115,10 +121,7 @@ permissions:
         description: Allows seeing every closed case on the board, not only your own
         default: op
     homelandsecurity.investigation.list:
-        description: Allows viewing the investigation list
-        default: op
-    homelandsecurity.investigation.view:
-        description: Allows viewing investigation details
+        description: Allows opening the case board (/cases, /hs investigation), as homelandsecurity.detective also does
         default: op
 
     # DemocracyCrime Jail Permissions
@@ -158,8 +161,11 @@ permissions:
     homelandsecurity.wanted.create:
         description: Allows filing wanted entries by hand (/wanted create <player>). Independent of wanted.view - neither grants the other.
         default: op
-    homelandsecurity.wanted.remove:
-        description: Allows removing one outstanding wanted charge from the wanted history screen, which takes its points off the wanted level and its time off the next sentence. Independent of wanted.create.
+    homelandsecurity.void:
+        description: Allows voiding a case from its case screen or a wanted charge from the wanted entry screen. A void takes off the record what a delete would, but keeps the case for review.
+        default: op
+    homelandsecurity.void.review:
+        description: "Allows reviewing voided cases and charges (/hs voided): opening them, reinstating them and clearing their records. Deleting a voided case also needs admin.tools."
         default: op
 
     # DemocracyCrime Police Permissions
@@ -183,7 +189,7 @@ permissions:
 
     # DemocracyCrime Role Permissions
     homelandsecurity.detective:
-        description: Defines a player as a detective
+        description: Defines a player as a detective, and opens the case board (/cases, /hs investigation)
         default: op
     homelandsecurity.officer:
         description: Defines a player as a police officer

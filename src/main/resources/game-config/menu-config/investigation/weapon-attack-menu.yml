@@ -1,53 +1,34 @@
-# The title of the attack detail menu. Placeholders: %attack_id%
-menu-title-minimessage: '<gray>Attack Report: <red>#%attack_id%'
+# One attack, opened from the attack log of a case or from the audit screens.
 
-# Width of menu title in pixels
-menu-title-width: 220
+# The area named in the title. Placeholders: %attack_id%, %attacker_name%, %victim_name%
+title-area: 'ATTACK %attack_id%'
+
+# What this screen is called in its title. Placeholders: as the area
+title-subject: '%attacker_name%'
 
 # Label showing attacker info. Placeholders: %attacker_name%, %attacker_uuid%
 attacker-info-minimessage: '<dark_gray>Perpetrator:</dark_gray> <white>%attacker_name%</white>'
 
-# Width of attacker info label in pixels
-attacker-info-width: 180
-
 # Label showing victim info. Placeholders: %victim_name%, %victim_uuid%
 victim-info-minimessage: '<dark_gray>Target:</dark_gray> <white>%victim_name%</white>'
-
-# Width of victim info label in pixels
-victim-info-width: 180
 
 # Label showing damage details. Placeholders: %attack_damage%, %attack_was_hit%, %attack_was_lethal%
 damage-info-minimessage: '<gray>Impact:</gray> <red>%attack_damage% HP</red> <dark_gray>|</dark_gray> <gray>Lethal:</gray> <red>%attack_was_lethal%</red>'
 
-# Width of damage info label in pixels
-damage-info-width: 250
-
 # Label showing attack time. Placeholders: %attack_time%
 time-info-minimessage: '<gray>Timestamp:</gray> <yellow>%attack_time%</yellow>'
 
-# Width of time info label in pixels
-time-info-width: 200
-
 # Label showing attack location. Placeholders: %attack_location%
 location-info-minimessage: '<gray>Coordinates:</gray> <white>%attack_location%</white>'
-
-# Width of location info label in pixels
-location-info-width: 280
 
 # Label showing how the shot was fired, shown only for a projectile attack - an arrow or a gun.
 # Placeholders: %weapon_name%, %shot_distance% in blocks, %shot_direction% as a compass point
 shot-info-minimessage: '<gray>Fired from:</gray> <white>%shot_distance% blocks</white> <dark_gray>|</dark_gray> <gray>Facing:</gray> <white>%shot_direction%</white>'
 
-# Width of shot info label in pixels
-shot-info-width: 250
-
 # Label naming the hazard, shown only for damage the world dealt after the perpetrator knocked,
 # pulled or launched the target into it - a fall, lava, a cactus. The item shown under Weapon on
 # that screen is what they did it with. Placeholders: %hazard%
 hazard-info-minimessage: '<gray>Hurt by:</gray> <white>%hazard%</white>'
-
-# Width of hazard info label in pixels
-hazard-info-width: 250
 
 # The eight compass points %shot_direction% can read as, north first and then clockwise, the same
 # order as the compass lists in the guide configs: N, NE, E, SE, S, SW, W, NW. A list of any other
@@ -65,9 +46,6 @@ compass-points:
 # Label above the weapon display
 weapon-label-minimessage: '<blue><b>Weapon</b></blue>'
 
-# Width of weapon label in pixels
-weapon-label-width: 150
-
 # Height of weapon item display in pixels
 weapon-item-height: 20
 
@@ -76,9 +54,3 @@ weapon-item-width: 20
 
 # Message when no weapon data is available
 no-weapon-minimessage: '<gray><i>Inconclusive: no weapon data retrieved'
-
-# Text for the back button
-back-button-minimessage: '<gray>« Back'
-
-# Width of back button in pixels
-back-button-width: 116

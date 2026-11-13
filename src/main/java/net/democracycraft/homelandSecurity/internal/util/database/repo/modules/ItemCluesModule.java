@@ -1,24 +1,22 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
-import net.democracycraft.homelandSecurity.api.data.KeyedDescribableDto;
-import net.democracycraft.homelandSecurity.api.data.LocationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ClueDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.clues.ItemClueDto;
-import net.democracycraft.homelandSecurity.internal.data.DescribableDtoImp;
-import net.democracycraft.homelandSecurity.internal.data.KeyedDescribableDtoImp;
 import net.democracycraft.homelandSecurity.internal.data.investigation.clues.item.ItemClueDtoImp;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.ItemClueDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.ItemClueDaoImpl;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.CaseScope;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.ClueColumns;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.ItemClueMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.ItemClueRow;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.ClueType;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationSaveModule;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MurderInvestigationDtoBuilder;
+import net.democracycraft.homelandSecurity.internal.util.database.repo.StoredCaseRows;
+import org.apache.ibatis.session.SqlSession;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -27,113 +25,56 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class ItemCluesModule implements InvestigationSaveModule {
 
+    private final HomelandDatabase database;
+
+    public ItemCluesModule(@NotNull HomelandDatabase database) {
+        this.database = database;
+    }
+
+    /** The item clues not yet stored. A clue never changes once found, so one stored is left alone. */
     @Override
-    public @NotNull CompletableFuture<Void> saveAsync(
-            @NotNull MurderInvestigationDto dto,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    ) {
-
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
-
+    public void save(@NotNull SqlSession session, @NotNull MurderInvestigationDto dto, @NotNull StoredCaseRows stored) {
         for (ClueDto clue : dto.clues()) {
-            if (clue instanceof ItemClueDto itemClue) {
-                // First check if clue already exists to avoid duplicate key error
-                CompletableFuture<Void> future = databaseBootstrap.getItemClueDaoRepository()
-                        .findByColumnAsync("clue_unique_identifier", itemClue.getUniqueIdentifier())
-                        .thenCompose(existing -> {
-                            if (!existing.isEmpty()) {
-                                // Clue already saved, skip insert
-                                return CompletableFuture.completedFuture(null);
-                            }
-                            ItemClueDaoImpl entity = toEntity(dto.uniqueIdentifier(), itemClue);
-                            return databaseBootstrap.getItemClueDaoRepository()
-                                    .saveAsync(entity)
-                                    .thenApply(_ -> null);
-                        });
-                futures.add(future);
+            if (clue instanceof ItemClueDto itemClue && !stored.hasItemClue(itemClue.getUniqueIdentifier())) {
+                session.getMapper(ItemClueMapper.class).insertIfAbsent(toEntity(dto.uniqueIdentifier(), itemClue));
+                stored.itemClueWritten(itemClue.getUniqueIdentifier());
             }
         }
-
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
     }
 
-    /**
-     * Loads all item clues for the given investigations
-     *
-     * @param builders map of investigation UUID to builder accumulating loaded data
-     * @param databaseBootstrap  provides access to generated DAO repositories
-     * @return a CompletableFuture that completes when all item clues have been loaded and added to their respective builders
-     */
+    /** One query for the item clues of every case in scope, handed to each case's builder. */
     @Override
-    public @NotNull CompletableFuture<Void> loadAsync(
-            @NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-            @NotNull DatabaseBootstrap databaseBootstrap
-    ) {
-
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
-
-        for (UUID investigationId : builders.keySet()) {
-            CompletableFuture<Void> future = databaseBootstrap.getItemClueDaoRepository()
-                    .findByColumnAsync("investigation_uuid", investigationId)
-                    .thenAccept(itemClues -> {
-                        MurderInvestigationDtoBuilder builder = builders.get(investigationId);
-                        if (builder != null) {
-                            for (ItemClueDao dao : itemClues) {
-                                ItemClueDto clueDto = fromEntity(dao);
-                                builder.addClue(clueDto);
-                            }
-                        }
-                    });
-            futures.add(future);
-        }
-
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
+    public @NotNull CompletableFuture<Loaded> loadAsync(@NotNull CaseScope scope) {
+        return database
+                .query(ItemClueMapper.class, mapper -> mapper.selectIn(scope))
+                .thenApply(this::loaded);
     }
 
-    private ItemClueDaoImpl toEntity(@NotNull UUID investigationUuid, @NotNull ItemClueDto dto) {
-        KeyedDescribableDto kd = dto.keyedDescribable();
-        LocationDto loc = dto.location();
-
-        return ItemClueDaoImpl.builder()
-                .uniqueIdentifier(dto.getUniqueIdentifier())
-                .investigationUniqueIdentifier(investigationUuid)
-                .ownerUniqueIdentifier(dto.clueOwnerUniqueIdentifier())
-                .clueType(ClueType.ITEM.name())
-                .key(kd.keyValue())
-                .namespace(kd.keyNamespace())
-                .name(kd.describable().namePlainText())
-                .description(kd.describable().descriptionPlainText())
-                .worldUniqueIdentifier(loc.world())
-                .x(loc.x())
-                .y(loc.y())
-                .z(loc.z())
-                .yaw(0.0f)
-                .pitch(0.0f)
-                .itemBytes(dto.itemBytes())
-                .build();
+    private @NotNull Loaded loaded(@NotNull List<ItemClueRow> rows) {
+        return builders -> {
+            for (ItemClueRow row : rows) {
+                MurderInvestigationDtoBuilder builder = builders.get(row.investigationUuid());
+                if (builder != null) {
+                    builder.addClue(fromEntity(row));
+                }
+            }
+        };
     }
 
-    private @NotNull ItemClueDto fromEntity(@NotNull ItemClueDao dao) {
-        KeyedDescribableDto keyedDescribable = new KeyedDescribableDtoImp(
-                dao.getNamespace(),
-                dao.getKey(),
-                new DescribableDtoImp(dao.getName(), dao.getDescription())
-        );
+    private @NotNull ItemClueRow toEntity(@NotNull UUID investigationUuid, @NotNull ItemClueDto dto) {
+        return ItemClueRow.of(ClueColumns.of(investigationUuid, dto, ClueType.ITEM.name()),
+                dto.clueOwnerUniqueIdentifier(), dto.itemBytes());
+    }
 
-        LocationDto location = LocationDto.of(
-                dao.getWorldUniqueIdentifier(),
-                dao.getX(),
-                dao.getY(),
-                dao.getZ()
-        );
-
+    private @NotNull ItemClueDto fromEntity(@NotNull ItemClueRow row) {
+        ClueColumns clue = row.clue();
         return new ItemClueDtoImp(
-                dao.getUniqueIdentifier(),
-                dao.getOwnerUniqueIdentifier(),
-                keyedDescribable,
-                location,
-                dao.getItemBytes(),
-                dao.getInvestigationUniqueIdentifier()
+                clue.clueUniqueIdentifier(),
+                row.ownerUuid(),
+                clue.keyedDescribable(),
+                clue.location(),
+                row.itemBytes(),
+                clue.investigationUuid()
         );
     }
 

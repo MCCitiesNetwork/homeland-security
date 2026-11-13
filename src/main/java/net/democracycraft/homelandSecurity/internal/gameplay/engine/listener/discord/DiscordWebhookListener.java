@@ -15,6 +15,8 @@ import net.democracycraft.homelandSecurity.api.gameplay.roles.perpetrator.Perpet
 import net.democracycraft.homelandSecurity.internal.gameplay.event.BailPaidEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.CaseDetectiveAssignedEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.CaseDetectiveUnassignedEvent;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.CaseVoidedEvent;
+import net.democracycraft.homelandSecurity.internal.gameplay.event.ChargeVoidedEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.DuelEndedEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.DuelStartedEvent;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.KillLimitReachedEvent;
@@ -235,6 +237,27 @@ public final class DiscordWebhookListener implements Listener {
                 "%challenged_name%", PlayerNames.displayName(event.getDuel().challenged()),
                 "%cause%", key(event.getCause()),
                 "%ended_by_name%", event.getEndedBy() == null ? "" : PlayerNames.displayName(event.getEndedBy())));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onCaseVoided(@NotNull CaseVoidedEvent event) {
+        post(WebhookEvent.CASE_VOIDED, () -> Map.of(
+                "%case_reference%", CaseReference.of(event.getCaseId()),
+                "%voided_by%", PlayerNames.displayName(event.getVoidedBy()),
+                "%reason%", event.getReason(),
+                "%charges%", Integer.toString(event.getChargesErased())));
+    }
+
+    // Its own event, never folded into case-voided: it names the player charged, so only a webhook
+    // that lists it by name is told.
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChargeVoided(@NotNull ChargeVoidedEvent event) {
+        post(WebhookEvent.CHARGE_VOIDED, () -> Map.of(
+                "%player_name%", PlayerNames.displayName(event.getCriminal()),
+                "%points%", Integer.toString(event.getWantedPoints()),
+                "%case_reference%", event.getCaseId().map(CaseReference::of).orElse(""),
+                "%voided_by%", PlayerNames.displayName(event.getVoidedBy()),
+                "%reason%", event.getReason()));
     }
 
     /**

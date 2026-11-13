@@ -4,6 +4,9 @@ import static net.democracycraft.homelandSecurity.fixtures.Players.ALICE;
 import static net.democracycraft.homelandSecurity.fixtures.Players.named;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.AbstractCollection;
+import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -231,6 +234,33 @@ class CaseRecordErasureTest {
     }
 
     @Test
+    @DisplayName("a plan that erases nothing does not read the jail history")
+    void aPlanErasingNothingReadsNoJailHistory() {
+        WantedLevelHistoryEntryDto trespass = charge("trespass", T0 + 1_000, 0, 1, null, 4, "Trespass");
+        WantedLevelHistoryEntryDto custody = clear("custody", T0 + 5_000, 1, OFFICER, "Trespass");
+        Collection<JailHistoryDto> unreadable = new AbstractCollection<>() {
+            @Override
+            public Iterator<JailHistoryDto> iterator() {
+                throw new AssertionError("the jail history was read");
+            }
+
+            @Override
+            public int size() {
+                throw new AssertionError("the jail history was read");
+            }
+        };
+
+        CaseRecordErasure.Plan plan = CaseRecordErasure.planForCharges(Set.of(custody.changeUuid()), ALICE,
+                List.of(trespass, custody), unreadable);
+
+        assertThat(plan.isEmpty()).isTrue();
+        assertThat(plan.criminal()).isEqualTo(ALICE);
+        assertThat(plan.chargesDeleted()).isZero();
+        assertThat(plan.wantedPointsToRemove()).isZero();
+        assertThat(plan.fineCentsCancelled()).isZero();
+    }
+
+    @Test
     @DisplayName("stripping a reason takes one separator with it, from either side")
     void strippingTakesOneSeparator() {
         assertThat(CaseRecordErasure.stripReasons(
@@ -285,6 +315,42 @@ class CaseRecordErasureTest {
 
         assertThat(plan.jailEntriesToDelete()).contains(jailed.changeUuid(), recaptured.changeUuid());
         assertThat(plan.fineCentsCancelled()).isEqualTo(25_000L + 4_400L);
+    }
+
+    @Test
+    @DisplayName("the plan names each charge it erases, and nothing that is not a charge")
+    void thePlanNamesTheChargesItErases() {
+        WantedLevelHistoryEntryDto murder = charge("murder", T0 + 1_000, 0, 1, CASE, 15, "Murder of Steve");
+        JailHistoryDto jailed = jail("jailed", JailHistoryType.JAIL, T0 + 5_000, OFFICER, "Murder of Steve");
+        WantedLevelHistoryEntryDto custodyClear = clear("custody", T0 + 5_000, 1, OFFICER, "Murder of Steve");
+        WantedLevelHistoryEntryDto trespass = charge("trespass", T0 + 9_000, 0, 2, null, 4, "Trespass");
+
+        CaseRecordErasure.Plan plan = CaseRecordErasure.plan(CASE, ALICE,
+                List.of(murder, custodyClear, trespass), List.of(jailed));
+
+        assertThat(plan.chargesErased()).containsExactly(murder);
+        assertThat(plan.wantedEntriesToDelete()).contains(custodyClear.changeUuid());
+    }
+
+    @Test
+    @DisplayName("erasing what a plan names leaves nothing for a second plan to erase")
+    void aSecondPlanErasesNothing() {
+        WantedLevelHistoryEntryDto murder = charge("murder", T0 + 1_000, 0, 1, CASE, 15, "Murder of Steve");
+        JailHistoryDto jailed = jail("jailed", JailHistoryType.JAIL, T0 + 5_000, OFFICER, "Murder of Steve");
+        WantedLevelHistoryEntryDto custodyClear = clear("custody", T0 + 5_000, 1, OFFICER, "Murder of Steve");
+        JailHistoryDto released = jail("released", JailHistoryType.RELEASE, T0 + 90_000, "system:expiry", "Sentence served");
+        List<WantedLevelHistoryEntryDto> wanted = List.of(murder, custodyClear);
+        List<JailHistoryDto> jail = List.of(jailed, released);
+
+        CaseRecordErasure.Plan first = CaseRecordErasure.plan(CASE, ALICE, wanted, jail);
+        List<WantedLevelHistoryEntryDto> wantedAfter = wanted.stream()
+                .filter(entry -> !first.wantedEntriesToDelete().contains(entry.changeUuid())).toList();
+        List<JailHistoryDto> jailAfter = jail.stream()
+                .filter(event -> !first.jailEntriesToDelete().contains(event.changeUuid())).toList();
+
+        assertThat(CaseRecordErasure.plan(CASE, ALICE, wantedAfter, jailAfter).isEmpty()).isTrue();
+        assertThat(CaseRecordErasure.planForCharges(Set.of(murder.changeUuid()), ALICE, wantedAfter, jailAfter)
+                .isEmpty()).isTrue();
     }
 
     private static WantedLevelHistoryEntryDto finedCharge(

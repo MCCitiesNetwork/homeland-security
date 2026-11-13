@@ -1,15 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.command.admin;
 
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.jail.JailingManager;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
 import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.JailListMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.Bukkit;
@@ -25,6 +23,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code /hs admin jail <player>} - jails a player as staff.
@@ -61,17 +60,18 @@ public record JailAdminCommand(@NotNull HomelandSecurity plugin) implements Home
         CommandSender sender = context.sender().source();
 
         // The jailing flow is a dialog, which the console has nobody to show it to.
-        Player staff = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_JAIL_PLAYERS_ONLY);
-        if (staff == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_JAIL_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player staff = asPlayer.get();
 
         JailingManager jailingManager = JailAdminSupport.jailingManager(plugin, sender);
         if (jailingManager == null) {
             return;
         }
 
-        JailAdminSupport.withTarget(plugin, sender, context.get(PLAYER), target -> {
+        CommandPlayers.withTarget(plugin, sender, context.get(PLAYER), target -> {
             Player onlineTarget = Bukkit.getPlayer(target.uniqueIdentifier());
             if (onlineTarget == null) {
                 Messages.send(sender, MessageKeys.ADMIN_JAIL_TARGET_OFFLINE, Messages.value("player", target.name()));
@@ -101,19 +101,6 @@ public record JailAdminCommand(@NotNull HomelandSecurity plugin) implements Home
             return;
         }
 
-        JailListMenu menu = new JailListMenu(
-                plugin,
-                target,
-                jailRegions,
-                new JailListMenuConfig(plugin.getJailMenuConfigProvider().getJailListMenuConfig())
-        );
-
-        Dialog dialog = DialogFactory.create(menu);
-        if (dialog == null) {
-            Messages.send(staff, MessageKeys.ADMIN_JAIL_MENU_FAILED);
-            return;
-        }
-
-        staff.showDialog(dialog);
+        JailListMenu.open(plugin, staff, target, jailRegions, MenuNavigator.Placement.ROOT);
     }
 }

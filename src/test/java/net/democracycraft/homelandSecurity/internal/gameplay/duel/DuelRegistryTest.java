@@ -135,4 +135,13 @@ class DuelRegistryTest {
 
         assertThat(registry.areDuelling(ALICE, ALICE)).isFalse();
     }
+
+    @Test
+    void aChallengeSaysWhenItLapsesUntilItHas() {
+        registry.challenge(ALICE, BOB, NOW + MINUTE);
+
+        assertThat(registry.challengeExpiresAtMs(ALICE, BOB, NOW)).hasValue(NOW + MINUTE);
+        assertThat(registry.challengeExpiresAtMs(BOB, ALICE, NOW)).isEmpty();
+        assertThat(registry.challengeExpiresAtMs(ALICE, BOB, NOW + MINUTE)).isEmpty();
+    }
 }

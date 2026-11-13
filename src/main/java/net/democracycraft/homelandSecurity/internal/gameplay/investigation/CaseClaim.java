@@ -15,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -31,80 +32,113 @@ public final class CaseClaim {
     private CaseClaim() {
     }
 
+    /** What a claim came to. */
+    public sealed interface Result {
+
+        /** The case is now the player's. */
+        record Claimed(@NotNull Investigation<?, ?> investigation) implements Result {
+        }
+
+        /** The claim was turned down, or did not finish. {@code messageKey} is the line in {@code messages.yml} that says why. */
+        record Refused(@NotNull String messageKey) implements Result {
+        }
+    }
+
     /**
-     * Assigns the player as detective if every rule allows it, telling them why not when one does
-     * not.
-     *
-     * @param onClaimed run on the main thread once the case is theirs, for a screen that wants to
-     *                  redraw around the change
+     * Assigns the player as detective if every rule allows it. Completes on the main thread, once
+     * the case is theirs or the claim is turned down, so the caller shows the answer where the
+     * player is looking.
      */
-    public static void attempt(
+    public static @NotNull CompletableFuture<Result> attempt(
             @NotNull Player player,
             @NotNull HomelandSecurity plugin,
-            @NotNull UUID investigationId,
-            @Nullable Runnable onClaimed) {
+            @NotNull UUID investigationId) {
+        Check check = check(player, plugin, investigationId);
+        if (check.refusal() != null) {
+            return refused(check.refusal());
+        }
         UUID playerId = player.getUniqueId();
-
-        if (!HomelandSecurityPermission.DETECTIVE.has(player)) {
-            refuse(player, MessageKeys.EMERGENCY_CLAIM_NOT_A_DETECTIVE);
-            return;
-        }
-
-        Investigation<?, ?> investigation = plugin.getInvestigationManager().getInvestigation(investigationId);
-        if (investigation == null) {
-            refuse(player, MessageKeys.EMERGENCY_CLAIM_INVESTIGATION_UNAVAILABLE);
-            return;
-        }
-        if (investigation.isDetective(playerId)) {
-            refuse(player, MessageKeys.EMERGENCY_CLAIM_ALREADY_DETECTIVE);
-            return;
-        }
-        if (!investigation.getStatus().isClaimable()) {
-            refuse(player, MessageKeys.EMERGENCY_CLAIM_CASE_TAKEN);
-            return;
-        }
-        if (atWorkloadLimit(plugin, playerId)) {
-            refuse(player, MessageKeys.EMERGENCY_CLAIM_AT_LIMIT);
-            return;
-        }
+        Investigation<?, ?> investigation = check.claimable();
 
         // Checked again under the lock: the gap between deciding and claiming is exactly where two
         // detectives clicking at once would both win.
         CompletableFuture<Void> claim;
         synchronized (investigation) {
             if (investigation.isDetective(playerId) || !investigation.getStatus().isClaimable()) {
-                refuse(player, MessageKeys.EMERGENCY_CLAIM_CASE_TAKEN);
-                return;
+                return refused(MessageKeys.EMERGENCY_CLAIM_CASE_TAKEN);
             }
             claim = plugin.getInvestigationLifecycleService().claim(investigation, playerId);
         }
 
         new DetectiveAssignedEvent(player, investigation, player).callEvent();
 
-        claim.thenAccept(_ -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-            announce(player, investigationId);
-            if (onClaimed != null) {
-                onClaimed.run();
+        CompletableFuture<Result> result = new CompletableFuture<>();
+        claim.whenComplete((_, failed) -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (failed != null) {
+                StyledLog.error(plugin.getComponentLogger(), "Emergency",
+                        "Failed to start investigation progress session: " + failed);
+                result.complete(new Result.Refused(MessageKeys.EMERGENCY_CLAIM_PROGRESS_TRACKING_FAILED));
+                return;
             }
-        })).exceptionally(failed -> {
-            StyledLog.error(plugin.getComponentLogger(), "Emergency",
-                    "Failed to start investigation progress session: " + failed);
-            plugin.getServer().getScheduler().runTask(plugin, () ->
-                    Messages.send(player, MessageKeys.EMERGENCY_CLAIM_PROGRESS_TRACKING_FAILED));
-            return null;
-        });
+            announce(player, investigationId);
+            result.complete(new Result.Claimed(investigation));
+        }));
+        return result;
     }
 
     /**
-     * Turns the claim down.
-     * <p>
-     * The screen goes first, then the reason. Every caller is a dialog, and a dialog covers the
-     * chat box - refusing underneath one left the detective looking at a row that had visibly done
-     * nothing, with the explanation hidden behind the screen they were still staring at.
+     * Why the player could not claim the case now, as the key of the line in {@code messages.yml}
+     * that says so, or empty when they could. The checks {@link #attempt} makes before it claims, in
+     * the same order, so a screen that asks this before the click gives the same reason the click
+     * would. Main thread.
      */
-    private static void refuse(@NotNull Player player, @NotNull String messageKey) {
-        player.closeDialog();
-        Messages.send(player, messageKey);
+    public static @NotNull Optional<String> refusal(
+            @NotNull Player player,
+            @NotNull HomelandSecurity plugin,
+            @NotNull UUID investigationId) {
+        return Optional.ofNullable(check(player, plugin, investigationId).refusal());
+    }
+
+    /**
+     * What the checks before a claim came to.
+     *
+     * @param claimable the case to claim, when nothing refused it
+     * @param refusal   the key of the line saying why not, or {@code null} when the claim may go ahead
+     */
+    private record Check(@Nullable Investigation<?, ?> claimable, @Nullable String refusal) {
+
+        static @NotNull Check refused(@NotNull String messageKey) {
+            return new Check(null, messageKey);
+        }
+    }
+
+    /** The checks {@link #refusal} answers by, which {@link #attempt} makes before it claims. */
+    private static @NotNull Check check(
+            @NotNull Player player,
+            @NotNull HomelandSecurity plugin,
+            @NotNull UUID investigationId) {
+        UUID playerId = player.getUniqueId();
+        if (!HomelandSecurityPermission.DETECTIVE.has(player)) {
+            return Check.refused(MessageKeys.EMERGENCY_CLAIM_NOT_A_DETECTIVE);
+        }
+        Investigation<?, ?> investigation = plugin.getInvestigationManager().getInvestigation(investigationId);
+        if (investigation == null) {
+            return Check.refused(MessageKeys.EMERGENCY_CLAIM_INVESTIGATION_UNAVAILABLE);
+        }
+        if (investigation.isDetective(playerId)) {
+            return Check.refused(MessageKeys.EMERGENCY_CLAIM_ALREADY_DETECTIVE);
+        }
+        if (!investigation.getStatus().isClaimable()) {
+            return Check.refused(MessageKeys.EMERGENCY_CLAIM_CASE_TAKEN);
+        }
+        if (atWorkloadLimit(plugin, playerId)) {
+            return Check.refused(MessageKeys.EMERGENCY_CLAIM_AT_LIMIT);
+        }
+        return new Check(investigation, null);
+    }
+
+    private static @NotNull CompletableFuture<Result> refused(@NotNull String messageKey) {
+        return CompletableFuture.completedFuture(new Result.Refused(messageKey));
     }
 
     /** A missing lifecycle config is not a reason to refuse work, so the limit simply does not apply. */

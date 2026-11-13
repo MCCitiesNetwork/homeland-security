@@ -2,8 +2,8 @@ package net.democracycraft.homelandSecurity.internal.util.npc;
 
 import com.destroystokyo.paper.SkinParts;
 import com.destroystokyo.paper.profile.PlayerProfile;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
-import net.democracycraft.democracyLib.api.data.SkinDto;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.npc.MannequinNPC;
 import net.kyori.adventure.text.Component;
@@ -30,7 +30,7 @@ public final class MannequinNPCImp extends EntityNPCImp<Mannequin> implements Ma
             @NotNull UUID playerUniqueIdentifier,
             @NotNull String name,
             @NotNull Location location,
-            @Nullable SkinDto skin,
+            @Nullable ProfileProperty skin,
             @NotNull HomelandSecurity plugin
     ) {
         super(location, plugin, Mannequin.class, mannequin -> dress(mannequin, playerUniqueIdentifier, name, skin));
@@ -40,13 +40,13 @@ public final class MannequinNPCImp extends EntityNPCImp<Mannequin> implements Ma
             @NotNull Mannequin mannequin,
             @NotNull UUID playerUniqueIdentifier,
             @NotNull String name,
-            @Nullable SkinDto skin
+            @Nullable ProfileProperty skin
     ) {
         // The skin is the signed texture from the moment of death, so the profile is complete here
         // and the client never has to resolve it.
         PlayerProfile profile = Bukkit.createProfile(playerUniqueIdentifier, name);
         if (skin != null) {
-            profile.setProperty(Skins.toProfileProperty(skin));
+            profile.setProperty(skin);
         }
         mannequin.setProfile(ResolvableProfile.resolvableProfile(profile));
         mannequin.setSkinParts(SkinParts.allParts());

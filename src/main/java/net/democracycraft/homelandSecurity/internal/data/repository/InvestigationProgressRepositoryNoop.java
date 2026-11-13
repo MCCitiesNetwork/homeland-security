@@ -36,6 +36,11 @@ public class InvestigationProgressRepositoryNoop implements InvestigationProgres
     }
 
     @Override
+    public @NotNull CompletableFuture<Collection<InvestigationProgressSessionDto>> listByInvestigations(@NotNull Collection<UUID> investigationIds) {
+        return CompletableFuture.completedFuture(Collections.emptyList());
+    }
+
+    @Override
     public @NotNull CompletableFuture<Void> saveClueDiscovery(@NotNull UUID sessionId, @NotNull UUID clueId, @NotNull ClueDiscoveryType discoveryType, long discoveredAtEpochMs) {
         return CompletableFuture.completedFuture(null);
     }

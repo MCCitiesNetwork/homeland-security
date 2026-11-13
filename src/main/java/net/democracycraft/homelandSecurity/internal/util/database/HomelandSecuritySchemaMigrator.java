@@ -5,24 +5,18 @@ import com.minecraftcitiesnetwork.pluginInfrastructure.sql.SchemaMigrator;
 import org.jetbrains.annotations.NotNull;
 
 import javax.sql.DataSource;
-import java.io.PrintWriter;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.sql.SQLFeatureNotSupportedException;
 import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
 import java.util.logging.Logger;
 
 /**
  * Applies ordered schema changes before the tables are created.
  * <p>
- * Until this existed, {@code CREATE TABLE IF NOT EXISTS} in {@link DatabaseBootstrap} was the whole
+ * Until this existed, {@code CREATE TABLE IF NOT EXISTS} in {@code schema/tables.sql} was the whole
  * of the schema handling. That creates a table that is absent and does nothing at all to one that is
- * present, so a column added, renamed or retyped on a DAO interface reached a fresh database and
- * never reached production - and said nothing either way. The reads simply came back empty.
+ * present, so a column added, renamed or retyped reached a fresh database and never reached
+ * production - and said nothing either way. The reads simply came back empty.
  * <p>
  * Steps run in version order inside a transaction, each one committed and recorded in
  * {@code schema_version} before the next begins, so a failure halfway leaves the database on the
@@ -56,7 +50,9 @@ public final class HomelandSecuritySchemaMigrator extends SchemaMigrator {
             new MigrationStep(6, "Give wanted charges a fine",
                     "V6__add_wanted_charge_fine.sql"),
             new MigrationStep(7, "Keep the skin a player corpse died in",
-                    "V7__add_player_corpse_skin.sql"));
+                    "V7__add_player_corpse_skin.sql"),
+            new MigrationStep(8, "Let a reviewer mark a void upheld",
+                    "V8__add_void_review.sql"));
 
     @Override
     protected String bootstrapDdl() {
@@ -85,86 +81,18 @@ public final class HomelandSecuritySchemaMigrator extends SchemaMigrator {
      * Brings the database up to the newest version in {@link #STEPS}.
      * <p>
      * Blocking, and meant to be: nothing may touch a table before its shape is settled.
+     * <p>
+     * Takes one connection from the pool. The migrator closes it when it is done, which hands it
+     * back to the pool, and restores its auto-commit first.
      *
-     * @param host     database host, from {@code mysql.host}
-     * @param port     database port, from {@code mysql.port}
-     * @param database schema name, from {@code mysql.database}
-     * @param user     database user
-     * @param password database password
-     * @param useSsl   whether to negotiate SSL
-     * @param logger   where each applied step is reported
+     * @param dataSource the plugin's pool, {@link HomelandDatabase#dataSource()}
+     * @param logger     where each applied step is reported
      */
-    public void migrate(
-            @NotNull String host,
-            int port,
-            @NotNull String database,
-            @NotNull String user,
-            @NotNull String password,
-            boolean useSsl,
-            @NotNull Logger logger
-    ) throws SQLException {
-        String url = "jdbc:mysql://%s:%s/%s?useSSL=%s&autoReconnect=true&characterEncoding=UTF-8&serverTimezone=UTC"
-                .formatted(host, port, database, String.valueOf(useSsl).toLowerCase(Locale.ROOT));
-
-        // Its own connection, deliberately. SchemaMigrator closes what it is handed, and MySQLManager
-        // holds a single shared connection for the whole plugin - closing that would take the
-        // database out from under everything else.
-        migrate(new DedicatedConnectionDataSource(url, user, password),
+    public void migrate(@NotNull DataSource dataSource, @NotNull Logger logger) throws SQLException {
+        migrate(dataSource,
                 MIGRATIONS,
                 STEPS,
                 HomelandSecuritySchemaMigrator.class.getClassLoader(),
                 logger);
-    }
-
-    /** The smallest thing that satisfies the migrator: a fresh connection, closed when it is done. */
-    private record DedicatedConnectionDataSource(String url, String user, String password) implements DataSource {
-
-        @Override
-        public Connection getConnection() throws SQLException {
-            return DriverManager.getConnection(url, user, password);
-        }
-
-        @Override
-        public Connection getConnection(String username, String secret) throws SQLException {
-            return DriverManager.getConnection(url, username, secret);
-        }
-
-        @Override
-        public PrintWriter getLogWriter() {
-            return null;
-        }
-
-        @Override
-        public void setLogWriter(PrintWriter out) {
-            // Nothing to configure: this exists only to hand the migrator one connection.
-        }
-
-        @Override
-        public void setLoginTimeout(int seconds) {
-            // As above.
-        }
-
-        @Override
-        public int getLoginTimeout() {
-            return 0;
-        }
-
-        @Override
-        public Logger getParentLogger() throws SQLFeatureNotSupportedException {
-            throw new SQLFeatureNotSupportedException();
-        }
-
-        @Override
-        public <T> T unwrap(Class<T> type) throws SQLException {
-            if (type.isInstance(this)) {
-                return type.cast(this);
-            }
-            throw new SQLException("Not a wrapper for " + Objects.requireNonNull(type).getName());
-        }
-
-        @Override
-        public boolean isWrapperFor(Class<?> type) {
-            return type.isInstance(this);
-        }
     }
 }

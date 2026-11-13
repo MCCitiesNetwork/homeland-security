@@ -121,12 +121,12 @@ paying your own bail, and sending emergency reports.
 | `homelandsecurity.tool` / `.tool.give` | op | Using the tool command / giving tools to others |
 | `homelandsecurity.record.police.self` / `.criminal.self` | true | Viewing your own police / criminal record |
 | `homelandsecurity.record.police.other` / `.criminal.other` | op | Viewing other players' records |
-| `homelandsecurity.investigation.list` / `.view` | op | The investigation list / case details |
+| `homelandsecurity.investigation.list` | op | The case board (`/cases`, `/hs investigation`), as `detective` also gives |
 | `homelandsecurity.investigation.active.all` / `.closed.all` | op | Seeing other detectives' open / closed cases on the board |
 | `homelandsecurity.investigation.override` | op | Opening any case regardless of assignment |
 | `homelandsecurity.investigation.status` | op | Forcing investigation statuses |
 | `homelandsecurity.detective` / `homelandsecurity.officer` | op | The detective / officer role |
-| `homelandsecurity.police.jail` | op | Jailing a cuffed suspect with wanted points |
+| `homelandsecurity.police.jail` | op | Jailing a cuffed suspect with wanted points (`admin.tools` also may) |
 | `homelandsecurity.jail.sentence.self` | true | Viewing your own sentence |
 | `homelandsecurity.jail.bail.self` / `.jail.bail` | true / op | Paying your own / anybody's bail |
 | `homelandsecurity.jail.exit.bypass` | op | Teleporting past the jail escape blocks (audited in console) |
@@ -138,7 +138,7 @@ paying your own bail, and sending emergency reports.
 
 Some gameplay is gated by permission rather than by command: `detective` marks who can claim
 cases and brush protected crime-scene blocks, `officer` marks who the combat tools obey,
-`police.jail` is checked when an officer tries to jail a cuffed suspect, and `jail.exit.bypass`
+`police.jail` (or `admin.tools`) is checked whenever somebody opens or sends the jailing form, and `jail.exit.bypass`
 lets staff extract a prisoner through otherwise-blocked teleports, logged to console every time.
 
 ## Configuration
@@ -152,7 +152,7 @@ thresholds are all YAML, not code:
 | `game-config/*.yml` | The gameplay systems: jailing, bail, wanted, investigation lifecycle, progress, steps, crime scenes, minigames. |
 | `clue-collector/` | Evidence collection rules. |
 | `driven-clues/` | One file per data-driven clue definition. |
-| `menu-config/` | One file per dialog, split into `investigation/`, `record/` and `jail/`. |
+| `menu-config/` | One file per dialog: the shared `dialog-style.yml` and the smaller screens at the top, the rest in `investigation/`, `record/`, `jail/` and `replay/`. |
 | `notification-config/` | Chat and action bar notification templates, one file per audience. |
 | `tool-configs/` | One file per tool — handcuffs, taser, and the rest. |
 
@@ -189,5 +189,5 @@ Player-visible strings and numbers belong in config, not in Java. Menus, message
 
 Commands are built on Cloud (org.incendo) over Paper Brigadier, shaded and relocated into the jar.
 
-Menus are dialog controllers built by DemocracyLib's `DialogFactory`, with one hard rule: an unavailable action is never a button that fails into chat — it is either hidden outright or rendered obfuscated with a dialog explaining why.
+Menus are Paper dialogs: each screen is a `NavigableMenu` built with `MenuDialogs`, with one hard rule: an unavailable action is never a button that fails into chat — it is either hidden outright or rendered obfuscated with a dialog explaining why.
 

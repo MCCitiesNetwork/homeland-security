@@ -67,13 +67,10 @@ dependencies {
     val directions = "com.github.MCCitiesNetwork:directions:$directionsVersion"
     compileOnly(directions)
 
-    val democracyLibVersion = "e5ddf4ac24"
-    val democracyLib = "com.github.MCCitiesNetwork:DemocracyLib:$democracyLibVersion"
-    implementation(democracyLib)
-
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
 
     compileOnly("net.luckperms:api:5.5")
+    compileOnly("com.minecraftcitiesnetwork:namebook-api:1.0.0-SNAPSHOT")
 
     implementation("de.bsommerfeld.pathetic:engine:5.5.2")
 
@@ -83,6 +80,7 @@ dependencies {
     compileOnly("io.github.md5sha256:player-notifications-api:1.2.0")
 
     implementation("org.incendo:cloud-paper:2.0.1")
+    implementation("org.mybatis:mybatis:3.5.19")
     compileOnly("io.paradaux:treasury-api:2.3.0-SNAPSHOT")
 
     compileOnly("com.github.MilkBowl:VaultAPI:1.7"){
@@ -97,12 +95,12 @@ dependencies {
     compileOnly("com.nexomc:nexo:1.21.0"){
         exclude(group = "com.google.code.gson", module = "gson") // incompatible with paper
     }
-    annotationProcessor(democracyLib)
 
     // Not testImplementation.extendsFrom(compileOnly): Nexo's triumph-gui snapshot resolves nowhere.
     testImplementation(paperApi)
     testImplementation(worldGuard)
     testImplementation(packetEvents)
+    testImplementation("io.paradaux:treasury-api:2.3.0-SNAPSHOT")
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -167,6 +165,7 @@ tasks {
         relocate("org.spongepowered.configurate", "net.democracycraft.homelandSecurity.libs.org.spongepowered.configurate")
         relocate("io.leangen.geantyref", "net.democracycraft.homelandSecurity.libs.io.leangen.geantyref")
         mergeServiceFiles()
+        relocate("org.apache.ibatis", "net.democracycraft.homelandSecurity.libs.org.apache.ibatis")
         relocate("de.bsommerfeld.pathetic", "net.democracycraft.homelandSecurity.libs.de.bsommerfeld.pathetic")
     }
     build {

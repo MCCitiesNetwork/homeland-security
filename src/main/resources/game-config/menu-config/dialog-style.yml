@@ -1,0 +1,92 @@
+# The colours, sizes and shared text every dialog uses.
+# A colour is a hex colour such as #00AAFF. A value the plugin cannot use is refused with a
+# warning in the console, and the shipped value is used until it is fixed.
+
+# Width of every dialog button, in pixels, from 1 to 1024
+button-width: 300
+
+# Width of every dialog body, in pixels, from 1 to 1024
+body-width: 300
+
+# How many rows a list shows on one page, 1 or more
+list-page-size: 7
+
+# Text of the exit button on a screen with nothing under it, such as one opened by a command (MiniMessage)
+close-label: 'Close'
+
+# Text of the exit button on a confirmation, which goes back without doing anything (MiniMessage)
+cancel-label: 'Cancel'
+
+# Start of the exit button that goes back. The name of the screen it goes back to follows it, as in
+# "« Back to Suspects" (MiniMessage)
+back-label-prefix: '« Back to '
+
+# Text of the button that shows a list's previous page (MiniMessage)
+previous-page-label: '« Previous'
+
+# Text of the button that shows a list's next page (MiniMessage)
+next-page-label: 'Next »'
+
+# Text of the button that shows a list with what was typed in its boxes and chosen in its options (MiniMessage)
+apply-label: 'Show'
+
+# Line naming the page a list is on. Shown only when the list has more than one page.
+# %current_page% and %total_pages% are filled in (MiniMessage)
+page-info: '<gray>Page <white>%current_page%<gray> of <white>%total_pages%'
+
+# Label of a list's go-to-page box. %total_pages% is filled in (MiniMessage)
+page-input-label: 'Go to page <gray>(1-%total_pages%)'
+
+# Status line when the go-to-page box does not hold a page of the list. %total_pages% is filled in (MiniMessage)
+bad-page-status: 'Go to page: type a number from 1 to %total_pages%.'
+
+# Title of the screen shown while another screen loads (MiniMessage)
+loading-title: 'Loading'
+
+# Text of the screen shown while another screen loads (MiniMessage)
+loading-text: '<gray>Loading...'
+
+# Status line when a screen could not be loaded. The console has the error (MiniMessage)
+load-failed-status: 'That screen could not be loaded. Try again in a moment.'
+
+# Status line when a confirmed action failed with an error. The console has the error (MiniMessage)
+action-failed-status: 'That did not go through. Try again in a moment.'
+
+# Status line when what a button needs has not finished loading since the server started (MiniMessage)
+not-ready-status: 'That is still loading. Try again in a moment.'
+
+# Status line when a row or button opens a case that has been voided or deleted since the screen was drawn (MiniMessage)
+case-gone-status: 'That case is no longer on the server.'
+
+# Colour of a button that opens another screen, and of the area name in each title
+open-colour: '#00AAFF'
+
+# Colour of a button that carries out a screen's main action
+action-colour: '#7BE3D2'
+
+# Colour of a button that changes a setting
+setting-colour: '#F4B862'
+
+# Colour of a button whose action cannot be undone
+irreversible-colour: '#FF8080'
+
+# Colour of the Back, Cancel and Close buttons
+exit-colour: '#9AA4BA'
+
+# Colour of the buttons that move between pages of a list
+paging-colour: '#66CCFF'
+
+# Colour of a label in a dialog body
+label-colour: '#9AA4BA'
+
+# Colour of a value in a dialog body
+value-colour: '#EEF1F8'
+
+# Colour of the key word in a dialog body
+key-colour: '#FFD98C'
+
+# Colour of the status line after an action succeeds
+success-colour: '#84DCA3'
+
+# Colour of the status line after an action fails
+error-colour: '#FF8080'

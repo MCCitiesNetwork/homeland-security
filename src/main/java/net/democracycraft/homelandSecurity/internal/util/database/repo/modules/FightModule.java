@@ -2,17 +2,18 @@ package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
 import net.democracycraft.homelandSecurity.api.data.damage.FightDto;
 import net.democracycraft.homelandSecurity.api.data.investigation.MurderInvestigationDto;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FightsTableDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.FightsTableDaoImpl;
+import net.democracycraft.homelandSecurity.internal.util.database.FirstPerCase;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.CaseScope;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.FightMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.FightRow;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.InvestigationSaveModule;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.MurderInvestigationDtoBuilder;
+import net.democracycraft.homelandSecurity.internal.util.database.repo.StoredCaseRows;
+import org.apache.ibatis.session.SqlSession;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -20,58 +21,50 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class FightModule implements InvestigationSaveModule {
 
-    @Override
-    public @NotNull CompletableFuture<Void> saveAsync(@NotNull MurderInvestigationDto dto,
-                                                       @NotNull DatabaseBootstrap databaseBootstrap) {
+    private final HomelandDatabase database;
 
-        FightDto fight = dto.fight();
-
-        // First check if fight already exists to avoid duplicate key error
-        return databaseBootstrap.getFightsTableDaoRepository()
-                .findByColumnAsync("fight_unique_identifier", fight.getFightUniqueIdentifier())
-                .thenCompose(existing -> {
-                    if (!existing.isEmpty()) {
-                        // Fight already saved, skip insert
-                        return CompletableFuture.completedFuture(null);
-                    }
-
-                    FightsTableDaoImpl entity = FightsTableDaoImpl.builder()
-                            .fightUniqueIdentifier(fight.getFightUniqueIdentifier())
-                            .investigationUniqueIdentifier(dto.uniqueIdentifier())
-                            .fightStartEpochMs(fight.getFightStart().toEpochMilliUtc())
-                            .fightEndEpochMs(fight.getFightEnd().toEpochMilliUtc())
-                            .build();
-
-                    return databaseBootstrap.getFightsTableDaoRepository()
-                            .saveAsync(entity)
-                            .thenApply(_ -> null);
-                });
+    public FightModule(@NotNull HomelandDatabase database) {
+        this.database = database;
     }
 
+    /** Written once; a fight already stored is left as it is. */
     @Override
-    public @NotNull CompletableFuture<Void> loadAsync(@NotNull Map<UUID, MurderInvestigationDtoBuilder> builders,
-                                                       @NotNull DatabaseBootstrap databaseBootstrap) {
-
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
-
-        for (UUID investigationId : builders.keySet()) {
-            CompletableFuture<Void> future = databaseBootstrap.getFightsTableDaoRepository()
-                    .findByInvestigationUniqueIdentifierAsync(investigationId)
-                    .thenAccept(fights -> {
-                        if (!fights.isEmpty()) {
-                            FightsTableDao dao = fights.getFirst(); // 1:1 relationship
-                            MurderInvestigationDtoBuilder builder = builders.get(investigationId);
-                            if (builder != null) {
-                                builder.fightUniqueIdentifier(dao.getFightUniqueIdentifier())
-                                       .fightStartEpochMs(dao.getFightStartEpochMs())
-                                       .fightEndEpochMs(dao.getFightEndEpochMs());
-                            }
-                        }
-                    });
-            futures.add(future);
+    public void save(@NotNull SqlSession session, @NotNull MurderInvestigationDto dto, @NotNull StoredCaseRows stored) {
+        if (stored.hasFight()) {
+            return;
         }
+        FightDto fight = dto.fight();
+        FightRow row = new FightRow(
+                dto.uniqueIdentifier(),
+                fight.getFightUniqueIdentifier(),
+                fight.getFightStart().toEpochMilliUtc(),
+                fight.getFightEnd().toEpochMilliUtc());
 
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0]));
+        session.getMapper(FightMapper.class).insertIfAbsent(row);
+        stored.fightWritten();
+    }
+
+    /**
+     * One query for the fight of every case in scope. A case has one; should a case somehow have
+     * two, the first in fight order is taken.
+     */
+    @Override
+    public @NotNull CompletableFuture<Loaded> loadAsync(@NotNull CaseScope scope) {
+        return database
+                .query(FightMapper.class, mapper -> mapper.selectIn(scope))
+                .thenApply(FightModule::loaded);
+    }
+
+    private static @NotNull Loaded loaded(@NotNull List<FightRow> rows) {
+        return builders ->
+                FirstPerCase.of(rows, FightRow::investigationUuid).forEach((investigation, row) -> {
+                    MurderInvestigationDtoBuilder builder = builders.get(investigation);
+                    if (builder != null) {
+                        builder.fightUniqueIdentifier(row.fightUniqueIdentifier())
+                               .fightStartEpochMs(row.fightStartEpochMs())
+                               .fightEndEpochMs(row.fightEndEpochMs());
+                    }
+                });
     }
 
     @Override
@@ -79,4 +72,3 @@ public final class FightModule implements InvestigationSaveModule {
         return "Fight";
     }
 }
-

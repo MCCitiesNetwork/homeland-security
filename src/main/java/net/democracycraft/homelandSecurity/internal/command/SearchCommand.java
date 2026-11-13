@@ -6,6 +6,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.Adm
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminSearchResolution;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.audit.AdminSearches;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.audit.AdminSearchMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.command.CommandSender;
@@ -20,6 +21,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code /hs search} - the standalone case search, a menu with no arguments and a typed form
@@ -32,7 +34,7 @@ import java.util.Objects;
  */
 public record SearchCommand(@NotNull HomelandSecurity plugin) implements HomelandSecurityCommandBean {
 
-    private static final String SEARCH = HomelandSecurityPermission.SEARCH.getPermission();
+    private static final String SEARCH = AdminSearchMenu.PERMISSION.getPermission();
 
     public SearchCommand {
         Objects.requireNonNull(plugin, "plugin");
@@ -55,9 +57,8 @@ public record SearchCommand(@NotNull HomelandSecurity plugin) implements Homelan
     private void executeSearchOpen(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
         if (notReady(sender)) return;
-        Player admin = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_CLUES_PLAYERS_ONLY);
-        if (admin == null) return;
-        AdminSearchMenu.open(plugin, admin, AdminInvestigationSearch.SUSPECT, AdminSearchResolution.DEFAULT);
+        CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_CLUES_PLAYERS_ONLY).ifPresent(admin ->
+                AdminSearchMenu.open(plugin, admin, AdminInvestigationSearch.SUSPECT, AdminSearchResolution.DEFAULT));
     }
 
     private @NotNull Command<Source> searchTyped(@NotNull Command.Builder<Source> builder) {
@@ -77,13 +78,16 @@ public record SearchCommand(@NotNull HomelandSecurity plugin) implements Homelan
     private void executeSearchTyped(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
         if (notReady(sender)) return;
-        Player admin = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_CLUES_PLAYERS_ONLY);
-        if (admin == null) return;
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_CLUES_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
+            return;
+        }
+        Player admin = asPlayer.get();
         AdminInvestigationSearch type = context.get("type");
         String playerArg = context.get("player");
         AdminSearchResolution resolution = context.<AdminSearchResolution>optional("resolution")
                 .orElse(AdminSearchResolution.DEFAULT);
-        AdminSearches.run(plugin, admin, type, resolution, playerArg);
+        AdminSearches.run(plugin, admin, MenuNavigator.Placement.ROOT, type, resolution, playerArg);
     }
 
     /**

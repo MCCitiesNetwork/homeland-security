@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 
@@ -42,6 +43,12 @@ public final class DuelRegistry {
     public boolean hasChallenge(@NotNull UUID challenger, @NotNull UUID challenged, long nowMs) {
         Long expiresAt = challenges.get(new Challenge(challenger, challenged));
         return expiresAt != null && expiresAt > nowMs;
+    }
+
+    /** When an open challenge lapses, or empty when there is none or it already has. */
+    public @NotNull OptionalLong challengeExpiresAtMs(@NotNull UUID challenger, @NotNull UUID challenged, long nowMs) {
+        Long expiresAt = challenges.get(new Challenge(challenger, challenged));
+        return expiresAt != null && expiresAt > nowMs ? OptionalLong.of(expiresAt) : OptionalLong.empty();
     }
 
     /**

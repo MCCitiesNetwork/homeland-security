@@ -1,0 +1,34 @@
+# Adjust Sentence, opened from the player file while the player is serving a sentence. It adds to,
+# takes off or sets the time left, as /hs admin sentence does. Taking the time left to nothing
+# releases the player. Cancel goes back to the file.
+
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name%
+title-area: 'PLAYER %player_name%'
+# The subject part of the title, after the area (MiniMessage). Placeholders: %player_name%
+title-subject: 'Adjust Sentence'
+# Body above the inputs (MiniMessage). Placeholders: %player_name%, %remaining% (time left now)
+info-minimessage: '<gray><white>%player_name%<gray> has <white>%remaining%<gray> left. Add takes the time typed onto it, Reduce takes it off, and Set makes it the time left. Taking it to nothing releases them.'
+# Label of the change option (MiniMessage).
+adjustment-input-label: 'Change'
+# The option that adds the time typed (MiniMessage).
+add-label: 'Add'
+# The option that takes the time typed off (MiniMessage).
+reduce-label: 'Reduce'
+# The option that makes the time typed the time left (MiniMessage).
+set-label: 'Set'
+# Label of the duration box, with its format in grey (MiniMessage).
+duration-input-label: 'Time <gray>(30m, 2h, 1d)'
+# The longest text the duration box takes.
+duration-input-max-length: 16
+# Button that makes the change (MiniMessage).
+confirm-label: 'Adjust Sentence'
+# Status line when the duration box is not a length of time.
+duration-refused-status: 'Time takes a length such as 30m, 2h or 1d.'
+# Status line after the change. Placeholders: %player_name%, %from%, %to% (time left before and after)
+adjusted-status: 'Sentence of %player_name%: %from% left, now %to%.'
+# Status line after a change that ended the sentence. Placeholders: %player_name%, %from%
+ended-status: 'Sentence of %player_name% ended with %from% left. They have been released.'
+# Status line when the player is no longer serving a sentence. Placeholders: %player_name%
+not-serving-status: '%player_name% is not serving a sentence.'
+# Status line when the change failed. Placeholders: %player_name%, %error%
+failed-status: 'Could not change the sentence of %player_name%: %error%'

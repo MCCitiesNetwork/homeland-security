@@ -1,24 +1,12 @@
-# The MiniMessage title of the menu. Placeholders: %player_name%
-menu-title-minimessage: '<dark_gray>Police Record: <blue>%player_name%'
-# Width of the menu title in pixels
-menu-title-width: 480
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %player_name%
+title-area: 'RECORD %player_name%'
+# The subject part of the title, after the area. Screens opened from here name it on their back button. Placeholders: %player_name%
+title-subject: 'Police Record'
 # Label showing the player name. Placeholders: %player_name%
 player-name-minimessage: '<gray>Subject Name: <white>%player_name%'
-# Width of the player name label in pixels
-player-name-width: 250
 # Label showing record creation date. Placeholders: %created_at%
 created-at-minimessage: '<gray>File Created: <white>%created_at%'
-# Width of the created at label in pixels
-created-at-width: 320
-# Text for the close button
-close-button-minimessage: '<gray>Close'
-# Width of the close button in pixels
-close-button-width: 116
 # Label showing completed investigation count. Placeholders: %completed_count%
 completed-investigations-label-minimessage: '<gray>Closed Cases: <blue>%completed_count%'
-# Width of the completed investigations label in pixels
-completed-investigations-label-width: 280
-# Text for the view investigations button
-view-investigations-button-minimessage: '<blue><b>Case Archive</b>'
-# Width of the view investigations button in pixels
-view-investigations-button-width: 116
+# Button that opens the cases this officer closed
+case-archive-label: 'Case Archive'

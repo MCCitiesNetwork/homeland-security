@@ -2,7 +2,7 @@ package net.democracycraft.homelandSecurity.api.data.record;
 
 import net.democracycraft.homelandSecurity.api.data.Dto;
 import net.democracycraft.homelandSecurity.internal.data.record.JailHistoryDtoImp;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.JailHistoryDao;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.JailHistoryRow;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,25 +44,25 @@ public interface JailHistoryDto extends Dto {
 	@Nullable Boolean serving();
 
 	/**
-	 * Creates a Jail event DTO directly from a JailHistoryDao entity.
+	 * Creates a Jail event DTO directly from a {@code jail_history} row.
 	 *
-	 * @param dao the DAO entity containing the database record
+	 * @param row the database record
 	 * @return a mapped JailHistoryDto for a jail event
 	 */
-	static @NotNull JailHistoryDto loadEntry(@NotNull JailHistoryDao dao) {
+	static @NotNull JailHistoryDto loadEntry(@NotNull JailHistoryRow row) {
 		return new JailHistoryDtoImp(
-				dao.getChangeUuid(),
-				dao.getCriminalUniqueIdentifier(),
-				JailHistoryType.valueOf(dao.getEventType()),
-				dao.getEventAtEpochMs(),
-				dao.getActorIdentifier(),
-				dao.getReason(),
-				dao.getJailRegionIdentifier(),
-				dao.getSentenceLengthMs(),
-				dao.getMetadata(),
-				dao.getRemainingMs(),
-				dao.getCheckpointAtEpochMs(),
-				dao.getServing()
+				row.changeUuid(),
+				row.criminalUniqueIdentifier(),
+				JailHistoryType.valueOf(row.eventType()),
+				row.eventAtEpochMs(),
+				row.actorIdentifier(),
+				row.reason(),
+				row.jailRegionIdentifier(),
+				row.sentenceLengthMs(),
+				row.metadata(),
+				row.remainingMs(),
+				row.checkpointAtEpochMs(),
+				row.serving()
 		);
 	}
 

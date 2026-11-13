@@ -3,10 +3,12 @@ package net.democracycraft.homelandSecurity.internal.command;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.service.FineCollectionService;
 import net.democracycraft.homelandSecurity.api.util.DisplayValues;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.debt.ChatFineNotices;
 import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebt;
 import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebts;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.MyDebtsMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.OutstandingDebtsMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.service.Cents;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
@@ -18,7 +20,6 @@ import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.paper.util.sender.Source;
 import org.incendo.cloud.parser.standard.StringParser;
-import org.incendo.cloud.permission.Permission;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,13 +27,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
  * {@code /debt} - the fines a player still owes, and paying them now.
  * <ul>
- *   <li>{@code /debt} lists what you owe, fine by fine.</li>
+ *   <li>{@code /debt} opens My Debts: what you owe, fine by fine, with Pay All.</li>
  *   <li>{@code /debt pay} takes what your balance holds toward it now, rather than waiting for the
  *       next collection.</li>
  *   <li>{@code /debt <player>} lists what somebody else owes, for staff.</li>
@@ -64,16 +66,15 @@ public final class DebtCommand implements HomelandSecurityCommandBean {
 
     private @NotNull List<Command<? extends Source>> build(@NotNull Command.Builder<Source> debt) {
         return List.of(
-                debt.permission(Permission.anyOf(
-                                Permission.permission(HomelandSecurityPermission.DEBT.getPermission()),
-                                Permission.permission(HomelandSecurityPermission.DEBT_OTHERS.getPermission())))
+                debt.permission(CommandPlayers.anyOf(MyDebtsMenu.PERMISSION,
+                                OutstandingDebtsMenu.PERMISSION))
                         .optional(TARGET, StringParser.stringParser(),
-                                CommandPlayers.onlineNamesFor(HomelandSecurityPermission.DEBT_OTHERS))
+                                CommandPlayers.onlineNamesFor(OutstandingDebtsMenu.PERMISSION))
                         .commandDescription(Description.of("Show the fines you, or another player, still owe"))
                         .handler(this::show)
                         .build(),
                 debt.literal("pay")
-                        .permission(HomelandSecurityPermission.DEBT.getPermission())
+                        .permission(MyDebtsMenu.PERMISSION.getPermission())
                         .commandDescription(Description.of("Pay what your balance holds toward your fines now"))
                         .handler(this::pay)
                         .build()
@@ -85,15 +86,21 @@ public final class DebtCommand implements HomelandSecurityCommandBean {
         String typed = context.<String>optional(TARGET).orElse(null);
 
         if (typed == null) {
-            Player player = CommandPlayers.playerOrTell(sender, MessageKeys.DEBT_PLAYERS_ONLY);
-            if (player == null) {
+            Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.DEBT_PLAYERS_ONLY);
+            if (asPlayer.isEmpty()) {
                 return;
             }
-            list(sender, player.getUniqueId(), null);
+            Player player = asPlayer.get();
+            // The command also lets in a player who may only see others' fines; My Debts would not open.
+            if (!MyDebtsMenu.PERMISSION.has(player)) {
+                Messages.send(player, MessageKeys.DEBT_OWN_NO_PERMISSION);
+                return;
+            }
+            MyDebtsMenu.open(player, plugin, MenuNavigator.Placement.ROOT);
             return;
         }
 
-        if (!HomelandSecurityPermission.DEBT_OTHERS.has(sender)) {
+        if (!OutstandingDebtsMenu.PERMISSION.has(sender)) {
             Messages.send(sender, MessageKeys.DEBT_OTHERS_NO_PERMISSION);
             return;
         }
@@ -103,16 +110,17 @@ public final class DebtCommand implements HomelandSecurityCommandBean {
     }
 
     /**
-     * Lists one player's debts. The government each is owed to is named by Treasury, which is a
+     * Lists one player's debts in chat. The government each is owed to is named by Treasury, which is a
      * database read, so the lines wait for every name and are sent together, in order.
      *
      * @param otherName the player's name when it is somebody else, or null when it is the sender
      */
     private void list(@NotNull CommandSender sender, @NotNull UUID debtor, @Nullable String otherName) {
-        FineDebts debts = fineDebtsOrTell(plugin, sender);
-        if (debts == null) {
+        Optional<FineDebts> ledger = fineDebtsOrTell(plugin, sender);
+        if (ledger.isEmpty()) {
             return;
         }
+        FineDebts debts = ledger.get();
 
         List<FineDebt> owed = debts.outstandingDebts(debtor);
         if (owed.isEmpty()) {
@@ -155,14 +163,16 @@ public final class DebtCommand implements HomelandSecurityCommandBean {
     }
 
     private void pay(@NotNull CommandContext<Source> context) {
-        Player player = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.DEBT_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.DEBT_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
-        FineDebts debts = fineDebtsOrTell(plugin, player);
-        if (debts == null) {
+        Player player = asPlayer.get();
+        Optional<FineDebts> ledger = fineDebtsOrTell(plugin, player);
+        if (ledger.isEmpty()) {
             return;
         }
+        FineDebts debts = ledger.get();
 
         UUID debtor = player.getUniqueId();
         if (debts.outstandingCents(debtor) <= 0L) {
@@ -184,15 +194,15 @@ public final class DebtCommand implements HomelandSecurityCommandBean {
     }
 
     /**
-     * The fine ledger, or null - having told the sender - while the plugin is still starting.
+     * The fine ledger, or empty - having told the sender in chat - while the plugin is still starting.
+     * For the commands that answer in chat; a screen says so for itself.
      */
-    public static @Nullable FineDebts fineDebtsOrTell(@NotNull HomelandSecurity plugin, @NotNull CommandSender sender) {
-        try {
-            return plugin.getFineDebts();
-        } catch (IllegalStateException notReady) {
-            Messages.send(sender, MessageKeys.COMMON_JAIL_SYSTEM_LOADING);
-            return null;
+    public static @NotNull Optional<FineDebts> fineDebtsOrTell(@NotNull HomelandSecurity plugin, @NotNull CommandSender sender) {
+        Optional<FineDebts> debts = plugin.findFineDebts();
+        if (debts.isEmpty()) {
+            Messages.send(sender, MessageKeys.DEBT_LOADING);
         }
+        return debts;
     }
 
     private @NotNull String money(long cents) {

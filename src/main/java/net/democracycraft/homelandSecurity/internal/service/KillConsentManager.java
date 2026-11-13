@@ -89,7 +89,7 @@ public class KillConsentManager implements Listener {
 
         module.getOrCreateSettings(player.getUniqueId())
                 .thenAccept(settings -> {
-                    if (!settings.isConsentToKills()) {
+                    if (!settings.consentToKills()) {
                         return;
                     }
                     // Guarded on still being online: a player who left while the row was in flight
@@ -130,7 +130,7 @@ public class KillConsentManager implements Listener {
             return settingsModule;
         }
         try {
-            settingsModule = new PlayerSettingsModule(plugin.getDatabaseBootstrap().getPlayerSettingsDaoRepository());
+            settingsModule = new PlayerSettingsModule(plugin.getHomelandDatabase());
             return settingsModule;
         } catch (IllegalStateException databaseNotUpYet) {
             return null;

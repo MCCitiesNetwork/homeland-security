@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.api.gameplay.tool;
 
-import com.google.common.base.Optional;
+import java.util.Optional;
 import org.bukkit.event.Event;
 import org.bukkit.scheduler.BukkitRunnable;
 

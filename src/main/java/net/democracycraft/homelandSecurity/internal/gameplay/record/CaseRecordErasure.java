@@ -46,10 +46,12 @@ public final class CaseRecordErasure {
      *
      * @param criminal                 whose record this is
      * @param wantedEntriesToDelete    the {@code changeUuid} of every wanted entry to delete
-     * @param jailEntriesToDelete      the {@code changeUuid} of every jail, recapture and release row to delete
+     * @param chargesErased            every charge among those entries, oldest first: the escape
+     *                                 charges taken with a jailing included, the custody clears and
+     *                                 removals not
+     * @param jailEntriesToDelete     the {@code changeUuid} of every jail, recapture and release row to delete
      * @param keptJailings             jailings that also answered for other charges, with what to take off them
      * @param wantedPointsToRemove     points to take off the current wanted level: the deleted charges still outstanding
-     * @param chargesDeleted           how many of the deleted wanted entries were charges
      * @param jailingsDeleted          how many of the deleted jail rows were jailings
      * @param fineCentsCancelled       the fines of the deleted charges a jailing already levied, in
      *                                 cents: the most the erasure can cancel or refund. Charges still
@@ -58,18 +60,24 @@ public final class CaseRecordErasure {
     public record Plan(
             @NotNull UUID criminal,
             @NotNull Set<UUID> wantedEntriesToDelete,
+            @NotNull List<WantedLevelHistoryEntryDto> chargesErased,
             @NotNull Set<UUID> jailEntriesToDelete,
             @NotNull List<KeptJailing> keptJailings,
             int wantedPointsToRemove,
-            int chargesDeleted,
             int jailingsDeleted,
             long fineCentsCancelled
     ) {
 
         public Plan {
             wantedEntriesToDelete = Set.copyOf(wantedEntriesToDelete);
+            chargesErased = List.copyOf(chargesErased);
             jailEntriesToDelete = Set.copyOf(jailEntriesToDelete);
             keptJailings = List.copyOf(keptJailings);
+        }
+
+        /** How many of the deleted wanted entries were charges. */
+        public int chargesDeleted() {
+            return chargesErased.size();
         }
 
         /** Whether the case left nothing on this record. */
@@ -159,6 +167,11 @@ public final class CaseRecordErasure {
             @NotNull Collection<WantedLevelHistoryEntryDto> wantedHistory,
             @NotNull Collection<JailHistoryDto> jailHistory
     ) {
+        if (owned.isEmpty()) {
+            // Nothing erased leads to nothing else, so there is no history to walk.
+            return new Plan(criminal, Set.of(), List.of(), Set.of(), List.of(), 0, 0, 0L);
+        }
+
         List<WantedLevelHistoryEntryDto> wanted = new ArrayList<>(wantedHistory);
         wanted.sort(Comparator.comparingLong(WantedLevelHistoryEntryDto::changedAtEpochMs));
         List<JailHistoryDto> jail = new ArrayList<>(jailHistory);
@@ -244,15 +257,15 @@ public final class CaseRecordErasure {
             }
         }
 
-        int chargesDeleted = (int) wanted.stream()
+        List<WantedLevelHistoryEntryDto> chargesErased = wanted.stream()
                 .filter(entry -> entry.isCharge() && wantedToDelete.contains(entry.changeUuid()))
-                .count();
+                .toList();
         int jailingsDeleted = (int) jail.stream()
                 .filter(event -> event.eventType() == JailHistoryDto.JailHistoryType.JAIL
                         && jailToDelete.contains(event.changeUuid()))
                 .count();
 
-        return new Plan(criminal, wantedToDelete, jailToDelete, kept, pointsToRemove, chargesDeleted, jailingsDeleted,
+        return new Plan(criminal, wantedToDelete, chargesErased, jailToDelete, kept, pointsToRemove, jailingsDeleted,
                 fineCentsCancelled);
     }
 

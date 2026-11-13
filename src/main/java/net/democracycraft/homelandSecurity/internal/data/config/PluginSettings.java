@@ -9,9 +9,9 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
  * resolved, and how much the plugin logs.
  * <p>
  * Read before anything else at boot, because the log level decides what the rest of the boot
- * prints, and read again on {@code /hs reload}. The database credentials go to DemocracyLib's
- * {@code MySQLManager.create} from here rather than it reading the file through Bukkit's config
- * API, so every file the plugin ships is read the same way.
+ * prints, and read again on {@code /hs reload}. The database credentials go to
+ * {@code HomelandDatabase} from here rather than through Bukkit's config API, so every file the
+ * plugin ships is read the same way.
  *
  * @param mysql   where the database is
  * @param display names shown in place of a player that cannot be resolved

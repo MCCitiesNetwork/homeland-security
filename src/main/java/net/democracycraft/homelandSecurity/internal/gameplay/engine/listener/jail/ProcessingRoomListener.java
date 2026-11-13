@@ -1,19 +1,17 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.jail;
 
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.event.EventPublisher;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerChargedEvent;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
 import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.jail.JailListMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.JailListMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.SurrenderConfirmMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.event.PlayerEnterRegionEvent;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.Jailers;
 import net.democracycraft.homelandSecurity.internal.gameplay.jail.JailingEntryImp;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.item.HandCuffsImp;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
@@ -112,7 +110,7 @@ public class ProcessingRoomListener implements Listener {
     private @Nullable Player resolveCustodian(@NotNull Player quitter) {
         var cuffingOfficer = HandCuffsImp.getCuffingOfficer(quitter.getUniqueId())
                 .filter(Player::isOnline)
-                .filter(HomelandSecurityPermission.JAIL_PLAYER::has)
+                .filter(Jailers::mayJail)
                 .orElse(null);
         if (cuffingOfficer != null) {
             return cuffingOfficer;
@@ -126,7 +124,7 @@ public class ProcessingRoomListener implements Listener {
     private @Nullable Player firstJailerInRegion(@NotNull Region region, @NotNull Player excluded) {
         for (Player candidate : plugin.getServer().getOnlinePlayers()) {
             if (candidate.getUniqueId().equals(excluded.getUniqueId())
-                    || !HomelandSecurityPermission.JAIL_PLAYER.has(candidate)) {
+                    || !Jailers.mayJail(candidate)) {
                 continue;
             }
             var position = candidate.getLocation();
@@ -140,21 +138,7 @@ public class ProcessingRoomListener implements Listener {
     private void openJailMenu(@NotNull Player officer, @NotNull Player offlineTarget) {
         List<Region> jailRegions = new ArrayList<>(plugin.getPoliceRegionManager().getPoliceRegions(PoliceFlagType.JAIL));
 
-        JailListMenu menu = new JailListMenu(
-                plugin,
-                offlineTarget,
-                jailRegions,
-                new JailListMenuConfig(plugin.getJailMenuConfigProvider().getJailListMenuConfig())
-        );
-
-        Dialog dialog = DialogFactory.create(menu);
-        if (dialog == null) {
-            StyledLog.error(plugin.getComponentLogger(), "Custody",
-                    "The sentencing menu for the disconnected " + offlineTarget.getName()
-                            + " could not be built; " + officer.getName() + " was told but got no dialog.");
-            return;
-        }
-        officer.showDialog(dialog);
+        JailListMenu.open(plugin, officer, offlineTarget, jailRegions, MenuNavigator.Placement.ROOT);
     }
 
     /**
@@ -182,7 +166,7 @@ public class ProcessingRoomListener implements Listener {
         // The cuffing officer when they may jail, else whoever in the room may.
         Player officer = HandCuffsImp.getCuffingOfficer(suspect.getUniqueId())
                 .filter(Player::isOnline)
-                .filter(HomelandSecurityPermission.JAIL_PLAYER::has)
+                .filter(Jailers::mayJail)
                 .orElseGet(() -> firstJailerInRegion(region, suspect));
         if (officer == null) {
             return; // nobody here can process them; arrival changes nothing yet
@@ -249,7 +233,7 @@ public class ProcessingRoomListener implements Listener {
         if (plugin.getJailProcessingManager().isBeingProcessed(arriving)) {
             return; // already in custody here
         }
-        if (!HomelandSecurityPermission.JAIL_SURRENDER.has(arriving)) {
+        if (!SurrenderConfirmMenu.PERMISSION.has(arriving)) {
             return;
         }
 
@@ -266,7 +250,7 @@ public class ProcessingRoomListener implements Listener {
             var player = event.getPlayer();
 
             if(plugin.getPoliceRegionManager().isInsideRegionOfType(target.getLocation().toVector(), PoliceFlagType.PROCESSING_ROOM)){
-                if(HomelandSecurityPermission.OFFICER.has(player)){
+                if(Jailers.mayJail(player)){
                     plugin.getPlayerRecordManager()
                             .getOrCreateCriminalRecord(target.getUniqueId())
                             .thenAccept(criminalRecord -> {
@@ -302,21 +286,7 @@ public class ProcessingRoomListener implements Listener {
     private void startJailing(@NotNull Player officer, @NotNull Player target) {
         List<Region> jailRegions = new ArrayList<>(plugin.getPoliceRegionManager().getPoliceRegions(PoliceFlagType.JAIL));
 
-        JailListMenuConfig config = new JailListMenuConfig(plugin.getJailMenuConfigProvider().getJailListMenuConfig());
-
-        JailListMenu menu = new JailListMenu(
-                plugin,
-                target,
-                jailRegions,
-                config
-        );
-
-        Dialog dialog = DialogFactory.create(menu);
-        if (dialog != null) {
-            officer.showDialog(dialog);
-        }else{
-            Messages.send(officer, MessageKeys.PROCESSING_JAIL_MENU_FAILED);
-        }
+        JailListMenu.open(plugin, officer, target, jailRegions, MenuNavigator.Placement.ROOT);
     }
 
 }

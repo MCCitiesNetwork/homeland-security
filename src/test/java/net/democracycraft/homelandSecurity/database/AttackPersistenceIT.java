@@ -6,21 +6,16 @@ import static net.democracycraft.homelandSecurity.fixtures.Players.OVERWORLD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
-import java.util.List;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.UUID;
-import net.democracycraft.democracyLib.api.database.MySQLManager;
-import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.fixtures.PluginStub;
-import net.democracycraft.homelandSecurity.internal.util.database.DatabaseBootstrap;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.AttacksTableDaoRepository;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.fragments.InvestigationDaoImpl;
-import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
-import org.bukkit.plugin.java.JavaPlugin;
+import net.democracycraft.homelandSecurity.fixtures.TestDatabases;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.AttackMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.AttackRow;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.InvestigationMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.InvestigationRow;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,13 +28,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * <p>
  * {@link net.democracycraft.homelandSecurity.internal.util.database.repo.modules.AttackRowMapperTest}
  * already covers the mapping without a database, and catches a transposed constructor argument far
- * faster. What only a real database can answer is whether the generated DDL is valid MySQL at all,
- * and whether a column's declared type and length actually hold the values written to it - a
- * {@code DOUBLE} that silently rounds, or a {@code VARCHAR} that truncates a UUID, looks perfect in
- * a pure round trip.
+ * faster. What only a real database can answer is whether the shipped DDL is valid MySQL at all,
+ * whether the hand-written SQL names the columns the DDL declares, and whether a column's declared
+ * type and length actually hold the values written to it - a {@code DOUBLE} that silently rounds, or
+ * a {@code VARCHAR} that truncates a UUID, looks perfect in a pure round trip.
  * <p>
- * Deliberately one table rather than twenty-two. The repositories are generated from one template,
- * so covering every table tests a code generator.
+ * The selects build their record by column position, so a column listed out of order here reads
+ * into the wrong component: every field gets a distinct value for that reason.
  */
 @Testcontainers(disabledWithoutDocker = true)
 class AttackPersistenceIT {
@@ -47,31 +42,16 @@ class AttackPersistenceIT {
     @Container
     private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4");
 
-    private static DatabaseBootstrap bootstrap;
-    private static AttacksTableDaoRepository repository;
+    private static HomelandDatabase database;
 
     @BeforeAll
     static void createEverySchemaTable() {
-        JavaPlugin stub = PluginStub.create();
-        MySQLManager manager = MySQLManager.create(
-                stub,
-                MYSQL.getHost(),
-                MYSQL.getFirstMappedPort(),
-                MYSQL.getDatabaseName(),
-                MYSQL.getUsername(),
-                MYSQL.getPassword(),
-                false);
-        manager.connect();
+        database = TestDatabases.withTables(MYSQL);
+    }
 
-        // DatabaseBootstrap wants the plugin only for the manager and a logger.
-        HomelandSecurity plugin = mock(HomelandSecurity.class);
-        when(plugin.getMySQLManager()).thenReturn(manager);
-        when(plugin.getComponentLogger()).thenReturn(ComponentLogger.logger("HomelandSecurityTest"));
-
-        bootstrap = new DatabaseBootstrap(plugin);
-        // Every future here completes on the calling thread; see PluginStub.
-        bootstrap.loadTables().join();
-        repository = bootstrap.getAttacksTableDaoRepository();
+    @AfterAll
+    static void close() {
+        database.close();
     }
 
     /**
@@ -80,98 +60,107 @@ class AttackPersistenceIT {
      */
     private static UUID openCase() {
         UUID investigationId = UUID.randomUUID();
-        bootstrap.getInvestigationDaoRepository().saveAsync(InvestigationDaoImpl.builder()
-                .uniqueIdentifier(investigationId)
-                .titlePlainText("Test case")
-                .status("OPEN")
-                .createdAtEpochMs(1_735_689_600_000L)
-                .investigationType("MURDER")
-                .build()).join();
+        database.update(InvestigationMapper.class, mapper -> mapper.upsert(new InvestigationRow(
+                "Test case", "OPEN", 1_735_689_600_000L, "MURDER", investigationId))).join();
         return investigationId;
+    }
+
+    private static void save(AttackRow row) {
+        database.update(AttackMapper.class, mapper -> mapper.insertIfAbsent(row)).join();
+    }
+
+    private static AttackRow read(UUID attackId) {
+        return database.query(AttackMapper.class, mapper -> mapper.selectById(attackId)).join();
+    }
+
+    private static AttackRow zombieHit(UUID attackId, UUID investigationId, long timestamp,
+                                       double x, double y, double z) {
+        return new AttackRow(attackId, investigationId, "ENTITY", timestamp, BOB, OVERWORLD,
+                x, y, z, true, 1.0, false, null, "ZOMBIE", null, null, null, null, null);
     }
 
     @Test
     @DisplayName("an attack cannot be stored without a case to belong to")
     void anAttackCannotBeOrphaned() {
-        // The foreign key is the only thing preventing an attack row that no case will ever load,
-        // and it is declared in an annotation nobody reads twice. This is what proves it is real.
-        assertThatThrownBy(() -> repository.saveAsync(AttacksTableDaoImpl.builder()
-                .uniqueIdentifier(UUID.randomUUID())
-                .investigationUniqueIdentifier(UUID.randomUUID())
-                .damageType("ENTITY")
-                .timestampEpochMs(1L)
-                .victimUniqueIdentifier(BOB)
-                .world(OVERWORLD.toString())
-                .x(0).y(0).z(0)
-                .wasHit(true)
-                .damage(1.0)
-                .wasLethal(false)
-                .damagerEntityType("ZOMBIE")
-                .build()).join())
-                .hasRootCauseInstanceOf(java.sql.SQLIntegrityConstraintViolationException.class);
+        // The foreign key is the only thing preventing an attack row that no case will ever load.
+        // This is what proves it is real.
+        assertThatThrownBy(() -> save(zombieHit(UUID.randomUUID(), UUID.randomUUID(), 1_700_000_000_000L, 0, 0, 0)))
+                .hasRootCauseInstanceOf(SQLIntegrityConstraintViolationException.class);
     }
 
     @Test
-    @DisplayName("every table is created, in an order the foreign keys accept")
+    @DisplayName("every table is created, in an order the foreign keys accept, and creating them again is harmless")
     void everyTableIsCreatedInAnOrderTheForeignKeysAccept() {
-        // loadTables chains 22 creations in a hand-maintained order, and MySQL refuses a foreign key
-        // whose parent table does not exist yet. Nothing but a real database can say whether that
-        // order is right, and getting it wrong stops the plugin on a fresh install only - never on
-        // the developer's machine, where the tables are already there.
-        //
-        // This test found the order matters: creating `attacks` alone fails, because it references
-        // `investigations`.
-        assertThatCode(() -> bootstrap.loadTables().join()).doesNotThrowAnyException();
+        // MySQL refuses a foreign key whose parent table does not exist yet, so the order in
+        // tables.sql matters, and getting it wrong stops the plugin on a fresh install only - never
+        // on the developer's machine, where the tables are already there. The container started
+        // empty, so the @BeforeAll already proved the first boot; this is the second.
+        assertThatCode(() -> database.createTables(TestDatabases.logger()).join()).doesNotThrowAnyException();
     }
 
     @Test
-    @DisplayName("the generated DDL is valid MySQL")
-    void theGeneratedDdlIsValidMySql() {
-        // The whole reason an embedded database cannot stand in: this DDL is MySQL-specific, so the
-        // only way to know it parses is to hand it to MySQL.
-        assertThatCode(() -> repository.createTableIfNotExistsAsync().join()).doesNotThrowAnyException();
-    }
-
-    @Test
-    @DisplayName("an attack row survives a real save and load")
+    @DisplayName("an attack row survives a real save and load, column for column")
     void anAttackRowSurvivesTheDatabase() {
         UUID attackId = UUID.randomUUID();
         UUID investigationId = openCase();
 
-        AttacksTableDaoImpl row = AttacksTableDaoImpl.builder()
-                .uniqueIdentifier(attackId)
-                .investigationUniqueIdentifier(investigationId)
-                .damageType("WEAPON")
-                .timestampEpochMs(1_735_689_601_000L)
-                .victimUniqueIdentifier(BOB)
-                .world(OVERWORLD.toString())
-                .x(128.5)
-                .y(64.25)
-                .z(-256.75)
-                .wasHit(true)
-                .damage(4.25)
-                .wasLethal(true)
-                .attackerUniqueIdentifier(ALICE)
-                .weaponBytes(new byte[]{10, 20, 30})
-                .build();
+        AttackRow row = new AttackRow(attackId, investigationId, "PROJECTILE", 1_735_689_601_000L, BOB,
+                OVERWORLD, 128.5, 64.25, -256.75, true, 4.25, true, ALICE, "ARROW",
+                new byte[]{10, 20, 30}, new byte[]{40, 50, 60}, 12.5, 45.0, -30.0);
+        save(row);
 
-        repository.saveAsync(row).join();
-
-        List<? extends AttacksTableDao> found =
-                repository.findByColumnAsync("unique_identifier", attackId).join();
-
-        assertThat(found).hasSize(1);
-        AttacksTableDao read = found.get(0);
+        AttackRow stored = read(attackId);
 
         // Distinct values throughout, so a column mapped to the wrong one cannot pass.
-        assertThat(read.getUniqueIdentifier()).isEqualTo(attackId);
-        assertThat(read.getInvestigationUniqueIdentifier()).isEqualTo(investigationId);
-        assertThat(read.getAttackerUniqueIdentifier()).as("attacker").isEqualTo(ALICE);
-        assertThat(read.getVictimUniqueIdentifier()).as("victim").isEqualTo(BOB);
-        assertThat(read.getWorld()).isEqualTo(OVERWORLD.toString());
-        assertThat(read.wasHit()).isTrue();
-        assertThat(read.wasLethal()).isTrue();
-        assertThat(read.getWeaponBytes()).isEqualTo(new byte[]{10, 20, 30});
+        assertThat(stored.uniqueIdentifier()).isEqualTo(attackId);
+        assertThat(stored.investigationUuid()).isEqualTo(investigationId);
+        assertThat(stored.damageType()).isEqualTo("PROJECTILE");
+        assertThat(stored.timestampEpochMs()).isEqualTo(1_735_689_601_000L);
+        assertThat(stored.victimUuid()).as("victim").isEqualTo(BOB);
+        assertThat(stored.world()).isEqualTo(OVERWORLD);
+        assertThat(stored.attackXLocation()).isEqualTo(128.5);
+        assertThat(stored.attackYLocation()).isEqualTo(64.25);
+        assertThat(stored.attackZLocation()).isEqualTo(-256.75);
+        assertThat(stored.wasHit()).isTrue();
+        assertThat(stored.damage()).isEqualTo(4.25);
+        assertThat(stored.wasLethal()).isTrue();
+        assertThat(stored.attackerUuid()).as("attacker").isEqualTo(ALICE);
+        assertThat(stored.damagerEntityType()).isEqualTo("ARROW");
+        assertThat(stored.weaponBytes()).isEqualTo(new byte[]{10, 20, 30});
+        assertThat(stored.projectileBytes()).isEqualTo(new byte[]{40, 50, 60});
+        assertThat(stored.distance()).isEqualTo(12.5);
+        assertThat(stored.yaw()).isEqualTo(45.0);
+        assertThat(stored.pitch()).isEqualTo(-30.0);
+    }
+
+    @Test
+    @DisplayName("the columns a kind of attack does not have read back as null, not as zero")
+    void absentColumnsReadBackAsNull() {
+        UUID attackId = UUID.randomUUID();
+        save(zombieHit(attackId, openCase(), 1_712_345_678_000L, 3.5, 70.0, -9.5));
+
+        AttackRow stored = read(attackId);
+
+        assertThat(stored.attackerUuid()).isNull();
+        assertThat(stored.weaponBytes()).isNull();
+        assertThat(stored.projectileBytes()).isNull();
+        assertThat(stored.distance()).isNull();
+        assertThat(stored.yaw()).isNull();
+        assertThat(stored.pitch()).isNull();
+    }
+
+    @Test
+    @DisplayName("saving an attack again leaves the stored row as it is")
+    void savingAgainLeavesTheRow() {
+        // An attack is written once: the insert skips a row already stored, in one statement, and
+        // must neither fail on the key nor overwrite.
+        UUID attackId = UUID.randomUUID();
+        UUID investigationId = openCase();
+        save(zombieHit(attackId, investigationId, 1_712_345_678_000L, 1.5, 2.5, 3.5));
+
+        assertThatCode(() -> save(zombieHit(attackId, investigationId, 1_799_999_999_000L, 9.5, 8.5, 7.5)))
+                .doesNotThrowAnyException();
+        assertThat(read(attackId).timestampEpochMs()).isEqualTo(1_712_345_678_000L);
     }
 
     @Test
@@ -183,25 +172,9 @@ class AttackPersistenceIT {
         UUID attackId = UUID.randomUUID();
         long farFuture = 4_102_444_800_000L; // 2100-01-01
 
-        repository.saveAsync(AttacksTableDaoImpl.builder()
-                .uniqueIdentifier(attackId)
-                .investigationUniqueIdentifier(openCase())
-                .damageType("ENTITY")
-                .timestampEpochMs(farFuture)
-                .victimUniqueIdentifier(BOB)
-                .world(OVERWORLD.toString())
-                .x(0).y(0).z(0)
-                .wasHit(true)
-                .damage(1.0)
-                .wasLethal(false)
-                .damagerEntityType("ZOMBIE")
-                .build()).join();
+        save(zombieHit(attackId, openCase(), farFuture, 0, 0, 0));
 
-        List<? extends AttacksTableDao> found =
-                repository.findByColumnAsync("unique_identifier", attackId).join();
-
-        assertThat(found).hasSize(1);
-        assertThat(found.get(0).getTimestampEpochMs()).isEqualTo(farFuture);
+        assertThat(read(attackId).timestampEpochMs()).isEqualTo(farFuture);
     }
 
     @Test
@@ -211,26 +184,11 @@ class AttackPersistenceIT {
         // visible from anywhere except a real database.
         UUID attackId = UUID.randomUUID();
 
-        repository.saveAsync(AttacksTableDaoImpl.builder()
-                .uniqueIdentifier(attackId)
-                .investigationUniqueIdentifier(openCase())
-                .damageType("ENTITY")
-                .timestampEpochMs(1L)
-                .victimUniqueIdentifier(BOB)
-                .world(OVERWORLD.toString())
-                .x(1234567.123456)
-                .y(-64.0625)
-                .z(-7654321.654321)
-                .wasHit(true)
-                .damage(0.5)
-                .wasLethal(false)
-                .damagerEntityType("ZOMBIE")
-                .build()).join();
+        save(zombieHit(attackId, openCase(), 1_712_345_678_000L, 1234567.123456, -64.0625, -7654321.654321));
 
-        AttacksTableDao read = repository.findByColumnAsync("unique_identifier", attackId).join().get(0);
-
-        assertThat(read.getX()).isEqualTo(1234567.123456);
-        assertThat(read.getY()).isEqualTo(-64.0625);
-        assertThat(read.getZ()).isEqualTo(-7654321.654321);
+        AttackRow stored = read(attackId);
+        assertThat(stored.attackXLocation()).isEqualTo(1234567.123456);
+        assertThat(stored.attackYLocation()).isEqualTo(-64.0625);
+        assertThat(stored.attackZLocation()).isEqualTo(-7654321.654321);
     }
 }

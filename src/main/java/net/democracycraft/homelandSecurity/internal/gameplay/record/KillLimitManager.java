@@ -6,8 +6,8 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.internal.data.config.game.KillLimitConfig;
 import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.StyledLog;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PlayerKillPairDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.PlayerKillTotalDao;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.PlayerKillPairRow;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.PlayerKillTotalRow;
 import net.democracycraft.homelandSecurity.internal.util.database.repo.modules.PlayerKillsModule;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
@@ -18,6 +18,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,13 +42,13 @@ public class KillLimitManager {
     private static final long BLOCK_NOTICE_INTERVAL_MS = 3_000L;
 
     /** One counter: its persisted row identity, current count and decay checkpoint. */
-    private static final class Counter {
+    static final class Counter {
         private final @NotNull UUID rowUuid;
         private int count;
         private long checkpointAtEpochMs;
         private boolean dirty;
 
-        private Counter(@NotNull UUID rowUuid, int count, long checkpointAtEpochMs) {
+        Counter(@NotNull UUID rowUuid, int count, long checkpointAtEpochMs) {
             this.rowUuid = rowUuid;
             this.count = count;
             this.checkpointAtEpochMs = checkpointAtEpochMs;
@@ -71,9 +72,7 @@ public class KillLimitManager {
     public KillLimitManager(@NotNull HomelandSecurity plugin, @NotNull EventPublisher events) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.events = Objects.requireNonNull(events, "events");
-        this.module = new PlayerKillsModule(
-                plugin.getDatabaseBootstrap().getPlayerKillPairDaoRepository(),
-                plugin.getDatabaseBootstrap().getPlayerKillTotalDaoRepository());
+        this.module = new PlayerKillsModule(plugin.getHomelandDatabase());
     }
 
     /**
@@ -94,8 +93,8 @@ public class KillLimitManager {
     }
 
     private void seed(
-            @NotNull List<? extends PlayerKillPairDao> pairs,
-            @NotNull List<? extends PlayerKillTotalDao> totals
+            @NotNull List<PlayerKillPairRow> pairs,
+            @NotNull List<PlayerKillTotalRow> totals
     ) {
         long now = System.currentTimeMillis();
         KillLimitConfig config = config();
@@ -106,32 +105,36 @@ public class KillLimitManager {
         totalCounters.clear();
 
         int expired = 0;
-        for (PlayerKillPairDao pair : pairs) {
-            Counter counter = new Counter(pair.getPairUuid(), pair.getKillCount(), pair.getLastDecayAtEpochMs());
+        List<PlayerKillPairRow> pairDeletes = new ArrayList<>();
+        List<PlayerKillTotalRow> totalDeletes = new ArrayList<>();
+        for (PlayerKillPairRow pair : pairs) {
+            Counter counter = new Counter(pair.pairUuid(), pair.killCount(), pair.lastDecayAtEpochMs());
             if (pairPeriod > 0) {
                 applyDecay(counter, pairPeriod, now);
             }
             if (counter.count <= 0) {
-                module.deletePair(pair);
+                pairDeletes.add(pair);
                 expired++;
                 continue;
             }
-            pairCounters.computeIfAbsent(pair.getKillerUniqueIdentifier(), _ -> new ConcurrentHashMap<>())
-                    .put(pair.getVictimUniqueIdentifier(), counter);
+            pairCounters.computeIfAbsent(pair.killerUniqueIdentifier(), _ -> new ConcurrentHashMap<>())
+                    .put(pair.victimUniqueIdentifier(), counter);
         }
 
-        for (PlayerKillTotalDao total : totals) {
-            Counter counter = new Counter(total.getKillerUniqueIdentifier(), total.getKillCount(), total.getLastDecayAtEpochMs());
+        for (PlayerKillTotalRow total : totals) {
+            Counter counter = new Counter(total.killerUniqueIdentifier(), total.killCount(), total.lastDecayAtEpochMs());
             if (totalPeriod > 0) {
                 applyDecay(counter, totalPeriod, now);
             }
             if (counter.count <= 0) {
-                module.deleteTotal(total);
+                totalDeletes.add(total);
                 expired++;
                 continue;
             }
-            totalCounters.put(total.getKillerUniqueIdentifier(), counter);
+            totalCounters.put(total.killerUniqueIdentifier(), counter);
         }
+        module.writePairs(pairDeletes, List.of());
+        module.writeTotals(totalDeletes, List.of());
 
         StyledLog.info(plugin.getComponentLogger(), "KillLimit",
                 "Loaded " + pairCounters.values().stream().mapToInt(Map::size).sum() + " pair counter(s) and "
@@ -172,7 +175,7 @@ public class KillLimitManager {
                     .computeIfAbsent(killer.getUniqueId(), _ -> new ConcurrentHashMap<>())
                     .computeIfAbsent(victimUniqueIdentifier, _ -> new Counter(UUID.randomUUID(), 0, now));
             bump(pair, config.getPerVictimDecayMillis(), now);
-            module.savePair(PlayerKillsModule.buildPairEntry(
+            module.savePair(new PlayerKillPairRow(
                             pair.rowUuid, killer.getUniqueId(), victimUniqueIdentifier, pair.count, pair.checkpointAtEpochMs))
                     .exceptionally(saveFailed -> warnSave(killer.getUniqueId(), saveFailed));
             pair.dirty = false;
@@ -190,7 +193,7 @@ public class KillLimitManager {
             Counter total = totalCounters
                     .computeIfAbsent(killer.getUniqueId(), killerId -> new Counter(killerId, 0, now));
             bump(total, config.getTotalDecayMillis(), now);
-            module.saveTotal(PlayerKillsModule.buildTotalEntry(
+            module.saveTotal(new PlayerKillTotalRow(
                             killer.getUniqueId(), total.count, total.checkpointAtEpochMs))
                     .exceptionally(saveFailed -> warnSave(killer.getUniqueId(), saveFailed));
             total.dirty = false;
@@ -253,6 +256,46 @@ public class KillLimitManager {
     }
 
     /**
+     * The kills counted against this player right now, per victim and in total, with decay applied.
+     * Reading changes nothing: the sweep still persists what decayed.
+     *
+     * @param killerUniqueIdentifier the player whose kills to read
+     * @return their counts; empty when the config has not loaded
+     */
+    public @NotNull KillCounts killsOf(@NotNull UUID killerUniqueIdentifier) {
+        KillLimitConfig config = config();
+        if (config == null) {
+            return KillCounts.NONE;
+        }
+        return countsAt(pairCounters.get(killerUniqueIdentifier), totalCounters.get(killerUniqueIdentifier),
+                config.getPerVictimDecayMillis(), config.getTotalDecayMillis(), System.currentTimeMillis());
+    }
+
+    /**
+     * The counts these counters hold at {@code now}, each decayed on its own clock. A victim whose
+     * count has decayed to zero is left out.
+     */
+    static @NotNull KillCounts countsAt(
+            @Nullable Map<UUID, Counter> byVictim,
+            @Nullable Counter total,
+            long perVictimDecayMs,
+            long totalDecayMs,
+            long now
+    ) {
+        Map<UUID, Integer> perVictim = new HashMap<>();
+        if (byVictim != null) {
+            for (Map.Entry<UUID, Counter> entry : byVictim.entrySet()) {
+                int count = decayedCount(entry.getValue(), perVictimDecayMs, now);
+                if (count > 0) {
+                    perVictim.put(entry.getKey(), count);
+                }
+            }
+        }
+        int totalCount = total == null ? 0 : decayedCount(total, totalDecayMs, now);
+        return new KillCounts(perVictim, totalCount);
+    }
+
+    /**
      * Whether a blocked attacker should be told right now. Rate limited so a sword combo is one
      * line, not one per swing.
      */
@@ -276,6 +319,10 @@ public class KillLimitManager {
             return;
         }
         long now = System.currentTimeMillis();
+        List<PlayerKillPairRow> pairDeletes = new ArrayList<>();
+        List<PlayerKillPairRow> pairSaves = new ArrayList<>();
+        List<PlayerKillTotalRow> totalDeletes = new ArrayList<>();
+        List<PlayerKillTotalRow> totalSaves = new ArrayList<>();
 
         for (Map.Entry<UUID, Map<UUID, Counter>> byKiller : pairCounters.entrySet()) {
             for (Map.Entry<UUID, Counter> entry : new ArrayList<>(byKiller.getValue().entrySet())) {
@@ -283,11 +330,11 @@ public class KillLimitManager {
                 applyDecay(pair, config.getPerVictimDecayMillis(), now);
                 if (pair.count <= 0) {
                     byKiller.getValue().remove(entry.getKey());
-                    module.deletePair(PlayerKillsModule.buildPairEntry(
+                    pairDeletes.add(new PlayerKillPairRow(
                             pair.rowUuid, byKiller.getKey(), entry.getKey(), 0, pair.checkpointAtEpochMs));
                 } else if (pair.dirty) {
                     pair.dirty = false;
-                    module.savePair(PlayerKillsModule.buildPairEntry(
+                    pairSaves.add(new PlayerKillPairRow(
                             pair.rowUuid, byKiller.getKey(), entry.getKey(), pair.count, pair.checkpointAtEpochMs));
                 }
             }
@@ -299,12 +346,16 @@ public class KillLimitManager {
             applyDecay(total, config.getTotalDecayMillis(), now);
             if (total.count <= 0) {
                 totalCounters.remove(entry.getKey());
-                module.deleteTotal(PlayerKillsModule.buildTotalEntry(entry.getKey(), 0, total.checkpointAtEpochMs));
+                totalDeletes.add(new PlayerKillTotalRow(entry.getKey(), 0, total.checkpointAtEpochMs));
             } else if (total.dirty) {
                 total.dirty = false;
-                module.saveTotal(PlayerKillsModule.buildTotalEntry(entry.getKey(), total.count, total.checkpointAtEpochMs));
+                totalSaves.add(new PlayerKillTotalRow(entry.getKey(), total.count, total.checkpointAtEpochMs));
             }
         }
+
+        // One batch per table per pass, not a statement each.
+        module.writePairs(pairDeletes, pairSaves);
+        module.writeTotals(totalDeletes, totalSaves);
     }
 
     /** Pending decay first, then the new kill; a counter coming from zero starts its clock now. */
@@ -322,17 +373,25 @@ public class KillLimitManager {
      * the next drop is never lost.
      */
     private static void applyDecay(@NotNull Counter counter, long periodMs, long now) {
-        if (counter.count <= 0 || periodMs <= 0) {
+        int applied = counter.count - decayedCount(counter, periodMs, now);
+        if (applied <= 0) {
             return;
+        }
+        counter.count -= applied;
+        counter.checkpointAtEpochMs = counter.count == 0 ? now : counter.checkpointAtEpochMs + applied * periodMs;
+        counter.dirty = true;
+    }
+
+    /** What the counter reads at {@code now}: one kill fewer for every full period since its checkpoint. */
+    private static int decayedCount(@NotNull Counter counter, long periodMs, long now) {
+        if (counter.count <= 0 || periodMs <= 0) {
+            return counter.count;
         }
         long steps = (now - counter.checkpointAtEpochMs) / periodMs;
         if (steps <= 0) {
-            return;
+            return counter.count;
         }
-        long applied = Math.min(steps, counter.count);
-        counter.count -= (int) applied;
-        counter.checkpointAtEpochMs = counter.count == 0 ? now : counter.checkpointAtEpochMs + applied * periodMs;
-        counter.dirty = true;
+        return counter.count - (int) Math.min(steps, counter.count);
     }
 
     /** When the count drops under the limit: the (count - limit + 1)-th next decay, from the checkpoint. */

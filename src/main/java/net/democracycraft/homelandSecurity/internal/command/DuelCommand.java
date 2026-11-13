@@ -1,12 +1,13 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.util.PlayerNames;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.internal.gameplay.duel.Duel;
+import net.democracycraft.homelandSecurity.internal.gameplay.duel.DuelActions;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.listener.investigation.fight.CombatState;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.duel.DuelChallengeMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.duel.IncomingDuelMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.duel.DuelScreens;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.service.DuelManager;
-import net.democracycraft.homelandSecurity.internal.util.DurationUtil;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.entity.Player;
@@ -27,8 +28,9 @@ import java.util.Optional;
  * {@code /duel}, also reachable as {@code /hs duel} - two players agreeing to fight, so a kill
  * between them opens no case.
  * <p>
- * Bare {@code /duel} reports the player's duel; {@code /duel <player>} challenges somebody;
- * {@code accept}, {@code decline} and {@code end} do what they say.
+ * Bare {@code /duel} opens the challenge form; {@code /duel <player>} challenges somebody, and
+ * shows them the incoming challenge; {@code accept}, {@code decline} and {@code end} do what they
+ * say. The form and the incoming screen call the same {@link DuelActions} as these commands.
  *
  * <h2>Not while fighting</h2>
  * A duel cannot start or end while either player is in a fight, for the reason consent cannot
@@ -61,13 +63,13 @@ public final class DuelCommand implements HomelandSecurityCommandBean {
     }
 
     private @NotNull List<Command<? extends Source>> build(@NotNull Command.Builder<Source> root) {
-        Command.Builder<Source> duel = root.permission(HomelandSecurityPermission.DUEL.getPermission());
+        Command.Builder<Source> duel = root.permission(DuelChallengeMenu.PERMISSION.getPermission());
 
         return List.of(
                 duel
                         .optional(TARGET, StringParser.stringParser(), CommandPlayers.onlineNames())
-                        .commandDescription(Description.of("Challenge an online player to a duel, or show your duel"))
-                        .handler(this::challengeOrStatus)
+                        .commandDescription(Description.of("Challenge an online player to a duel, or open the challenge form"))
+                        .handler(this::challengeOrForm)
                         .build(),
                 duel.literal("accept")
                         .required(TARGET, StringParser.stringParser(), CommandPlayers.onlineNames())
@@ -79,6 +81,11 @@ public final class DuelCommand implements HomelandSecurityCommandBean {
                         .commandDescription(Description.of("Decline a player's duel challenge"))
                         .handler(this::decline)
                         .build(),
+                duel.literal("view")
+                        .required(TARGET, StringParser.stringParser(), CommandPlayers.onlineNames())
+                        .commandDescription(Description.of("Open the screen for a player's duel challenge"))
+                        .handler(this::view)
+                        .build(),
                 duel.literal("end")
                         .commandDescription(Description.of("End your duel: a kill between you is a crime again"))
                         .handler(this::end)
@@ -86,7 +93,7 @@ public final class DuelCommand implements HomelandSecurityCommandBean {
         );
     }
 
-    private void challengeOrStatus(@NotNull CommandContext<Source> context) {
+    private void challengeOrForm(@NotNull CommandContext<Source> context) {
         Player player = player(context);
         if (player == null) {
             return;
@@ -94,47 +101,43 @@ public final class DuelCommand implements HomelandSecurityCommandBean {
 
         String targetName = context.<String>optional(TARGET).orElse(null);
         if (targetName == null) {
-            status(player);
+            DuelChallengeMenu.open(player, plugin, MenuNavigator.Placement.ROOT);
             return;
         }
-
-        Player target = online(player, targetName);
-        if (target == null) {
-            return;
-        }
-        if (target.equals(player)) {
-            Messages.send(player, MessageKeys.DUEL_SELF);
-            return;
-        }
-        if (freeToDuel(player, target)) {
-            duels().challenge(player, target);
-        }
+        tell(player, actions().challenge(player, targetName));
     }
 
     private void accept(@NotNull CommandContext<Source> context) {
         Player player = player(context);
-        Player challenger = player == null ? null : online(player, context.get(TARGET));
-        if (challenger == null) {
-            return;
-        }
-        // Asked first, so somebody with nothing to accept hears that rather than why they couldn't.
-        if (!duels().hasChallenge(challenger.getUniqueId(), player.getUniqueId())) {
-            noChallenge(player, challenger);
-            return;
-        }
-        // Checked again here, not only when the challenge went out: either of them may have started
-        // a fight or another duel since.
-        if (freeToDuel(player, challenger)) {
-            duels().accept(player, challenger);
+        if (player != null) {
+            tell(player, actions().accept(player, context.get(TARGET)));
         }
     }
 
     private void decline(@NotNull CommandContext<Source> context) {
         Player player = player(context);
-        Player challenger = player == null ? null : online(player, context.get(TARGET));
-        if (challenger != null && !duels().decline(player, challenger)) {
-            noChallenge(player, challenger);
+        if (player != null) {
+            tell(player, actions().decline(player, context.get(TARGET)));
         }
+    }
+
+    /** Opens the incoming-duel screen, from the [View] link in the challenge message. */
+    private void view(@NotNull CommandContext<Source> context) {
+        Player player = player(context);
+        if (player == null) {
+            return;
+        }
+        String challengerName = context.get(TARGET);
+        Optional<Player> named = CommandPlayers.onlineOrTell(player, challengerName, MessageKeys.DUEL_NO_CHALLENGE);
+        if (named.isEmpty()) {
+            return;
+        }
+        Player challenger = named.get();
+        if (!plugin.getDuelManager().hasChallenge(challenger.getUniqueId(), player.getUniqueId())) {
+            Messages.send(player, MessageKeys.DUEL_NO_CHALLENGE, Messages.value("player", challengerName));
+            return;
+        }
+        IncomingDuelMenu.openRoot(player, plugin, challenger);
     }
 
     private void end(@NotNull CommandContext<Source> context) {
@@ -153,37 +156,10 @@ public final class DuelCommand implements HomelandSecurityCommandBean {
         duels().end(player);
     }
 
-    private void status(@NotNull Player player) {
-        Optional<Duel> duel = duels().duelOf(player.getUniqueId());
-        if (duel.isEmpty()) {
-            Messages.send(player, MessageKeys.DUEL_STATUS_NONE);
-            return;
-        }
-        Messages.send(player, MessageKeys.DUEL_STATUS_DUELLING,
-                Messages.value("player", PlayerNames.displayName(duel.get().opponentOf(player.getUniqueId()))),
-                Messages.value("time", DurationUtil.format(duels().remainingMillis(duel.get()))));
-    }
-
-    /** Neither player is in a duel or a fight; when one is, the player asking is told which. */
-    private boolean freeToDuel(@NotNull Player player, @NotNull Player other) {
-        return free(player, player, MessageKeys.DUEL_ALREADY_DUELLING, MessageKeys.DUEL_IN_COMBAT)
-                && free(player, other, MessageKeys.DUEL_TARGET_DUELLING, MessageKeys.DUEL_TARGET_IN_COMBAT);
-    }
-
-    private boolean free(@NotNull Player asking, @NotNull Player who, @NotNull String duellingKey, @NotNull String inCombatKey) {
-        String refusal = duels().duelOf(who.getUniqueId()).isPresent() ? duellingKey
-                : inCombat(who) ? inCombatKey
-                : null;
-        if (refusal == null) {
-            return true;
-        }
-        Messages.send(asking, refusal, Messages.value("player", PlayerNames.displayName(who.getUniqueId())));
-        return false;
-    }
-
-    private void noChallenge(@NotNull Player player, @NotNull Player challenger) {
-        Messages.send(player, MessageKeys.DUEL_NO_CHALLENGE,
-                Messages.value("player", PlayerNames.displayName(challenger.getUniqueId())));
+    /** Tells the player why an action did not happen, when it did not. */
+    private static void tell(@NotNull Player player, @NotNull Optional<DuelActions.Refused> refused) {
+        refused.ifPresent(why -> Messages.send(player, why.reason().messageKey(),
+                Messages.value("player", why.playerName())));
     }
 
     private boolean inCombat(@NotNull Player player) {
@@ -191,11 +167,11 @@ public final class DuelCommand implements HomelandSecurityCommandBean {
     }
 
     private static @Nullable Player player(@NotNull CommandContext<Source> context) {
-        return CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.DUEL_PLAYERS_ONLY);
+        return CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.DUEL_PLAYERS_ONLY).orElse(null);
     }
 
-    private static @Nullable Player online(@NotNull Player asking, @NotNull String name) {
-        return CommandPlayers.onlineOrTell(asking, name, MessageKeys.DUEL_TARGET_OFFLINE);
+    private @NotNull DuelActions actions() {
+        return DuelScreens.actions(plugin);
     }
 
     private @NotNull DuelManager duels() {

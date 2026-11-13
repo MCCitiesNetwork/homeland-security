@@ -1,13 +1,10 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
-import io.papermc.paper.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogFactory;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.record.WantedCreateMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.WantedCreateMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.WantedBoardMenu;
-import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.command.CommandSender;
@@ -23,8 +20,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The wanted list and the entries behind it.
@@ -41,9 +38,8 @@ public record WantedCommand(@NotNull HomelandSecurity plugin) implements Homelan
      * The any-of gate the old module declared. Viewing and creating are checked separately against
      * their own nodes, because each denial has its own message to explain itself with.
      */
-    private static final Permission WANTED = Permission.anyOf(
-            Permission.permission(HomelandSecurityPermission.WANTED_VIEW.getPermission()),
-            Permission.permission(HomelandSecurityPermission.WANTED_CREATE.getPermission()));
+    private static final Permission WANTED = CommandPlayers.anyOf(WantedBoardMenu.PERMISSION,
+            HomelandSecurityPermission.WANTED_CREATE);
 
     public WantedCommand {
         Objects.requireNonNull(plugin, "plugin");
@@ -51,45 +47,32 @@ public record WantedCommand(@NotNull HomelandSecurity plugin) implements Homelan
 
     @Override
     public @NotNull List<Command<? extends Source>> commands(@NotNull Command.Builder<Source> builder) {
-        Command<Source> list = builder
-                .literal("wanted")
-                .commandDescription(Description.of("Shows everyone currently wanted"))
-                .permission(WANTED)
-                .handler(this::executeList)
-                .build();
-
-        Command<Source> create = builder
-                .literal("wanted")
-                .literal("create")
-                // A name, not an online player: the resolver behind it accepts UUIDs and accounts
-                // that have never joined this server, so an officer can file on someone offline.
-                .required(TARGET, StringParser.stringParser(), CommandPlayers.onlineNamesFor(HomelandSecurityPermission.WANTED_CREATE))
-                .commandDescription(Description.of("Files a wanted entry against a player"))
-                .permission(WANTED)
-                .handler(this::executeCreate)
-                .build();
-
-        return List.of(list, create);
+        return build(builder.literal("wanted"));
     }
 
     /**
      * {@code /wanted} and {@code /wanted create <player>}, the standalone forms.
      * <p>
      * A root of its own rather than an alias, so it needs the manager the tree is registered with
-     * rather than the {@code /hs} builder every other bean receives. Both run the same handlers as
-     * the subcommands: a shortcut that reimplements what it points at drifts from it.
+     * rather than the {@code /hs} builder every other bean receives. Both are built by the same
+     * method as the subcommands: a shortcut that reimplements what it points at drifts from it.
      *
      * @param manager the manager these commands will be registered with
      */
     public @NotNull List<Command<? extends Source>> shortcutCommands(@NotNull CommandManager<Source> manager) {
+        return build(manager.commandBuilder("wanted"));
+    }
+
+    private @NotNull List<Command<? extends Source>> build(@NotNull Command.Builder<Source> wanted) {
         return List.of(
-                manager.commandBuilder("wanted")
-                        .commandDescription(Description.of("Shows everyone currently wanted"))
+                wanted.commandDescription(Description.of("Shows everyone currently wanted"))
                         .permission(WANTED)
                         .handler(this::executeList)
                         .build(),
-                manager.commandBuilder("wanted")
-                        .literal("create")
+                wanted.literal("create")
+                        // A name, not an online player: the resolver behind it accepts UUIDs and
+                        // accounts that have never joined this server, so an officer can file on
+                        // someone offline.
                         .required(TARGET, StringParser.stringParser(), CommandPlayers.onlineNamesFor(HomelandSecurityPermission.WANTED_CREATE))
                         .commandDescription(Description.of("Files a wanted entry against a player"))
                         .permission(WANTED)
@@ -104,12 +87,12 @@ public record WantedCommand(@NotNull HomelandSecurity plugin) implements Homelan
             return;
         }
 
-        if (!HomelandSecurityPermission.WANTED_VIEW.has(viewer)) {
+        if (!WantedBoardMenu.PERMISSION.has(viewer)) {
             Messages.send(viewer, MessageKeys.WANTED_LIST_NO_PERMISSION);
             return;
         }
 
-        WantedBoardMenu.open(viewer, plugin);
+        WantedBoardMenu.open(viewer, plugin, MenuNavigator.Placement.ROOT);
     }
 
     private void executeCreate(@NotNull CommandContext<Source> context) {
@@ -124,37 +107,9 @@ public record WantedCommand(@NotNull HomelandSecurity plugin) implements Homelan
         }
 
         String targetInput = context.get(TARGET);
-        PlayerTargetResolver.resolve(plugin, targetInput)
-                .thenAccept(target -> plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (!officer.isOnline()) {
-                        return;
-                    }
-                    if (target == null) {
-                        Messages.send(officer, MessageKeys.COMMON_PLAYER_NOT_FOUND, Messages.value("player", targetInput));
-                        return;
-                    }
-
-                    WantedCreateMenuConfig config = new WantedCreateMenuConfig(
-                            plugin.getWantedCreateMenuConfig(),
-                            Map.of(
-                                    "%player_name%", target.name(),
-                                    "%officer_name%", officer.getName()
-                            )
-                    );
-
-                    Dialog dialog = DialogFactory.create(
-                            new WantedCreateMenu(plugin, target.uniqueIdentifier(), target.name(), config));
-
-                    if (dialog != null) {
-                        officer.showDialog(dialog);
-                    }
-                }))
-                .exceptionally(throwable -> {
-                    plugin.getServer().getScheduler().runTask(plugin, () -> Messages.send(officer, MessageKeys.WANTED_RESOLVE_FAILED,
-                            Messages.value("player", targetInput),
-                            Messages.value("error", throwable.getMessage())));
-                    return null;
-                });
+        CommandPlayers.withTarget(plugin, officer, targetInput,
+                target -> WantedCreateMenu.open(officer, plugin, target.uniqueIdentifier(), target.name(),
+                        MenuNavigator.Placement.ROOT));
     }
 
     /**
@@ -164,10 +119,11 @@ public record WantedCommand(@NotNull HomelandSecurity plugin) implements Homelan
     private @Nullable Player viewer(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
 
-        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.WANTED_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.WANTED_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return null;
         }
+        Player player = asPlayer.get();
         if (!plugin.isPlayerRecordManagerReady()) {
             Messages.send(sender, MessageKeys.WANTED_RECORDS_LOADING);
             return null;

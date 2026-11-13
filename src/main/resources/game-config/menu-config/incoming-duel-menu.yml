@@ -1,0 +1,30 @@
+# Incoming duel: the screen a player is shown when somebody challenges them. Accept starts the duel.
+# Decline, in the exit slot, declines it, and so does closing the screen with escape. The timings are
+# in game-config/duel-config.yml.
+
+# The area part of the title, shown first in bold (MiniMessage). Placeholders: %challenger_name%, %duration%, %expires_in%
+title-area: 'DUEL %challenger_name%'
+# The subject part of the title, after the area (MiniMessage). Same placeholders as title-area.
+title-subject: 'Challenge'
+# First body line (MiniMessage). Same placeholders as title-area.
+challenged-minimessage: '<white>%challenger_name%<gray> challenged you to a duel.'
+# Second body line (MiniMessage). Placeholders: %duration% (how long a duel lasts), and those of title-area
+info-minimessage: '<gray>It lasts <white>%duration%<gray>. While it lasts, a kill between the two of you opens no case. Neither of you can be in a fight when it starts.'
+# Third body line (MiniMessage). Placeholders: %expires_in% (how long the challenge had left when the screen opened), and those of title-area
+expiry-minimessage: '<gray>The challenge runs out in <white>%expires_in%<gray>.'
+# Text of the button that accepts the challenge and starts the duel. The button's role sets its colour (MiniMessage).
+accept-label: 'Accept'
+# Text of the exit button, which declines the challenge (MiniMessage).
+decline-label: 'Decline'
+# Status line when the challenger is no longer online. Placeholders: %player_name% (the challenger), and those of title-area
+offline-status: '%player_name% is no longer online.'
+# Status line when the challenge is no longer open: it ran out, was answered in chat, or the challenger started another duel. Same placeholders as offline-status.
+no-challenge-status: 'The challenge from %player_name% is no longer open.'
+# Status line when the player is already in a duel. Same placeholders as offline-status.
+already-duelling-status: 'You are already in a duel. End it with /duel end first.'
+# Status line when the player is in a fight. Same placeholders as offline-status.
+in-combat-status: 'You are in a fight. Wait until it is over to start a duel.'
+# Status line when the challenger is already in a duel. Same placeholders as offline-status.
+challenger-duelling-status: '%player_name% is already in a duel.'
+# Status line when the challenger is in a fight. Same placeholders as offline-status.
+challenger-in-combat-status: '%player_name% is in a fight. Wait until it is over.'

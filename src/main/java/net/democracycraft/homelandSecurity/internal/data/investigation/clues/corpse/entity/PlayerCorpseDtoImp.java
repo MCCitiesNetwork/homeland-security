@@ -1,6 +1,6 @@
 package net.democracycraft.homelandSecurity.internal.data.investigation.clues.corpse.entity;
 
-import net.democracycraft.democracyLib.api.data.SkinDto;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import net.democracycraft.homelandSecurity.api.data.DescribableDto;
 import net.democracycraft.homelandSecurity.api.data.KeyedDescribableDto;
 import net.democracycraft.homelandSecurity.api.data.LocationDto;
@@ -20,7 +20,7 @@ public class PlayerCorpseDtoImp extends EntityCorpseDtoImp implements PlayerCorp
     @Serial
     private static final long serialVersionUID = 1L;
 
-    // Kept as strings: SkinDto is not ours to promise serializable.
+    // Kept as strings: ProfileProperty is not serializable.
     private final @Nullable String skinValue;
     private final @Nullable String skinSignature;
 
@@ -43,15 +43,15 @@ public class PlayerCorpseDtoImp extends EntityCorpseDtoImp implements PlayerCorp
             @NotNull LocationDto location,
             @NotNull UUID entityUniqueIdentifier,
             @Nullable String playerName,
-            @Nullable SkinDto skin
+            @Nullable ProfileProperty skin
     ) {
         super(corpseId, entityUniqueIdentifier, timeOfDeath, location, "PLAYER", investigationUniqueIdentifier, createPlayerKeyedDescribable(playerName));
-        this.skinValue = skin == null ? null : skin.value();
-        this.skinSignature = skin == null ? null : skin.signature();
+        this.skinValue = skin == null ? null : skin.getValue();
+        this.skinSignature = skin == null ? null : skin.getSignature();
     }
 
     @Override
-    public @Nullable SkinDto skin() {
+    public @Nullable ProfileProperty skin() {
         return Skins.of(skinValue, skinSignature);
     }
 

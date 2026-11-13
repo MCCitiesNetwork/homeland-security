@@ -13,8 +13,10 @@ import java.util.stream.Collectors;
  * {@code discord-webhooks-config.yml}.
  * <p>
  * One entry per case status rather than one for "the status changed", so a public channel can hear
- * that a case was solved without hearing every claim and search along the way. Nothing here names a
- * suspect: a webhook is often a public channel, and who did it is what the detectives find out.
+ * that a case was solved without hearing every claim and search along the way. Only
+ * {@link #CASE_SUSPECTS_NAMED} and {@link #CHARGE_VOIDED} name a suspect, each as an event of its own
+ * so a channel hears it only by listing it: a webhook is often a public channel, and who did it is
+ * what the detectives find out.
  */
 public enum WebhookEvent {
 
@@ -42,7 +44,11 @@ public enum WebhookEvent {
     PAYOUT_MADE("payout-made"),
     PAYOUT_REFUSED("payout-refused"),
     DUEL_STARTED("duel-started"),
-    DUEL_ENDED("duel-ended");
+    DUEL_ENDED("duel-ended"),
+    /** Names no suspect: the case, who voided it and why. */
+    CASE_VOIDED("case-voided"),
+    /** Staff only by nature: names the player whose charge was voided. */
+    CHARGE_VOIDED("charge-voided");
 
     private final String key;
 

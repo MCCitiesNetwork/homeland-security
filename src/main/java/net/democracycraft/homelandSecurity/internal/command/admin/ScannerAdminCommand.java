@@ -4,6 +4,7 @@ import net.democracycraft.homelandSecurity.HomelandSecurity;
 import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.command.CommandPlayers;
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
+import net.democracycraft.homelandSecurity.internal.util.Failures;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.Location;
@@ -20,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code /hs admin scanner add|remove} - registers or unregisters an investigation scanner at the
@@ -31,8 +33,8 @@ import java.util.Objects;
  */
 public record ScannerAdminCommand(@NotNull HomelandSecurity plugin) implements HomelandSecurityCommandBean {
 
-    /** How far the sender may stand from the block they are pointing at. */
-    private static final int TARGET_BLOCK_RANGE = 5;
+    /** How far the sender may stand from the block they are pointing at. The Scanners screen uses it too. */
+    public static final int TARGET_BLOCK_RANGE = 5;
 
     public ScannerAdminCommand {
         Objects.requireNonNull(plugin, "plugin");
@@ -89,7 +91,7 @@ public record ScannerAdminCommand(@NotNull HomelandSecurity plugin) implements H
                 )
                 .exceptionally(ex -> {
                     plugin.getServer().getScheduler().runTask(plugin, () ->
-                            Messages.send(sender, MessageKeys.ADMIN_SCAN_ADD_FAILED, Messages.value("error", ex.getMessage()))
+                            Messages.send(sender, MessageKeys.ADMIN_SCAN_ADD_FAILED, Messages.value("error", Failures.messageOf(ex)))
                     );
                     return null;
                 });
@@ -119,7 +121,7 @@ public record ScannerAdminCommand(@NotNull HomelandSecurity plugin) implements H
                 )
                 .exceptionally(ex -> {
                     plugin.getServer().getScheduler().runTask(plugin, () ->
-                            Messages.send(sender, MessageKeys.ADMIN_SCAN_REMOVE_FAILED, Messages.value("error", ex.getMessage()))
+                            Messages.send(sender, MessageKeys.ADMIN_SCAN_REMOVE_FAILED, Messages.value("error", Failures.messageOf(ex)))
                     );
                     return null;
                 });
@@ -130,10 +132,11 @@ public record ScannerAdminCommand(@NotNull HomelandSecurity plugin) implements H
      * none - the console has no view, and a player may be aiming at open air.
      */
     private @Nullable Location targetedBlock(@NotNull CommandSender sender) {
-        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_SCAN_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.ADMIN_SCAN_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return null;
         }
+        Player player = asPlayer.get();
 
         Block aimingBlock = player.getTargetBlockExact(TARGET_BLOCK_RANGE);
         if (aimingBlock == null) {

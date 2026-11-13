@@ -9,7 +9,6 @@ import org.jetbrains.annotations.Nullable;
  */
 public class InvestigationMenuConfigProvider {
 
-    private @Nullable InvestigationDetailMenuSettings investigationDetailMenuConfig;
     private @Nullable InvestigationClueListMenuSettings investigationClueListMenuConfig;
     private @Nullable InvestigationItemClueMenuSettings investigationItemClueMenuConfig;
     private @Nullable InvestigationCorpseClueMenuSettings investigationCorpseClueMenuConfig;
@@ -20,9 +19,70 @@ public class InvestigationMenuConfigProvider {
     private @Nullable MurderInvestigationMenuSettings murderInvestigationDetailMenuConfig;
     private @Nullable AttackListMenuSettings attackListMenuConfig;
     private @Nullable WeaponAttackMenuSettings weaponAttackMenuConfig;
+    private @Nullable CaseAdminMenuSettings caseAdminMenuConfig;
+    private @Nullable RemoveDetectiveConfirmMenuSettings removeDetectiveConfirmMenuConfig;
+    private @Nullable DeleteCaseConfirmMenuSettings deleteCaseConfirmMenuConfig;
+    private @Nullable CaseAdminCluesMenuSettings caseAdminCluesMenuConfig;
+    private @Nullable SetProgressMenuSettings setProgressMenuConfig;
 
-    public void setInvestigationDetailMenuConfig(@NotNull InvestigationDetailMenuSettings settings) {
-        this.investigationDetailMenuConfig = settings;
+    public void setCaseAdminCluesMenuConfig(@NotNull CaseAdminCluesMenuSettings settings) {
+        this.caseAdminCluesMenuConfig = settings;
+    }
+
+    public void setSetProgressMenuConfig(@NotNull SetProgressMenuSettings settings) {
+        this.setProgressMenuConfig = settings;
+    }
+
+    /** Read at dialog build time, never held: {@code /hs reload} swaps the instance. */
+    public @NotNull CaseAdminCluesMenuSettings getCaseAdminCluesMenuConfig() {
+        if (caseAdminCluesMenuConfig == null) {
+            throw new IllegalStateException("CaseAdminCluesMenuConfig is not loaded yet.");
+        }
+        return caseAdminCluesMenuConfig;
+    }
+
+    /** Read at dialog build time, never held: {@code /hs reload} swaps the instance. */
+    public @NotNull SetProgressMenuSettings getSetProgressMenuConfig() {
+        if (setProgressMenuConfig == null) {
+            throw new IllegalStateException("SetProgressMenuConfig is not loaded yet.");
+        }
+        return setProgressMenuConfig;
+    }
+
+    public void setCaseAdminMenuConfig(@NotNull CaseAdminMenuSettings settings) {
+        this.caseAdminMenuConfig = settings;
+    }
+
+    public void setRemoveDetectiveConfirmMenuConfig(@NotNull RemoveDetectiveConfirmMenuSettings settings) {
+        this.removeDetectiveConfirmMenuConfig = settings;
+    }
+
+    public void setDeleteCaseConfirmMenuConfig(@NotNull DeleteCaseConfirmMenuSettings settings) {
+        this.deleteCaseConfirmMenuConfig = settings;
+    }
+
+    /** Read at dialog build time, never held: {@code /hs reload} swaps the instance. */
+    public @NotNull CaseAdminMenuSettings getCaseAdminMenuConfig() {
+        if (caseAdminMenuConfig == null) {
+            throw new IllegalStateException("CaseAdminMenuConfig is not loaded yet.");
+        }
+        return caseAdminMenuConfig;
+    }
+
+    /** Read at dialog build time, never held: {@code /hs reload} swaps the instance. */
+    public @NotNull RemoveDetectiveConfirmMenuSettings getRemoveDetectiveConfirmMenuConfig() {
+        if (removeDetectiveConfirmMenuConfig == null) {
+            throw new IllegalStateException("RemoveDetectiveConfirmMenuConfig is not loaded yet.");
+        }
+        return removeDetectiveConfirmMenuConfig;
+    }
+
+    /** Read at dialog build time, never held: {@code /hs reload} swaps the instance. */
+    public @NotNull DeleteCaseConfirmMenuSettings getDeleteCaseConfirmMenuConfig() {
+        if (deleteCaseConfirmMenuConfig == null) {
+            throw new IllegalStateException("DeleteCaseConfirmMenuConfig is not loaded yet.");
+        }
+        return deleteCaseConfirmMenuConfig;
     }
 
     public void setWeaponAttackMenuConfig(@NotNull WeaponAttackMenuSettings settings) {
@@ -51,13 +111,6 @@ public class InvestigationMenuConfigProvider {
 
     public void setAttackListMenuConfig(@NotNull AttackListMenuSettings settings) {
         this.attackListMenuConfig = settings;
-    }
-
-    public @NotNull InvestigationDetailMenuSettings getInvestigationDetailMenuConfig() {
-        if (investigationDetailMenuConfig == null) {
-            throw new IllegalStateException("InvestigationDetailMenuConfig is not loaded yet.");
-        }
-        return investigationDetailMenuConfig;
     }
 
     public @NotNull InvestigationClueListMenuSettings getInvestigationClueListMenuConfig() {
@@ -143,8 +196,7 @@ public class InvestigationMenuConfigProvider {
     }
 
     public boolean isFullyLoaded() {
-        return investigationDetailMenuConfig != null
-                && investigationClueListMenuConfig != null
+        return investigationClueListMenuConfig != null
                 && investigationItemClueMenuConfig != null
                 && investigationCorpseClueMenuConfig != null
                 && investigationSuspectListMenuConfig != null

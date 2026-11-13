@@ -15,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code /consent}, also reachable as {@code /hs consent} - whether the player's own death is
@@ -99,18 +100,20 @@ public final class ConsentCommand implements HomelandSecurityCommandBean {
     }
 
     private void status(@NotNull CommandContext<Source> context) {
-        Player player = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.CONSENT_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.CONSENT_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player player = asPlayer.get();
 
         String targetName = context.<String>optional(TARGET).orElse(null);
-        Player target = targetName == null
-                ? player
+        Optional<Player> named = targetName == null
+                ? Optional.of(player)
                 : CommandPlayers.onlineOrTell(player, targetName, MessageKeys.CONSENT_TARGET_OFFLINE);
-        if (target == null) {
+        if (named.isEmpty()) {
             return;
         }
+        Player target = named.get();
 
         boolean consented = plugin.getKillConsentManager().hasConsented(target.getUniqueId());
         if (target.equals(player)) {
@@ -122,10 +125,11 @@ public final class ConsentCommand implements HomelandSecurityCommandBean {
     }
 
     private void set(@NotNull CommandContext<Source> context, boolean on) {
-        Player player = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.CONSENT_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(context.sender().source(), MessageKeys.CONSENT_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player player = asPlayer.get();
 
         if (CombatState.isInCombat(plugin.getFightManager(), plugin.getServer(), player.getUniqueId())) {
             Messages.send(player, MessageKeys.CONSENT_IN_COMBAT);

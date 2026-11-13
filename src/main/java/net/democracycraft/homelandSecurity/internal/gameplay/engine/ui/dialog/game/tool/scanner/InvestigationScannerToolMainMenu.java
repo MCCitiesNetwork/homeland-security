@@ -1,38 +1,48 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.tool.scanner;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import io.papermc.paper.dialog.Dialog;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.internal.util.message.Messages;
-import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.api.gameplay.engine.management.InvestigationManager;
-import net.democracycraft.homelandSecurity.api.util.CaseReference;
 import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationAccessHelper;
 import net.democracycraft.homelandSecurity.api.gameplay.tool.scanner.InvestigationScanner;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.InvestigationScannerMainMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.tool.ToolMenu;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import net.democracycraft.homelandSecurity.internal.gameplay.tool.scanner.InventoryClues;
+import net.democracycraft.homelandSecurity.api.util.CaseReference;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.tool.scanner.InvestigationScannerMainMenuSettings;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.tool.scanner.EvidenceAnalysisRun;
+import net.democracycraft.homelandSecurity.internal.gameplay.tool.scanner.InventoryClues;
+import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
+import net.democracycraft.homelandSecurity.internal.util.message.Messages;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.democracycraft.homelandSecurity.api.gameplay.investigation.progress.InvestigationAccessHelper;
-import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
-import org.jetbrains.annotations.Nullable;
-import org.bukkit.entity.Player;
-import org.jetbrains.annotations.NotNull;
 
-@Dialog
-public class InvestigationScannerToolMainMenu extends ToolMenu<InvestigationScanner, InvestigationScannerMainMenuConfig> {
+/**
+ * The scanner bench screen: what the detective carries, and a button that analyses all of it.
+ * Analysing closes the screen, and the result is said in chat when the bench finishes.
+ */
+public class InvestigationScannerToolMainMenu implements NavigableMenu {
 
-    private final InvestigationManager investigationManager;
-    private final HomelandSecurity plugin;
+    private final @NotNull InvestigationScanner tool;
+    private final @NotNull ScreenText<InvestigationScannerMainMenuSettings> text;
+    private final @NotNull InvestigationManager investigationManager;
+    private final @NotNull HomelandSecurity plugin;
 
     /**
      * Whose evidence the body lists, or null when the menu is built for nobody in particular.
@@ -43,50 +53,83 @@ public class InvestigationScannerToolMainMenu extends ToolMenu<InvestigationScan
      */
     private final @Nullable Player viewer;
 
+    /**
+     * @param placeholders the values the screen's text binds, keyed with their percent signs
+     */
     public InvestigationScannerToolMainMenu(
             @NotNull InvestigationScanner tool,
-            @NotNull InvestigationScannerMainMenuConfig config,
+            @NotNull Map<String, String> placeholders,
             @NotNull InvestigationManager investigationManager,
             @NotNull HomelandSecurity plugin,
             @Nullable Player viewer
     ) {
-        super(tool, config);
+        this(tool, new ScreenText<>(plugin.getInvestigationScannerMainMenuConfig(), placeholders),
+                investigationManager, plugin, viewer);
+    }
+
+    private InvestigationScannerToolMainMenu(
+            @NotNull InvestigationScanner tool,
+            @NotNull ScreenText<InvestigationScannerMainMenuSettings> text,
+            @NotNull InvestigationManager investigationManager,
+            @NotNull HomelandSecurity plugin,
+            @Nullable Player viewer
+    ) {
+        this.tool = tool;
+        this.text = text;
         this.investigationManager = investigationManager;
         this.plugin = plugin;
         this.viewer = viewer;
     }
 
-    /**
-     * What the detective is carrying, listed on the screen itself.
-     * <p>
-     * This was a button opening a list of the same thing. The list was read and then left - there
-     * was nothing to do in it that the analyse button here does not do to all of it at once - so it
-     * is one screen now instead of two.
-     */
-    @DialogBody(id = "carried_evidence", order = 2)
-    public io.papermc.paper.registry.data.dialog.body.DialogBody carriedEvidence() {
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        DialogStyle style = plugin.getDialogStyle();
         List<InventoryClues.Carried> carried =
                 viewer == null ? List.of() : InventoryClues.carriedBy(plugin, viewer);
-
-        return io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(
-                carried.isEmpty() ? config.carriedEvidenceNone() : evidenceList(carried),
-                config.carriedEvidenceWidth());
+        return MenuDialogs.screen(
+                this,
+                style,
+                Breadcrumb.title(style, text.area(), text.title()),
+                status,
+                Arrays.asList(
+                        MenuDialogs.text(style, tool.getName()),
+                        MenuDialogs.text(style, carried.isEmpty()
+                                ? text.text(text.settings().carriedEvidenceNoneMiniMessage())
+                                : evidenceList(carried)),
+                        MenuDialogs.text(style, tool.getDescription())),
+                List.of(),
+                Arrays.asList(analyseEvidenceButton(style, carried)),
+                exitButton(style));
     }
 
-    /** Header, then one line per piece, each naming the case it belongs to. */
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new InvestigationScannerToolMainMenu(tool, text, investigationManager, plugin, viewer);
+    }
+
+    @Override
+    public @NotNull Component subject() {
+        return text.title();
+    }
+
+    /**
+     * What the detective is carrying, listed on the screen itself: the header, unless it is blank,
+     * then one line per piece, each naming the case it belongs to.
+     */
     private @NotNull Component evidenceList(@NotNull List<InventoryClues.Carried> carried) {
         PlainTextComponentSerializer plainText = PlainTextComponentSerializer.plainText();
+        InvestigationScannerMainMenuSettings settings = text.settings();
 
         Component list = Component.empty();
-        Component header = config.carriedEvidenceHeader(carried.size());
-        if (header != null) {
-            list = list.append(header);
+        String header = settings.carriedEvidenceHeaderMiniMessage();
+        if (header != null && !header.isBlank()) {
+            list = list.append(text.text(header, Map.of("%count%", String.valueOf(carried.size()))));
         }
 
         for (InventoryClues.Carried piece : carried) {
-            list = list.append(Component.newline()).append(config.carriedEvidenceLine(
-                    plainText.serialize(piece.clue().getKeyedDescribable().getName()),
-                    caseNameOf(piece.investigationId())));
+            list = list.append(Component.newline()).append(text.text(settings.carriedEvidenceLineMiniMessage(), Map.of(
+                    "%clue_name%", plainText.serialize(piece.clue().getKeyedDescribable().getName()),
+                    "%case%", caseNameOf(piece.investigationId()))));
         }
         return list;
     }
@@ -101,52 +144,35 @@ public class InvestigationScannerToolMainMenu extends ToolMenu<InvestigationScan
     }
 
     /**
-     * The batch action: everything carried, analysed in one run.
-     * <p>
-     * Deliberately carries no count. The scanner caches one dialog and shows it to everyone who
-     * uses the bench, so a number baked in when it was built would be somebody else's. The handler
-     * reads the inventory at the moment of the click, which is the only time it is true anyway.
+     * The batch action: everything carried, analysed in one run. Left out when nothing carried is
+     * evidence. It carries no count: the handler reads the inventory again at the click.
      */
-    @DialogButton(id = "analyse_evidence", order = 0)
-    ActionButton.Builder analyseEvidenceButton() {
-        return ActionButton.builder(config.analyseButtonText())
-                .width(config.analyseButtonWidth());
-    }
-
-    /**
-     * The way out.
-     * <p>
-     * A screen whose only button commits an action is a screen a detective cannot look at and think
-     * better of. Escape closes a dialog too, but a button is the visible answer to "how do I leave",
-     * and every other screen in the plugin offers one.
-     */
-    @DialogButton(id = "close", order = 10)
-    ActionButton.Builder closeButton() {
-        return ActionButton.builder(config.closeButtonText()).width(config.closeButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "close")
-    void onCloseClicked(@NotNull DialogContext context) {
-        if (context.getAudience() instanceof Player player) {
-            player.closeDialog();
+    private @Nullable MenuButton analyseEvidenceButton(@NotNull DialogStyle style,
+                                                       @NotNull List<InventoryClues.Carried> carried) {
+        if (carried.isEmpty()) {
+            return null;
         }
+        return MenuDialogs.button(style, ButtonRole.ACTION, text.text(text.settings().analyseLabel()), null,
+                (player, _) -> analyse(player));
     }
 
-    @DialogButtonHandler(buttonId = "analyse_evidence")
-    void onAnalyseEvidenceClicked(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
+    /** Back, or Close on a screen built for nobody in particular. */
+    private @NotNull MenuButton exitButton(@NotNull DialogStyle style) {
+        return viewer == null
+                ? MenuDialogs.exit(style, style.closeLabel(), (player, _) -> MenuNavigator.back(player))
+                : MenuDialogs.backExit(style, viewer);
+    }
 
+    private void analyse(@NotNull Player player) {
         List<InventoryClues.Carried> batch = InventoryClues.carriedBy(plugin, player);
-
-        // The screen closes either way, and what happened is said in chat. A result used to open
-        // another dialog on top of this one, which meant reading it and then dismissing two screens
-        // to get back to the bench.
-        player.closeDialog();
-
         if (batch.isEmpty()) {
-            Messages.send(player, MessageKeys.SCANNER_NOTHING_CARRIED);
+            MenuNavigator.complete(player, StatusLine.error(text.text(text.settings().nothingCarriedStatus())));
             return;
         }
+
+        // The bench works while the detective waits beside it, so the screen closes and the result
+        // is said in chat when the run ends.
+        player.closeDialog();
 
         EvidenceAnalysisRun.start(plugin, player, batch, plugin.getScannerAnalysisConfig(),
                 outcomes -> player.sendMessage(summarise(outcomes)));
@@ -193,5 +219,4 @@ public class InvestigationScannerToolMainMenu extends ToolMenu<InvestigationScan
         }
         return Messages.of(MessageKeys.SCANNER_REFUSED_UNKNOWN, count);
     }
-
 }

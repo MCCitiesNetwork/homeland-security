@@ -1,8 +1,12 @@
-# Width of investigation title in pixels
-investigation-title-width: 250
+# The case screen: what is known about one murder, and the way into each part of the case.
+# Button labels carry no colour: each button's role sets it.
 
-# The MiniMessage title of the menu. Placeholders: %investigation_title%
-investigation-menu-title-minimessage: '<gray>Murder Report: <gold>%investigation_title%</gold>'
+# The area named in the title. Placeholders: %case_reference% and the others below
+title-area: 'CASE %case_reference%'
+
+# What this screen is called in its title, and on the Back button of a screen opened from it.
+# It is read by every screen opened from this one, so it takes only: %case_reference%, %investigation_title%, %victim_name%
+title-subject: 'Case file'
 
 # Label showing investigation name. Placeholders: %investigation_title%
 investigation-name-minimessage: '<gray>Case <white>#%investigation_id% <dark_gray>| <gray>Victim: <white>%victim_name%'
@@ -10,83 +14,65 @@ investigation-name-minimessage: '<gray>Case <white>#%investigation_id% <dark_gra
 # Label showing investigation status. Placeholders: %investigation_status%
 investigation-status-minimessage: '<gray>Status: %investigation_status%'
 
-# Text for the view clues button. Placeholders: %clue_count%
-view-clues-button-minimessage: '<blue><b>Evidence</b> <dark_gray>(%clue_count%)'
+# Label showing death cause. Placeholders: %death_cause%
+death-cause-minimessage: '<gray>Cause of Death: <red>%death_cause%'
 
-# Width of view clues button in pixels
-view-clues-button-width: 116
+# Where the crime happened. Placeholders: %crime_location%
+crime-location-minimessage: '<gray>Location: <white>%crime_location%'
 
-# Text for the view suspects button. Placeholders: %suspect_count%
-view-suspects-button-minimessage: '<blue><b>Suspects</b> <dark_gray>(%suspect_count%)'
+# When the fight happened and who was in it. Placeholders: %fight_start%, %fight_end%, %involved_players%, %attack_count%
+incident-minimessage: '<gray>Incident: <white>%fight_start% <dark_gray>| <gray>Involved: <white>%involved_players%'
 
-# Width of view suspects button in pixels
-view-suspects-button-width: 116
+# Label showing if it was self defence. Shown only when it was. Placeholders: %self_defence%
+self-defence-minimessage: '<gray>Self-defence: <white>%self_defence%'
 
-# Text for the view crime scene button
-view-crime-scene-button-minimessage: '<blue><b>Crime Scene</b>'
+# Button opening the evidence list. Placeholders: %clue_count%
+evidence-label: 'Evidence (%clue_count%)'
 
-# Width of view crime scene button in pixels
-view-crime-scene-button-width: 116
+# Button opening the suspect list. Placeholders: %suspect_count%
+suspects-label: 'Suspects (%suspect_count%)'
 
-# Text for the close investigation button
-close-investigation-button-minimessage: '<green><b>Solve Case</b>'
+# Button opening the attack log. Placeholders: %attack_count%
+attacks-label: 'Attacks (%attack_count%)'
 
-# Width of close investigation button in pixels
-close-investigation-button-width: 116
+# Button opening your steps on this case. Shown only to the case's own detectives.
+steps-label: 'My steps'
 
-# Hover text on the solve button. Solving no longer asks for confirmation, so this is where it
-# explains itself - say what it does and that it cannot be undone, before the click rather than
-# after. Placeholders: %victim_name%, %investigation_id%, %suspect_count%, %clue_count%
+# Button that starts directions to the crime scene and closes the screen
+crime-scene-label: 'Crime scene'
+
+# Button that starts the replay of the fight and closes the screen. Shown only to holders of homelandsecurity.replay.
+replay-label: 'Replay fight'
+
+# Button that solves the case. Shown only on a searched case.
+solve-label: 'Solve case'
+
+# Hover text on the solve button. Solving does not ask first, so this says what it does and that it
+# cannot be undone. Placeholders: %victim_name%, %investigation_id%, %suspect_count%, %clue_count%
 close-investigation-button-tooltip-minimessage: '<gray>Close the case into <white>%victim_name%<gray>.<newline><gray>Files wanted levels against the suspects and clears every detective''s progress.<newline><red>This cannot be undone.'
 
-# Text for the button that hands the case back to the reports queue. Shown only to a detective on an open case.
-drop-investigation-button-minimessage: '<red>Drop Case'
-
-# Width of the drop case button in pixels
-drop-investigation-button-width: 116
+# Button that hands the case back to the reports queue. Shown only to a detective on an open case.
+drop-label: 'Drop case'
 
 # Hover text on the drop button. Say what dropping costs, since it does not ask first.
 # Placeholders: %victim_name%, %investigation_id%, %clue_count%, %suspect_count%
 drop-investigation-button-tooltip-minimessage: '<gray>Hand the case back so another detective can take it.<newline><gray>Your progress on it is lost.'
 
-# Text for the back button (returns to investigation list)
-back-button-minimessage: '<gray>« Back'
+# Button that opens the void confirmation, which asks why and says what the void takes off the
+# records. Shown only to holders of homelandsecurity.void, on a case that is in play and not voided.
+void-label: 'Void case'
 
-# Width of back button in pixels
-back-button-width: 116
+# Button that opens Case Admin: the case's status, detectives and progress, and deleting it.
+# Shown only to holders of homelandsecurity.admin.tools, on a case that is in play.
+case-admin-label: 'Case admin'
 
-# Text for the button opening the attack log. Placeholders: %attack_count%
-view-attacks-button-minimessage: '<blue><b>Attacks</b> <dark_gray>(%attack_count%)'
+# Shown at the top of the screen you land on after solving the case. Placeholders: as the title
+solved-status-minimessage: 'You solved case %case_reference%.'
 
-# Width of the attack log button in pixels
-view-attacks-button-width: 116
+# Shown at the top of the screen you land on after dropping the case. Placeholders: as the title
+dropped-status-minimessage: 'You dropped case %case_reference%.'
 
-# Label showing death cause. Placeholders: %death_cause%
-death-cause-minimessage: '<gray>Cause of Death: <red>%death_cause%'
-
-# Width of death cause label in pixels
-death-cause-width: 220
-
-# Label showing if it was self defence. Placeholders: %self_defence%
-self-defence-minimessage: '<gray>Self-defence: <white>%self_defence%'
-
-# Width of self defence label in pixels
-self-defence-width: 180
-
-# Text for the my-steps button, shown only to the case's own detectives.
-view-steps-button-minimessage: '<blue><b>My Steps</b>'
-
-# Width of the my-steps button, in pixels.
-view-steps-button-width: 116
-# Where the crime happened. Placeholders: %crime_location%
-crime-location-minimessage: '<gray>Location: <white>%crime_location%'
-# Width of the crime location label in pixels
-crime-location-width: 300
-# When the fight happened and who was in it. Placeholders: %fight_start%, %fight_end%, %involved_players%, %attack_count%
-incident-minimessage: '<gray>Incident: <white>%fight_start% <dark_gray>| <gray>Involved: <white>%involved_players%'
-# Width of the incident label in pixels
-incident-width: 460
-# Text for the replay button. Shown only to holders of homelandsecurity.replay.
-replay-button-minimessage: '<gold>Replay Fight'
-# Width of the replay button in pixels
-replay-button-width: 116
+# Shown at the top of this screen, shown again as the case now stands, when a button was clicked after the case had
+# changed: it was solved, dropped, handed to somebody else or voided while the screen sat open. The steps screen shows
+# it too, when Track is clicked after the case was voided. Placeholders: as the title
+stale-status-minimessage: 'That case changed while this screen was open. It is shown as it stands now.'

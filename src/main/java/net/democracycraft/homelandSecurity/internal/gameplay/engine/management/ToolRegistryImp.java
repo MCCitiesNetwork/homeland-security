@@ -9,7 +9,6 @@ import net.democracycraft.homelandSecurity.api.gameplay.tool.Tool;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.NamespacedKey;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
@@ -128,33 +127,23 @@ public class ToolRegistryImp implements ToolRegistry {
     }
 
     private void removeFromIndexes(@NotNull Tool<?> tool) {
-        // async to avoid class lookup overhead
-        new BukkitRunnable(){
-            @Override
-            public void run() {
-                // Remove from Type Index
-                for (Class<? extends Tool<?>> type : findAllToolTypes(tool.getClass())) {
-                    Set<Tool<?>> set = byType.get(type);
-                    if (set != null) {
-                        set.remove(tool);
-                        if (set.isEmpty()) {
-                            byType.remove(type);
-                        }
-                    }
-                }
-
-                // Remove from Event Class Index
-                Class<?> eventClass = tool.getEventClass();
-                Set<Tool<?>> toolSet = byEventClass.get(eventClass);
-                if (toolSet != null) {
-                    toolSet.remove(tool);
-                    if (toolSet.isEmpty()) {
-                        byEventClass.remove(eventClass);
-                    }
+        for (Class<? extends Tool<?>> type : findAllToolTypes(tool.getClass())) {
+            Set<Tool<?>> set = byType.get(type);
+            if (set != null) {
+                set.remove(tool);
+                if (set.isEmpty()) {
+                    byType.remove(type);
                 }
             }
-        }.runTaskAsynchronously(plugin);
+        }
 
+        Set<Tool<?>> toolSet = byEventClass.get(tool.getEventClass());
+        if (toolSet != null) {
+            toolSet.remove(tool);
+            if (toolSet.isEmpty()) {
+                byEventClass.remove(tool.getEventClass());
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")

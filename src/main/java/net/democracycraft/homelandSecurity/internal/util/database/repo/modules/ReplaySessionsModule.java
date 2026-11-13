@@ -1,8 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.util.database.repo.modules;
 
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.ReplaySessionDao;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.ReplaySessionDaoImpl;
-import net.democracycraft.homelandSecurity.internal.util.database.entity.tables.ReplaySessionDaoRepository;
+import net.democracycraft.homelandSecurity.internal.util.database.HomelandDatabase;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.ReplaySessionMapper;
+import net.democracycraft.homelandSecurity.internal.util.database.mapper.ReplaySessionRow;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.jetbrains.annotations.Contract;
@@ -19,47 +19,44 @@ import java.util.concurrent.CompletableFuture;
  */
 public class ReplaySessionsModule {
 
-    private final @NotNull ReplaySessionDaoRepository repository;
+    private final @NotNull HomelandDatabase database;
 
-    public ReplaySessionsModule(@NotNull ReplaySessionDaoRepository repository) {
-        this.repository = Objects.requireNonNull(repository, "repository");
+    public ReplaySessionsModule(@NotNull HomelandDatabase database) {
+        this.database = Objects.requireNonNull(database, "database");
     }
 
-    public @NotNull CompletableFuture<Void> saveSession(@NotNull ReplaySessionDao session) {
-        return repository.saveAsync(session).thenRun(() -> {});
+    /** Stores the session, replacing any this viewer already had. */
+    public @NotNull CompletableFuture<Void> saveSession(@NotNull ReplaySessionRow session) {
+        return database.update(ReplaySessionMapper.class, mapper -> mapper.upsert(session));
     }
 
-    public @NotNull CompletableFuture<Optional<ReplaySessionDao>> findByViewer(@NotNull UUID viewerUniqueIdentifier) {
-        return repository.findByColumnAsync("viewer_unique_identifier", viewerUniqueIdentifier)
-                .thenApply(rows -> rows.stream().findFirst());
+    public @NotNull CompletableFuture<Optional<ReplaySessionRow>> findByViewer(@NotNull UUID viewerUniqueIdentifier) {
+        return database.query(ReplaySessionMapper.class,
+                mapper -> Optional.ofNullable(mapper.selectByViewer(viewerUniqueIdentifier)));
     }
 
     public @NotNull CompletableFuture<Void> deleteByViewer(@NotNull UUID viewerUniqueIdentifier) {
-        return repository.loadAsync(viewerUniqueIdentifier)
-                .thenCompose(row -> row
-                        .map(session -> repository.deleteAsync(session).thenRun(() -> {}))
-                        .orElseGet(() -> CompletableFuture.completedFuture(null)));
+        return database.update(ReplaySessionMapper.class, mapper -> mapper.deleteByViewer(viewerUniqueIdentifier));
     }
 
     @Contract("_,_,_,_,_ -> new")
-    public static @NotNull ReplaySessionDao buildSessionEntry(
+    public static @NotNull ReplaySessionRow buildSessionEntry(
             @NotNull UUID viewerUniqueIdentifier,
             @NotNull UUID investigationUniqueIdentifier,
             @NotNull Location originalLocation,
             @NotNull GameMode originalGameMode,
             long startedAtEpochMs
     ) {
-        return ReplaySessionDaoImpl.builder()
-                .viewerUniqueIdentifier(viewerUniqueIdentifier)
-                .investigationUniqueIdentifier(investigationUniqueIdentifier)
-                .worldUniqueIdentifier(originalLocation.getWorld().getUID())
-                .x(originalLocation.getX())
-                .y(originalLocation.getY())
-                .z(originalLocation.getZ())
-                .yaw(originalLocation.getYaw())
-                .pitch(originalLocation.getPitch())
-                .originalGamemode(originalGameMode.name())
-                .startedAtEpochMs(startedAtEpochMs)
-                .build();
+        return new ReplaySessionRow(
+                viewerUniqueIdentifier,
+                investigationUniqueIdentifier,
+                originalLocation.getWorld().getUID(),
+                originalLocation.getX(),
+                originalLocation.getY(),
+                originalLocation.getZ(),
+                originalLocation.getYaw(),
+                originalLocation.getPitch(),
+                originalGameMode.name(),
+                startedAtEpochMs);
     }
 }

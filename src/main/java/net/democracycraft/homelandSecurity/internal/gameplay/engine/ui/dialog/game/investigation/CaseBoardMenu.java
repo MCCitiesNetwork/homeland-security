@@ -1,133 +1,219 @@
 package net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation;
 
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
-import net.democracycraft.democracyLib.api.dialog.Dialog;
-import net.democracycraft.democracyLib.api.dialog.DialogButton;
-import net.democracycraft.democracyLib.api.dialog.DialogButtonHandler;
-import net.democracycraft.democracyLib.api.dialog.factory.DialogContext;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.dialog.DialogResponseView;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import net.democracycraft.homelandSecurity.HomelandSecurity;
+import net.democracycraft.homelandSecurity.api.gameplay.investigation.Investigation;
 import net.democracycraft.homelandSecurity.api.service.dto.EmergencyReportDto;
+import net.democracycraft.homelandSecurity.api.util.PlayerNames;
+import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.CaseBoardMenuConfig;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.HomelandSecurityMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.list.ListView;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.Breadcrumb;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.ButtonRole;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuButton;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.MenuDialogs;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.menu.StatusLine;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.NavigableMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Opening;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Pending;
+import net.democracycraft.homelandSecurity.internal.util.PlayerTargetResolver;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.entity.Player;
+import org.bukkit.permissions.Permissible;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * The hub a detective opens to decide what to work on.
  * <p>
- * There used to be two screens split by claim state: {@code /cases} listed the emergency reports
- * nobody had taken, {@code /hs investigation} listed the cases you were already on. That is not a
- * question a detective asks - "what should I pick up?" needed both screens, and neither showed what
- * the rest of the force was doing. A report was never a separate thing either: an
- * {@link EmergencyReportDto} carries an investigation id, so an unclaimed report is a case nobody
- * has taken.
+ * An {@link EmergencyReportDto} carries an investigation id, so an unclaimed report is a case
+ * nobody has taken, and it is listed here beside the cases that are taken.
  * <p>
  * One button per {@link CaseSection}, each opening that section's own screen. A section the viewer
- * may not see, or that has nothing in it, gets no button - a button leading to an empty screen is
- * worse than no button at all.
+ * may not see, or that has nothing in it, gets no button. A find box takes a case reference or a
+ * player's name, and finds only among the cases the board holds for this viewer.
  */
-@Dialog
-public class CaseBoardMenu extends HomelandSecurityMenu<CaseBoardMenuConfig> implements NavigableMenu {
+public class CaseBoardMenu implements CaseBoardScreen {
+
+    /**
+     * Who may open the board: anyone holding one of these. Home's button, {@code /cases},
+     * {@code /hs emergency menu} and {@code /hs investigation} all ask this rule, and so does the
+     * board itself, through {@link #permitted}.
+     */
+    public static final List<HomelandSecurityPermission> PERMISSIONS =
+            List.of(HomelandSecurityPermission.DETECTIVE, HomelandSecurityPermission.INVESTIGATION_LIST);
+
+    private static final String FIND_INPUT = "find";
 
     private final @NotNull HomelandSecurity plugin;
     private final @NotNull Player viewer;
     private final @NotNull CaseBoardContents contents;
+    /** What is in the find box: set to what was typed before a find, so a refusal shows it again. */
+    private @NotNull String find;
 
     private CaseBoardMenu(
-            @NotNull CaseBoardMenuConfig config,
             @NotNull HomelandSecurity plugin,
             @NotNull Player viewer,
-            @NotNull CaseBoardContents contents) {
-        super(config);
+            @NotNull CaseBoardContents contents,
+            @NotNull String find) {
         this.plugin = plugin;
         this.viewer = viewer;
         this.contents = contents;
+        this.find = find;
     }
 
     /**
-     * Gathers everything the viewer may see, then draws the hub around it.
-     * <p>
-     * The outstanding reports are fetched first for the same reason the reports screen now does it:
-     * a menu built before its data arrives renders empty and stays that way.
+     * The board, once everything the viewer may see is gathered. The outstanding reports are fetched
+     * first: a menu built before its data arrives renders empty and stays that way. Also what a
+     * landing opens when the board is not on the trail.
      */
+    static @NotNull Pending<CaseBoardContents> load(@NotNull Player viewer, @NotNull HomelandSecurity plugin) {
+        return new Pending<>(CaseBoardContents.gather(viewer, plugin),
+                contents -> Opening.screen(new CaseBoardMenu(plugin, viewer, contents, "")));
+    }
+
+    /** Shows the hub as the start of a fresh trail. */
     public static void open(@NotNull Player viewer, @NotNull HomelandSecurity plugin) {
-        CaseBoardContents.gather(viewer, plugin).thenAccept(contents ->
-                plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (!viewer.isOnline()) {
-                        return;
-                    }
-                    MenuNavigator.openRoot(viewer,
-                            new CaseBoardMenu(plugin.getCaseBoardMenuConfig(), plugin, viewer, contents));
-                }));
+        open(viewer, plugin, MenuNavigator.Placement.ROOT);
+    }
+
+    /** As {@link #open(Player, HomelandSecurity)}, where {@code placement} says: on top of Home, for one. */
+    public static void open(@NotNull Player viewer, @NotNull HomelandSecurity plugin,
+                            @NotNull MenuNavigator.Placement placement) {
+        if (plugin.findInvestigationManager().isEmpty()) {
+            MenuNavigator.notReady(plugin, viewer, placement);
+            return;
+        }
+        MenuNavigator.show(plugin, viewer, placement, load(viewer, plugin));
+    }
+
+    /**
+     * Rebuilt from the case list as it stands now, so returning after claiming one does not still
+     * count it as unclaimed, with the find box as it was. The reports themselves are read again on
+     * the next {@link #open}.
+     */
+    @Override
+    public @NotNull NavigableMenu reopen() {
+        return new CaseBoardMenu(plugin, viewer, contents.refreshed(viewer, plugin), find);
     }
 
     @Override
-    public @NotNull NavigableMenu reopen() {
-        // Rebuilt from the case list as it stands now, so returning after claiming one does not
-        // still count it as unclaimed. The reports themselves are re-read by gather() on the next
-        // open(); a claim removes the case from the section either way, since it now has a
-        // detective.
-        return new CaseBoardMenu(config, plugin, viewer, contents.refreshed(viewer, plugin));
+    public @NotNull Component subject() {
+        return config().title();
     }
 
-    @net.democracycraft.democracyLib.api.dialog.DialogBody(id = "empty", order = 1)
-    public @Nullable DialogBody emptyNotice() {
-        return contents.isEmpty() ? DialogBody.plainMessage(config.getNothing()) : null;
+    /** Whether {@code player} holds one of {@link #PERMISSIONS}. */
+    public static boolean mayOpen(@NotNull Permissible player) {
+        return PERMISSIONS.stream().anyMatch(permission -> permission.has(player));
     }
 
-    @DialogButton(id = "sections", order = 2)
-    public @NotNull List<ActionButton> sectionButtons() {
-        List<ActionButton> buttons = new ArrayList<>();
+    @Override
+    public boolean permitted(@NotNull Player player) {
+        return mayOpen(player);
+    }
 
+    @Override
+    public @NotNull Dialog render(@Nullable StatusLine status) {
+        CaseBoardMenuConfig config = config();
+        DialogStyle current = plugin.getDialogStyle();
+        return MenuDialogs.screen(
+                this, current,
+                Breadcrumb.title(current, config.area(), config.title()),
+                status,
+                List.of(MenuDialogs.text(current,
+                        contents.isEmpty() ? config.text(config.settings().nothingMiniMessage()) : null)),
+                contents.isEmpty() ? List.of() : List.of(findInput(current, config)),
+                buttons(current, config),
+                MenuDialogs.backExit(current, viewer));
+    }
+
+    private @NotNull List<MenuButton> buttons(@NotNull DialogStyle current, @NotNull CaseBoardMenuConfig config) {
+        List<MenuButton> buttons = sectionButtons(current, config);
+        if (!contents.isEmpty()) {
+            buttons.add(MenuDialogs.button(current, ButtonRole.ACTION, config.text(config.settings().findLabel()),
+                    null, this::find));
+        }
+        return buttons;
+    }
+
+    private @NotNull DialogInput findInput(@NotNull DialogStyle current, @NotNull CaseBoardMenuConfig config) {
+        return MenuDialogs.textBox(current, FIND_INPUT, config.text(config.settings().findInputLabel()),
+                find, config.settings().findInputMaxLength());
+    }
+
+    /**
+     * Finds what was typed among the cases the board holds for this viewer. The exact name of a player
+     * the server knows is that player. Otherwise a reference to one case opens it the way the case's
+     * own list would. Anything else, a reference that starts two cases included, is taken as a player's
+     * name, which is looked up off the main thread, and lists every case that names that player. Only
+     * a name nobody has is refused, as ambiguous when it started two references.
+     */
+    private void find(@NotNull Player player, @NotNull DialogResponseView response) {
+        String typed = MenuDialogs.typed(response, FIND_INPUT);
+        find = typed;
+        CaseBoardMenuConfig config = config();
+        if (typed.isEmpty()) {
+            refuse(player, StatusLine.error(config.text(config.settings().findBlankStatusMiniMessage())));
+            return;
+        }
+
+        List<Investigation<?, ?>> byReference = CaseFind.byReferenceUnlessPlayer(contents.cases(),
+                        Investigation::getUniqueIdentifier, typed, PlayerTargetResolver::knowsName)
+                .stream()
+                .filter(investigation -> contents.sectionOf(investigation).isPresent())
+                .toList();
+        if (byReference.size() == 1) {
+            Investigation<?, ?> found = byReference.getFirst();
+            CaseScreens.openFromBoard(player, plugin, found, contents.sectionOf(found).orElseThrow(),
+                    MenuNavigator.Placement.ON_TOP);
+            return;
+        }
+
+        boolean ambiguous = byReference.size() > 1;
+        MenuNavigator.show(plugin, player, MenuNavigator.Placement.ON_TOP, PlayerTargetResolver.resolve(plugin, typed),
+                target -> target == null
+                        ? Opening.refused(StatusLine.error(ambiguous
+                                ? config().findAmbiguousStatus(typed)
+                                : config().findUnknownStatus(typed)))
+                        : named(player, target));
+    }
+
+    /** Lists the cases naming the player found, or refuses saying why there are none. */
+    private @NotNull Opening named(@NotNull Player player, @NotNull PlayerTargetResolver.ResolvedTarget target) {
+        String name = PlayerNames.displayName(target.uniqueIdentifier(), target.name());
+        CaseFindResultsMenu results = new CaseFindResultsMenu(plugin, player, contents, target.uniqueIdentifier(), name,
+                ListView.FIRST);
+        return results.holdsNothing()
+                ? Opening.refused(StatusLine.error(config().findNoCasesStatus(name)))
+                : Opening.screen(results);
+    }
+
+    /** The board again, with what was typed still in the find box and a red line at the top. */
+    private void refuse(@NotNull Player player, @NotNull StatusLine status) {
+        MenuNavigator.replace(player, reopen(), status);
+    }
+
+    private @NotNull CaseBoardMenuConfig config() {
+        return plugin.getCaseBoardMenuConfig();
+    }
+
+    private @NotNull List<MenuButton> sectionButtons(@NotNull DialogStyle current, @NotNull CaseBoardMenuConfig config) {
+        List<MenuButton> buttons = new ArrayList<>();
         for (CaseSection section : CaseSection.values()) {
             int count = contents.countFor(section);
             if (count == 0 || !section.visibleTo(viewer)) {
                 continue;
             }
-
-            buttons.add(ActionButton.builder(label(section, count))
-                    .width(config.getSectionButtonWidth())
-                    .action(DialogAction.customClick((_, audience) -> {
-                        if (audience instanceof Player player) {
-                            CaseSectionMenu.open(player, plugin, section);
-                        }
-                    }, ClickCallback.Options.builder().build()))
-                    .build());
+            buttons.add(MenuDialogs.button(current, ButtonRole.OPEN, config.sectionLabel(section, count), null,
+                    (player, _) -> CaseSectionMenu.openFrom(player, plugin, section, contents)));
         }
         return buttons;
-    }
-
-    @DialogButton(id = "close", order = 10)
-    public @NotNull ActionButton.Builder closeButton() {
-        return ActionButton.builder(config.getCloseButton()).width(config.getCloseButtonWidth());
-    }
-
-    @DialogButtonHandler(buttonId = "close")
-    public void handleClose(@NotNull DialogContext context) {
-        if (!(context.getAudience() instanceof Player player)) return;
-
-        MenuNavigator.back(player);
-    }
-
-    private @NotNull Component label(@NotNull CaseSection section, int count) {
-        Map<String, String> placeholders = Map.of("%count%", String.valueOf(count));
-
-        return switch (section) {
-            case UNCLAIMED -> config.getUnclaimedButton(placeholders);
-            case YOURS -> config.getYoursButton(placeholders);
-            case OTHERS -> config.getOthersButton(placeholders);
-            case CLOSED -> config.getClosedButton(placeholders);
-        };
     }
 }

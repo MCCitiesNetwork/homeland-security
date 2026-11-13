@@ -9,8 +9,9 @@ import net.democracycraft.homelandSecurity.api.data.damage.WeaponAttackDto;
 import net.democracycraft.homelandSecurity.api.util.CaseReference;
 import net.democracycraft.homelandSecurity.api.util.DisplayValues;
 import net.democracycraft.homelandSecurity.api.util.PlayerNames;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.investigation.WeaponAttackMenuConfig;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.MenuNavigator;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Opening;
+import net.democracycraft.homelandSecurity.internal.util.NameLookups;
 import net.democracycraft.homelandSecurity.internal.util.weapon.ShotDirections;
 import net.democracycraft.homelandSecurity.internal.util.weapon.WeaponLabels;
 import org.bukkit.entity.Player;
@@ -22,6 +23,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * The one way an attack opens its detail screen, so the attack log and the audit menu show the
@@ -52,22 +55,17 @@ public final class AttackDetailMenus {
             return;
         }
 
-        Map<String, String> placeholders = attackPlaceholders(attack,
-                plugin.getInvestigationMenuConfigProvider().getWeaponAttackMenuConfig().compassPoints());
-        plugin.getMojangService().getName(weaponAttack.getAttackerUniqueIdentifier()).thenAccept(attackerName ->
-                plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (!viewer.isOnline()) {
-                        return;
-                    }
-                    placeholders.put("%attacker_name%", PlayerNames.displayName(
-                            weaponAttack.getAttackerUniqueIdentifier(), attackerName));
-                    MenuNavigator.open(viewer, new WeaponAttackMenu(
-                            weaponAttack,
-                            new WeaponAttackMenuConfig(
-                                    plugin.getInvestigationMenuConfigProvider().getWeaponAttackMenuConfig(),
-                                    placeholders,
-                                    attackBadges(attack))));
-                }));
+        List<String> compassPoints =
+                plugin.getInvestigationMenuConfigProvider().getWeaponAttackMenuConfig().compassPoints();
+        UUID attackerId = weaponAttack.getAttackerUniqueIdentifier();
+        MenuNavigator.show(plugin, viewer, MenuNavigator.Placement.ON_TOP,
+                NameLookups.players(plugin, List.of(attackerId)), names -> {
+                    String attackerName = PlayerNames.displayName(attackerId, names.get(attackerId));
+                    Map<String, String> values = attackPlaceholders(attack, compassPoints,
+                            id -> id.equals(attackerId) ? attackerName : PlayerNames.displayName(id));
+                    values.put("%attacker_name%", attackerName);
+                    return Opening.screen(new WeaponAttackMenu(plugin, weaponAttack, values, attackBadges(attack), viewer));
+                });
     }
 
     /**
@@ -75,28 +73,32 @@ public final class AttackDetailMenus {
      * the deceased's own swings is not the deceased.
      */
     public static @NotNull Map<String, String> attackPlaceholders(@NotNull AttackDto attack) {
-        return attackPlaceholders(attack, ShotDirections.DEFAULT_POINTS);
+        return attackPlaceholders(attack, ShotDirections.DEFAULT_POINTS, PlayerNames::displayName);
     }
 
     /**
-     * The same, with the compass labels the server configured for {@code %shot_direction%}.
+     * The same, with the compass labels the server configured for {@code %shot_direction%}, and
+     * each player's name from {@code names}, asked once per player.
      * A weapon attack also binds {@code %weapon_name%}; a projectile attack binds
      * {@code %shot_distance%} in blocks and {@code %shot_direction%} as a compass point; a hazard
      * attack binds {@code %hazard%}, and {@code %weapon_name%} as what put them in its way.
      */
-    public static @NotNull Map<String, String> attackPlaceholders(@NotNull AttackDto attack, @NotNull List<String> compassPoints) {
+    private static @NotNull Map<String, String> attackPlaceholders(@NotNull AttackDto attack,
+                                                                   @NotNull List<String> compassPoints,
+                                                                   @NotNull Function<UUID, String> names) {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%attack_id%", CaseReference.of(attack.getUniqueIdentifier()));
         placeholders.put("%attack_time%", DATE_FORMAT.format(new Date(attack.getTimestamp().toEpochMilliUtc())));
         placeholders.put("%attack_damage%", String.format("%.1f", attack.getDamage()));
-        placeholders.put("%victim_id%", PlayerNames.displayName(attack.getVictimUniqueIdentifier()));
-        placeholders.put("%victim_name%", PlayerNames.displayName(attack.getVictimUniqueIdentifier()));
+        String victimName = names.apply(attack.getVictimUniqueIdentifier());
+        placeholders.put("%victim_id%", victimName);
+        placeholders.put("%victim_name%", victimName);
         placeholders.put("%attack_location%", String.format("X: %.1f, Y: %.1f, Z: %.1f",
                 attack.getLocation().x(),
                 attack.getLocation().y(),
                 attack.getLocation().z()));
         if (attack instanceof AttackerAttackDto attacker) {
-            placeholders.put("%attacker_id%", PlayerNames.displayName(attacker.getAttackerUniqueIdentifier()));
+            placeholders.put("%attacker_id%", names.apply(attacker.getAttackerUniqueIdentifier()));
         }
         if (attack instanceof WeaponAttackDto weapon) {
             placeholders.put("%weapon_name%", WeaponLabels.name(weapon.getItemStack()).orElse(""));

@@ -11,10 +11,15 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Collects fines through Treasury.
@@ -35,8 +40,20 @@ public class TreasuryFineCollection implements FineCollectionService {
 
     private static final String LOG_TOPIC = "Fines";
 
+    /** How long a government's display name is kept before Treasury is asked again. */
+    private static final long NAME_LIFETIME_NANOS = TimeUnit.MINUTES.toNanos(10);
+
     private final @NotNull Plugin plugin;
     private final @NotNull Executor treasuryWork;
+
+    /** Display names read from Treasury, by government, so a list of debts asks once per government. */
+    private final Map<String, CachedName> names = new ConcurrentHashMap<>();
+
+    private record CachedName(@Nullable String name, long readAtNanos) {
+    }
+
+    /** Governments whose name Treasury failed to read, warned about once until it next reads. */
+    private final Set<String> unreadableNames = ConcurrentHashMap.newKeySet();
 
     /**
      * @param plugin       the plugin, for its server and logger
@@ -97,16 +114,35 @@ public class TreasuryFineCollection implements FineCollectionService {
     public @NotNull CompletableFuture<@Nullable String> displayName(@NotNull String government) {
         TreasuryApi treasury = treasury();
         if (treasury == null) {
+            // Not installed, or not registered yet: no name, the same as a screen gets without
+            // Treasury. A screen opened later asks again.
             return CompletableFuture.completedFuture(null);
+        }
+
+        CachedName cached = names.get(government);
+        if (cached != null && System.nanoTime() - cached.readAtNanos() < NAME_LIFETIME_NANOS) {
+            return CompletableFuture.completedFuture(cached.name());
         }
 
         return CompletableFuture.supplyAsync(() -> {
             try {
                 Account account = TreasuryGovernmentAccounts.find(treasury, government, plugin.getComponentLogger(), LOG_TOPIC);
+                unreadableNames.remove(government);
                 String name = account == null ? null : account.getDisplayName();
-                return name == null || name.isBlank() ? null : name.trim();
+                // A government with no account or no name is remembered as such for as long as a
+                // name would be, so a screen does not ask Treasury again on every open.
+                String known = name == null || name.isBlank() ? null : name.trim();
+                names.put(government, new CachedName(known, System.nanoTime()));
+                return known;
             } catch (Exception unreadable) {
-                return null;
+                // Said here, since a screen that asked only leaves the name out. Failed, not null: a
+                // screen keeps a null as "no name" and would not ask again.
+                if (unreadableNames.add(government)) {
+                    StyledLog.warn(plugin.getComponentLogger(), LOG_TOPIC,
+                            "Treasury could not read the name of government " + government + ": "
+                                    + unreadable.getMessage() + ". It shows as unnamed until Treasury answers.");
+                }
+                throw new CompletionException(unreadable);
             }
         }, treasuryWork);
     }

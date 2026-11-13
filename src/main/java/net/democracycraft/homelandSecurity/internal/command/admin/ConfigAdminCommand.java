@@ -5,6 +5,7 @@ import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityP
 import net.democracycraft.homelandSecurity.internal.command.HomelandSecurityCommandBean;
 import net.democracycraft.homelandSecurity.internal.data.config.ConfigInspector;
 import net.democracycraft.homelandSecurity.internal.data.config.ConfigManager;
+import net.democracycraft.homelandSecurity.internal.util.Failures;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import net.democracycraft.homelandSecurity.internal.util.minimessage.MiniMessageUtil;
@@ -88,7 +89,7 @@ public record ConfigAdminCommand(@NotNull HomelandSecurity plugin) implements Ho
                         () -> render(sender, inspection)))
                 .exceptionally(ex -> {
                     plugin.getServer().getScheduler().runTask(plugin, () ->
-                            Messages.send(sender, MessageKeys.ADMIN_CFG_INSPECT_FAILED, Messages.value("error", ex.getMessage())));
+                            Messages.send(sender, MessageKeys.ADMIN_CFG_INSPECT_FAILED, Messages.value("error", Failures.messageOf(ex))));
                     return null;
                 });
     }

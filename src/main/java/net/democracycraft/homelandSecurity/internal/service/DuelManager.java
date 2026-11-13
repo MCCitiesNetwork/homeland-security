@@ -71,6 +71,22 @@ public class DuelManager implements Listener {
         return registry.hasChallenge(challenger, challenged, clock.getAsLong());
     }
 
+    /** How long an open challenge has left before it lapses, or zero when there is none. */
+    public long challengeRemainingMillis(@NotNull UUID challenger, @NotNull UUID challenged) {
+        long now = clock.getAsLong();
+        return Math.max(0L, registry.challengeExpiresAtMs(challenger, challenged, now).orElse(now) - now);
+    }
+
+    /** The duel's length as the config sets it now. */
+    public long durationMillis() {
+        return config.get().durationMillis();
+    }
+
+    /** How long a challenge waits for an answer, as the config sets it now. */
+    public long requestExpiryMillis() {
+        return config.get().requestExpiryMillis();
+    }
+
     public long remainingMillis(@NotNull Duel duel) {
         return Math.max(0L, duel.endsAtMs() - clock.getAsLong());
     }
@@ -85,9 +101,10 @@ public class DuelManager implements Listener {
 
         // The command is built as a click event, never composed into MiniMessage: the name in it is
         // the player's own, and markup is only ever parsed from what the plugin wrote.
-        Messages.send(challenged, MessageKeys.DUEL_CHALLENGED,
+        Messages.send(challenged, MessageKeys.DUEL_CHALLENGE_RECEIVED,
                 named(challenger.getUniqueId()),
                 time,
+                Messages.markup("view", button(MessageKeys.DUEL_VIEW_BUTTON, "/duel view " + challenger.getName())),
                 Messages.markup("accept", button(MessageKeys.DUEL_ACCEPT_BUTTON, "/duel accept " + challenger.getName())),
                 Messages.markup("decline", button(MessageKeys.DUEL_DECLINE_BUTTON, "/duel decline " + challenger.getName())));
     }

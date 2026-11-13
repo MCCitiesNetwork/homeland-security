@@ -1,10 +1,8 @@
 package net.democracycraft.homelandSecurity.internal.command;
 
 import net.democracycraft.homelandSecurity.HomelandSecurity;
-import net.democracycraft.homelandSecurity.api.gameplay.engine.management.Region;
-import net.democracycraft.homelandSecurity.api.gameplay.region.PoliceFlagType;
-import net.democracycraft.homelandSecurity.api.util.permission.HomelandSecurityPermission;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.jail.SurrenderConfirmMenu;
+import net.democracycraft.homelandSecurity.internal.gameplay.jail.SurrenderService;
 import net.democracycraft.homelandSecurity.internal.util.message.MessageKeys;
 import net.democracycraft.homelandSecurity.internal.util.message.Messages;
 import org.bukkit.command.CommandSender;
@@ -13,11 +11,10 @@ import org.incendo.cloud.Command;
 import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.description.Description;
 import org.incendo.cloud.paper.util.sender.Source;
-import org.incendo.cloud.permission.Permission;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * {@code /hs surrender} - opens the dialog to turn yourself in, for a wanted player standing in a
@@ -42,7 +39,7 @@ public record SurrenderCommand(@NotNull HomelandSecurity plugin) implements Home
         return builder
                 .literal("surrender")
                 .commandDescription(Description.of("Turns yourself in at the processing room you are standing in"))
-                .permission(Permission.permission(HomelandSecurityPermission.JAIL_SURRENDER.getPermission()))
+                .permission(SurrenderConfirmMenu.PERMISSION.getPermission())
                 .handler(this::execute)
                 .build();
     }
@@ -50,46 +47,26 @@ public record SurrenderCommand(@NotNull HomelandSecurity plugin) implements Home
     private void execute(@NotNull CommandContext<Source> context) {
         CommandSender sender = context.sender().source();
 
-        Player player = CommandPlayers.playerOrTell(sender, MessageKeys.SURRENDER_PLAYERS_ONLY);
-        if (player == null) {
+        Optional<Player> asPlayer = CommandPlayers.playerOrTell(sender, MessageKeys.SURRENDER_PLAYERS_ONLY);
+        if (asPlayer.isEmpty()) {
             return;
         }
+        Player player = asPlayer.get();
 
         if (!plugin.isInvestigationManagerReady()) {
             Messages.send(sender, MessageKeys.COMMON_JAIL_SYSTEM_LOADING);
             return;
         }
 
-        Region processingRoom = processingRoomAt(player);
-        if (processingRoom == null) {
-            Messages.send(player, MessageKeys.SURRENDER_NOT_IN_PROCESSING_ROOM);
+        SurrenderService surrenderService = plugin.findSurrenderService().orElse(null);
+        if (surrenderService == null) {
+            Messages.send(sender, MessageKeys.COMMON_JAIL_SYSTEM_LOADING);
             return;
         }
 
         // Spoken, unlike the walk-in: somebody who typed this asked a question and is owed an answer.
-        SurrenderConfirmMenu.open(plugin, player, processingRoom, false);
-    }
-
-    /**
-     * The processing room the player is standing in, or null when they are not in one.
-     * <p>
-     * The region itself, not just the fact of being inside one: the dialog has to know which
-     * station is booking them so it can resolve the jail bound to it.
-     */
-    private @Nullable Region processingRoomAt(@NotNull Player player) {
-        var position = player.getLocation();
-
-        // Scoped to their own world: WorldGuard's contains() is coordinates only, so a room in
-        // another world sitting at the same numbers would otherwise answer for this one.
-        var rooms = plugin.getPoliceRegionManager()
-                .getPoliceRegions(PoliceFlagType.PROCESSING_ROOM, position.getWorld());
-
-        for (Region region : rooms) {
-            if (region.getWorldGuardRegion()
-                    .contains(position.getBlockX(), position.getBlockY(), position.getBlockZ())) {
-                return region;
-            }
-        }
-        return null;
+        surrenderService.processingRoomAt(player).ifPresentOrElse(
+                processingRoom -> SurrenderConfirmMenu.open(plugin, player, processingRoom, false),
+                () -> Messages.send(player, MessageKeys.SURRENDER_NOT_IN_PROCESSING_ROOM));
     }
 }
