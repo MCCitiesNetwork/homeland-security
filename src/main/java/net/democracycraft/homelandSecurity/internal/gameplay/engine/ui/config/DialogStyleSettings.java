@@ -29,15 +29,17 @@ public record DialogStyleSettings(
         @Setting("not-ready-status") String notReadyStatus,
         @Setting("case-gone-status") String caseGoneStatus,
         @Setting("open-colour") String openColour,
-        @Setting("action-colour") String actionColour,
-        @Setting("setting-colour") String settingColour,
-        @Setting("irreversible-colour") String irreversibleColour,
-        @Setting("exit-colour") String exitColour,
-        @Setting("paging-colour") String pagingColour,
+        @Setting("screen-button-colour") String screenButtonColour,
+        @Setting("action-button-colour") String actionColour,
+        @Setting("setting-button-colour") String settingColour,
+        @Setting("irreversible-button-colour") String irreversibleColour,
+        @Setting("exit-button-colour") String exitColour,
+        @Setting("paging-button-colour") String pagingColour,
+        @Setting("waiting-colour") String waitingColour,
         @Setting("label-colour") String labelColour,
         @Setting("value-colour") String valueColour,
         @Setting("key-colour") String keyColour,
-        @Setting("success-colour") String successColour,
-        @Setting("error-colour") String errorColour
+        @Setting("success-status-colour") String successColour,
+        @Setting("error-status-colour") String errorColour
 ) {
 }

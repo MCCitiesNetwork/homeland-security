@@ -10,17 +10,21 @@ import java.util.function.Function;
  * {@code game-config/menu-config/dialog-style.yml} and the value the file ships with.
  */
 public enum StyleColour {
-    OPEN("open-colour", "#00AAFF", DialogStyleSettings::openColour),
-    ACTION("action-colour", "#7BE3D2", DialogStyleSettings::actionColour),
-    SETTING("setting-colour", "#F4B862", DialogStyleSettings::settingColour),
-    IRREVERSIBLE("irreversible-colour", "#FF8080", DialogStyleSettings::irreversibleColour),
-    EXIT("exit-colour", "#9AA4BA", DialogStyleSettings::exitColour),
-    PAGING("paging-colour", "#66CCFF", DialogStyleSettings::pagingColour),
+    /** The area name in each title, such as HOME. */
+    AREA("open-colour", "#00AAFF", DialogStyleSettings::openColour),
+    SCREEN_BUTTON("screen-button-colour", "#FFFFFF", DialogStyleSettings::screenButtonColour),
+    ACTION("action-button-colour", "#2EE6A6", DialogStyleSettings::actionColour),
+    SETTING("setting-button-colour", "#FFE44D", DialogStyleSettings::settingColour),
+    IRREVERSIBLE("irreversible-button-colour", "#FF2E2E", DialogStyleSettings::irreversibleColour),
+    EXIT("exit-button-colour", "#FF4D4D", DialogStyleSettings::exitColour),
+    PAGING("paging-button-colour", "#FFFFFF", DialogStyleSettings::pagingColour),
+    /** The part of a button that says something waits on the player. */
+    WAITING("waiting-colour", "#FFB000", DialogStyleSettings::waitingColour),
     LABEL("label-colour", "#9AA4BA", DialogStyleSettings::labelColour),
     VALUE("value-colour", "#EEF1F8", DialogStyleSettings::valueColour),
     KEY("key-colour", "#FFD98C", DialogStyleSettings::keyColour),
-    SUCCESS("success-colour", "#84DCA3", DialogStyleSettings::successColour),
-    ERROR("error-colour", "#FF8080", DialogStyleSettings::errorColour);
+    SUCCESS("success-status-colour", "#44E06A", DialogStyleSettings::successColour),
+    ERROR("error-status-colour", "#FF4D4D", DialogStyleSettings::errorColour);
 
     private final @NotNull String key;
     private final @NotNull String shipped;

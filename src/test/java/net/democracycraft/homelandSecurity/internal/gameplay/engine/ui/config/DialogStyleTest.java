@@ -68,9 +68,9 @@ class DialogStyleTest {
     @DisplayName("reads each colour and size as written")
     void readsEachColour() {
         DialogStyle style = new DialogStyle(DialogStyles.shipped(), logger);
-        assertThat(style.colour(StyleColour.OPEN)).isEqualTo(TextColor.color(0x00AAFF));
+        assertThat(style.colour(StyleColour.AREA)).isEqualTo(TextColor.color(0x00AAFF));
         assertThat(style.colour(StyleColour.KEY)).isEqualTo(TextColor.color(0xFFD98C));
-        assertThat(style.colour(StyleColour.SUCCESS)).isEqualTo(TextColor.color(0x84DCA3));
+        assertThat(style.colour(StyleColour.SUCCESS)).isEqualTo(TextColor.color(0x44E06A));
         assertThat(style.buttonWidth()).isEqualTo(300);
         assertThat(style.bodyWidth()).isEqualTo(300);
         assertThat(style.listPageSize()).isEqualTo(7);
@@ -92,7 +92,7 @@ class DialogStyleTest {
     @DisplayName("refuses a malformed colour, uses the shipped one, and names the fix")
     void refusesAMalformedColour() throws Exception {
         DialogStyle style = new DialogStyle(shippedWith("open-colour", "blue"), logger);
-        assertThat(style.colour(StyleColour.OPEN)).isEqualTo(TextColor.color(0x00AAFF));
+        assertThat(style.colour(StyleColour.AREA)).isEqualTo(TextColor.color(0x00AAFF));
         verify(logger).warn(argThat((Component message) -> plain(message).contains("open-colour")
                 && plain(message).contains("blue")
                 && plain(message).contains("Write a hex colour like #00AAFF")));
@@ -101,16 +101,16 @@ class DialogStyleTest {
     @Test
     @DisplayName("refuses a colour without its hash or with the wrong number of digits")
     void refusesNearMissColours() throws Exception {
-        assertThat(new DialogStyle(shippedWith("open-colour", "00AAFF"), logger).colour(StyleColour.OPEN))
+        assertThat(new DialogStyle(shippedWith("open-colour", "00AAFF"), logger).colour(StyleColour.AREA))
                 .isEqualTo(TextColor.color(0x00AAFF));
-        assertThat(new DialogStyle(shippedWith("open-colour", "#0AF"), logger).colour(StyleColour.OPEN))
+        assertThat(new DialogStyle(shippedWith("open-colour", "#0AF"), logger).colour(StyleColour.AREA))
                 .isEqualTo(TextColor.color(0x00AAFF));
     }
 
     @Test
     @DisplayName("accepts lower-case hex")
     void acceptsLowerCaseHex() throws Exception {
-        assertThat(new DialogStyle(shippedWith("open-colour", "#12ab3c"), logger).colour(StyleColour.OPEN))
+        assertThat(new DialogStyle(shippedWith("open-colour", "#12ab3c"), logger).colour(StyleColour.AREA))
                 .isEqualTo(TextColor.color(0x12AB3C));
     }
 
@@ -142,7 +142,7 @@ class DialogStyleTest {
     void fallbacksMatchTheShippedFile() {
         DialogStyleSettings broken = new DialogStyleSettings(0, 2000, -1,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         DialogStyle fallback = new DialogStyle(broken, logger);
         DialogStyle shipped = DialogStyles.style();
 

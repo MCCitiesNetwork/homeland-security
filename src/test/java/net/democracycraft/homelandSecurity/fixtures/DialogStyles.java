@@ -28,8 +28,8 @@ public final class DialogStyles {
                 "That did not go through. Try again in a moment.",
                 "That is still loading. Try again in a moment.",
                 "That case is no longer on the server.",
-                "#00AAFF", "#7BE3D2", "#F4B862", "#FF8080",
-                "#9AA4BA", "#66CCFF", "#9AA4BA", "#EEF1F8", "#FFD98C", "#84DCA3", "#FF8080");
+                "#00AAFF", "#FFFFFF", "#2EE6A6", "#FFE44D", "#FF2E2E",
+                "#FF4D4D", "#FFFFFF", "#FFB000", "#9AA4BA", "#EEF1F8", "#FFD98C", "#44E06A", "#FF4D4D");
     }
 
     /** The style built from the shipped settings. */

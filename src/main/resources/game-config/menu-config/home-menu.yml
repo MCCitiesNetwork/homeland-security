@@ -14,12 +14,12 @@ my-status-label: 'My Status'
 # Button that opens My Debts. Needs homelandsecurity.debt.
 my-debts-label: 'My Debts'
 # Button that opens the case board. Needs homelandsecurity.detective or homelandsecurity.investigation.list.
-# Placeholders: %count% (open cases on the board that a detective holds: the player's own, and
-# other detectives' when the player may see them)
-case-board-label: 'Case Board (%count%)'
-# Button that opens Emergency Calls. Needs homelandsecurity.detective.
-# Placeholders: %count% (emergency calls whose case no detective has claimed)
-emergency-calls-label: 'Emergency Calls (%count%)'
+case-board-button-label: 'Case Board'
+# Added after the case board button while any case waits for a detective to claim it, in dialog-style.yml's
+# waiting-colour, bold. Left off when none waits. Placeholders: %count% (cases nobody has claimed)
+case-board-waiting-text: '· %count% waiting'
+# Button that opens Emergency Calls, the same unclaimed cases listed as calls. Needs homelandsecurity.detective.
+emergency-calls-button-label: 'Emergency Calls'
 # Button that opens Most Wanted. Needs homelandsecurity.wanted.view.
 # Placeholders: %count% (wanted players who are online)
 most-wanted-label: 'Most Wanted (%count%)'
@@ -30,8 +30,10 @@ look-up-label: 'Look Up a Player'
 # Placeholders: %count% (unpaid fines of every player)
 outstanding-debts-label: 'Outstanding Debts (%count%)'
 # Button that opens the Voided list. Needs homelandsecurity.void.review.
-# Placeholders: %count% (voids left to review)
-voided-label: 'Voided (%count%)'
+voided-button-label: 'Voided'
+# Added after the Voided button while voids are left to review, in dialog-style.yml's waiting-colour, bold.
+# Left off when none is. Placeholders: %count% (voids left to review)
+voided-waiting-text: '· %count% to review'
 # Button that opens the duel challenge form. Needs homelandsecurity.duel.
 duel-label: 'Duel'
 # Button that opens the player's settings. Every player has it.
@@ -39,3 +41,25 @@ settings-label: 'Settings'
 # Button that opens Admin Tools: scanners, minigames, missed shots and reload. Needs
 # homelandsecurity.admin.tools.
 admin-label: 'Admin Tools'
+# Shown when the pointer is on the My Status button. Blank shows nothing.
+my-status-tooltip: 'Your wanted points, sentence and fines'
+# Shown when the pointer is on the My Debts button. Blank shows nothing.
+my-debts-tooltip: 'The fines you still owe, and paying them'
+# Shown when the pointer is on the the case board button. Blank shows nothing.
+case-board-tooltip: 'Cases waiting for a detective, and every case you may see'
+# Shown when the pointer is on the Emergency Calls button. Blank shows nothing.
+emergency-calls-tooltip: 'Reported deaths that no detective has taken yet'
+# Shown when the pointer is on the Most Wanted button. Blank shows nothing.
+most-wanted-tooltip: 'Players who have wanted points'
+# Shown when the pointer is on the Look Up a Player button. Blank shows nothing.
+look-up-tooltip: 'Open any player''s file'
+# Shown when the pointer is on the Outstanding Debts button. Blank shows nothing.
+outstanding-debts-tooltip: 'Every player''s unpaid fines'
+# Shown when the pointer is on the Voided button. Blank shows nothing.
+voided-tooltip: 'Voided cases and wanted points left to review'
+# Shown when the pointer is on the Duel button. Blank shows nothing.
+duel-tooltip: 'Challenge a player to a duel'
+# Shown when the pointer is on the Settings button. Blank shows nothing.
+settings-tooltip: 'Your action bar, consent and performance options'
+# Shown when the pointer is on the Admin Tools button. Blank shows nothing.
+admin-tooltip: 'Scanners, minigames, missed shots and reload'

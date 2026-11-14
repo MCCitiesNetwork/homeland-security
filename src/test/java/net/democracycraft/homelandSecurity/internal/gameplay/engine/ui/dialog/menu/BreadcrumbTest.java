@@ -34,7 +34,7 @@ class BreadcrumbTest {
 
         Component area = parts.get(0);
         assertThat(plain(area)).isEqualTo("CASE F524-367B");
-        assertThat(area.color()).isEqualTo(style.colour(StyleColour.OPEN));
+        assertThat(area.color()).isEqualTo(style.colour(StyleColour.AREA));
         assertThat(area.decoration(TextDecoration.BOLD)).isEqualTo(TextDecoration.State.TRUE);
 
         Component separator = parts.get(1);

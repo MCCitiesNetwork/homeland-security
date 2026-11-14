@@ -58,23 +58,29 @@ not-ready-status: 'That is still loading. Try again in a moment.'
 # Status line when a row or button opens a case that has been voided or deleted since the screen was drawn (MiniMessage)
 case-gone-status: 'That case is no longer on the server.'
 
-# Colour of a button that opens another screen, and of the area name in each title
+# Colour of the area name in each title, such as HOME
 open-colour: '#00AAFF'
 
-# Colour of a button that carries out a screen's main action
-action-colour: '#7BE3D2'
+# Colour of a button that opens another screen. White and not bold, as vanilla buttons are, so the screen's actions stand out
+screen-button-colour: '#FFFFFF'
+
+# Colour of a button that carries out a screen's main action. Bold
+action-button-colour: '#2EE6A6'
 
 # Colour of a button that changes a setting
-setting-colour: '#F4B862'
+setting-button-colour: '#FFE44D'
 
-# Colour of a button whose action cannot be undone
-irreversible-colour: '#FF8080'
+# Colour of a button whose action cannot be undone. Bold, and its label names what it destroys
+irreversible-button-colour: '#FF2E2E'
 
-# Colour of the Back, Cancel and Close buttons
-exit-colour: '#9AA4BA'
+# Colour of the Back, Cancel and Close buttons. Bold
+exit-button-colour: '#FF4D4D'
 
 # Colour of the buttons that move between pages of a list
-paging-colour: '#66CCFF'
+paging-button-colour: '#FFFFFF'
+
+# Colour of the part of a button that says something waits on the player, such as "17 waiting" on the Case Board. Bold
+waiting-colour: '#FFB000'
 
 # Colour of a label in a dialog body
 label-colour: '#9AA4BA'
@@ -86,7 +92,7 @@ value-colour: '#EEF1F8'
 key-colour: '#FFD98C'
 
 # Colour of the status line after an action succeeds
-success-colour: '#84DCA3'
+success-status-colour: '#44E06A'
 
 # Colour of the status line after an action fails
-error-colour: '#FF8080'
+error-status-colour: '#FF4D4D'

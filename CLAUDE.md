@@ -925,9 +925,15 @@ component)`, and a typed value is read with `MenuDialogs.typed(response, key)`.
   `apply-label`, `page-info`, `page-input-label`, `bad-page-status`), the loading screen
   (`loading-title`, `loading-text`), the shared status lines (`load-failed-status`,
   `action-failed-status`, `not-ready-status`) and the colours. No menu's own yml carries any of
-  these. `OPEN` is the server's blue, `#00AAFF`; the others are the action, setting, irreversible,
-  exit and paging colours, plus label, value and key colours for body text and the success and error
-  colours for status lines. Each `StyleColour` carries its yml key and shipped hex. It is
+  these. Button and status colours are **saturated, never pastel**: pastels and greys wash out on the
+  grey stone button texture. The title's area name is the server's blue, `#00AAFF` (`open-colour`).
+  A button that opens a screen is plain white, as vanilla's are (`screen-button-colour`); a main
+  action is bold green, a setting yellow, a can't-undo action bold red, and Back, Cancel and Close
+  bold red (`exit-button-colour`). What waits on the player, such as Home's "17 waiting" on the case
+  board, is bold amber (`waiting-colour`), shown only while the count is above zero. Body text keeps
+  its label, value and key colours, and status lines their success and error colours. A changed
+  default ships under a new key, since a server keeps the value its file already has. Each
+  `StyleColour` carries its yml key and shipped hex. It is
   `DialogStyle`, read through `Supplier<DialogStyle>` (`plugin::getDialogStyle`), since `/hs reload`
   swaps it. A label in a menu's own yml carries no colour tags and no width, since the role and the
   style supply them. A label whose text changes ships under a new key.

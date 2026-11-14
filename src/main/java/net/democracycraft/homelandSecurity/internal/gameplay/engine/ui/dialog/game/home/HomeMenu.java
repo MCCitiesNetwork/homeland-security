@@ -6,12 +6,12 @@ import net.democracycraft.homelandSecurity.api.gameplay.record.CriminalRecord;
 import net.democracycraft.homelandSecurity.internal.gameplay.debt.FineDebts;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.DialogStyle;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.ScreenText;
+import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.StyleColour;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.config.home.HomeMenuSettings;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.admin.AdminToolsMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.audit.VoidedListMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.duel.DuelChallengeMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.emergency.EmergencyCallsMenu;
-import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseBoardContents;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.investigation.CaseBoardMenu;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.DebtPlaceholders;
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.game.record.MyDebtsMenu;
@@ -29,6 +29,7 @@ import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.na
 import net.democracycraft.homelandSecurity.internal.gameplay.engine.ui.dialog.nav.Opening;
 import net.democracycraft.homelandSecurity.internal.service.Cents;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -86,31 +87,63 @@ public class HomeMenu implements NavigableMenu {
                 List.of(MenuDialogs.text(current, text.text(text.settings().summaryMiniMessage()))),
                 List.of(),
                 HomeEntry.allowed(viewer::hasPermission).stream()
-                        .map(entry -> MenuDialogs.button(current, ButtonRole.OPEN, label(entry), null,
+                        .map(entry -> MenuDialogs.button(current, ButtonRole.OPEN, label(entry, current), tooltip(entry),
                                 (player, _) -> open(player, entry)))
                         .toList(),
                 MenuDialogs.backExit(current, viewer));
     }
 
-    private @NotNull Component label(@NotNull HomeEntry entry) {
+    private @NotNull Component label(@NotNull HomeEntry entry, @NotNull DialogStyle current) {
         HomeMenuSettings settings = text.settings();
         return switch (entry) {
             case MY_STATUS -> text.text(settings.myStatusLabel());
             case MY_DEBTS -> text.text(settings.myDebtsLabel());
-            case CASE_BOARD -> counted(settings.caseBoardLabel(), plugin.findInvestigationManager().isPresent()
-                    ? CaseBoardContents.heldOpenCount(viewer, plugin)
-                    : 0);
-            case EMERGENCY_CALLS -> counted(settings.emergencyCallsLabel(), unansweredCalls());
+            case CASE_BOARD -> waiting(settings.caseBoardButtonLabel(), settings.caseBoardWaitingText(),
+                    unansweredCalls(), current);
+            case EMERGENCY_CALLS -> text.text(settings.emergencyCallsButtonLabel());
             case MOST_WANTED -> counted(settings.mostWantedLabel(), onlineWanted());
             case LOOK_UP -> text.text(settings.lookUpLabel());
             case OUTSTANDING_DEBTS -> counted(settings.outstandingDebtsLabel(),
                     plugin.findFineDebts().map(FineDebts::outstandingDebtCount).orElse(0));
-            case VOIDED -> counted(settings.voidedLabel(),
-                    plugin.findRecordVoider().map(voider -> voider.toReviewCount()).orElse(0));
+            case VOIDED -> waiting(settings.voidedButtonLabel(), settings.voidedWaitingText(),
+                    plugin.findRecordVoider().map(voider -> voider.toReviewCount()).orElse(0), current);
             case DUEL -> text.text(settings.duelLabel());
             case SETTINGS -> text.text(settings.settingsLabel());
             case ADMIN -> text.text(settings.adminLabel());
         };
+    }
+
+    /**
+     * {@code label}, followed while {@code count} is above zero by {@code waitingText} in the style's
+     * waiting colour, bold: what waits on the player is what their eye should land on.
+     */
+    private @NotNull Component waiting(@NotNull String label, @NotNull String waitingText, int count,
+                                       @NotNull DialogStyle current) {
+        Component name = text.text(label);
+        if (count <= 0 || waitingText.isBlank()) {
+            return name;
+        }
+        return name.append(Component.space()).append(text.text(waitingText, Map.of("%count%", String.valueOf(count)))
+                .color(current.colour(StyleColour.WAITING)).decorate(TextDecoration.BOLD));
+    }
+
+    /** The button's hover description, or none when its template is blank. */
+    private @Nullable Component tooltip(@NotNull HomeEntry entry) {
+        HomeMenuSettings settings = text.settings();
+        String template = switch (entry) {
+            case MY_STATUS -> settings.myStatusTooltip();
+            case MY_DEBTS -> settings.myDebtsTooltip();
+            case CASE_BOARD -> settings.caseBoardTooltip();
+            case EMERGENCY_CALLS -> settings.emergencyCallsTooltip();
+            case MOST_WANTED -> settings.mostWantedTooltip();
+            case LOOK_UP -> settings.lookUpTooltip();
+            case OUTSTANDING_DEBTS -> settings.outstandingDebtsTooltip();
+            case VOIDED -> settings.voidedTooltip();
+            case DUEL -> settings.duelTooltip();
+            case SETTINGS -> settings.settingsTooltip();
+            case ADMIN -> settings.adminTooltip();
+        };
+        return template.isBlank() ? null : text.text(template);
     }
 
     private @NotNull Component counted(@NotNull String template, int count) {

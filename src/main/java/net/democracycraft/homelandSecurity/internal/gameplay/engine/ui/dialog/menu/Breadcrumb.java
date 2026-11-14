@@ -24,7 +24,7 @@ public final class Breadcrumb {
     public static @NotNull Component title(
             @NotNull DialogStyle style, @NotNull Component area, @NotNull Component subject) {
         return Component.text()
-                .append(area.color(style.colour(StyleColour.OPEN)).decorate(TextDecoration.BOLD))
+                .append(area.color(style.colour(StyleColour.AREA)).decorate(TextDecoration.BOLD))
                 .append(Component.text(SEPARATOR, NamedTextColor.DARK_GRAY))
                 .append(subject.color(style.colour(StyleColour.VALUE)))
                 .build();

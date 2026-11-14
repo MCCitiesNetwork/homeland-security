@@ -16,23 +16,23 @@ class ButtonLabelsTest {
     private final DialogStyle style = DialogStyles.style();
 
     @Test
-    @DisplayName("each role colours its label, and the three that act are bold")
+    @DisplayName("each role colours its label; actions, irreversible actions and exits are bold")
     void eachRoleColoursItsLabel() {
         Component open = ButtonRole.OPEN.render(Component.text("Suspects"), style);
-        assertThat(open.color()).isEqualTo(TextColor.color(0x00AAFF));
-        assertThat(open.decoration(TextDecoration.BOLD)).isEqualTo(TextDecoration.State.TRUE);
+        assertThat(open.color()).isEqualTo(TextColor.color(0xFFFFFF));
+        assertThat(open.decoration(TextDecoration.BOLD)).isNotEqualTo(TextDecoration.State.TRUE);
         assertThat(ButtonRole.ACTION.render(Component.text("Claim"), style).decoration(TextDecoration.BOLD))
                 .isEqualTo(TextDecoration.State.TRUE);
         assertThat(ButtonRole.IRREVERSIBLE.render(Component.text("Delete"), style).color())
-                .isEqualTo(TextColor.color(0xFF8080));
+                .isEqualTo(TextColor.color(0xFF2E2E));
 
         Component exit = ButtonRole.EXIT.render(Component.text("Back"), style);
-        assertThat(exit.color()).isEqualTo(TextColor.color(0x9AA4BA));
-        assertThat(exit.decoration(TextDecoration.BOLD)).isNotEqualTo(TextDecoration.State.TRUE);
+        assertThat(exit.color()).isEqualTo(TextColor.color(0xFF4D4D));
+        assertThat(exit.decoration(TextDecoration.BOLD)).isEqualTo(TextDecoration.State.TRUE);
         assertThat(ButtonRole.SETTING.render(Component.text("Notify"), style).decoration(TextDecoration.BOLD))
                 .isNotEqualTo(TextDecoration.State.TRUE);
         assertThat(ButtonRole.PAGING.render(Component.text("Next"), style).color())
-                .isEqualTo(TextColor.color(0x66CCFF));
+                .isEqualTo(TextColor.color(0xFFFFFF));
     }
 
     @Test

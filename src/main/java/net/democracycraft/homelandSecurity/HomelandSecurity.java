@@ -50,6 +50,7 @@ import net.democracycraft.homelandSecurity.api.service.NexoService;
 import net.democracycraft.homelandSecurity.api.service.OfflineMessageService;
 import net.democracycraft.homelandSecurity.api.service.RegionService;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.execution.ExecutionCoordinator;
@@ -321,6 +322,8 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     private NameSource javaNameSource;
 
     private PacketEventsAPI<?> packetEventsAPI;
+    /** Every packet listener this plugin registered, handed back to packetevents on disable. */
+    private final List<PacketListenerAbstract> packetListeners = new ArrayList<>();
 
     private HomelandDatabase homelandDatabase;
 
@@ -2366,6 +2369,15 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     public void onDisable() {
         StyledLog.info(getComponentLogger(), "Boot", "HomelandSecurity plugin disabled!");
 
+        // packetevents is its own plugin and outlives this one: a listener left registered keeps
+        // this instance alive and runs twice beside its replacement when the plugin is loaded again.
+        if (packetEventsAPI != null) {
+            for (PacketListenerAbstract listener : packetListeners) {
+                packetEventsAPI.getEventManager().unregisterListener(listener);
+            }
+        }
+        packetListeners.clear();
+
         // The intent worker holds nothing that needs flushing: a shot it has not judged yet is a
         // miss that was never going to open a fight before the restart.
         if (shotIntentWorker != null) {
@@ -2453,6 +2465,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi 
     private void registerPacketListeners(PacketListenerAbstract @NotNull ... listeners){
         for (PacketListenerAbstract listener : listeners) {
             packetEventsAPI.getEventManager().registerListener(listener);
+            packetListeners.add(listener);
         }
     }
 

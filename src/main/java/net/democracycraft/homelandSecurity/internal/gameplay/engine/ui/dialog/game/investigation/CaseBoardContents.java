@@ -180,22 +180,6 @@ public final class CaseBoardContents {
         return unclaimed;
     }
 
-    /**
-     * The open cases a detective holds that the board shows this viewer: their own, and other
-     * detectives' when they may see those. Counted from the cases in memory, without the reports:
-     * the viewer's own from the detective index, and everyone's in one pass over the manager's view.
-     */
-    public static int heldOpenCount(@NotNull Player viewer, @NotNull HomelandSecurity plugin) {
-        int held = 0;
-        for (Investigation<?, ?> investigation : visibleCases(plugin.getInvestigationManager(), viewer.getUniqueId(),
-                CaseSection.OTHERS.visibleTo(viewer))) {
-            if (!investigation.getStatus().isClosed() && !investigation.getDetectives().isEmpty()) {
-                held++;
-            }
-        }
-        return held;
-    }
-
     public int countFor(@NotNull CaseSection section) {
         return switch (section) {
             case UNCLAIMED -> unclaimed.size();

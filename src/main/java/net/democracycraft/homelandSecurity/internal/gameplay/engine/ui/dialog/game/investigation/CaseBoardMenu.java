@@ -28,6 +28,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -127,7 +128,7 @@ public class CaseBoardMenu implements CaseBoardScreen {
                 this, current,
                 Breadcrumb.title(current, config.area(), config.title()),
                 status,
-                List.of(MenuDialogs.text(current,
+                Collections.singletonList(MenuDialogs.text(current,
                         contents.isEmpty() ? config.text(config.settings().nothingMiniMessage()) : null)),
                 contents.isEmpty() ? List.of() : List.of(findInput(current, config)),
                 buttons(current, config),

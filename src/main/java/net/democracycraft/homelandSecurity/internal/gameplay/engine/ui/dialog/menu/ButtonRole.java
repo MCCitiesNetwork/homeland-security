@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 public enum ButtonRole {
 
     /** Opens another screen. */
-    OPEN(StyleColour.OPEN, true),
+    OPEN(StyleColour.SCREEN_BUTTON, false),
     /** The screen's main action. */
     ACTION(StyleColour.ACTION, true),
     /** Changes a setting. */
@@ -21,7 +21,7 @@ public enum ButtonRole {
     /** An action that cannot be undone. */
     IRREVERSIBLE(StyleColour.IRREVERSIBLE, true),
     /** Back, Cancel or Close, in the exit slot. */
-    EXIT(StyleColour.EXIT, false),
+    EXIT(StyleColour.EXIT, true),
     /** The previous or next page of a list. */
     PAGING(StyleColour.PAGING, false),
     /** A list row. Its label is already coloured part by part. */
@@ -36,8 +36,7 @@ public enum ButtonRole {
     }
 
     /**
-     * The label as the button shows it: the role's colour, and bold for OPEN, ACTION and
-     * IRREVERSIBLE. A ROW label is returned as it is.
+     * The label as the button shows it: the role's colour, and bold for ACTION, IRREVERSIBLE and EXIT. A ROW label is returned as it is.
      */
     public @NotNull Component render(@NotNull Component label, @NotNull DialogStyle style) {
         if (colour == null) {

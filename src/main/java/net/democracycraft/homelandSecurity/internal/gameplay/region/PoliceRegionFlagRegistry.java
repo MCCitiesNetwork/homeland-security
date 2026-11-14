@@ -17,6 +17,8 @@ import net.democracycraft.homelandSecurity.internal.data.config.region.PoliceReg
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Supplier;
+
 public class PoliceRegionFlagRegistry {
 
     private final HomelandSecurity plugin;
@@ -69,51 +71,49 @@ public class PoliceRegionFlagRegistry {
     }
 
     /**
-     * Tries to register a custom StateFlag (boolean) into the WorldGuard registry.
+     * The StateFlag named {@code flagName}: the one WorldGuard already holds, or a new one registered.
+     * A flag is looked up before it is registered, so loading the plugin again on a running server (as
+     * PlugMan does) reuses the flags the first load registered: WorldGuard keeps them, and refuses new
+     * flags once it has started.
      *
      * @param allowedByDefault what a region that never set the flag reads as
      */
     private @NotNull StateFlag registerOrCreateState(@NotNull String flagName, boolean allowedByDefault) {
-        StateFlag flag = new StateFlag(flagName, allowedByDefault);
-        try {
-            flagRegistry.register(flag);
-            StyledLog.debug(plugin.getComponentLogger(), "Regions", "WorldGuard StateFlag '" + flagName + "' successfully registered.");
-            return flag;
-        } catch (FlagConflictException e) {
-            Flag<?> existing = flagRegistry.get(flagName);
-            if (existing instanceof StateFlag) {
-                StyledLog.warn(plugin.getComponentLogger(), "Regions", "StateFlag '" + flagName + "' is already registered. Using existing reference.");
-                return (StateFlag) existing;
-            } else {
-                StyledLog.error(plugin.getComponentLogger(), "Regions", "Flag Conflict: Flag '" + flagName + "' already exists but it is NOT a StateFlag instance.");
-                return flag;
-            }
-        } catch (Exception e) {
-            StyledLog.error(plugin.getComponentLogger(), "Regions", "Unknown error occurred while registering StateFlag '" + flagName + "': " + e.getMessage());
-            return flag;
-        }
+        return registerOrReuse(flagName, StateFlag.class, () -> new StateFlag(flagName, allowedByDefault));
     }
 
-    /**
-     * Tries to register a custom StringFlag into the WorldGuard registry.
-     */
+    /** {@link #registerOrCreateState}, for a StringFlag. */
     private @NotNull StringFlag registerOrCreateString(@NotNull String flagName) {
-        StringFlag flag = new StringFlag(flagName);
+        return registerOrReuse(flagName, StringFlag.class, () -> new StringFlag(flagName));
+    }
+
+    private <F extends Flag<?>> @NotNull F registerOrReuse(@NotNull String flagName, @NotNull Class<F> type,
+                                                           @NotNull Supplier<F> create) {
+        String kind = type.getSimpleName();
+        Flag<?> existing = flagRegistry.get(flagName);
+        if (type.isInstance(existing)) {
+            StyledLog.debug(plugin.getComponentLogger(), "Regions", "Using the WorldGuard " + kind + " '" + flagName + "' already registered.");
+            return type.cast(existing);
+        }
+        F flag = create.get();
+        if (existing != null) {
+            StyledLog.error(plugin.getComponentLogger(), "Regions", "Flag '" + flagName + "' is already registered by another plugin as a "
+                    + existing.getClass().getSimpleName() + ", not a " + kind + ". Give this flag another name in the police regions config.");
+            return flag;
+        }
         try {
             flagRegistry.register(flag);
-            StyledLog.debug(plugin.getComponentLogger(), "Regions", "WorldGuard StringFlag '" + flagName + "' successfully registered.");
+            StyledLog.debug(plugin.getComponentLogger(), "Regions", "WorldGuard " + kind + " '" + flagName + "' successfully registered.");
             return flag;
         } catch (FlagConflictException e) {
-            Flag<?> existing = flagRegistry.get(flagName);
-            if (existing instanceof StringFlag) {
-                StyledLog.warn(plugin.getComponentLogger(), "Regions", "StringFlag '" + flagName + "' is already registered. Using existing reference.");
-                return (StringFlag) existing;
-            } else {
-                StyledLog.error(plugin.getComponentLogger(), "Regions", "Flag Conflict: Flag '" + flagName + "' already exists but it is NOT a StringFlag instance.");
-                return flag;
-            }
-        } catch (Exception e) {
-            StyledLog.error(plugin.getComponentLogger(), "Regions", "Unknown error occurred while registering StringFlag '" + flagName + "': " + e.getMessage());
+            // Declared by register; the lookup above already found no flag by this name.
+            StyledLog.error(plugin.getComponentLogger(), "Regions", "WorldGuard reported a conflict for the flag '" + flagName + "': " + e.getMessage());
+            return flag;
+        } catch (IllegalStateException e) {
+            // WorldGuard has started and takes no new flags: a flag added to the config, or renamed, while
+            // the server ran. Regions cannot read it until the next restart.
+            StyledLog.error(plugin.getComponentLogger(), "Regions", "WorldGuard would not register the " + kind + " '" + flagName
+                    + "' because the server has already started. Restart the server for this flag to work.");
             return flag;
         }
     }
