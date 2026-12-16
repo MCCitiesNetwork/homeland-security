@@ -1,0 +1,22 @@
+# Asks before a detective is taken off a case from Case Admin. It does what
+# /hs admin investigation detective <case> remove <player> does. The detective's progress on the case
+# is lost, and they are told they were removed. An open case left with no detective goes back to
+# reported, and its report is issued again.
+# A count has the s of its plural beside it: %count_s% beside %count% is an s, or nothing after exactly 1.
+
+# The area named in the title (MiniMessage). Placeholders: %case_reference%, %victim_name%, %detective_name%
+title-area: 'CASE %case_reference%'
+# What this screen is called in its title (MiniMessage). Placeholders: as the area
+title-subject: 'Remove %detective_name%'
+# What removing does (MiniMessage). Placeholders: as the area, %progress% (their progress points on this case), %last_detective% (last-detective-text when this is the last detective of an open case, otherwise nothing)
+info-line: '<gray>Take <white>%detective_name%<gray> off case <white>%case_reference%<gray>?<newline><gray>Their progress on it, <white>%progress%<gray> point%progress_s%, is lost.%last_detective%'
+# Fills %last_detective% when this is the last detective of an open case (MiniMessage). Start it with <newline>.
+last-detective-text-minimessage: '<newline><yellow>No detective would be left, so the case goes back to reported and its report is issued again.'
+# Button that removes the detective (MiniMessage).
+confirm-label: 'Remove detective'
+# Shown at the top of Case Admin once the detective is removed (MiniMessage). Placeholders: as the area
+removed-status-minimessage: 'Took %detective_name% off the case.'
+# Shown instead when that left an open case with no detective (MiniMessage). Placeholders: as the area
+removed-none-left-status-minimessage: 'Took %detective_name% off the case. No detectives remain, so it went back to reported.'
+# Shown at the top of Case Admin when the player was no longer on the case (MiniMessage). Placeholders: as the area
+not-on-case-minimessage: '%detective_name% is no longer a detective on this case.'

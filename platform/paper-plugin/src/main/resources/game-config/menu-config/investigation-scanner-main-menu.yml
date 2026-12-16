@@ -1,0 +1,24 @@
+# A count has the s of its plural beside it: %count_s% beside %count% is an s, or nothing after exactly 1.
+
+# The title's area, before the subject
+title-area: 'SCANNER'
+
+# The title's subject, after the area
+title-subject: 'Evidence'
+
+# Line above the evidence the detective is carrying. Placeholder: %count%. Leave empty for no header.
+carried-evidence-header-line: '<gray>Carrying <white>%count%<gray> piece%count_s% of evidence:'
+
+# One line per piece of evidence carried. Placeholders: %clue_name% and %case%.
+carried-evidence-line-mini-message: '<white>%clue_name% <dark_gray>|<gray> %case%'
+
+# Shown instead of the list when nothing on the detective is evidence.
+carried-evidence-none-mini-message: '<gray><i>You are not carrying any evidence to analyse.'
+
+# Label of the button that analyses every piece of evidence carried, in one batch. The screen
+# closes and the bench works for a time that grows with the number of pieces. Not shown when the
+# detective carries no evidence. Its colour comes from dialog-style.yml.
+analyse-label: 'Analyse All Evidence'
+
+# Shown at the top of the screen when Analyse is pressed with no evidence carried
+nothing-carried-status: 'You are not carrying any evidence to analyse.'

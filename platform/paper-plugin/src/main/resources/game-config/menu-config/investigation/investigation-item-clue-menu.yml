@@ -1,0 +1,20 @@
+# One item of evidence, opened from a row of the evidence list.
+# Placeholders on every line: %case_reference%, %investigation_title%, %victim_name%, %clue_name%,
+# %clue_description%, %clue_type%, %location%
+
+# The area named in the title
+title-area: 'CASE %case_reference%'
+# What this screen is called in its title
+title-subject: '%clue_name%'
+# What kind of evidence this is, which %clue_type% reads as
+clue-type: 'Item'
+# The MiniMessage name of the clue, includes %clue_name% placeholder
+clue-name-minimessage: '<gray>Item: <white>%clue_name%'
+# The MiniMessage description of the clue, includes %clue_description% placeholder
+clue-description-minimessage: '<gray>%clue_description%'
+# The MiniMessage formatted owner info section, includes %owner_name% placeholder
+owner-info-mini-message: '<gray>Recovered from: <white>%owner_name%'
+# The width of the item clue display in the clue menu
+item-clue-display-width: 16
+# The height of the item clue display in the clue menu
+item-clue-display-height: 16

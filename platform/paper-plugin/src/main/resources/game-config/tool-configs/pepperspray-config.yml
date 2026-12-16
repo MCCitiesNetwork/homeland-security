@@ -1,0 +1,61 @@
+# The duration of the effect applied by the tool in milliseconds.
+effect-duration-millis: 4500.0
+
+# The tool cooldown duration in milliseconds.
+cooldown-duration-millis: 5000
+
+# The MiniMessage description of the object
+description-mini-message: '<gray>A pressurized canister used to incapacitate suspects.</gray>'
+
+# The MiniMessage name of the object
+name-mini-message: '<red>Pepper Spray</red>'
+
+# The namespace of the object
+namespace: 'police'
+
+# The key of the object
+key: 'pepper_spray'
+
+# Material of the item, e.g., DIAMOND_SWORD
+item-material: 'DRAGON_BREATH'
+
+# The Nexo item to hand out instead of the item described by the item- keys here. When set,
+# those keys are ignored. Leave empty for a plain item.
+nexo-identifier: 'hs_pepper_spray'
+
+# MiniMessage formatted name of the item
+item-name-mini-message: '<gradient:red:dark_red><bold>Pepper Spray Canister</bold></gradient>'
+
+# List of MiniMessage formatted lore lines for the item
+# Leave empty for no lore.
+item-lore-mini-message:
+  - ''
+  - '<yellow>Range:</yellow> <white>9 Blocks</white>'
+  - '<yellow>Effects:</yellow> <white>Blindness</white>'
+  - ''
+  - '<dark_gray>Right-click to discharge</dark_gray>'
+
+# Whether the item should have an enchanted appearance
+enchanted: false
+
+# List of component strings to be used for custom model data
+# Leave empty for no custom model data.
+custom-model-data-component-tags: 'pepperspray_model'
+
+# The distance/range of the taser prongs in blocks.
+sprayDistance: 9.0
+
+# The particle to display when the pepper spray is used. Leave empty for none.
+particle: 'dust_plume'
+
+# The speed of the particles emitted by the pepper spray.
+particleSpeed: 1.0
+
+# The number of particles emitted by the pepper spray.
+particleCount: 20
+
+# The potion effect types for the pepper spray (comma separated).
+potionEffectTypes: ['minecraft:blindness', 'minecraft:slowness']
+
+# The potion effect multiplier for all effects (the amplifier).
+effectMultiplier: 2

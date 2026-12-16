@@ -1,0 +1,275 @@
+{
+  "ADMIN » Admin Tools | Scanners (n) ; Minigames (n) ; Missed Shots ; Reload": {
+    "buttons": [
+      "Scanners (n) [open]",
+      "Minigames (n) [open]",
+      "Missed Shots [open]",
+      "Reload [action]"
+    ],
+    "exit": "« Back to Home",
+    "inputs": []
+  },
+  "ADMIN » Minigames | ": {
+    "buttons": [],
+    "exit": "« Back to Admin Tools",
+    "inputs": []
+  },
+  "ADMIN » Missed Shots | Refresh": {
+    "buttons": [
+      "Refresh [action]"
+    ],
+    "exit": "« Back to Admin Tools",
+    "inputs": []
+  },
+  "ADMIN » Scanners | Add Here": {
+    "buttons": [
+      "Add Here [action]"
+    ],
+    "exit": "« Back to Admin Tools",
+    "inputs": []
+  },
+  "AUDIT <crook> » +3 wanted points | Showing: Cases": {
+    "buttons": [
+      "Showing: Cases [setting]"
+    ],
+    "exit": "« Back to Wanted Point",
+    "inputs": []
+  },
+  "CASE <case> » Claim | Claim case": {
+    "buttons": [
+      "Claim case [action]"
+    ],
+    "exit": "Cancel",
+    "inputs": []
+  },
+  "CASES » Case board | Unclaimed (n) ; Find": {
+    "buttons": [
+      "Unclaimed (n) [open]",
+      "Find [action]"
+    ],
+    "exit": "Close",
+    "inputs": [
+      "find"
+    ]
+  },
+  "CASES » Emergency calls | <victim> | world -30, 100, 12 | <when> | <case>": {
+    "buttons": [
+      "<victim> | world -30, 100, 12 | <when> | <case> [row]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "CASES » Unclaimed | <victim> Murder  |  <when>  |  CLAIM": {
+    "buttons": [
+      "<victim> Murder  |  <when>  |  CLAIM [row]"
+    ],
+    "exit": "« Back to Case board",
+    "inputs": []
+  },
+  "DEBTS » Outstanding | ": {
+    "buttons": [],
+    "exit": "Close",
+    "inputs": []
+  },
+  "DUEL » Challenge a Player | Send Challenge": {
+    "buttons": [
+      "Send Challenge [action]"
+    ],
+    "exit": "Cancel",
+    "inputs": [
+      "duel_player"
+    ]
+  },
+  "HOME » <staff> | My Status ; My Debts ; Case Board · <n> waiting ; Emergency Calls ; Most Wanted (n) ; Look Up a Player ; Outstanding Debts (n) ; Voided ; Duel ; Settings ; Admin Tools": {
+    "buttons": [
+      "My Status [open]",
+      "My Debts [open]",
+      "Case Board · <n> waiting [open]",
+      "Emergency Calls [open]",
+      "Most Wanted (n) [open]",
+      "Look Up a Player [open]",
+      "Outstanding Debts (n) [open]",
+      "Voided [open]",
+      "Duel [open]",
+      "Settings [open]",
+      "Admin Tools [open]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "JAIL <crook> » Choose a jail | e2ejail": {
+    "buttons": [
+      "e2ejail [open]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "JAIL <crook> » e2ejail | Send to jail": {
+    "buttons": [
+      "Send to jail [action]"
+    ],
+    "exit": "Cancel",
+    "inputs": [
+      "jailing_reason",
+      "jail_time"
+    ]
+  },
+  "LOOK UP » Player | Open File": {
+    "buttons": [
+      "Open File [open]"
+    ],
+    "exit": "« Back to Home",
+    "inputs": [
+      "name"
+    ]
+  },
+  "MY STATUS » <staff> | Wanted Points ; My Debts ; Challenge to a Duel ; Consent to being killed: Off": {
+    "buttons": [
+      "Wanted Points [open]",
+      "My Debts [open]",
+      "Challenge to a Duel [open]",
+      "Consent to being killed: Off [setting]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "PLAYER <crook> » Cases | <victim> Murder | Suspect ; Show": {
+    "buttons": [
+      "<victim> Murder | Suspect [row]",
+      "Show [paging]"
+    ],
+    "exit": "« Back to File",
+    "inputs": [
+      "find",
+      "role"
+    ]
+  },
+  "PLAYER <crook> » Debts | ": {
+    "buttons": [],
+    "exit": "« Back to File",
+    "inputs": []
+  },
+  "PLAYER <crook> » File | Cases (n) ; Wanted Points ; Jail History ; Debts (n) ; File Charges ; Send to Jail ; Track ; Clear Wanted Points": {
+    "buttons": [
+      "Cases (n) [open]",
+      "Wanted Points [open]",
+      "Jail History [open]",
+      "Debts (n) [open]",
+      "File Charges [open]",
+      "Send to Jail [open]",
+      "Track [action]",
+      "Clear Wanted Points [irreversible]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "PLAYER <crook> » Jail history | ": {
+    "buttons": [],
+    "exit": "« Back to File",
+    "inputs": []
+  },
+  "PLAYER <staff> » My Debts | ": {
+    "buttons": [],
+    "exit": "« Back to My Status",
+    "inputs": []
+  },
+  "RECORD <crook> » File Charges | File Charges": {
+    "buttons": [
+      "File Charges [action]"
+    ],
+    "exit": "Cancel",
+    "inputs": [
+      "wanted_reason",
+      "wanted_victim",
+      "wanted_jail_time",
+      "wanted_fine"
+    ]
+  },
+  "RECORD <crook> » Wanted Point | Audit Charge ; Void Charge ; Delete Charge": {
+    "buttons": [
+      "Audit Charge [open]",
+      "Void Charge [irreversible]",
+      "Delete Charge [irreversible]"
+    ],
+    "exit": "« Back to Wanted Points",
+    "inputs": []
+  },
+  "RECORD <crook> » Wanted Points | Armed robbery +3 <time> ; Track <crook> ; Past Points": {
+    "buttons": [
+      "Armed robbery +3 <time> [row]",
+      "Track <crook> [action]",
+      "Past Points [setting]"
+    ],
+    "exit": "« Back to File",
+    "inputs": []
+  },
+  "RECORD <staff> » Cases (n) | ": {
+    "buttons": [],
+    "exit": "« Back to Police Record",
+    "inputs": []
+  },
+  "RECORD <staff> » Police Record | Case Archive": {
+    "buttons": [
+      "Case Archive [open]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "RECORD <staff> » Wanted Points | Past Points": {
+    "buttons": [
+      "Past Points [setting]"
+    ],
+    "exit": "« Back to My Status",
+    "inputs": []
+  },
+  "SEARCH » Case Search | Voided ; Search": {
+    "buttons": [
+      "Voided [open]",
+      "Search [action]"
+    ],
+    "exit": "Close",
+    "inputs": [
+      "player",
+      "type",
+      "resolution"
+    ]
+  },
+  "SETTINGS » <staff> | Save": {
+    "buttons": [
+      "Save [action]"
+    ],
+    "exit": "Close",
+    "inputs": [
+      "step_action_bar",
+      "consent",
+      "performance_mode"
+    ]
+  },
+  "VOIDED » Voided List | ": {
+    "buttons": [],
+    "exit": "Close",
+    "inputs": []
+  },
+  "WANTED » All (n) | <crook> | Wanted 3": {
+    "buttons": [
+      "<crook> | Wanted 3 [row]"
+    ],
+    "exit": "« Back to Most Wanted (n)",
+    "inputs": []
+  },
+  "WANTED » Most Wanted (n) | Online (n) ; All (n)": {
+    "buttons": [
+      "Online (n) [open]",
+      "All (n) [open]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "WANTED » Online (n) | <crook> | Wanted 3": {
+    "buttons": [
+      "<crook> | Wanted 3 [row]"
+    ],
+    "exit": "« Back to Most Wanted (n)",
+    "inputs": []
+  }
+}

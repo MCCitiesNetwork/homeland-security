@@ -104,8 +104,8 @@ Player-facing subcommands of `/hs`:
 
 The staff tree lives under `/hs admin`: `investigation status|progress|detective|delete` forces
 statuses, edits detective progress and assignments, and deletes cases; `minigame
-list|pause|resume|cancel|win|lose` controls running minigames; `wanted add|remove|set` edits a
-wanted level directly; `scanner add|remove` manages evidence scanner locations; `config <name>`
+list|pause|resume|cancel|win|lose` controls running minigames; `wanted <player>
+add|delete|clear` files a charge by hand, deletes one, or clears a wanted level; `scanner add|remove` manages evidence scanner locations; `config <name>`
 syntax-checks any config and previews its values with MiniMessage parsed; and `jail <player>`,
 `release <player>` and `sentence <player> add|reduce|set <duration>` jail, release and rewrite
 sentences outside the normal arrest flow.
@@ -133,7 +133,7 @@ paying your own bail, and sending emergency reports.
 | `homelandsecurity.jail.processing.gps` | op | The processing-room compass guide |
 | `homelandsecurity.wanted.view` / `.wanted.create` | op | The wanted list / filing manual wanted entries (independent nodes) |
 | `homelandsecurity.emergency.send` | true | Sending emergency reports |
-| `homelandsecurity.emergency.view` | op | Viewing and managing emergency reports |
+| `homelandsecurity.emergency.view` | op | Opening the Emergency Calls list and reading one report (claiming needs `detective`) |
 | `homelandsecurity.admin.tools` / `.admin.scanner.manage` / `.admin.jail` | op | The admin tree / scanner locations / direct jail, release and sentence edits |
 
 Some gameplay is gated by permission rather than by command: `detective` marks who can claim
@@ -160,12 +160,15 @@ thresholds are all YAML, not code:
 <name>` shows what the plugin actually loaded, MiniMessage parsed — the fastest way to check an
 edit landed.
 
-Updating the plugin updates your files: a setting added in a new version is written into your copy
-of the file, with the comment that explains it, on the next boot or reload, and the console lists
-what was added. Nothing you set is changed, and a file missing nothing is never rewritten. A value
-that cannot be read — a word where a number goes — is replaced by the shipped value for that key
-alone, and the console names it. `defaults/` always holds the complete shipped set to compare
-against.
+The plugin never writes your files after it first copies them. A setting a new version adds, and
+your copy lacks, is used from the shipped file, and the console names each one once per file. The
+plugin rewrites `defaults/` on every boot and reload, so `diff defaults/x.yml x.yml` shows what a
+version added, with the comment that explains it. A value that cannot be read — a word where a
+number goes — is replaced by the shipped value for that key alone, and the console names it.
+
+A reload is all or nothing. If one file cannot be read, `/hs reload` changes nothing and names the
+file and the reason. At boot, an unreadable `config.yml`, `messages.yml` or
+`police-regions-config.yml` stops the plugin from starting, with one console line naming the file.
 
 Every file documents itself: the comment above each key states what it does and which
 placeholders its MiniMessage template accepts. A blank template disables its surface — a menu
@@ -175,19 +178,71 @@ line, a notification, an action bar — rather than erroring, and stays blank ac
 
 Always go through the Gradle wrapper: the build auto-provisions a Java 25 toolchain into `~/.gradle/jdks`, so a machine JDK 21 is fine.
 
-- `./gradlew build` — compiles and produces the shaded jar, `build/libs/HomelandSecurity-<version>.jar` (`build` depends on `shadowJar`).
+- `./gradlew build` — compiles and produces the shaded jar, `platform/paper-plugin/build/libs/HomelandSecurity-<version>.jar` (`build` depends on `shadowJar`).
 - `./gradlew compileJava` — the fastest correctness check while iterating.
 - `./gradlew runServer` — boots a real Paper 26.3 server against `run/`.
 
 `./gradlew build` also runs the test suite; `TESTING.md` covers what it does and does not reach. `-Xlint:all` is on for `compileJava`, so don't introduce new warnings.
 
+## Using the API
+
+Another plugin compiles against the api module, published as
+`com.minecraftcitiesnetwork:homelandsecurity-api` on `https://maven.minecraftcitiesnetwork.com/releases`
+(snapshots under `/snapshots`). Its classes are inside the HomelandSecurity jar on the server, so
+declare it `compileOnly` and never shade it. Name `HomelandSecurity` as a dependency, or a soft
+dependency, in your own plugin's descriptor, so its classes are there when yours load.
+Its types are under `com.minecraftcitiesnetwork.homelandsecurity.api`.
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://maven.minecraftcitiesnetwork.com/releases")
+    // Gradle does not read repositories from a POM, so these come along with the api's own dependencies.
+    maven("https://repo.papermc.io/repository/maven-public/") // paper-api
+    maven("https://maven.enginehub.org/repo/")                 // WorldGuard
+    maven("https://repo.codemc.io/repository/maven-releases/") // packetevents
+}
+
+dependencies {
+    compileOnly("com.minecraftcitiesnetwork:homelandsecurity-api:2.0.0")
+}
+```
+
+The POM lists paper-api, WorldGuard, packetevents and `org.jetbrains:annotations` at `compile`
+scope, because the api's signatures name their types. A Gradle build reads the module metadata
+and keeps them compile-only. A Maven build should declare the api `provided`, which keeps its
+dependencies out of the runtime classpath too.
+
+The api is a service. HomelandSecurity registers it when it has finished starting: after its
+configs, its database and every manager it hands out exist. That is a few ticks after the server
+starts ticking, so the service is absent while HomelandSecurity starts, absent if it failed to
+start, and gone once it is disabled. A server that runs without its database
+(`mysql.enabled: false` in `config.yml`) has no records, so it never registers the api. Do not
+look it up once in your own `onEnable`. Look it up where you use it:
+
+```java
+import com.minecraftcitiesnetwork.homelandsecurity.api.HomelandSecurityApi;
+
+HomelandSecurityApi api = Bukkit.getServicesManager().load(HomelandSecurityApi.class);
+if (api == null) {
+    return; // not installed, still starting, or it failed to start
+}
+api.jailingManager().getActiveSentence(playerId);
+```
+
+Or listen for Bukkit's `ServiceRegisterEvent`, which the server fires when the service is
+registered. Every getter is safe to call once the service is there.
+
 ## Project layout
 
-Sources live under `src/main/java/net/democracycraft/homelandSecurity/`, split into `api/` and `internal/`. `api/` holds interfaces and value types — the contract other plugins compile against; `internal/` holds the implementations, organised by concern (`gameplay/`, `command/`, `data/`, `driven/`, `service/`, `util/`). An implementation of an `api` interface carries an `Imp` suffix (`InvestigationManager` → `InvestigationManagerImp`); around a hundred classes follow the convention.
+The build is three Gradle modules, and dependencies run one way: `platform/paper-plugin` to `core` to `api`. Each keeps its sources under `src/main/java/com/minecraftcitiesnetwork/homelandsecurity/`, the package `com.minecraftcitiesnetwork.homelandsecurity`; the plugin class itself is `com.minecraftcitiesnetwork.homelandsecurity.paper.HomelandSecurity`. The `api` module holds the `api/` package: interfaces and value types, the contract other plugins compile against, published as `com.minecraftcitiesnetwork:homelandsecurity-api`. Another plugin asks the server's services for `HomelandSecurityApi` once HomelandSecurity has finished starting (see Using the API). `core` holds persistence and rules: the database, the schema and its migrations, and what decides blame, records and debts. `platform/paper-plugin` is the plugin itself, with every config file and every test. Everything else is packaged by feature, not by layer, in `core` and the plugin alike: a feature's command, listeners, screens, settings, mapper and rules share its package (`investigation`, `jail`, `record`, `fine`, `replay`...), and what no one feature owns has a package of its own (`dialog`, `command`, `config`, `database`, `text`, `util`). The api takes the same feature names under `api.`. An implementation of an `api` interface outside the api carries an `Imp` suffix (`InvestigationManager` → `InvestigationManagerImp`); around a hundred classes follow the convention. Nothing in the api itself is named `Imp`: a value the api publishes is a record named for what it is (`LocationDto`, `JailHistoryDto`), or a class named `Recorded...` or `Simple...` beside its interface (`RecordedWeaponAttack`, `SimpleDescribable`).
 
 Player-visible strings and numbers belong in config, not in Java. Menus, messages, sounds, timings and thresholds are all read from the YAML under `game-config/`, and new features are expected to ship their tunables there from the start.
 
-Commands are built on Cloud (org.incendo) over Paper Brigadier, shaded and relocated into the jar.
+Commands are built on Paper's own Brigadier API; no command library is shaded into the jar.
 
 Menus are Paper dialogs: each screen is a `NavigableMenu` built with `MenuDialogs`, with one hard rule: an unavailable action is never a button that fails into chat — it is either hidden outright or rendered obfuscated with a dialog explaining why.
 
+## Licence
+
+HomelandSecurity is released under the MIT licence. See `LICENSE`.

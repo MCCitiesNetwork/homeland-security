@@ -1,0 +1,156 @@
+package com.minecraftcitiesnetwork.homelandsecurity.api.investigation;
+
+import com.minecraftcitiesnetwork.homelandsecurity.api.data.DtoMutable;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.clue.ClueManager;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.clue.Clue;
+import com.minecraftcitiesnetwork.homelandsecurity.api.role.perpetrator.Perpetrator;
+import com.minecraftcitiesnetwork.homelandsecurity.api.role.police.PoliceRole;
+import com.minecraftcitiesnetwork.homelandsecurity.api.role.victim.Victim;
+import com.minecraftcitiesnetwork.homelandsecurity.api.scene.CrimeScene;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface Investigation<VictimRoleType extends Victim, PerpetratorRoleType extends Perpetrator>
+        extends DtoMutable<InvestigationDto> {
+
+    void setStatus(@NotNull InvestigationStatus status);
+
+    void setTitle(@NotNull Component title);
+
+    @NotNull Component title();
+
+    @NotNull UUID uniqueIdentifier();
+
+    @NotNull VictimRoleType victim();
+
+    @NotNull Collection<PerpetratorRoleType> perpetrators();
+
+    boolean isPerpetrator(@NotNull UUID uniqueIdentifier);
+
+    @NotNull InvestigationStatus status();
+
+    @NotNull Location crimeLocation();
+
+    /**
+     * @return clue manager scoped to this investigation.
+     */
+    @NotNull ClueManager clueManager();
+
+    @NotNull Collection<Clue<?>> clues();
+
+    /**
+     * Gets the crime scene for this investigation if it is currently active.
+     * <p>
+     * Crime scenes are managed by {@link com.minecraftcitiesnetwork.homelandsecurity.api.scene.CrimeSceneManager}.
+     * Not all investigations have an active scene (e.g., archived cases loaded from DB).
+     * Use {@link com.minecraftcitiesnetwork.homelandsecurity.api.scene.CrimeSceneManager#getOrActivateScene(Investigation)}
+     * if you need to ensure the scene exists.
+     *
+     * @return Optional containing the crime scene if active, or empty if no scene is loaded
+     */
+    @NotNull Optional<? extends CrimeScene<?>> crimeScene();
+
+    /**
+     * Clears the crime scene for this investigation.
+     * <p>
+     * This is typically called by {@link com.minecraftcitiesnetwork.homelandsecurity.api.scene.CrimeSceneManager}
+     * when deactivating scenes.
+     */
+    void clearCrimeScene();
+
+    boolean isClue(@NotNull Clue<?> clue);
+
+    boolean isSelfDefence();
+
+    // Detective Management
+
+    /**
+     * Assigns a detective to this investigation.
+     *
+     * @param police the role object of the detective to assign
+     */
+    void assignDetective(@NotNull PoliceRole police);
+
+    /**
+     * Removes a detective from this investigation.
+     *
+     * @param detectiveUniqueIdentifier the UUID of the detective to remove
+     */
+    void removeDetective(@NotNull UUID detectiveUniqueIdentifier);
+
+    /**
+     * Gets all detectives assigned to this investigation with their progress.
+     *
+     * @return collection of detective roles
+     */
+    @NotNull Collection<PoliceRole> detectives();
+
+    /**
+     * Gets a specific detective by their UUID.
+     *
+     * @param detectiveUniqueIdentifier the UUID of the detective
+     * @return the detective role, or empty if they are not on the case
+     */
+    @NotNull Optional<PoliceRole> getDetective(@NotNull UUID detectiveUniqueIdentifier);
+
+    /**
+     * Checks if a player is assigned as a detective to this investigation.
+     *
+     * @param police the role object of the detective to check
+     * @return true if the player is a detective on this investigation
+     */
+    boolean isDetective(@NotNull PoliceRole police);
+
+    /**
+     * Checks if a player UUID is assigned as a detective to this investigation.
+     *
+     * @param detectiveUniqueIdentifier the UUID of the detective to check
+     * @return true if the player is a detective on this investigation
+     */
+    boolean isDetective(@NotNull UUID detectiveUniqueIdentifier);
+
+    /**
+     * Gets the progress of a specific detective on this investigation.
+     *
+     * @param detectiveUniqueIdentifier the UUID of the detective
+     * @return the progress value, or 0 if the detective is not found
+     */
+    int getDetectiveProgress(@NotNull UUID detectiveUniqueIdentifier);
+
+    /**
+     * Sets the progress of a specific detective on this investigation.
+     *
+     * @param detectiveUniqueIdentifier the UUID of the detective
+     * @param progress the new progress value
+     */
+    void setDetectiveProgress(@NotNull UUID detectiveUniqueIdentifier, int progress);
+
+    /**
+     * Gets all available placeholders for this investigation.
+     * <p>
+     * Placeholders are used for UI display in menus and dialogs.
+     * Subclasses should override this method to add type-specific placeholders.
+     * <p>
+     * Common placeholders:
+     * <ul>
+     *   <li>{@code %investigation_id%} - The unique identifier of the investigation</li>
+     *   <li>{@code %investigation_title%} - The title of the investigation</li>
+     *   <li>{@code %investigation_status%} - The current status (OPEN, CLOSED, COLD)</li>
+     *   <li>{@code %clue_count%} - Number of clues in the investigation</li>
+     *   <li>{@code %suspect_count%} - Number of suspects/perpetrators</li>
+     *   <li>{@code %detective_count%} - Number of assigned detectives</li>
+     *   <li>{@code %victim_id%} - The victim's unique identifier</li>
+     *   <li>{@code %crime_world%} - The world where the crime occurred</li>
+     *   <li>{@code %crime_x%}, {@code %crime_y%}, {@code %crime_z%} - Crime location coordinates</li>
+     * </ul>
+     *
+     * @return a map of placeholder keys to their values
+     */
+    @NotNull Map<String, String> placeholders();
+}

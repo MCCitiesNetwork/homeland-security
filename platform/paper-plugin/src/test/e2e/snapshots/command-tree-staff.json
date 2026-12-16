@@ -1,0 +1,711 @@
+{
+  "/consent": [
+    "<player>",
+    "off",
+    "on"
+  ],
+  "/debt": [
+    "<player>",
+    "pay"
+  ],
+  "/duel": [
+    "<player>",
+    "accept",
+    "decline",
+    "end",
+    "view"
+  ],
+  "/duel accept": [
+    "<player>"
+  ],
+  "/duel decline": [
+    "<player>"
+  ],
+  "/duel view": [
+    "<player>"
+  ],
+  "/homelandsecurity": [
+    "admin",
+    "bail",
+    "calls",
+    "consent",
+    "debt",
+    "debts",
+    "duel",
+    "emergency",
+    "help",
+    "investigation",
+    "me",
+    "performance",
+    "player",
+    "processing",
+    "record",
+    "reload",
+    "replay",
+    "search",
+    "sentence",
+    "settings",
+    "steps",
+    "surrender",
+    "tool",
+    "track",
+    "voided",
+    "wanted"
+  ],
+  "/homelandsecurity admin": [
+    "audit",
+    "config",
+    "debt",
+    "investigation",
+    "jail",
+    "minigame",
+    "release",
+    "scanner",
+    "sentence",
+    "shots",
+    "wanted"
+  ],
+  "/homelandsecurity admin audit": [
+    "apply"
+  ],
+  "/homelandsecurity admin config": [
+    "AdjustSentenceMenu",
+    "AdminSearchMenu",
+    "AdminToolsMenu",
+    "AttackListMenu",
+    "AuditEntryMenu",
+    "Bail",
+    "BailMenu",
+    "Baton",
+    "BrushableAdapter",
+    "CameraPath",
+    "CaseAdminCluesMenu",
+    "CaseAdminMenu",
+    "CaseBoard",
+    "ClaimCaseConfirmMenu",
+    "ClueCollector",
+    "ClueSearchInitMenu",
+    "CriminalRecordMenu",
+    "DebtDetailMenu",
+    "DeleteCaseConfirmMenu",
+    "DeleteChargeConfirmMenu",
+    "DeleteVoidedCaseConfirmMenu",
+    "DetectiveNotifications",
+    "DialogStyle",
+    "DiscordWebhooks",
+    "Display",
+    "DropCaseConfirmMenu",
+    "Duel",
+    "DuelChallengeMenu",
+    "EmergencyCallsMenu",
+    "EmergencyTargeting",
+    "Fines",
+    "HandCuffs",
+    "Help",
+    "HomeMenu",
+    "IncomingDuelMenu",
+    "InvestigationCelebration",
+    "InvestigationClueListMenu",
+    "InvestigationCorpseClueMenu",
+    "InvestigationItemClueMenu",
+    "InvestigationLifecycle",
+    "InvestigationProgress",
+    "InvestigationScanner",
+    "InvestigationScannerMainMenu",
+    "InvestigationSteps",
+    "InvestigationStepsMenu",
+    "InvestigationSuspectListMenu",
+    "JailConfirmMenu",
+    "JailEntryMenu",
+    "JailHistoryMenu",
+    "JailListMenu",
+    "JailMine",
+    "JailNotifications",
+    "JailSentenceMenu",
+    "Jailing",
+    "KillLimit",
+    "LockedFeatureNotificationDialog",
+    "MagnifiedGlass",
+    "MinigameListMenu",
+    "MurderClueCaptureMinigame",
+    "MurderCrimeScene",
+    "MurderInvestigationDetailMenu",
+    "MyDebtsMenu",
+    "MyStatusMenu",
+    "OfficerNotifications",
+    "OutstandingDebtsMenu",
+    "Pathfinding",
+    "PayAllConfirmMenu",
+    "PayoutNotifications",
+    "Payouts",
+    "PepperSpray",
+    "Permissions",
+    "PlayerActionConfirmMenu",
+    "PlayerDebtsMenu",
+    "PlayerFileCasesMenu",
+    "PlayerFileMenu",
+    "PlayerLookupMenu",
+    "PlayerTracking",
+    "PoliceRecordMenu",
+    "PoliceRegions",
+    "ProcessingGuide",
+    "ProcessingRoomConfirmMenu",
+    "ProcessingRoomListMenuConfig",
+    "RecordInvestigationEntryMenu",
+    "RecordInvestigationMenu",
+    "ReinstateVoidConfirmMenu",
+    "RemoveDetectiveConfirmMenu",
+    "RemoveScannerConfirmMenu",
+    "Replay",
+    "ReplayActorPhysics",
+    "ReplayCamera",
+    "ReplayReconstruction",
+    "ReplaySettingsMenu",
+    "ScannerAnalysis",
+    "ScannerListMenu",
+    "SetProgressMenu",
+    "SettingsMenu",
+    "ShotsMenu",
+    "StepDetailMenu",
+    "Surrender",
+    "SurrenderConfirmMenu",
+    "SuspectDetailMenu",
+    "Taser",
+    "ToolNotifications",
+    "VictimNotifications",
+    "VoidCaseConfirmMenu",
+    "VoidChargeConfirmMenu",
+    "VoidDetailMenu",
+    "VoidHeadings",
+    "VoidedListMenu",
+    "WantedCreateMenu",
+    "WantedEntryMenu",
+    "WantedLevelHistoryMenuConfig",
+    "WantedListMenu",
+    "WantedStars",
+    "WantedWorlds",
+    "WeaponAttackMenu"
+  ],
+  "/homelandsecurity admin config [115 values not walked, only the first is]": [],
+  "/homelandsecurity admin debt": [
+    "<player>"
+  ],
+  "/homelandsecurity admin debt <player>": [
+    "forgive"
+  ],
+  "/homelandsecurity admin investigation": [
+    "clues",
+    "delete",
+    "detective",
+    "progress",
+    "status",
+    "unbrush"
+  ],
+  "/homelandsecurity admin jail": [
+    "<player>"
+  ],
+  "/homelandsecurity admin minigame": [
+    "cancel",
+    "list",
+    "lose",
+    "pause",
+    "resume",
+    "win"
+  ],
+  "/homelandsecurity admin minigame cancel": [
+    "all"
+  ],
+  "/homelandsecurity admin minigame pause": [
+    "all"
+  ],
+  "/homelandsecurity admin minigame resume": [
+    "all"
+  ],
+  "/homelandsecurity admin scanner": [
+    "add",
+    "remove"
+  ],
+  "/homelandsecurity admin wanted": [
+    "<player>"
+  ],
+  "/homelandsecurity admin wanted <player>": [
+    "add",
+    "clear",
+    "delete"
+  ],
+  "/homelandsecurity admin wanted <player> delete": [
+    "confirm"
+  ],
+  "/homelandsecurity consent": [
+    "<player>",
+    "off",
+    "on"
+  ],
+  "/homelandsecurity debt": [
+    "<player>",
+    "pay"
+  ],
+  "/homelandsecurity duel": [
+    "<player>",
+    "accept",
+    "decline",
+    "end",
+    "view"
+  ],
+  "/homelandsecurity duel accept": [
+    "<player>"
+  ],
+  "/homelandsecurity duel decline": [
+    "<player>"
+  ],
+  "/homelandsecurity duel view": [
+    "<player>"
+  ],
+  "/homelandsecurity emergency": [
+    "list",
+    "menu",
+    "open",
+    "submit",
+    "view"
+  ],
+  "/homelandsecurity investigation": [
+    "open"
+  ],
+  "/homelandsecurity performance": [
+    "off",
+    "on"
+  ],
+  "/homelandsecurity player": [
+    "<player>"
+  ],
+  "/homelandsecurity processing": [
+    "gps"
+  ],
+  "/homelandsecurity processing gps": [
+    "cancel",
+    "off"
+  ],
+  "/homelandsecurity record": [
+    "criminal",
+    "police"
+  ],
+  "/homelandsecurity record criminal": [
+    "<player>"
+  ],
+  "/homelandsecurity record police": [
+    "<player>"
+  ],
+  "/homelandsecurity replay": [
+    "freecam",
+    "lockcam",
+    "pause",
+    "pauses",
+    "reload",
+    "resume",
+    "reverse",
+    "spectate",
+    "speed",
+    "stop"
+  ],
+  "/homelandsecurity replay pauses": [
+    "off",
+    "on"
+  ],
+  "/homelandsecurity search": [
+    "detective",
+    "suspect",
+    "victim"
+  ],
+  "/homelandsecurity search detective": [
+    "<player>"
+  ],
+  "/homelandsecurity search detective <player>": [
+    "default",
+    "self_defence"
+  ],
+  "/homelandsecurity search suspect": [
+    "<player>"
+  ],
+  "/homelandsecurity search suspect <player>": [
+    "default",
+    "self_defence"
+  ],
+  "/homelandsecurity search victim": [
+    "<player>"
+  ],
+  "/homelandsecurity search victim <player>": [
+    "default",
+    "self_defence"
+  ],
+  "/homelandsecurity steps": [
+    "off",
+    "on",
+    "set"
+  ],
+  "/homelandsecurity tool": [
+    "police"
+  ],
+  "/homelandsecurity tool police": [
+    "baton",
+    "handcuffs",
+    "magnifying_glass",
+    "pepper_spray",
+    "scanner",
+    "taser"
+  ],
+  "/homelandsecurity track": [
+    "cancel",
+    "off"
+  ],
+  "/homelandsecurity wanted": [
+    "create"
+  ],
+  "/homelandsecurity wanted create": [
+    "<player>"
+  ],
+  "/hs": [
+    "admin",
+    "bail",
+    "calls",
+    "consent",
+    "debt",
+    "debts",
+    "duel",
+    "emergency",
+    "help",
+    "investigation",
+    "me",
+    "performance",
+    "player",
+    "processing",
+    "record",
+    "reload",
+    "replay",
+    "search",
+    "sentence",
+    "settings",
+    "steps",
+    "surrender",
+    "tool",
+    "track",
+    "voided",
+    "wanted"
+  ],
+  "/hs admin": [
+    "audit",
+    "config",
+    "debt",
+    "investigation",
+    "jail",
+    "minigame",
+    "release",
+    "scanner",
+    "sentence",
+    "shots",
+    "wanted"
+  ],
+  "/hs admin audit": [
+    "apply"
+  ],
+  "/hs admin config": [
+    "AdjustSentenceMenu",
+    "AdminSearchMenu",
+    "AdminToolsMenu",
+    "AttackListMenu",
+    "AuditEntryMenu",
+    "Bail",
+    "BailMenu",
+    "Baton",
+    "BrushableAdapter",
+    "CameraPath",
+    "CaseAdminCluesMenu",
+    "CaseAdminMenu",
+    "CaseBoard",
+    "ClaimCaseConfirmMenu",
+    "ClueCollector",
+    "ClueSearchInitMenu",
+    "CriminalRecordMenu",
+    "DebtDetailMenu",
+    "DeleteCaseConfirmMenu",
+    "DeleteChargeConfirmMenu",
+    "DeleteVoidedCaseConfirmMenu",
+    "DetectiveNotifications",
+    "DialogStyle",
+    "DiscordWebhooks",
+    "Display",
+    "DropCaseConfirmMenu",
+    "Duel",
+    "DuelChallengeMenu",
+    "EmergencyCallsMenu",
+    "EmergencyTargeting",
+    "Fines",
+    "HandCuffs",
+    "Help",
+    "HomeMenu",
+    "IncomingDuelMenu",
+    "InvestigationCelebration",
+    "InvestigationClueListMenu",
+    "InvestigationCorpseClueMenu",
+    "InvestigationItemClueMenu",
+    "InvestigationLifecycle",
+    "InvestigationProgress",
+    "InvestigationScanner",
+    "InvestigationScannerMainMenu",
+    "InvestigationSteps",
+    "InvestigationStepsMenu",
+    "InvestigationSuspectListMenu",
+    "JailConfirmMenu",
+    "JailEntryMenu",
+    "JailHistoryMenu",
+    "JailListMenu",
+    "JailMine",
+    "JailNotifications",
+    "JailSentenceMenu",
+    "Jailing",
+    "KillLimit",
+    "LockedFeatureNotificationDialog",
+    "MagnifiedGlass",
+    "MinigameListMenu",
+    "MurderClueCaptureMinigame",
+    "MurderCrimeScene",
+    "MurderInvestigationDetailMenu",
+    "MyDebtsMenu",
+    "MyStatusMenu",
+    "OfficerNotifications",
+    "OutstandingDebtsMenu",
+    "Pathfinding",
+    "PayAllConfirmMenu",
+    "PayoutNotifications",
+    "Payouts",
+    "PepperSpray",
+    "Permissions",
+    "PlayerActionConfirmMenu",
+    "PlayerDebtsMenu",
+    "PlayerFileCasesMenu",
+    "PlayerFileMenu",
+    "PlayerLookupMenu",
+    "PlayerTracking",
+    "PoliceRecordMenu",
+    "PoliceRegions",
+    "ProcessingGuide",
+    "ProcessingRoomConfirmMenu",
+    "ProcessingRoomListMenuConfig",
+    "RecordInvestigationEntryMenu",
+    "RecordInvestigationMenu",
+    "ReinstateVoidConfirmMenu",
+    "RemoveDetectiveConfirmMenu",
+    "RemoveScannerConfirmMenu",
+    "Replay",
+    "ReplayActorPhysics",
+    "ReplayCamera",
+    "ReplayReconstruction",
+    "ReplaySettingsMenu",
+    "ScannerAnalysis",
+    "ScannerListMenu",
+    "SetProgressMenu",
+    "SettingsMenu",
+    "ShotsMenu",
+    "StepDetailMenu",
+    "Surrender",
+    "SurrenderConfirmMenu",
+    "SuspectDetailMenu",
+    "Taser",
+    "ToolNotifications",
+    "VictimNotifications",
+    "VoidCaseConfirmMenu",
+    "VoidChargeConfirmMenu",
+    "VoidDetailMenu",
+    "VoidHeadings",
+    "VoidedListMenu",
+    "WantedCreateMenu",
+    "WantedEntryMenu",
+    "WantedLevelHistoryMenuConfig",
+    "WantedListMenu",
+    "WantedStars",
+    "WantedWorlds",
+    "WeaponAttackMenu"
+  ],
+  "/hs admin config [115 values not walked, only the first is]": [],
+  "/hs admin debt": [
+    "<player>"
+  ],
+  "/hs admin debt <player>": [
+    "forgive"
+  ],
+  "/hs admin investigation": [
+    "clues",
+    "delete",
+    "detective",
+    "progress",
+    "status",
+    "unbrush"
+  ],
+  "/hs admin jail": [
+    "<player>"
+  ],
+  "/hs admin minigame": [
+    "cancel",
+    "list",
+    "lose",
+    "pause",
+    "resume",
+    "win"
+  ],
+  "/hs admin minigame cancel": [
+    "all"
+  ],
+  "/hs admin minigame pause": [
+    "all"
+  ],
+  "/hs admin minigame resume": [
+    "all"
+  ],
+  "/hs admin scanner": [
+    "add",
+    "remove"
+  ],
+  "/hs admin wanted": [
+    "<player>"
+  ],
+  "/hs admin wanted <player>": [
+    "add",
+    "clear",
+    "delete"
+  ],
+  "/hs admin wanted <player> delete": [
+    "confirm"
+  ],
+  "/hs consent": [
+    "<player>",
+    "off",
+    "on"
+  ],
+  "/hs debt": [
+    "<player>",
+    "pay"
+  ],
+  "/hs duel": [
+    "<player>",
+    "accept",
+    "decline",
+    "end",
+    "view"
+  ],
+  "/hs duel accept": [
+    "<player>"
+  ],
+  "/hs duel decline": [
+    "<player>"
+  ],
+  "/hs duel view": [
+    "<player>"
+  ],
+  "/hs emergency": [
+    "list",
+    "menu",
+    "open",
+    "submit",
+    "view"
+  ],
+  "/hs investigation": [
+    "open"
+  ],
+  "/hs performance": [
+    "off",
+    "on"
+  ],
+  "/hs player": [
+    "<player>"
+  ],
+  "/hs processing": [
+    "gps"
+  ],
+  "/hs processing gps": [
+    "cancel",
+    "off"
+  ],
+  "/hs record": [
+    "criminal",
+    "police"
+  ],
+  "/hs record criminal": [
+    "<player>"
+  ],
+  "/hs record police": [
+    "<player>"
+  ],
+  "/hs replay": [
+    "freecam",
+    "lockcam",
+    "pause",
+    "pauses",
+    "reload",
+    "resume",
+    "reverse",
+    "spectate",
+    "speed",
+    "stop"
+  ],
+  "/hs replay pauses": [
+    "off",
+    "on"
+  ],
+  "/hs search": [
+    "detective",
+    "suspect",
+    "victim"
+  ],
+  "/hs search detective": [
+    "<player>"
+  ],
+  "/hs search detective <player>": [
+    "default",
+    "self_defence"
+  ],
+  "/hs search suspect": [
+    "<player>"
+  ],
+  "/hs search suspect <player>": [
+    "default",
+    "self_defence"
+  ],
+  "/hs search victim": [
+    "<player>"
+  ],
+  "/hs search victim <player>": [
+    "default",
+    "self_defence"
+  ],
+  "/hs steps": [
+    "off",
+    "on",
+    "set"
+  ],
+  "/hs tool": [
+    "police"
+  ],
+  "/hs tool police": [
+    "baton",
+    "handcuffs",
+    "magnifying_glass",
+    "pepper_spray",
+    "scanner",
+    "taser"
+  ],
+  "/hs track": [
+    "cancel",
+    "off"
+  ],
+  "/hs wanted": [
+    "create"
+  ],
+  "/hs wanted create": [
+    "<player>"
+  ],
+  "/wanted": [
+    "create"
+  ],
+  "/wanted create": [
+    "<player>"
+  ]
+}

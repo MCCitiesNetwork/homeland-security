@@ -1,0 +1,24 @@
+# The guide action bar (MiniMessage). Placeholders: %processing_room%, %cardinal_direction%, %current_direction%, %distance%, %vertical_indicator%. Leave empty to disable the guide entirely.
+actionbar-minimessage: '<gray>Going to </gray><gold>%processing_room%</gold> <dark_gray>|</dark_gray> <gray>heading:</gray> <aqua>%cardinal_direction%</aqua> <gray>yours:</gray> <white>%current_direction%</white> <dark_gray>|</dark_gray> <yellow>%distance%</yellow> <red>%vertical_indicator%</red>'
+# Ticks between guide updates. A compass has to feel live, so this floors at 2; default 5.
+interval-ticks: 5
+# Blocks of height difference from which the room counts as above or below and the arrow shows. Zero or less reads as 3.0.
+vertical-threshold: 2
+# The eight compass point names, in order N, NE, E, SE, S, SW, W, NW. A missing or empty list, or one that is not exactly eight names, reads as the English names.
+compass-names:
+  - N
+  - NE
+  - E
+  - SE
+  - S
+  - SW
+  - W
+  - NW
+# Animation frames cycled while the room is above the officer. Plain text. An empty list reads as ^ and ^^.
+up-arrow-frames:
+  - '▲'
+  - '△'
+# Animation frames cycled while the room is below the officer. Plain text. An empty list reads as v and vv.
+down-arrow-frames:
+  - '▼'
+  - '▽'

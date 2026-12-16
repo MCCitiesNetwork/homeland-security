@@ -1,0 +1,61 @@
+# The duration of the effect applied by the tool in milliseconds.
+effect-duration-millis: 4000.0
+
+# The tool cooldown duration in milliseconds.
+cooldown-duration-millis: 8000
+
+# The MiniMessage description of the object
+description-mini-message: '<gray>An electroshock weapon used to temporarily paralyze suspects.</gray>'
+
+# The MiniMessage name of the object
+name-mini-message: '<yellow>Taser</yellow>'
+
+# The Nexo item to hand out instead of the item described by the item- keys here. When set,
+# those keys are ignored. Leave empty for a plain item.
+nexo-identifier: 'hs_taser'
+
+# The namespace of the object
+namespace: 'police'
+
+# The key of the object
+key: 'taser'
+
+# Material of the item, e.g., DIAMOND_SWORD
+item-material: 'IRON_INGOT'
+
+# MiniMessage formatted name of the item
+item-name-mini-message: '<gradient:yellow:gold><bold>Taser</bold></gradient>'
+
+# List of MiniMessage formatted lore lines for the item
+# Leave empty for no lore.
+item-lore-mini-message:
+  - ''
+  - '<yellow>Effects:</yellow> <white>Severe Paralysis</white>'
+  - ''
+  - '<dark_gray>Right-click to fire</dark_gray>'
+
+# Whether the item should have an enchanted appearance
+enchanted: false
+
+# List of component strings to be used for custom model data
+# Leave empty for no custom model data.
+custom-model-data-component-tags: 'taser_model'
+
+# The distance/range of the taser prongs in blocks.
+sprayDistance: 15.0
+
+# The particle to display when the taser is fired. Leave empty for none.
+particle: 'electric_spark'
+
+# The speed of the particles emitted by the taser.
+particle-speed: 3.0
+
+# The number of particles emitted by the taser.
+particle-count: 15
+
+# The potion effect types applied by the taser. Slowness to paralyze, weakness to prevent attacks.
+potion-effect-types: ['minecraft:slowness', 'minecraft:weakness']
+
+# The potion effect multiplier for all taser effects. Level 4 Slowness practically roots the
+# player.
+effect-multiplier: 4

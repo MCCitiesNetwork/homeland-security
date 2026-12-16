@@ -1,0 +1,78 @@
+# The longest jail time, in hours, that an officer may type on the charge form for one wanted point, and on the jailing form beyond what the suspect's outstanding charges add up to: the jailing form always takes that total, since each charge was within the limit when it was filed. Staff with homelandsecurity.admin.tools are not held to it, on a form or by command. 0 for no limit. A number below 0 is a mistake, never read as no limit: it takes the shipped value, with a warning. A limit longer than the box can read, 365000 days, is held to that
+max-jail-time-hours: 72
+# What a form adds to its refusal of a jail time, to say what the longest is (MiniMessage). Start it with a space. Placeholder: %max% (the longest, as it would be typed: 72h, or on the jailing form what the charges add up to when that is longer, or on the charge form jail-time-initial in wanted-create-menu.yml when that is longer). Staff with no limit are shown nothing
+max-jail-time-note: ' Longest allowed: %max%.'
+# Seconds between serving-task runs that advance online prisoners' sentences (floored to 1)
+sentence-task-interval-seconds: 1
+# Seconds between periodic sentence saves; bounds how much served time a crash can lose (floored to 10)
+sentence-autosave-interval-seconds: 10
+# Whether a serving prisoner who dies respawns back at their jail instead of escaping via death
+return-to-jail-on-respawn: true
+# Whether jailing takes what the prisoner is carrying, holding it against that jailing until they are freed. Off leaves prisoners their belongings.
+confiscate-inventory-on-jail: true
+# Whether what a prisoner mines or drops inside is marked as prison property: only they can pick it back up, and it cannot be put in a container outside the prison or in an ender chest. Off lets prisoners hand their haul to somebody on the outside.
+jail-property-stays-in-jail: true
+# Allow leaving jail through command teleports (/tp, /spawn, ...) while serving
+exit-jail-via-command-teleport: false
+# Allow leaving jail through plugin-initiated teleports while serving
+exit-jail-via-plugin-teleport: false
+# Allow leaving jail with ender pearls while serving
+exit-jail-via-ender-pearl: false
+# Allow leaving jail via consumable teleports (chorus fruit) while serving
+exit-jail-via-chorus-fruit: false
+# Allow leaving jail through nether portals while serving
+exit-jail-via-nether-portal: false
+# Allow leaving jail through end portals while serving
+exit-jail-via-end-portal: false
+# Allow leaving jail through end gateways while serving
+exit-jail-via-end-gateway: false
+# Allow leaving jail through spectator teleports while serving
+exit-jail-via-spectate: false
+# Allow leaving jail through dismount teleports while serving
+exit-jail-via-dismount: false
+# Allow leaving jail through bed-exit teleports while serving
+exit-jail-via-exit-bed: false
+# Allow leaving jail through teleports of unknown cause while serving
+exit-jail-via-unknown: false
+# Seconds a serving prisoner may stand outside their jail before being flagged fugitive. 0 or missing flags instantly, and so does a negative value; walking back inside in time cancels the countdown.
+fugitive-grace-seconds: 60
+# Action bar shown each second of the grace countdown. Placeholders: %seconds%, %total%. Leave empty for none.
+fugitive-grace-actionbar-minimessage: '<red>Return to your cell <dark_gray>| <white><bold>%seconds%</bold></white><gray>s of <white>%total%</white><gray>s before you are marked a fugitive'
+# Sound key played when the grace countdown starts, e.g. minecraft:block.note_block.pling. Leave empty for none; a name that is not a sound key plays nothing.
+fugitive-grace-sound-first: 'minecraft:block.bell.use'
+# Sound key played a third of the way through the grace countdown. Leave empty for none; a name that is not a sound key plays nothing.
+fugitive-grace-sound-second: 'minecraft:block.note_block.bass'
+# Sound key played two thirds of the way through the grace countdown. Leave empty for none; a name that is not a sound key plays nothing.
+fugitive-grace-sound-third: 'minecraft:block.note_block.bit'
+# Sound key played on each of the last 5 seconds of the grace countdown. Leave empty for none; a name that is not a sound key plays nothing.
+fugitive-grace-final-sound: 'minecraft:block.note_block.hat'
+
+# World a freed prisoner is sent to, however their sentence ended (served, bailed, mined down,
+# released by staff). Leave empty to leave them where they are.
+release-teleport-world: 'Reveille'
+
+# X of the release point.
+release-teleport-x: 2725
+
+# Y of the release point.
+release-teleport-y: 71
+
+# Z of the release point.
+release-teleport-z: 4153
+
+# Direction the freed prisoner faces, in degrees.
+release-teleport-yaw: 0
+
+# Vertical angle the freed prisoner looks at, in degrees.
+release-teleport-pitch: 0
+# Reason written on the wanted charge filed the moment a prisoner is flagged fugitive. Leave empty for a plain default.
+fugitive-wanted-reason: 'Escaped custody while serving a sentence'
+# Reason written onto the record when a fugitive is recaptured by dying at large rather than being brought in by an officer. Shown as it is on the jail history screen. Leave empty for a plain default.
+recapture-on-death-reason: 'Recaptured after dying at large'
+# Wanted levels filed against a prisoner the moment they are flagged fugitive. This only decides how wanted the escape makes them. The time it costs is not set here: a recaptured fugitive serves the rest of the sentence they escaped plus a minute for each minute they spent at large, counted only while they were online. Floored to 1.
+# Less than 1 reads as 1.
+fugitive-wanted-levels: 1
+# Money the escape charge is fined, levied when the fugitive is recaptured and paid to the government of the jail that books them back in - the one they escaped from, when they die at large. Whatever they cannot pay becomes a debt collected from their balance later (see fines-config.yml). 0 files the escape with no fine; negative reads as 0.
+fugitive-wanted-fine: 0
+# Whether what a recaptured fugitive is carrying is destroyed. Either way it does not go into the cell with them: false drops it where they were caught instead. It is never added to what the property room already holds for them - one jailing holds one set of belongings, and merging two is how a prisoner loses half of what they own.
+forfeit-belongings-on-recapture: true

@@ -1,0 +1,16 @@
+# Asks before a detective hands their case back to the reports queue. Their progress on the case is
+# lost, and another detective can claim it.
+
+# The area named in the title (MiniMessage). Placeholders: %case_reference%, %victim_name%
+title-area: 'CASE %case_reference%'
+# What this screen is called in its title (MiniMessage). Placeholders: as the area
+title-subject: 'Drop case'
+# What dropping does (MiniMessage). Placeholders: as the area, and %detective_count%, how many detectives are on the case
+info-text-minimessage: '<gray>Drop case <white>%case_reference%<gray>?<newline><gray>It goes back to the reports queue for another detective to claim. Every detective on it loses it (%detective_count% now), and their progress on it is lost.'
+# Button that drops the case (MiniMessage).
+confirm-label: 'Drop case'
+# Shown at the top of the screen you land on after dropping the case (MiniMessage). Placeholders: as the area
+dropped-status-minimessage: 'You dropped case %case_reference%.'
+# Shown in the button's place when the case can no longer be dropped: it was solved, handed to somebody
+# else, gone cold or voided while this screen sat open (MiniMessage). Placeholders: as the area
+unavailable-status-minimessage: 'You can no longer drop case %case_reference%. It changed while this screen was open.'

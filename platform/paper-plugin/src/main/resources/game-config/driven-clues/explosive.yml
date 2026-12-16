@@ -1,0 +1,30 @@
+# Material of the item, e.g., DIAMOND_SWORD
+item-material: "GUNPOWDER"
+# MiniMessage formatted name of the item
+item-name-mini-message: "<gray>Scorched fragments</gray>"
+# List of MiniMessage formatted lore lines for the item
+# Leave empty for no lore.
+item-lore-mini-message:
+  - "<gray> Found near the body</gray>"
+  - "<dark_gray>Burnt powder and splinters from a blast</dark_gray>"
+# Whether the item should have an enchanted appearance
+enchanted: false
+# The type of attack that triggers this clue.
+trigger-attack-type: "EXPLOSIVE"
+# The namespace of the object
+namespace: "driven-clues"
+# The key of the object
+key: "explosive"
+# The MiniMessage name of the object
+name-mini-message: "<gray>blast fragments"
+# The MiniMessage description of the object
+description-mini-message: "<gray>What an explosion left at the scene"
+# Materials that trigger this clue when used in an attack, e.g. IRON_SWORD. Empty lets any material
+# trigger it, which leaves the choice to trigger-attack-type alone.
+trigger-materials: []
+# Component strings for the item's custom model data, for a resource pack that gives it its own look.
+# Leave empty for no custom model data.
+custom-model-data-component-tags: []
+# Leave empty. A clue's item is always the one described above: a clue does not use Nexo, and one
+# with a Nexo item set is skipped with a warning.
+nexo-identifier: ''

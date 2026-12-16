@@ -4,4 +4,10 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-rootProject.name = "HomelandSecurity"
+rootProject.name = "homelandsecurity-parent"
+
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
+// Dependencies run platform to core to api.
+include("api", "core")
+include("platform:paper-plugin")

@@ -1,0 +1,751 @@
+package com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution;
+
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackerAttackDto;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.FightDto;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.StepInNotice;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.LethalAttacks;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.RecordedAttack;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.WeaponAttackDto;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightDtoImp;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.HitLives;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.PetFights;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.IntStream;
+
+/**
+ * Determines whether a killing was defence - of the killer themselves, or of somebody the deceased
+ * was attacking - based on recorded fight data.
+ * <p>
+ * A fight recorded with lives (every hit since V12 says which life of each side it is of,
+ * {@link AttackDto#attackerLife} and {@link AttackDto#victimSideLife}) is judged by those numbers:
+ * two hits are of the same life of a player when the numbers are equal, and nothing is counted from
+ * where deaths sit in the fight. A fight stored before that is judged as it always was, cut where the
+ * deceased last died. Which of the two a judgement is, is read off one hit: the killing blow for a
+ * death, the opening blow for {@link #mayStepIn}.
+ */
+public final class SelfDefenceResolver {
+
+    /**
+     * Where a walk back through a fight stops when nothing cuts it: before index 0, so it reads every
+     * hit.
+     */
+    private static final int BEFORE_THE_FIRST_HIT = -1;
+
+    private SelfDefenceResolver() {
+    }
+
+    /**
+     * A death is self-defence when the person who killed them was defending: the deceased struck
+     * them first, or they stepped in while the deceased was attacking somebody else. See
+     * {@link #wasDefending}.
+     * <p>
+     * Read off the exchanges of the people involved alone. A fight holds every hit between everyone
+     * drawn into it, so taking "the first hit of the fight" meant a brawl that opened with two other
+     * people trading blows decided whether this killing was self-defence.
+     * <p>
+     * Ordering is the recorded attack list order, which is the order the hits were dealt - true at
+     * recording time, and made true again on load by the DTO builder sorting what the database
+     * returns.
+     */
+    public static boolean isSelfDefence(
+            @NotNull FightDto fight,
+            @NotNull UUID deceasedUniqueIdentifier,
+            @NotNull AttributionRule rule
+    ) {
+        Objects.requireNonNull(rule, "rule");
+
+        // Killed by a fall, a fire, a mob: nobody defended themselves.
+        return killingOf(fight, deceasedUniqueIdentifier)
+                .flatMap(killing -> CaseAttribution.answerableFor(killing.attacks().get(killing.killingBlow()))
+                        .map(killer -> wasDefending(killing, killer, rule)))
+                .orElse(false);
+    }
+
+    /**
+     * Whether this participant's part in the death was defence: the deceased struck them first, or
+     * they stepped in against the deceased while the deceased was attacking somebody else.
+     * <p>
+     * Asked of each participant, because a killing in self-defence does not launder everybody else's
+     * part in it. Three players: A opens on B, B runs and opens on C, C kills B. C defended
+     * themselves; A did not, and A's share of the damage is still A's.
+     * <p>
+     * A opens on B, and C - whom A never touched - steps in and kills A. C defended B. Players near
+     * a fight are told exactly this when A opens on B, so the rule has to keep that promise.
+     * <p>
+     * Stepping in counts only for a player who was told they may: the notice goes to the players
+     * near the opening blow, and is kept with the fight ({@link StepInNotice}). And then only under
+     * two conditions. The deceased must have started the exchange with the person being defended:
+     * somebody hitting back at their own attacker is defending themselves, and joining in against
+     * them is joining the attack. And that exchange must still have been going when the
+     * participant's first blow landed - no lull longer than the window between the deceased's last
+     * blow on that person and the participant stepping in.
+     * <p>
+     * In a fight recorded with lives, the participant is judged in every life of theirs that is in an
+     * exchange with the deceased's life that ended, and is cleared only if they were defending in
+     * each. Somebody who opened on the deceased in one life and was attacked by them in the next
+     * started it: what they did before they died is not wiped out by dying.
+     * <p>
+     * A server can switch stepping in off ({@link AttributionRule#defendOthers}). Then only the first
+     * form counts: the deceased struck this participant first.
+     */
+    public static boolean wasDefending(
+            @NotNull FightDto fight,
+            @NotNull UUID deceasedUniqueIdentifier,
+            @NotNull UUID participantUniqueIdentifier,
+            @NotNull AttributionRule rule
+    ) {
+        Objects.requireNonNull(participantUniqueIdentifier, "participantUniqueIdentifier");
+        Objects.requireNonNull(rule, "rule");
+
+        return killingOf(fight, deceasedUniqueIdentifier)
+                .map(killing -> wasDefending(killing, participantUniqueIdentifier, rule))
+                .orElse(false);
+    }
+
+    /**
+     * Whether a bystander who stepped in against the attacker now would be judged as defending the
+     * attacker's target - who the players near an opening blow are told may step in.
+     * <p>
+     * Asked at the attacker's opening blow, the last attack in the fight. Yes unless the bystander is
+     * already in an exchange with the attacker that is still going: {@link #wasDefending} judges
+     * stepping in from the first blow of the bystander's own exchange with the attacker, and that
+     * exchange would have begun before this attack. One whose exchange with the attacker has lapsed
+     * starts afresh, and may step in like anybody else.
+     * <p>
+     * No, too, for somebody in an exchange of their own with the attacker's target that is still
+     * going. They were told they could defend the player they were hitting.
+     * <p>
+     * In a fight recorded with lives, telling is the judgement asked in advance: suppose the
+     * bystander were told now, in the life they are in, and struck the attacker dead at once, with a
+     * hit of the life the opening blow is of; would {@link #wasDefending} clear them? It is asked
+     * through the same code the judgement runs, on the fight with that notice and that blow added,
+     * so the two cannot say different things. The bystander's life is the life the fight shows them
+     * in ({@link HitLives#present}); a live fight holds every death of the players in it, so that is
+     * the life they are in.
+     * <p>
+     * The attacker stands in the deceased's place, because that is who they would be if the
+     * bystander killed them. The victim is the one the notice is about, given by the caller that
+     * records the notice, so the rule and the notice name the same person.
+     */
+    public static boolean mayStepIn(
+            @NotNull FightDto fight,
+            @NotNull UUID attackerUniqueIdentifier,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull UUID bystanderUniqueIdentifier,
+            @NotNull AttributionRule rule
+    ) {
+        return mayStepIn(fight, attackerUniqueIdentifier, victimUniqueIdentifier, bystanderUniqueIdentifier,
+                attacks -> presentLife(fight, attacks, bystanderUniqueIdentifier), rule);
+    }
+
+    /**
+     * Whether the player an opening blow landed on may be told they may defend themselves: in a
+     * fight recorded with lives, whether their striking the attacker dead now, in the life they are
+     * in, would be judged as defending themselves ({@link #wasDefending}), asked through the same
+     * code the judgement runs. An exchange of theirs with the attacker that they opened, in a life
+     * that has ended, and is still going, is not undone by this one. A fight stored before lives were
+     * kept is told so, as it always was.
+     *
+     * @param attackerUniqueIdentifier who dealt the opening blow, the last attack in the fight: the
+     *                                 player, or the pet that bit
+     */
+    public static boolean mayDefendThemselves(
+            @NotNull FightDto fight,
+            @NotNull UUID attackerUniqueIdentifier,
+            @NotNull AttributionRule rule
+    ) {
+        Objects.requireNonNull(fight, "fight");
+        Objects.requireNonNull(attackerUniqueIdentifier, "attackerUniqueIdentifier");
+        Objects.requireNonNull(rule, "rule");
+        List<AttackDto> attacks = List.copyOf(fight.attacks());
+        if (attacks.isEmpty() || !HitLives.isRecorded(attacks.getLast())) {
+            return true;
+        }
+        AttackDto opening = attacks.getLast();
+        if (!ofTheLivesBeingLived(fight, attacks, opening)) {
+            return false;
+        }
+        UUID victim = opening.answeringVictim();
+        int victimLife = opening.victimSideLife().getAsInt();
+        List<AttackDto> supposed = withSupposedKilling(attacks, opening, attackerUniqueIdentifier, victim, victimLife);
+        return killingOf(supposed, fight.stepInNotices(), attackerUniqueIdentifier)
+                .map(killing -> wasDefending(killing, victim, rule))
+                .orElse(false);
+    }
+
+    /**
+     * Whether a recorded blow is of the life each of its sides is in, as the fight shows them: not
+     * harm left behind by somebody who has died, not a blow on a pet whose owner is dead.
+     */
+    private static boolean ofTheLivesBeingLived(@NotNull FightDto fight, @NotNull List<AttackDto> attacks, @NotNull AttackDto blow) {
+        boolean attackers = blow.answeringAttacker()
+                .map(attacker -> presentLife(fight, attacks, attacker).equals(blow.attackerLife()))
+                .orElse(false);
+        return attackers && presentLife(fight, attacks, blow.answeringVictim()).equals(blow.victimSideLife());
+    }
+
+    /**
+     * The life a player is in: the one a live fight holds, told of every death of theirs, or for a
+     * fight read back, the one its hits show ({@link HitLives#present}).
+     */
+    private static @NotNull OptionalInt presentLife(@NotNull FightDto fight, @NotNull List<AttackDto> attacks, @NotNull UUID player) {
+        OptionalInt held = fight instanceof FightDtoImp live ? live.presentLifeOf(player) : OptionalInt.empty();
+        return held.isPresent() ? held : HitLives.present(attacks, player);
+    }
+
+    /**
+     * The hits with one more: the player named striking the attacker of the opening blow dead at
+     * once, in the life given, on the attacker's life the opening blow is of. A blow nobody dealt,
+     * only supposed, to ask the judgement in advance.
+     */
+    private static @NotNull List<AttackDto> withSupposedKilling(@NotNull List<AttackDto> attacks, @NotNull AttackDto opening,
+                                                                @NotNull UUID attacker, @NotNull UUID striker, int strikerLife) {
+        UUID attackersSide = opening.answeringAttacker().orElse(attacker);
+        WeaponAttackDto blow = WeaponAttackDto.of(opening.timestamp(), striker, attacker, opening.location(), true, 20.0D, true,
+                new byte[0]);
+        ((RecordedAttack) blow).answers(striker, attackersSide, false);
+        ((RecordedAttack) blow).inLives(strikerLife, opening.attackerLife().getAsInt());
+        List<AttackDto> supposed = new ArrayList<>(attacks.size() + 1);
+        supposed.addAll(attacks);
+        supposed.add(blow);
+        return supposed;
+    }
+
+    /**
+     * As {@link #mayStepIn(FightDto, UUID, UUID, UUID, AttributionRule)}, with the life the bystander is in
+     * as the server knows it - a death the fight does not hold included - for a fight being fought.
+     */
+    public static boolean mayStepIn(
+            @NotNull FightDto fight,
+            @NotNull UUID attackerUniqueIdentifier,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull UUID bystanderUniqueIdentifier,
+            int bystanderLife,
+            @NotNull AttributionRule rule
+    ) {
+        return mayStepIn(fight, attackerUniqueIdentifier, victimUniqueIdentifier, bystanderUniqueIdentifier,
+                _ -> OptionalInt.of(bystanderLife), rule);
+    }
+
+    private static boolean mayStepIn(
+            @NotNull FightDto fight,
+            @NotNull UUID attackerUniqueIdentifier,
+            @NotNull UUID victimUniqueIdentifier,
+            @NotNull UUID bystanderUniqueIdentifier,
+            @NotNull Function<List<AttackDto>, OptionalInt> bystanderLife,
+            @NotNull AttributionRule rule
+    ) {
+        Objects.requireNonNull(fight, "fight");
+        Objects.requireNonNull(attackerUniqueIdentifier, "attackerUniqueIdentifier");
+        Objects.requireNonNull(victimUniqueIdentifier, "victimUniqueIdentifier");
+        Objects.requireNonNull(bystanderUniqueIdentifier, "bystanderUniqueIdentifier");
+        Objects.requireNonNull(rule, "rule");
+
+        // Nobody is promised what the rule would not keep.
+        if (!rule.defendOthers()) {
+            return false;
+        }
+
+        List<AttackDto> attacks = List.copyOf(fight.attacks());
+        if (attacks.isEmpty()) {
+            return false;
+        }
+
+        int openingBlow = attacks.size() - 1;
+        AttackDto opening = attacks.get(openingBlow);
+        if (!HitLives.isRecorded(opening)) {
+            // As it always was: from where the attacker, and then the victim, last died.
+            int attackersLastDeath = lastDeathOf(attacks, attackerUniqueIdentifier, attacks.size());
+            if (exchange(attacks, attackersLastDeath, openingBlow, Party.anyLife(attackerUniqueIdentifier),
+                    Party.anyLife(bystanderUniqueIdentifier), rule).isPresent()) {
+                return false;
+            }
+            int victimsLastDeath = lastDeathOf(attacks, victimUniqueIdentifier, attacks.size());
+            return exchange(attacks, victimsLastDeath, openingBlow, Party.anyLife(victimUniqueIdentifier),
+                    Party.anyLife(bystanderUniqueIdentifier), rule).isEmpty();
+        }
+
+        // Harm somebody left behind when they died tells nobody: there is nobody in that life to strike.
+        if (!ofTheLivesBeingLived(fight, attacks, opening)) {
+            return false;
+        }
+        // Nobody trading blows with the attacker or with the one they would defend, in the lives they
+        // are in: they were told they could defend the player they were hitting. Then the judgement
+        // asked in advance on top, so a telling is only ever fewer than either.
+        Party bystander = Party.of(bystanderUniqueIdentifier, bystanderLife.apply(attacks));
+        Party attacker = Party.of(attackerUniqueIdentifier, HitLives.of(opening, attackerUniqueIdentifier));
+        Party struck = Party.of(victimUniqueIdentifier, opening.victimSideLife());
+        if (exchange(attacks, BEFORE_THE_FIRST_HIT, openingBlow, attacker, bystander, rule).isPresent()
+                || exchange(attacks, BEFORE_THE_FIRST_HIT, openingBlow, struck, bystander, rule).isPresent()) {
+            return false;
+        }
+        // The judgement asked in advance: told now, in the life they are in, they strike the attacker
+        // dead at that moment. Cleared, they may be told; not cleared, the notice would promise what the rule
+        // does not keep.
+        int life = bystanderLife.apply(attacks).orElse(0);
+        List<AttackDto> supposed = withSupposedKilling(attacks, opening, attackerUniqueIdentifier, bystanderUniqueIdentifier, life);
+        List<StepInNotice> told = new ArrayList<>(fight.stepInNotices());
+        told.add(new StepInNotice(attackerUniqueIdentifier, victimUniqueIdentifier, bystanderUniqueIdentifier, opening.timestamp().toEpochMilliUtc(),
+                Optional.of(new StepInNotice.Lives(opening.attackerLife().getAsInt(), opening.victimSideLife().getAsInt(), life))));
+        return killingOf(supposed, told, attackerUniqueIdentifier)
+                .map(killing -> wasDefending(killing, bystanderUniqueIdentifier, rule))
+                .orElse(false);
+    }
+
+    /**
+     * The killing being judged, or empty when nothing in the fight killed the deceased.
+     * <p>
+     * A fight outlives a death that opened no case - a consented duel, a death in a world that makes
+     * no cases - so the killing being judged is the last one.
+     */
+    private static @NotNull Optional<Killing> killingOf(@NotNull FightDto fight, @NotNull UUID deceasedUniqueIdentifier) {
+        Objects.requireNonNull(fight, "fight");
+        return killingOf(List.copyOf(fight.attacks()), fight.stepInNotices(), deceasedUniqueIdentifier);
+    }
+
+    private static @NotNull Optional<Killing> killingOf(@NotNull List<AttackDto> attacks, @NotNull Collection<StepInNotice> notices,
+                                                        @NotNull UUID deceasedUniqueIdentifier) {
+        Objects.requireNonNull(deceasedUniqueIdentifier, "deceasedUniqueIdentifier");
+
+        OptionalInt killingBlow = LethalAttacks.lastLethalIndexOn(attacks, deceasedUniqueIdentifier, attacks.size());
+        if (killingBlow.isEmpty()) {
+            return Optional.empty();
+        }
+
+        int previousDeath = lastDeathOf(attacks, deceasedUniqueIdentifier, killingBlow.getAsInt());
+        AttackDto blow = attacks.get(killingBlow.getAsInt());
+        // The deceased's life is their side's life on the blow that killed them. A pet's is none of
+        // its owner's: a pet dies once, and is judged on its own blows.
+        Party deceased = Party.of(deceasedUniqueIdentifier, HitLives.of(blow, deceasedUniqueIdentifier));
+        return Optional.of(new Killing(attacks, deceased, killingBlow.getAsInt(), previousDeath, notices,
+                HitLives.isRecorded(blow)));
+    }
+
+    private static boolean wasDefending(
+            @NotNull Killing killing,
+            @NotNull UUID participantUniqueIdentifier,
+            @NotNull AttributionRule rule
+    ) {
+        if (!killing.livesRecorded()) {
+            return wasDefendingAsBeforeLives(killing, participantUniqueIdentifier, rule);
+        }
+        // The deceased in the life that ended, with the lives before it their pet's fight with the
+        // participant carried on into it.
+        Party deceased = joinedWith(killing.attacks(), killing.killingBlow(), killing.deceased(), participantUniqueIdentifier, rule);
+        boolean inAnExchange = false;
+        for (Party participant : livesOfTheParticipant(killing, deceased, participantUniqueIdentifier, rule)) {
+            Optional<Exchange> exchange = exchange(killing.attacks(), BEFORE_THE_FIRST_HIT, killing.killingBlow(),
+                    deceased, participant, rule);
+            if (exchange.isEmpty()) {
+                continue; // that exchange with them was over before they died
+            }
+            inAnExchange = true;
+            if (!wasDefending(killing, deceased, exchange.get(), participant, rule)) {
+                return false;
+            }
+        }
+        return inAnExchange;
+    }
+
+    /**
+     * Every life of the participant that traded a hit or a shot with the deceased's life that ended,
+     * on whichever side of it they are, in groups: lives their pet's fight with the deceased carried
+     * on from one into the next are one group, judged as one exchange.
+     */
+    private static @NotNull List<Party> livesOfTheParticipant(@NotNull Killing killing, @NotNull Party deceased,
+                                                              @NotNull UUID participant, @NotNull AttributionRule rule) {
+        List<Integer> lives = IntStream.rangeClosed(0, killing.killingBlow())
+                .mapToObj(index -> killing.attacks().get(index))
+                .filter(attack -> isBetween(attack, deceased.player(), participant) && deceased.isOn(attack))
+                .map(attack -> HitLives.of(attack, participant))
+                .filter(OptionalInt::isPresent)
+                .mapToInt(OptionalInt::getAsInt)
+                .distinct()
+                .sorted()
+                .boxed()
+                .toList();
+        List<Party> groups = new ArrayList<>();
+        TreeSet<Integer> group = new TreeSet<>();
+        for (int life : lives) {
+            boolean carriedOn = !group.isEmpty()
+                    && PetFights.carriedInto(killing.attacks(), killing.killingBlow(), participant, group.last(), deceased.player(),
+                            rule.windowMs()).equals(OptionalInt.of(life));
+            if (!group.isEmpty() && !carriedOn) {
+                groups.add(new Party(participant, Optional.of(Set.copyOf(group))));
+                group = new TreeSet<>();
+            }
+            group.add(life);
+        }
+        if (!group.isEmpty()) {
+            groups.add(new Party(participant, Optional.of(Set.copyOf(group))));
+        }
+        return groups;
+    }
+
+    /**
+     * A party with every life their pet's fight with the other carried them on through: a pet does
+     * not die with its owner, so where its fight with the other was still going when its owner came
+     * back to it, the life they came back to carries that exchange on, and the two are one. Back from
+     * the party's life and on from it, as far as it goes. A party of no life is left as it is.
+     */
+    private static @NotNull Party joinedWith(@NotNull List<AttackDto> attacks, int upTo, @NotNull Party party,
+                                             @NotNull UUID other, @NotNull AttributionRule rule) {
+        if (party.lives().isEmpty() || party.lives().get().size() != 1) {
+            return party;
+        }
+        UUID owner = party.player();
+        int life = party.lives().get().iterator().next();
+        Set<Integer> lives = new TreeSet<>(Set.of(life));
+        List<Integer> earlierLives = PetFights.livesOfThePetsFight(attacks, upTo, owner, other)
+                .filter(earlier -> earlier < life).boxed().sorted(Comparator.reverseOrder()).toList();
+        int reached = life;
+        for (int earlier : earlierLives) {
+            if (!PetFights.carriedInto(attacks, upTo, owner, earlier, other, rule.windowMs()).equals(OptionalInt.of(reached))) {
+                break;
+            }
+            lives.add(earlier);
+            reached = earlier;
+        }
+        OptionalInt later = PetFights.carriedInto(attacks, upTo, owner, life, other, rule.windowMs());
+        while (later.isPresent()) {
+            lives.add(later.getAsInt());
+            later = PetFights.carriedInto(attacks, upTo, owner, later.getAsInt(), other, rule.windowMs());
+        }
+        return new Party(owner, Optional.of(Set.copyOf(lives)));
+    }
+
+    /**
+     * Whether the participant, in one life, was defending: the deceased struck first in their
+     * exchange, or they stepped in for somebody the deceased was attacking.
+     */
+    private static boolean wasDefending(
+            @NotNull Killing killing,
+            @NotNull Party deceased,
+            @NotNull Exchange withParticipant,
+            @NotNull Party participant,
+            @NotNull AttributionRule rule
+    ) {
+        if (withParticipant.deceasedStruckFirst()) {
+            return true;
+        }
+        if (!rule.defendOthers()) {
+            return false; // the server does not count stepping in for somebody else as defence
+        }
+
+        // The participant struck first, so the only defence left is of somebody else: somebody the
+        // deceased had already started on, in an exchange still going when the participant stepped in.
+        List<AttackDto> attacks = killing.attacks();
+        int steppedIn = withParticipant.firstBlow();
+        for (Party struck : struckByTheDeceased(killing, deceased, steppedIn, participant.player())) {
+            // With the lives their pet's fight with the deceased carried them on through.
+            Party defended = joinedWith(attacks, killing.killingBlow(), struck, deceased.player(), rule);
+            // Only somebody who was told, in this life of theirs, about this life of the defended
+            // being attacked by this life of the deceased. The notice goes to the players near the
+            // opening blow, and one who was not there to be told was not defending anybody: they
+            // joined a fight. A notice that says nothing of lives proves nothing here.
+            if (!killing.toldIn(deceased, defended, participant)) {
+                continue;
+            }
+            // Not somebody already dead: the life the deceased was attacking had ended when they
+            // stepped in.
+            if (endedBefore(attacks, defended, steppedIn)) {
+                continue;
+            }
+            // Nor somebody who was trading blows with the one they claim to have defended. Nobody
+            // like that is told any more, but a fight stored before that was fixed can still hold
+            // such a notice, and the rule has to hold without leaning on who was told.
+            if (exchange(attacks, BEFORE_THE_FIRST_HIT, steppedIn, defended, participant, rule).isPresent()) {
+                continue;
+            }
+            boolean defendedWasStruckFirst = exchange(attacks, BEFORE_THE_FIRST_HIT, steppedIn,
+                    deceased, defended, rule)
+                    .filter(Exchange::deceasedStruckFirst)
+                    .isPresent();
+            if (defendedWasStruckFirst) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Everyone the deceased's life that ended struck or fired on before this blow, other than the
+     * participant, each in the life it landed on: that is the life somebody stepping in defended.
+     */
+    private static @NotNull Set<Party> struckByTheDeceased(@NotNull Killing killing, @NotNull Party deceased, int before,
+                                                          @NotNull UUID participant) {
+        Set<Party> struck = new LinkedHashSet<>();
+        for (int index = 0; index < before; index++) {
+            AttackDto attack = killing.attacks().get(index);
+            UUID struckSide = attack.answeringVictim();
+            if (byTheDeceased(attack, deceased.player()) && deceased.isOn(attack)
+                    && !onTheDeceased(attack, deceased.player())
+                    && !struckSide.equals(participant)) {
+                struck.add(Party.of(struckSide, HitLives.of(attack, struckSide)));
+            }
+        }
+        return struck;
+    }
+
+    /**
+     * Whether the party's life was over by {@code before}: the latest of its lives ended by a blow
+     * before it. A life their pet's fight carried on into the next is not over.
+     */
+    private static boolean endedBefore(@NotNull List<AttackDto> attacks, @NotNull Party party, int before) {
+        OptionalInt latest = party.latest();
+        return IntStream.range(0, before)
+                .mapToObj(attacks::get)
+                .anyMatch(attack -> attack.wasLethal() && attack.wasHit()
+                        && party.player().equals(attack.victimUniqueIdentifier())
+                        && (latest.isEmpty() || HitLives.of(attack, party.player()).orElse(-1) == latest.getAsInt()));
+    }
+
+    /**
+     * A fight stored before lives were kept, judged as it always was: the participant's exchange is
+     * cut only where the deceased last died, and the defended's where the defended last died. The
+     * order of old rows around a death inside a second or two is not reliable, and a killer's own
+     * death stamped a second before his blow made him the one who struck first.
+     */
+    private static boolean wasDefendingAsBeforeLives(
+            @NotNull Killing killing,
+            @NotNull UUID participantUniqueIdentifier,
+            @NotNull AttributionRule rule
+    ) {
+        List<AttackDto> attacks = killing.attacks();
+        UUID deceased = killing.deceased().player();
+        Party participant = Party.anyLife(participantUniqueIdentifier);
+        Optional<Exchange> withParticipant = exchange(attacks, killing.previousDeath(), killing.killingBlow(),
+                Party.anyLife(deceased), participant, rule);
+        if (withParticipant.isEmpty()) {
+            return false;
+        }
+        if (withParticipant.get().deceasedStruckFirst()) {
+            return true;
+        }
+        if (!rule.defendOthers()) {
+            return false;
+        }
+        int steppedIn = withParticipant.get().firstBlow();
+        for (UUID defended : struckByTheDeceasedAsBeforeLives(killing, steppedIn, participantUniqueIdentifier)) {
+            if (!killing.told(defended, participantUniqueIdentifier)) {
+                continue;
+            }
+            int defendedsLastDeath = lastDeathOf(attacks, defended, steppedIn);
+            if (exchange(attacks, defendedsLastDeath, steppedIn, Party.anyLife(defended), participant, rule).isPresent()) {
+                continue;
+            }
+            boolean defendedWasStruckFirst = exchange(attacks, killing.previousDeath(), steppedIn,
+                    Party.anyLife(deceased), Party.anyLife(defended), rule)
+                    .filter(Exchange::deceasedStruckFirst)
+                    .isPresent();
+            if (defendedWasStruckFirst) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Everyone the deceased struck or fired on since their earlier death and before this blow. */
+    private static @NotNull Set<UUID> struckByTheDeceasedAsBeforeLives(@NotNull Killing killing, int before, @NotNull UUID participant) {
+        UUID deceased = killing.deceased().player();
+        Set<UUID> struck = new LinkedHashSet<>();
+        for (int index = killing.previousDeath() + 1; index < before; index++) {
+            AttackDto attack = killing.attacks().get(index);
+            UUID struckSide = attack.answeringVictim();
+            if (byTheDeceased(attack, deceased) && !onTheDeceased(attack, deceased) && !struckSide.equals(participant)) {
+                struck.add(struckSide);
+            }
+        }
+        return struck;
+    }
+
+    /** Where this player last died before {@code before}, or {@link #BEFORE_THE_FIRST_HIT}. */
+    private static int lastDeathOf(@NotNull List<AttackDto> attacks, @NotNull UUID player, int before) {
+        return LethalAttacks.lastLethalIndexOn(attacks, player, before).orElse(BEFORE_THE_FIRST_HIT);
+    }
+
+    /** Whether a hit is between these two: either one struck or fired on the other, or on a pet of theirs. */
+    private static boolean isBetween(@NotNull AttackDto attack, @NotNull UUID deceased, @NotNull UUID other) {
+        return byTheDeceased(attack, deceased) && on(attack, other, deceased)
+                || by(attack, other, deceased) && onTheDeceased(attack, deceased);
+    }
+
+    /**
+     * The unbroken exchange between two parties, walked back from the blow at {@code from}: every hit
+     * or shot between the two of them, in the lives each party names, until they went a whole window
+     * without one, and never back past {@code cut}. Empty when there is none. The first party stands
+     * in the deceased's place.
+     * <p>
+     * A miss counts here even though it never counts toward a suspect list or a killing blow: firing
+     * on somebody is starting something with them whether or not the shot lands, and judging
+     * otherwise let a shooter who missed once and was killed before a second shot land the "murder"
+     * verdict on whoever stopped them.
+     * <p>
+     * A fight stays alive as long as anybody in it keeps swinging, so without a limit a punch thrown
+     * twenty minutes earlier - by people who had since walked away - decided this verdict. But the
+     * limit is on the lull, not on the distance from the death: cut at a flat window back from the
+     * death, a fight that never stopped lost its opening blow, and whichever blow followed was read
+     * as the start.
+     */
+    private static @NotNull Optional<Exchange> exchange(
+            @NotNull List<AttackDto> attacks,
+            int cut,
+            int from,
+            @NotNull Party deceased,
+            @NotNull Party other,
+            @NotNull AttributionRule rule
+    ) {
+        UUID deceasedId = deceased.player();
+        UUID otherId = other.player();
+        long reachedBackTo = attacks.get(from).timestamp().toEpochMilliUtc();
+        Optional<Exchange> earliest = Optional.empty();
+        for (int index = from; index > cut; index--) {
+            AttackDto attack = attacks.get(index);
+
+            boolean deceasedStruck = byTheDeceased(attack, deceasedId) && on(attack, otherId, deceasedId);
+            boolean otherStruck = by(attack, otherId, deceasedId) && onTheDeceased(attack, deceasedId);
+            if (!deceasedStruck && !otherStruck || !deceased.isOn(attack) || !other.isOn(attack)) {
+                continue;
+            }
+
+            long struckAt = attack.timestamp().toEpochMilliUtc();
+            if (rule.windowMs() > 0L && reachedBackTo - struckAt > rule.windowMs()) {
+                break;
+            }
+
+            reachedBackTo = struckAt;
+            earliest = Optional.of(new Exchange(index, deceasedStruck));
+        }
+
+        return earliest;
+    }
+
+    /**
+     * Whether an attack is the deceased's: one they answer for, or one they dealt themselves.
+     * <p>
+     * Somebody answers for their pet's blows, so somebody whose wolf bit first started it and cannot
+     * claim defence because the other player then hit them back. And when the deceased is itself a
+     * pet, its blows are its own though its owner answers for them: the question is whether the pet
+     * struck first.
+     * <p>
+     * A lawful attack is nobody's. A blow struck inside a duel started nothing, and read as one that
+     * did, it cleared whoever killed the other duellist just after the duel ended.
+     */
+    public static boolean byTheDeceased(@NotNull AttackDto attack, @NotNull UUID deceased) {
+        return !attack.wasLawful() && (attack.answeringAttacker().equals(Optional.of(deceased)) || dealtBy(attack, deceased));
+    }
+
+    /** Whether an attack landed on the deceased: on them, or on a pet of theirs. */
+    private static boolean onTheDeceased(@NotNull AttackDto attack, @NotNull UUID deceased) {
+        return deceased.equals(attack.victimUniqueIdentifier()) || deceased.equals(attack.answeringVictim());
+    }
+
+    /** Whether somebody other than the deceased answers for an attack. */
+    private static boolean by(@NotNull AttackDto attack, @NotNull UUID other, @NotNull UUID deceased) {
+        return !attack.wasLawful() && !dealtBy(attack, deceased) && attack.answeringAttacker().equals(Optional.of(other));
+    }
+
+    /** Whether an attack landed on somebody other than the deceased, or on a pet of theirs. */
+    private static boolean on(@NotNull AttackDto attack, @NotNull UUID other, @NotNull UUID deceased) {
+        return !deceased.equals(attack.victimUniqueIdentifier()) && other.equals(attack.answeringVictim());
+    }
+
+    private static boolean dealtBy(@NotNull AttackDto attack, @NotNull UUID who) {
+        return attack instanceof AttackerAttackDto attackerAttack && who.equals(attackerAttack.attackerUniqueIdentifier());
+    }
+
+    /**
+     * One side of an exchange: a player in some lives of theirs - one, or several a pet's fight
+     * carried them on through - or anybody in any life.
+     *
+     * @param lives the lives, or empty for any: a pet, which is judged on its own blows and dies once,
+     *              and every party of a fight stored before lives were kept
+     */
+    private record Party(@NotNull UUID player, @NotNull Optional<Set<Integer>> lives) {
+
+        static @NotNull Party anyLife(@NotNull UUID player) {
+            return new Party(player, Optional.empty());
+        }
+
+        /** The player in this life, or in any when it is not known. */
+        static @NotNull Party of(@NotNull UUID player, @NotNull OptionalInt life) {
+            return life.isPresent() ? new Party(player, Optional.of(Set.of(life.getAsInt()))) : anyLife(player);
+        }
+
+        /** Whether this is one of the party's lives, or the party is of any life. */
+        boolean is(int other) {
+            return lives.map(of -> of.contains(other)).orElse(true);
+        }
+
+        /** Whether a hit is of one of the party's lives, or says nothing of their life. */
+        boolean isOn(@NotNull AttackDto attack) {
+            OptionalInt onIt = HitLives.of(attack, player);
+            return onIt.isEmpty() || is(onIt.getAsInt());
+        }
+
+        /** The latest of the party's lives, or empty for a party of any. */
+        @NotNull OptionalInt latest() {
+            return lives.map(of -> of.stream().mapToInt(Integer::intValue).max()).orElse(OptionalInt.empty());
+        }
+    }
+
+    /**
+     * @param attacks       the fight's attacks, in the order they were dealt
+     * @param deceased      who died, in the life that ended
+     * @param killingBlow   the index of the blow that killed the deceased
+     * @param previousDeath the index of the deceased's death before that one, or {@link #BEFORE_THE_FIRST_HIT};
+     *                      read only for a fight stored before lives were kept
+     * @param notices       who was told, in this fight, that they may step in
+     * @param livesRecorded whether the fight was recorded with the life of each hit, which the killing
+     *                      blow says for the whole judgement: a fight is recorded under one version
+     */
+    private record Killing(@NotNull List<AttackDto> attacks, @NotNull Party deceased, int killingBlow, int previousDeath,
+                           @NotNull Collection<StepInNotice> notices, boolean livesRecorded) {
+
+        /**
+         * Whether the participant, in their life, was told they may defend the defended's life from
+         * the deceased's: by a notice that names all three lives. A party of no life - a pet - takes
+         * any.
+         */
+        boolean toldIn(@NotNull Party against, @NotNull Party defended, @NotNull Party participant) {
+            return notices.stream().anyMatch(notice -> notice.attacker().equals(against.player())
+                    && notice.victim().equals(defended.player())
+                    && notice.bystander().equals(participant.player())
+                    && notice.lives().filter(lives -> against.is(lives.attackerLife()) && defended.is(lives.victimLife())
+                            && participant.is(lives.bystanderLife())).isPresent());
+        }
+
+        /** Whether this player was told they may defend that person from the deceased, in any life. */
+        boolean told(@NotNull UUID defended, @NotNull UUID participant) {
+            for (StepInNotice notice : notices) {
+                if (notice.attacker().equals(deceased.player()) && notice.victim().equals(defended)
+                        && notice.bystander().equals(participant)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    /**
+     * @param firstBlow           the index of the exchange's opening blow
+     * @param deceasedStruckFirst whether the deceased dealt it
+     */
+    private record Exchange(int firstBlow, boolean deceasedStruckFirst) {
+    }
+}

@@ -1,0 +1,48 @@
+# The title's area, before the subject. Placeholder: %investigation_id%, the case reference.
+title-area: 'CASE %investigation_id%'
+
+# The title's subject, after the area
+title-subject: 'Search the Body'
+
+# The MiniMessage name of the clue, includes %clue_name% placeholder
+clue-name-minimessage: '<yellow><b>%clue_name%</b></yellow>'
+
+# The MiniMessage description of the clue, includes %clue_description% placeholder
+clue-description-minimessage: '<white>%clue_description%</white>'
+
+# The MiniMessage formatted owner info section, includes %owner_name% placeholder
+owner-info-mini-message: '<dark_gray>Owned by: <white>%owner_name%</white></dark_gray>'
+
+# The height of the corpse head display in the clue menu
+corpse-head-display-height: 20
+
+# The width of the corpse head display in the clue menu
+corpse-head-display-width: 20
+
+# Label of the button that starts the search. Its colour comes from dialog-style.yml.
+start-search-label: 'Start Search'
+
+# The tooltip for the start search button
+start-search-button-tooltip: '<gray>Click to begin tracking this clue'
+
+# Shown at the top of the screen when the case has already been searched
+already-searched-status: 'This case has already been searched.'
+
+# Shown at the top of the screen when the detective is already in a minigame
+in-minigame-status: 'You are already in a minigame.'
+
+# Shown in red in place of the Start Search button while somebody is already searching this case.
+# A case has one search at a time. Placeholder: %searcher_name%, who is searching it.
+search-running-status: '%searcher_name% is already searching this case.'
+
+# Shown in red in place of the Start Search button to the detective whose own search of this case is
+# already running.
+own-search-running-status: 'You are already searching this case.'
+
+# Shown at the top of the screen when the detective has already brushed out some clues of this case,
+# but does not carry them all in their inventory or ender chest (a shulker box or a bundle there
+# counts). The search counts those clues as found, so it is not started until they bring them back.
+# A clue they already analysed is not asked for: the analysis used it up. A clue whose item is gone
+# for good is cleared by staff with /hs admin investigation unbrush. Placeholder: %clues%, the names
+# of the clues they must bring.
+clues-not-carried-status: 'Bring the clues you already brushed out to start the search: %clues%.'

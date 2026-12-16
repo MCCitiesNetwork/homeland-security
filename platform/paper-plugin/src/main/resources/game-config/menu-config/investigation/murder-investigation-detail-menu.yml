@@ -1,0 +1,77 @@
+# The case screen: what is known about one murder, and the way into each part of the case.
+# Button labels carry no colour: each button's role sets it.
+
+# The area named in the title. Placeholders: %case_reference% and the others below
+title-area: 'CASE %case_reference%'
+
+# What this screen is called in its title, and on the Back button of a screen opened from it.
+# It is read by every screen opened from this one, so it takes only: %case_reference%, %investigation_title%, %victim_name%
+title-subject: 'Case file'
+
+# Label showing investigation name. Placeholders: %investigation_title%
+investigation-name-minimessage: '<gray>Case <white>#%investigation_id% <dark_gray>| <gray>Victim: <white>%victim_name%'
+
+# Label showing investigation status. Placeholders: %investigation_status%
+investigation-status-minimessage: '<gray>Status: %investigation_status%'
+
+# Label showing death cause. Placeholders: %death_cause%
+death-cause-minimessage: '<gray>Cause of Death: <red>%death_cause%'
+
+# Where the crime happened. Placeholders: %crime_location%
+crime-location-minimessage: '<gray>Location: <white>%crime_location%'
+
+# When the fight happened and who was in it. Placeholders: %fight_start%, %fight_end%, %involved_players%, %attack_count%
+incident-minimessage: '<gray>Incident: <white>%fight_start% <dark_gray>| <gray>Involved: <white>%involved_players%'
+
+# Label showing if it was self defence. Shown only when it was. Placeholders: %self_defence%
+self-defence-minimessage: '<gray>Self-defence: <white>%self_defence%'
+
+# Button opening the evidence list. Placeholders: %clue_count%
+evidence-label: 'Evidence (%clue_count%)'
+
+# Button opening the suspect list. Placeholders: %suspect_count%
+suspects-label: 'Suspects (%suspect_count%)'
+
+# Button opening the attack log. Placeholders: %attack_count%
+attacks-label: 'Attacks (%attack_count%)'
+
+# Button opening your steps on this case. Shown only to the case's own detectives.
+steps-label: 'My steps'
+
+# Button that starts directions to the crime scene and closes the screen
+crime-scene-label: 'Crime scene'
+
+# Button that starts the replay of the fight and closes the screen. Shown only to holders of homelandsecurity.replay.
+replay-label: 'Replay fight'
+
+# Button that solves the case. Shown only on a searched case.
+solve-label: 'Solve case'
+
+# Hover text on the solve button. Solving does not ask first, so this says what it does and that it
+# cannot be undone. Placeholders: %victim_name%, %investigation_id%, %suspect_count%, %clue_count%
+close-investigation-button-tooltip-minimessage: '<gray>Close the case into <white>%victim_name%<gray>.<newline><gray>Files wanted levels against the suspects and clears every detective''s progress.<newline><red>This cannot be undone.'
+
+# Button that hands the case back to the reports queue. Shown only to a detective on an open case.
+drop-label: 'Drop case'
+
+# Hover text on the drop button. The button asks first, and drop-case-confirm-menu.yml says the rest.
+# Placeholders: %victim_name%, %investigation_id%, %clue_count%, %suspect_count%
+drop-button-tooltip-minimessage: '<gray>Hand the case back so another detective can take it.<newline><gray>Every detective on it loses it, and their progress on it.'
+
+# Button that opens the void confirmation, which asks why and says what the void takes off the
+# records. Shown only to holders of homelandsecurity.void, on a case that is in play and not voided.
+void-label: 'Void case'
+
+# Button that opens Case Admin: the case's status, detectives and progress, and deleting it.
+# Shown only to holders of homelandsecurity.admin.tools, on a case that is in play.
+case-admin-label: 'Case admin'
+
+# Shown at the top of the screen you land on after solving the case. Placeholders: as the title
+solved-status-minimessage: 'You solved case %case_reference%.'
+
+# Shown at the top of this screen, shown again as the case now stands, when a button was clicked after the case had
+# changed: it was solved, dropped, handed to somebody else or voided while the screen sat open. The steps screen shows
+# it too, when Track is clicked after the case was voided. The drop confirmation shows it as well, on the screen
+# the player lands on when its click finds the case gone; there the case is not redrawn.
+# Placeholders: as the title
+stale-status-minimessage: 'That case changed while this screen was open. It is shown as it stands now.'

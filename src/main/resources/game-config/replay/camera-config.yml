@@ -1,9 +1,0 @@
-# What happens to the player sitting behind the replay camera: the game mode they are parked in,
-# and how the seat treats them. None of this changes the ride itself - the same authored path plays
-# whether its viewer rides in spectator or adventure.
-
-# Game mode a viewer is put in while behind the camera. SPECTATOR flies through blocks and is what the smooth ride expects; anything else risks the camera path dragging a solid body through walls. Their previous mode is restored when they leave.
-camera-gamemode: 'SPECTATOR'
-
-# Whether a viewer holding the homelandsecurity.replay.camera permission is seated behind the camera automatically when they join a replay. The ride is planned in the background the first time an eligible viewer joins; when no ride can be planned, the replay simply plays without a camera and says so. False leaves the camera dormant - the freecam and spectate commands then have no seat to act on.
-engage-on-join: true

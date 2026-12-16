@@ -1,0 +1,6 @@
+# Whether prisoners may buy their way out of jail. A missing key reads as false, which disables bails.
+enabled: false
+# Price charged for each minute of sentence still to serve. A sentence under a minute pays the proportional fraction. Zero or less disables bails, since it would release prisoners for free. A price is rounded to whole cents, and is written the way the server's economy writes money, with two decimal places and no symbol when no economy is connected.
+rate-per-minute: 10.0
+# Lowest price a bail may cost, so an almost finished sentence is not bought for pocket change. Zero or less means no minimum.
+minimum-bail: 100.0

@@ -1,0 +1,24 @@
+# Admin Tools: opened from Home by holders of homelandsecurity.admin.tools. It has one button for
+# each server tool the player may use. Each button needs the permission its command checks.
+# Button labels carry no colour: each button's role sets it.
+# A count has the s of its plural beside it: %count_s% beside %count% is an s, or nothing after exactly 1.
+
+# The area part of the title, shown first in bold (MiniMessage).
+title-area: 'ADMIN'
+# The subject part of the title, after the area. Screens opened from here name it on their Back button (MiniMessage).
+title-subject: 'Admin Tools'
+# Button that opens the scanner locations, as /hs admin scanner manages them. Needs
+# homelandsecurity.admin.tools and homelandsecurity.admin.scanner.manage. Placeholders: %count% (scanners placed)
+scanners-label: 'Scanners (%count%)'
+# Button that opens the minigames /hs admin minigame list shows. Needs homelandsecurity.admin.tools.
+# Placeholders: %count% (minigames listed)
+minigames-label: 'Minigames (%count%)'
+# Button that opens the missed-shot counters /hs admin shots shows. Needs homelandsecurity.admin.tools.
+shots-label: 'Missed Shots'
+# Button that does what /hs reload does: re-reads every config, rebuilds the tools, loads the jail
+# history and reloads the scanner locations. Needs homelandsecurity.reload.
+reload-label: 'Reload'
+# Status line once a reload is done. Placeholders: %clues% (tools registered)
+reloaded-result: 'Reloaded. %clues% clue%clues_s% registered. Jail history and scanner locations loaded.'
+# Status line once a reload is done while the investigation manager was not ready, so the tools were left alone.
+reloaded-without-tools-status: 'Reloaded. The tools were left alone because the investigation manager is not ready yet. Jail history and scanner locations loaded.'

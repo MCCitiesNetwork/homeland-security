@@ -1,0 +1,35 @@
+# The MiniMessage description of the object
+description-mini-message: '<gray>A precision tool used by detectives to uncover hidden details at a crime scene.</gray>'
+
+# The MiniMessage name of the object
+name-mini-message: '<blue>Magnifying Glass</blue>'
+
+# The namespace of the object
+namespace: 'police'
+
+# The key of the object
+key: 'magnifying_glass'
+
+# The Nexo item to hand out instead of the item described by the item- keys here. When set,
+# those keys are ignored. Leave empty for a plain item.
+nexo-identifier: 'hs_magnifying_glass'
+
+# Material of the item, e.g., DIAMOND_SWORD
+item-material: 'SPYGLASS'
+
+# MiniMessage formatted name of the item
+item-name-mini-message: '<gradient:blue:dark_aqua><bold>Magnifying Glass</bold></gradient>'
+
+# List of MiniMessage formatted lore lines for the item
+# Leave empty for no lore.
+item-lore-mini-message:
+  - '<gray>Essential equipment for any investigator.</gray>'
+  - ''
+  - '<blue>Usage:</blue> <white>Reveal hidden clues</white>'
+
+# Whether the item should have an enchanted appearance
+enchanted: false
+
+# List of component strings to be used for custom model data
+# Leave empty for no custom model data.
+custom-model-data-component-tags: 'investigation_magnifier'

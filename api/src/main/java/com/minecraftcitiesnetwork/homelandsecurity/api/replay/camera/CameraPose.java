@@ -1,0 +1,23 @@
+package com.minecraftcitiesnetwork.homelandsecurity.api.replay.camera;
+
+/**
+ * Where a camera sits and where it looks at one instant - the interpolated answer a
+ * {@link CameraPath} gives for any playhead time, not only at its frames.
+ * <p>
+ * Deliberately not {@link com.minecraftcitiesnetwork.homelandsecurity.api.replay.timeline.ReplayPose}:
+ * that is an actor's pose and carries a held item, which a camera does not have. Sharing the type
+ * would hand every camera an empty hand to answer for.
+ */
+public interface CameraPose {
+
+    double x();
+
+    double y();
+
+    double z();
+
+    /** Facing the focus of the moment; smoothed, never a snap between two targets. */
+    float yaw();
+
+    float pitch();
+}

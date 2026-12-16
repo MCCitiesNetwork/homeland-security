@@ -1,0 +1,101 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A push to master always finishes: its jars and its dependency graph are the record.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Must equal the java version in gradle/libs.versions.toml.
+      - name: Set up JDK 25
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+
+      # build, not shadowJar: the tests and Checkstyle run. ubuntu-latest has a Docker daemon, so
+      # the database tests run there. They fail on a machine without one.
+      - name: Build
+        if: runner.os == 'Linux'
+        run: ./gradlew build
+
+      # Windows is here for what differs by platform: paths, line endings, the compiler. Its Docker
+      # runs Windows containers, so the database tests are left out by name and nothing is shaded.
+      - name: Check
+        if: runner.os == 'Windows'
+        shell: bash
+        run: ./gradlew check -PskipDatabaseTests
+
+      # A red build should be diagnosable without re-running it locally.
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: reports-${{ matrix.os }}
+          # Every module's, so a module that gains tests or a Checkstyle failure is not left out.
+          path: |
+            **/build/reports/tests/test
+            **/build/test-results/test
+            **/build/reports/checkstyle
+          retention-days: 5
+
+      - name: Upload JARs
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jars-${{ github.sha }}
+          # The plugin jar only: api and core are inside it.
+          path: |
+            platform/paper-plugin/build/libs/*.jar
+            !**/*-sources.jar
+            !**/*-javadoc.jar
+            !**/*-tests.jar
+            !**/*-plain.jar
+            !**/*-unshaded.jar
+          if-no-files-found: error
+          retention-days: 14
+
+  # Only for master: the graph describes the default branch, and a pull request has no business
+  # holding a token that can write.
+  dependency-submission:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Generate and submit dependency graph
+        uses: gradle/actions/dependency-submission@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0

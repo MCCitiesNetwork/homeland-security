@@ -1,0 +1,124 @@
+{
+  "/consent": [
+    "<player>",
+    "off",
+    "on"
+  ],
+  "/debt": [
+    "pay"
+  ],
+  "/duel": [
+    "<player>",
+    "accept",
+    "decline",
+    "end",
+    "view"
+  ],
+  "/duel accept": [
+    "<player>"
+  ],
+  "/duel decline": [
+    "<player>"
+  ],
+  "/duel view": [
+    "<player>"
+  ],
+  "/homelandsecurity": [
+    "bail",
+    "consent",
+    "debt",
+    "duel",
+    "emergency",
+    "help",
+    "me",
+    "performance",
+    "record",
+    "sentence",
+    "settings",
+    "surrender"
+  ],
+  "/homelandsecurity consent": [
+    "<player>",
+    "off",
+    "on"
+  ],
+  "/homelandsecurity debt": [
+    "pay"
+  ],
+  "/homelandsecurity duel": [
+    "<player>",
+    "accept",
+    "decline",
+    "end",
+    "view"
+  ],
+  "/homelandsecurity duel accept": [
+    "<player>"
+  ],
+  "/homelandsecurity duel decline": [
+    "<player>"
+  ],
+  "/homelandsecurity duel view": [
+    "<player>"
+  ],
+  "/homelandsecurity emergency": [
+    "submit"
+  ],
+  "/homelandsecurity performance": [
+    "off",
+    "on"
+  ],
+  "/homelandsecurity record": [
+    "criminal",
+    "police"
+  ],
+  "/hs": [
+    "bail",
+    "consent",
+    "debt",
+    "duel",
+    "emergency",
+    "help",
+    "me",
+    "performance",
+    "record",
+    "sentence",
+    "settings",
+    "surrender"
+  ],
+  "/hs consent": [
+    "<player>",
+    "off",
+    "on"
+  ],
+  "/hs debt": [
+    "pay"
+  ],
+  "/hs duel": [
+    "<player>",
+    "accept",
+    "decline",
+    "end",
+    "view"
+  ],
+  "/hs duel accept": [
+    "<player>"
+  ],
+  "/hs duel decline": [
+    "<player>"
+  ],
+  "/hs duel view": [
+    "<player>"
+  ],
+  "/hs emergency": [
+    "submit"
+  ],
+  "/hs performance": [
+    "off",
+    "on"
+  ],
+  "/hs record": [
+    "criminal",
+    "police"
+  ]
+}

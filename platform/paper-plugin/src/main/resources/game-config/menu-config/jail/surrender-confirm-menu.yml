@@ -1,0 +1,32 @@
+# The area at the start of the title (MiniMessage). Placeholders: %player_name%, %jail_name%, %wanted_level%, %wanted_reasons%, %sentence%, %arrest_sentence%
+title-area: 'SURRENDER'
+# The subject after the area in the title (MiniMessage). Same placeholders as the area.
+title-subject: 'Turn yourself in'
+# Opening body line explaining what confirming does. Placeholders: %player_name%, %jail_name%, %wanted_level%, %wanted_reasons%, %sentence%, %arrest_sentence%
+info-line-minimessage: '<gray>You are wanted at level <white>%wanted_level%<gray>.'
+# Body line listing what they are answering for (MiniMessage). Same placeholders as the header.
+charges-line-minimessage: '<gray>Outstanding: <white>%wanted_reasons%'
+# Body line with the sentence a surrender files (MiniMessage). Same placeholders as the title.
+sentence-line-minimessage: '<gray>You will serve <yellow>%sentence%<gray>.'
+# Body line contrasting the surrender sentence with what an arrest would have cost. Only rendered when the surrender is actually shorter, so it never claims a discount that is not there. Leave empty to never show it.
+comparison-line-minimessage: '<dark_gray>Being brought in would have cost you <red>%arrest_sentence%<dark_gray>.'
+# Body line naming the jail they will be taken to (MiniMessage). Same placeholders as the title.
+destination-line-minimessage: '<gray>You will be held at <white>%jail_name%<gray>.'
+# Label of the button that turns you in (MiniMessage). The button sets the colour.
+confirm-button-label: 'Turn yourself in'
+# Label of the exit button (MiniMessage). This screen has its own, in place of the cancel-label in
+# dialog-style.yml. The button sets the colour.
+cancel-button-label: 'Not yet'
+# Shown at the top of the screen when you have left the processing room (MiniMessage). Same placeholders as the title. Leave empty to show no reason.
+left-room-text: 'You are no longer in the processing room.'
+# Shown at the top of the screen when you can no longer turn yourself in (MiniMessage). Same placeholders as the title when this
+# screen is open; none when it is shown on the screen you opened Surrender from. Leave empty to show no reason.
+not-available-text: 'You can no longer turn yourself in.'
+# Shown at the top of the screen when the surrender did not go through, followed by the jail's reason when it gave one
+# (MiniMessage). Same placeholders as the title.
+surrender-failed-text: 'Your surrender did not go through.'
+# Shown on the screen you opened Surrender from when the station has no jail to book you into (MiniMessage). No placeholders.
+no-jail-text: 'This station has no jail to book you into.'
+# Chat reply to the player once they have been booked in (MiniMessage). Same placeholders as the
+# title. Leave empty for none.
+surrendered-minimessage: '<prefix> <green>You turned yourself in. Your record is settled.'

@@ -1,0 +1,24 @@
+# The area name in the audit's title, before the » (MiniMessage). Placeholders: %player_name% (whose entry it is)
+title-area: 'AUDIT %player_name%'
+# The audit's subject when it was opened from a wanted entry, after the ». The back button of a case opened from it names it too (MiniMessage). A count has the s of its plural beside it: %points_s% is an s, or nothing after exactly 1. Placeholders: %points% (the wanted points the entry added), %player_name%
+title-subject-line: '+%points% wanted point%points_s%'
+# The audit's subject when it was opened from a jailing, after the ». The back button of a case opened from it names it too (MiniMessage). Placeholders: %date% (when they were jailed), %player_name%
+jail-title-subject: 'Jailed %date%'
+# The mode button while the audit lists the related cases. A click shows the next mode (MiniMessage). Its colour comes from dialog-style.yml.
+mode-investigation-label: 'Showing: Cases'
+# The mode button while the audit lists the attacks of the related cases (MiniMessage)
+mode-attack-label: 'Showing: Attacks'
+# The mode button while the audit lists wanted points filed by hand, with /wanted create or by an admin (MiniMessage)
+mode-custom-label: 'Showing: Filed by hand'
+# One investigation row, its name tinted with the status colour. Placeholders: %status_color%, %status% (styled), %title%, %reference% (literal)
+investigation-row-minimessage: '%status_color%%title%'
+# One attack row; a click opens the attack's detail. Placeholders: %title% (its case), %damage%, %attack_type%
+attack-row-minimessage: '<gray>%title% <dark_gray>| <white>%damage% <gray>dmg <dark_gray>(<white>%attack_type%<dark_gray>)'
+# One custom wanted charge row; a click opens the charge. Placeholders: %reason% (or no-reason-text), %points%, %date%
+custom-row-minimessage: '<white>%reason% <dark_gray>| <red>+%points% <gray>wanted <dark_gray>| <gray>%date%'
+# Fills %reason% in a custom row filed without a reason. Plain text, not MiniMessage.
+no-reason-text: 'No reason recorded'
+# Shown when the current mode has nothing to list
+no-results-minimessage: '<gray><i>Nothing to show in this mode.'
+# Shown at the top when the entry answers for nothing at all - for a jailing, a direct staff jailing with no wanted charges behind it.
+empty-notice-minimessage: '<yellow>Direct staff jailing<gray> — no wanted charges on record behind it.'

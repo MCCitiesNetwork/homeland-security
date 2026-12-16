@@ -1,0 +1,72 @@
+{
+  "DUEL » Challenge a Player | Send Challenge": {
+    "buttons": [
+      "Send Challenge [action]"
+    ],
+    "exit": "Cancel",
+    "inputs": [
+      "duel_player"
+    ]
+  },
+  "HOME » <player> | My Status ; My Debts ; Duel ; Settings": {
+    "buttons": [
+      "My Status [open]",
+      "My Debts [open]",
+      "Duel [open]",
+      "Settings [open]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "MY STATUS » <player> | Wanted Points ; My Debts ; Challenge to a Duel ; Consent to being killed: Off": {
+    "buttons": [
+      "Wanted Points [open]",
+      "My Debts [open]",
+      "Challenge to a Duel [open]",
+      "Consent to being killed: Off [setting]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "PLAYER <player> » Jail history | ": {
+    "buttons": [],
+    "exit": "« Back to Criminal Record",
+    "inputs": []
+  },
+  "PLAYER <player> » My Debts | ": {
+    "buttons": [],
+    "exit": "Close",
+    "inputs": []
+  },
+  "RECORD <player> » Cases (n) | ": {
+    "buttons": [],
+    "exit": "« Back to Criminal Record",
+    "inputs": []
+  },
+  "RECORD <player> » Criminal Record | Case History ; Wanted Points ; Jail History": {
+    "buttons": [
+      "Case History [open]",
+      "Wanted Points [open]",
+      "Jail History [open]"
+    ],
+    "exit": "Close",
+    "inputs": []
+  },
+  "RECORD <player> » Wanted Points | Past Points": {
+    "buttons": [
+      "Past Points [setting]"
+    ],
+    "exit": "« Back to Criminal Record",
+    "inputs": []
+  },
+  "SETTINGS » <player> | Save": {
+    "buttons": [
+      "Save [action]"
+    ],
+    "exit": "Close",
+    "inputs": [
+      "consent",
+      "performance_mode"
+    ]
+  }
+}

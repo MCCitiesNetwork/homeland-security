@@ -1,0 +1,45 @@
+# The review screen for one void: what was voided, by whom and why, and every wanted entry it took
+# off. From here a reviewer opens the case as DHS saw it, marks the void upheld, reinstates it, or
+# clears its records again if the first try failed. An admin can also delete a voided case outright.
+# Mark Upheld, Reinstate and Delete wait until the records are cleared, so Clear Records never shows
+# with them.
+# A count has the s of its plural beside it: %count_s% beside %count% is an s, or nothing after exactly 1.
+
+# The area name in the screen's title, before the » (MiniMessage)
+title-area: 'VOIDED'
+# The screen's subject in its title, after the ». The back button of a screen opened from it names it too (MiniMessage). Placeholders: %kind%, %case_reference%
+title-subject: '%kind% %case_reference%'
+# The facts of the void (MiniMessage). Placeholders: %kind% (the kind of void), %case_reference% (or filed by hand), %players% (the players whose wanted points it took off, or no-players-text), %voided_by%, %date% (when it was voided), %reason%, %records_status% (records-cleared-text or records-not-cleared-text), %charges% (how many wanted entries it took off), %jailings% (jailings erased), %released% (players released), %fines% (the most in fines cancelled or refunded), %charge_lines% (one charge-entry per wanted entry, or no-charges-text-minimessage)
+body-line: '<gray>%kind% <white>%case_reference%<newline><gray>Players: <white>%players%<newline><gray>Voided by <white>%voided_by%<gray> on <white>%date%<newline><gray>Reason: <white>%reason%<newline>%records_status%<newline><gray>Took off <white>%charges%<gray> wanted charge%charges_s%, <white>%jailings%<gray> jailing%jailings_s%, released <white>%released%<gray> player%released_s%, and cancelled or refunded up to <white>%fines%<gray> in fines.%charge_lines%'
+# One wanted entry the void took off (MiniMessage). It fills %charge_lines%, so start it with <newline>. Placeholders: %player_name%, %points% (wanted points), %sentence% (its time, or no-sentence-text), %fine%, %reason% (or no-reason-text), %filed% (when it was first filed)
+charge-entry: '<newline><dark_gray>- <white>%player_name%<gray>: <red>%points%<gray> wanted point%points_s%, <white>%sentence%<gray>, fine <white>%fine%<gray>, for <white>%reason%<gray>, filed <white>%filed%'
+# Fills %charge_lines% when the void took no wanted points off anybody (MiniMessage). Start it with <newline>.
+no-charges-text-minimessage: '<newline><gray><i>It took no wanted points off anybody'
+# Fills %records_status% when the void's wanted points are off the records (MiniMessage).
+records-cleared-text-minimessage: '<green>Records cleared.'
+# Fills %records_status% when the void stands but the records still carry its wanted points (MiniMessage). Clear Records runs the clearing again.
+records-not-cleared-text-minimessage: '<red>Records not cleared: the players still carry these wanted points. Clear them before reinstating or deleting.'
+# Shown above the facts when the void was reinstated or deleted while this screen was open (MiniMessage).
+gone-text-minimessage: '<red>This void no longer exists: somebody reinstated or deleted it.'
+# Fills %players% when the void took wanted points off nobody. Plain text, not MiniMessage.
+no-players-text: 'nobody'
+# Fills %sentence% for a wanted entry filed before wanted points had a time of their own. Plain text, not MiniMessage.
+no-sentence-text: 'no time set'
+# Fills %reason% for a wanted entry filed without a reason. Plain text, not MiniMessage.
+no-reason-text: 'no reason given'
+# Button that opens the case as DHS saw it, with nothing on it that changes the case (MiniMessage). Its colour comes from dialog-style.yml. Left out for wanted points filed by hand.
+open-case-label: 'Open Case'
+# Button that asks before filing the wanted points again and deleting the void (MiniMessage). Left out until the records are cleared.
+reinstate-label: 'Reinstate'
+# Button that clears the records again, for a void whose records were not cleared (MiniMessage). Shown only then.
+clear-records-label: 'Clear Records'
+# Button that asks before deleting a voided case outright (MiniMessage). Shown only on a case void with its records cleared, and only to holders of homelandsecurity.admin.tools.
+delete-label: 'Delete Case'
+# Shown at the top of this screen once the records are cleared (MiniMessage). Placeholders: %case_reference%, %charges% (wanted entries taken off), %released% (players released)
+records-cleared-result: 'Cleared the records: took off %charges% wanted charge%charges_s% and released %released% player%released_s%.'
+# Button that marks the void upheld, which takes it out of the voids to review (MiniMessage). Shown once the records are cleared, until somebody marks it upheld.
+mark-upheld-label: 'Mark Upheld'
+# Shown at the top of the Voided list once the void is marked upheld (MiniMessage). Placeholders: %kind%, %case_reference%
+upheld-status: 'Marked %kind% %case_reference% upheld.'
+# Shown above the facts once a reviewer has marked the void upheld (MiniMessage). Placeholders: %reviewed_by%, %reviewed_date%
+upheld-text-minimessage: '<green>Upheld by <white>%reviewed_by%<green> on <white>%reviewed_date%'

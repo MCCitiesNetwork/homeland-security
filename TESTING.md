@@ -1,27 +1,223 @@
 # Testing HomelandSecurity
 
-Two halves. `./gradlew build` covers what a machine can check; the rest needs a server and a person,
-and this file says which is which so neither gets assumed.
+Three tiers. `./gradlew build` covers what a machine can check without a server. `./gradlew
+plugwrightTest` runs bots against a real one. The rest needs a person, and this file says which is
+which so none gets assumed.
 
 ## Automated
 
-`./gradlew build` runs everything. Seconds, unless Docker is running.
+`./gradlew build` runs everything, and needs Docker for the database tests. About a minute and a half.
 
 | What | Covers |
 |---|---|
 | Rule tests | Who a case blames, whether a killing was self-defence, how a victim died, whether a stored row survives the round trip |
 | `wiring/` | Dialog buttons, every shipped config file against its type, schema drift, migrations, permissions, soft-dependency class loading |
-| `internal/data/config/yaml/` | Seeding a missing file, adding a new key as text with its comment, blank settings surviving, refusing one bad value |
-| `database/` | The migrations, the shipped DDL and the mappers against a real MySQL, via Testcontainers |
+| `config/yaml/` | Seeding a missing file, filling a new key in memory without touching the operator's file, blank settings surviving, refusing one bad value |
+| `database/` | The migrations, the shipped DDL and the mappers against a real MariaDB 10.11, via Testcontainers |
 
-The `database/` tests **skip themselves when Docker is not running**. That is deliberate — the suite
-stays usable on a machine without it — but it means a green local build does not prove the
-migrations work. CI has Docker, so they run there.
+The `database/` tests **need Docker and fail without it**. They used to skip, which let a green
+build say nothing about the migrations. CI has Docker. The one way to leave them out is
+`-PskipDatabaseTests`, which leaves out every `*IT` class and says so in the output. The Windows CI
+leg uses it, since its Docker runs Windows containers. Nothing else skips them.
+
+## Live server
+
+```
+./gradlew plugwrightTest
+./gradlew plugwrightTest -PtestFiles=jail      # one spec
+```
+
+Starts a real Paper 26.3 server with the built jar, joins bots to it and runs the specs under
+`platform/paper-plugin/src/test/e2e/tests/`. About forty minutes for all of it, twenty minutes of it
+the `pvp-` specs; `-PtestFiles=jail` runs one spec. It is never part of `build`, `check` or `test`.
+It needs Docker, for a throwaway `mariadb:10.11` that keeps its data in memory, and Node. The
+database is the same image the `database/` tests run on through Testcontainers
+(`MariaDBContainer("mariadb:10.11")`), and the MariaDB version production runs, so the plugin meets one engine in all three. The container is removed when
+the build ends, however it ends. `-Pe2eLane=1` moves the server, its console and its database to ports
+of their own and names the database apart, so a second checkout can run the specs beside this one.
+
+**CI runs these only when started by hand, never on a pull request or a schedule.** They need Docker
+and Node, download a Paper jar and six plugin jars, and take minutes, so
+`.github/workflows/live-tests.yml` runs `plugwrightTest` on the branch it is started on from the
+Actions tab. A failed run keeps the server's log as an artifact. Run them before a change near
+commands or dialogs is merged: nothing else shows a command that changed on a branch.
+
+A spec whose lines are listed in `e2eExpectedLogLines` must cause them: when it ran and the log holds
+no line an entry matches, the run fails, since that entry would then excuse a real error.
+
+A run fails for two more reasons beyond a spec. After the specs, the server's `logs/latest.log` is
+read, and the run fails if the plugin never logged that it enabled, never logged that it registered
+`HomelandSecurityApi` (the last step of its boot chain), or the log holds an `ERROR` line, the first
+line of an exception, or a stack frame of the plugin's own code under a line of any level. A spec
+sees chat and dialogs and never the console, so a handler that throws can leave every spec green. The
+one list of lines a spec may cause on purpose is `e2eExpectedLogLines` in
+`platform/paper-plugin/build.gradle.kts`, each the whole line as a regular expression, with the spec
+that causes it and how many times: `self.spec.ts` breaks `duel-config.yml` once on purpose. The same
+line logged more often than that fails the run. An exception printed under an expected line is
+expected with it, but a frame of the plugin's own code under it is expected only where the entry
+says so (`ourStack`), as the two `duel-config.yml` lines do. A plugin whose database is down registers
+every command and still answers tab completion, and this is what catches it.
+
+| Spec | Holds |
+|---|---|
+| `boot.spec.ts` | A player can join and `/hs help` answers with its first line, whole |
+| `command-tree.spec.ts` | Every word the server offers by tab completion under every root command, for staff and for a player with no extra permissions, against `snapshots/command-tree-*.json` |
+| `command-outcomes.spec.ts` | What each of 58 commands does - the screen it opens, or the first message it says, whole - for both, against `snapshots/command-outcomes-*.json`. A command the server could not parse is shown typed out in full with `<--[HERE]` where the server stopped reading |
+| `command-help.spec.ts` | Every line of `/hs help`, for both, against `snapshots/command-help-*.json` |
+| `home-navigation.spec.ts` | Home opens My Status, Back returns, and a plain player is offered exactly the four player buttons |
+| `screens.spec.ts` | Every screen a crawl from Home reaches, for staff and for a player: its title, body, buttons, their roles and its inputs, against `snapshots/screens-*.json`. Held exactly only when run alone; after other specs, a screen that reads differently fails it, and so do a title in the snapshot that no screen reached has and a walk that reaches under 80% of the snapshot's screens. The staff snapshot holds 33 screens, so that floor lets seven go before it trips: the missing title is what catches one that is gone. A list or Home that other specs' rows give more buttons is the same title under another key, and passes. A screen deeper than the crawl walks is a failure that names it |
+| `fights.spec.ts` | Who a case names: the killer, a fair share, a bystander, the world as a dealer, a fall somebody was sent on, self-defence and stepping in |
+| `lawful.spec.ts` | What opens no case: a duel and its grace, consent, a region that makes none, a suicide, a creature |
+| `cases.spec.ts` | A murder from the report to the verdict through the case board: claim, suspects, steps, solve, the wanted point |
+| `scene.spec.ts` | The same worked in the world: the body, the search, the clues, the scanner |
+| `roles.spec.ts` | What each permission lets a player open, and that a lost one closes the dialog |
+| `records.spec.ts` | Wanted points filed by hand, voided, reviewed, upheld and reinstated |
+| `jail.spec.ts` | Jailing, the sentence running down, bail, surrender, the processing room, release |
+| `fugitive.spec.ts` | Prisoners who walk out: the grace, the escape, the wanted point, recapture, solitary |
+| `staff.spec.ts` | What staff do to a case from its admin screen, and the life of a voided one |
+| `self.spec.ts` | A player's own settings, `/hs reload`, a replay, an emergency report |
+| `edges.spec.ts` | Typed input a modified client could send, stale screens, two players acting at once |
+| `tracking.spec.ts`, `tracking-rules.spec.ts` | Following a player: who is offered Track, the compass on the action bar, what breaks it, what ends it |
+| `tools.spec.ts`, `tools-rules.spec.ts` | Handcuffs, the baton, the taser and pepper spray in use, the escort to a processing room, and the total kill limit |
+| `brushing.spec.ts`, `brushing-rules.spec.ts` | The clue search played with a brush: finding the clues, brushing them out, running out of time, and who may brush |
+| `pvp-melee.spec.ts`, `pvp-melee-rules.spec.ts` | Real swings: the cooldown, armour, critical hits, sweeps, Fire Aspect, shields, totems, Thorns, the evidence each weapon leaves; a burn a defender lit finishing his attacker after he died, judged in the life he lit it in |
+| `pvp-ranged.spec.ts`, `pvp-ranged-rules.spec.ts` | Bows, crossbows, tridents, snowballs, rockets, splash and lingering potions; hits, near misses and what a miss starts |
+| `pvp-hazards.spec.ts`, `pvp-hazards-rules.spec.ts` | Deaths with no attacker on them: a fall somebody was knocked into, lava, cactus, TNT, crystals, lightning, pets, creatures |
+| `pvp-brawls.spec.ts`, `pvp-brawls-rules.spec.ts` | Fights of three and four, two fights side by side, stepping in, duels interrupted, consent, the kill limit, who is in combat |
+
+Every spec has to pass after any other: the server and its database are shared by the whole run,
+and the order the specs run in is the order the file system lists them. A spec finds its own case
+or record by name and never by its place in a list, and `screens` holds its snapshot exactly only
+when it had the server to itself (`-PtestFiles=screens`).
+
+**A snapshot is what the plugin did when somebody last looked and agreed.** A snapshot that is not
+there fails the run, naming the path it looked at. When a command or a screen is added or changed on
+purpose, or a snapshot is new, run `UPDATE_SNAPSHOTS=1 TEST_TIMEOUT=900000 ./gradlew plugwrightTest`
+and read the diff of the JSON before committing it. `UPDATE_SNAPSHOTS` is refused when `CI` is set, and
+a tree is walked twice before it is written (hence the longer `TEST_TIMEOUT`), so a tab completion the
+server dropped is not written down as "nothing". A list of more than 30 values, such as every config's
+name, has only its first value walked, and the snapshot says so under a key of its own.
+
+What a bot can do, in `platform/paper-plugin/src/test/e2e/lib/`:
+
+- **Read a dialog** (`dialogs.ts`): its title, its body lines, every button's label, tooltip, colour
+  and whether it is bold or obfuscated, the exit button, and each input with its type, starting
+  value and options. `openWith(player, '/hs')` runs a command and returns the dialog.
+- **Press a button** (`pressAndFollow(bot, dialog, 'My Status')`), typed inputs included, and read
+  the dialog that follows. `press` can also send what no real box allows, which is how `edges`
+  checks that the server does not trust the client.
+- **Crawl** (`crawl.ts`): open every screen reachable from one, without pressing anything that acts.
+- **Be the same player across a story** (`createPlayer({ as: 'crook' })`). Inside one
+  `describe.serial` block, every test that asks for a player `as` the same name gets the same bot,
+  still joined, so a later part of the story can read what an earlier part did to it. A
+  `createPlayer()` with no `as` is a new bot each time.
+- **Ask for tab completions** (`commands.ts`) and **say what a command did** (`outcomes.ts`).
+- **Act in the world** (`world.ts`, `cases.ts`, `jail.ts`): walk, hit and be hit, die, right-click a
+  body or a scanner, and wait for a chat line or a database row (`chatLine`, `dbUntil`).
+  `reportedMurder` sets up a killing and returns the case. `grant` and `revoke` change a bot's
+  permissions through LuckPerms. `uuidOf(bot)` is the account a query is scoped to: a query over a
+  whole table passes on whatever another spec left there.
+- **Check for leaks** (`leaksIn`, `leaksInDialog`): a raw UUID, an unbound placeholder or a message
+  key shown as text.
+
+The `pvp-` specs fight for real: an item in hand, `bot.attack`, a drawn bow, a thrown potion
+(`combat.ts` and the `combat-*.ts` beside it). `mineflayer-pvp` has two bots chase and fight each
+other. A bot only takes knockback through `feelsKnockback` in `combat-hazards.ts`: Mineflayer
+misreads the velocity a 1.21.9+ server sends. What a case stores is read in one place each: its
+hits in `attacks.ts` (`storedAttacks`), its clues and its self-defence flag in `case-rows.ts`.
+`npm run build` type-checks the whole harness, and fails on a local or a parameter nothing reads.
+
+A hit is `/damage <victim> <n> minecraft:player_attack by <attacker>` unless the spec is about the
+swing itself. It is the same damage event with the attacker on it, but it skips the attack
+cooldown, critical hits, sweeping, enchantments and the extra knockback of a sprint. A spec that
+needs those has the bot swing (`bot.attack`) or shoot.
+
+What nothing here reaches: guns, since WeaponMechanics is not on the test server; fines and debts,
+since Treasury is not; how a dialog looks; Bedrock clients.
+
+### How the bots join a server newer than they are
+
+The bots are Mineflayer, whose newest protocol is 26.1, and the server is 26.3. These make that
+work, and each cost a failed run to find:
+
+- **ViaVersion and ViaBackwards** on the test server let a 26.1 client join.
+  `plugins/legacy-client.ts` tells the runner which protocol to speak; left alone it uses the
+  server's version, which Mineflayer has no data for.
+- **Paper build 222.** Plugwright takes the first build Paper lists for a version, and for 26.3
+  that is an alpha. The `e2eServerJar` task puts the build the plugin compiles against where
+  plugwright looks, checked against its SHA-256.
+- **Every movement packet is followed by `tick_end`.** A real client ends each tick with one,
+  and Mineflayer sends none. Without it the server answers "Invalid move player packet received"
+  and kicks the bot within a second. `legacy-client.ts` wraps the client's `write`, so the bots
+  keep their physics and can walk.
+- **Each bot has a name of its own** (`pw_<run>_<n>`). The database outlives a test, and a name
+  used twice finds the last test's record.
+- **A bot waits a tick before it presses a button.** Paper makes a dialog's buttons clickable on the
+  tick after it sends the dialog. A bot answers in the same tick, which no person can, and a press
+  that early is dropped without a word.
+
+- **A packet the tests write by hand is looked up, never numbered.** Mineflayer does not know the
+  layout of a button press, so `dialogs.ts` writes it, under the id the bot's own data gives for
+  the name. Written as a fixed `0x41` it was right on 1.21.11 and another packet on 26.1, where the
+  server dropped it and no next screen came. A click on an entity changed shape in 26.1 as well;
+  `cases.ts` writes whichever the bot's version has.
+
+More, for whoever writes the next spec:
+
+- **The server answers one tab completion a tick** and drops any other in the same tick, silently.
+  It also says nothing at all when there is nothing to suggest. `completionsFor` paces its requests
+  and numbers them, and the tree spec walks a differing part a second time before it calls it a
+  difference.
+- **A bot may send one chat line or command a second** and no more: the server counts each as 20
+  against a limit of 200 and gives back 1 a tick, and kicks a bot for spamming. `outcomeOf` keeps
+  that gap, so a command that answers at once still costs a second.
+- **A test may run for 30 seconds** unless `TEST_TIMEOUT` (milliseconds) says otherwise. A long walk
+  is still split into parts inside a `describe.serial` block, so a failure names the part that failed
+  and the default limit holds. `-PtestNames` skips such a block whole or runs it whole.
+- **Two hits need 600 ms between them.** A player hurt is invulnerable for half a second, and a hit
+  inside that is dropped.
+- **26.3 renamed the game rules** (`spawn_mobs`, `natural_health_regeneration`,
+  `immediate_respawn`). An old name fails without stopping anything.
+- **WorldGuard regions are written to its file before the server starts** (`writeFiles` in
+  `build.gradle.kts`). The console cannot set a flag that holds a location.
+- **Each test stands somewhere of its own** (`gather`, `freshSpot`). A fight holds everyone near
+  it, so two tests on one spot read each other's hits. The floor has about 700 spots, none near the spawn where idle bots stand (`FLOOR` in `world.ts`), more
+  than a whole run takes: with 256 a run of 450 tests came round to used ground, and found bodies
+  and fights it had not made. A helper that wants room around a spot asks `hasRoom`. The ranged specs
+  lay out their own lines of fire on the southmost quarter, which `freshSpot` leaves alone.
+- **A body is found by being nearest the spot.** A neighbour's victim can die a block or two from
+  where they were stood, and clicking their body reports their case.
+- **The floor has edges.** A bot that walks off it falls out of the test. Keep walks short.
+- **Nothing the world grew stands above the floors.** The world is generated afresh with a random
+  seed whenever its folder is deleted, so its ground lies anywhere. The floors are stone at y = 99,
+  and `legacy-client.ts` makes everything above them air up to the top of the world, with four blocks
+  round each, at the start of every run. Only air from y = 100 to 104 was cleared before. Under a
+  mountain that left a room five blocks high: the spawn moved up to the mountain's top, a bot put six
+  blocks up for a mace smash stood in stone and choked (an unattributed hit in the case), a block set
+  25 blocks up never fell, and what a failed test built above the fifth block was still there in the
+  next run. Below the floors the world is as it grew, so what lies past an edge still varies.
+- **A bot sees another's teleport a tick or more late.** The bot teleported knows at once; the
+  others are told when the server next sends where it is. `entityOf` in `combat.ts` waits until the
+  bot sees the other where they are. A test that aimed sooner aimed at the spawn, where the other had
+  joined and every test's own `player` bot stands: a thrown trident passed the victim by two blocks
+  and hit that bot sixteen blocks on. Aim through `entityOf`, never `bot.players[name].entity`.
+
+`node_modules/`, `dist/` and `generated/` under `platform/paper-plugin/src/test/e2e/` are not committed. The first run
+downloads Paper and the six plugins the server needs. `acceptEula.set(true)` in the `plugwright {}`
+block of `platform/paper-plugin/build.gradle.kts` records agreement to the Minecraft EULA for that server, so running the
+tests is agreeing to it.
+
+`generated/` is kept between runs, worlds and downloaded jars included, and grows (the world is tens
+of megabytes). `./gradlew cleanE2e` deletes it, and the next run downloads again. `ops.json` is deleted
+at the start of every run, so the bots' operator status does not pile up. Every version the server
+needs is in `gradle/libs.versions.toml`; `e2eServerJar` fails with what to change when `minecraft` or
+`paper-api` moves from the build the tests are pinned to.
 
 ## Manual
 
-Some things no test will ever reach: packet-level brushable animation, NPC visibility, dialogs
-actually rendering, Bedrock clients, and the combinations of ten optional plugins.
+Some things no test will ever reach: packet-level brushable animation, NPC visibility, how a
+dialog looks, anything a player has to walk to, Bedrock clients, and the combinations of ten
+optional plugins.
 
 ### Setting up
 
@@ -30,8 +226,8 @@ actually rendering, Bedrock clients, and the combinations of ten optional plugin
 ```
 
 This downloads WorldEdit, WorldGuard, packetevents and WeaponMechanics and accepts the EULA first.
-The plugin seeds its config files out of its jar on the first boot and adds new keys to existing
-ones on every later boot, exactly as it does on a real server. `./gradlew stageGameConfig` throws
+The plugin seeds its config files out of its jar on the first boot and never writes to them again,
+exactly as on a real server. `./gradlew stageGameConfig` throws
 away edits made in `run/` and copies the repo's files over them.
 
 You still need to supply by hand:
@@ -61,7 +257,7 @@ whether the chosen one then works, which is what these profiles are for.
 Ordered by consequence. Run 1–4 after any change near boot; the rest before a release.
 
 1. **Boot.** Plugin reaches enabled. No `... is not initialized yet` in the log. All tables present,
-   and `schema_version` holding the newest migration.
+   and `homelandsecurity_schema_version` holding the newest migration.
 2. **Degraded boot.** Stop MySQL partway through startup. The fallback path should run, and — the
    important part — **a death must still produce exactly one investigation, not two.** There is a
    guard against double-registering `DeathInvestigationListener` and nothing automated reaches it.
@@ -128,6 +324,10 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    - **File or record.** With `record.criminal.other`, `/hs record criminal <other>`, a Most Wanted
      row for somebody else and `/hs wanted create <other>` (after filing) all open that player's file;
      your own Most Wanted row and `/hs record criminal` open your own record.
+   - **Charge form fines.** Switch fines off in `fines-config.yml` and `/hs reload`, then file a
+     charge with a fine: it lands under an amber line with a `!`, saying the fine is levied only if
+     fines are switched on before the jailing. File one with no fine, or with fines on: the green
+     filed line. No test reaches which line the form picks.
    - **The case board's permission.** Give a player `homelandsecurity.detective` without
      `homelandsecurity.investigation.list`: Home shows Case Board, and `/cases`, `/hs emergency menu`
      and `/hs investigation` all open the board. Give another only `investigation.list`: the same four
@@ -221,7 +421,12 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    removes with a confirmation; Minigames and Missed Shots show the same as their commands. A wanted
    charge shows Delete Charge to an admin, with the same preview `/hs admin wanted delete` prints.
 6. **Full loop.** Crime, crime scene, clue minigame, investigation, suspect, solve, wanted level,
-   jail, bail or surrender, release.
+   jail, bail or surrender, release. Jail a player while they have an anvil, a grindstone and an
+   enchanting table screen open, each holding something of theirs: nothing lands on the floor, and
+   everything comes back at release. The unit tests stub what the server does with a work station
+   as its screen closes, so only this shows it. Release a prisoner while they have a crafting table
+   open with a stamped jail-mine item in the grid: the stamped item stays in the prison, and closing
+   the screen afterwards drops nothing.
 7. **Packets and corpses.** Brushable block animation and restore. A player corpse is a mannequin:
    it lies down in the victim's skin with their name and no "NPC" label, it survives walking far
    enough away to unload its chunk and coming back, and it is visible after a relog. Clicking it
@@ -244,7 +449,10 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    `police-murder-cases` on a region and kill somebody inside it: no case, no kill counted, and
    nobody is told they may defend anyone. `/duel` a player, accept from the chat buttons, and kill
    them: no case, and the duel ends. Start another, let it run to its warning and then its end, and
-   kill after that: a case opens. A third player killing a duellist mid-duel opens a case.
+   kill after that: a case opens. A third player killing a duellist mid-duel opens a case. Start another and have a
+   third player hit one of the two: all three see the line flash above the hotbar, the duel is over,
+   and the third player's hit is a crime. One hit between the two inside two seconds is still no
+   crime; the next one is. Do it again with a duellist hitting the third player first.
 12. **Discord.** Put a real webhook URL under `webhooks` in `discord-webhooks-config.yml` with
    `[player-jailed, case-solved]`, `/hs reload`, jail somebody: one embed arrives, the name in
    bold and nothing pinged even if the reason says `@everyone`. Add a second webhook with the
@@ -281,7 +489,10 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    charge at their feet, and with a snowball into lava; let one burn to death a few seconds after
    climbing out. Then the ones that must name nobody: punch somebody, wait three seconds, have them
    walk into lava; fish somebody along flat ground and have them walk off a cliff ten seconds
-   later; punch somebody who then launches themselves with their own wind charge. A launches B and
+   later; punch somebody who then launches themselves with their own wind charge; punch somebody
+   standing beside lava away from it, and have them run back past where they stood into it at
+   once; swing at somebody holding up a shield, and have them step into lava a moment later. Knock somebody into lava and let them burn to death ten seconds after climbing out: the
+   case names whoever knocked them in. A launches B and
    C taps B in the air: the case names A. A rod-pulls B, B hits back in the air and dies of the
    fall: the case opens and A is not cleared as self-defence. `/duel`, then launch the other
    duellist to their death: no case, and the duel ends. Play a hazard case back: the launcher is
@@ -305,11 +516,94 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    `/hs admin wanted clear` shows no button. Then, with `homelandsecurity.void.review`, `/hs voided`
    lists both voids. Open the voided case: no close, drop or void button, and its replay runs. A
    detective whose case screen was open when the case was voided finds Drop and Close change nothing.
+   Drop confirmation: as a detective, press Drop on a case with two detectives. The screen says every
+   detective on it loses the case, and how many. Cancel keeps the case. Open it again, have an admin
+   remove you from the case, then confirm: a red line and the case is not released. A normal confirm lands
+   on the case board with the green dropped line, and the other detective is told a reason that names nobody.
    Mark one void upheld: it leaves the list to review and shows under Upheld, and a second reviewer
    clicking Mark Upheld on a stale screen is refused. Reinstate the charge void: the points are back
    with today's date. Reinstate the case void: it is
    back in `/hs search` as `COLD`. Void another case and Delete it with `admin.tools`: it leaves the
    list and the database. Without `admin.tools`, Delete is absent. Restart: no voided case loads.
+
+**Not yet checked in game** (added 2026-11-18, with the guns-in-duels fixes and V9):
+
+- **Duel with guns.** Two players `/duel`, one shoots the other dead with a WeaponMechanics gun: no
+  case opens, no kill counts, and the duel ends. The same with the victim beaten down and finished
+  by a fall or a zombie. A duellist's wolf landing the kill opens no case either.
+- **Own grenade.** A player hit by somebody, who then dies to their own grenade inside thirty
+  seconds: no case.
+- **Swing with a gun in hand.** Left-click a player while holding a gun that has no melee: no
+  "attacked you" notice, and nothing in a later case's hit list.
+- **A creature's last blow.** Beat a player to their last heart and let a zombie finish: a case
+  opens against the player who did the damage. Tap a player who then walks off a cliff: no case.
+- **Stepping in.** With `allow-defending-others` on, a player inside the notice radius who is told
+  and kills the attacker gets no wanted point; one outside it, who was not told, does.
+- **Told again after dying.** With an attack still going, a bystander who was told dies and comes
+  back: the attacker's next blow tells them again. Kill the attacker without that second telling (stay
+  out of the radius) and the wanted point stands; with it, none.
+- **Order after a restart.** Two players trade blows inside one second and one dies. Restart, open
+  the case: the self-defence verdict and the replay agree with what happened.
+- **Victim on a hand-filed point.** File a point with `/wanted create` naming a victim: the entry
+  screen shows `Victim: <name>`. After a restart on a database with old `Victim: name` notes, the
+  console lists each name given its account, and the entry screen still shows the victim.
+- **A pet's kill.** Set a tamed wolf on a player until it kills them: the case names the owner, the
+  suspect screen counts the wolf's bites as theirs, and the replay still shows the wolf. Punch
+  somebody's wolf until it kills you: its owner gets no wanted point. A killing by the wolf alone
+  opens a case with a "Tuft of fur" clue.
+- **The clue search.** First, brush one clue all the way out and confirm the item drops: the break guard
+  cancels every `BlockBreakEvent` on a clue's block, and this holds only while the last stroke fires
+  none. Then two detectives on one case: the second sees no Start Search and is told who is
+  searching. A third player with a brush and a pickaxe at the scene: the brush starts nothing, the
+  pickaxe breaks nothing, and no item drops. The searcher brushes a clue out: the item drops for them
+  alone. Let a search time out with a clue lying on the ground, after walking through a portal: the
+  clue is gone. Pause and resume a search with `/hs admin minigame`: the detective is told each
+  time. Cancel a search after brushing one clue out and start it again: the cancel took the item back, so
+  every clue is buried again. Brush one out, put it in a chest, cancel and start again: the search
+  does not start, and names the clue to bring. Take it out of the chest and start again: that clue is
+  counted and no block is buried for it; the others are, and the progress for the corpse and that
+  clue comes in one message. A clue in a shulker box or a bundle you carry counts as brought. Lose a
+  brushed clue in a way the server does not report, such as `/clear`, then run
+  `/hs admin investigation unbrush <case> <you>`: the clue is cleared and the next search buries it
+  again. Throw one into lava while the search runs, then win it: no points are taken off. Hand a
+  clue you brushed to a co-detective, and cancel their search: the clue is taken back from you, not
+  them. Brush every clue out, put them in a chest, cancel, take them out and
+  start again: the detective is told they already have every clue, and the search ends won. Brush a
+  clue out and chest it, then run `/hs admin investigation clues <case>` as staff, with the inventory
+  full so the copies drop, and let them despawn: the detective's clue stays brushed.
+- **Bare hands.** Kill a player with an empty hand: a case opens, with a "Chipped tooth" clue.
+- **Fight notices for a pet and TNT.** Punch a player, then set your wolf on them: one "started a
+  fight" notice, not two. Set the wolf on them first: you are told your wolf started a fight, they
+  are told "<you>'s Wolf is attacking you", and players nearby are told the same name. Light TNT
+  beside a player: both are told, with "using explosives".
+- **TNT.** Light TNT beside a player with flint and steel and kill them: a case opens naming you,
+  with a "Scorched fragments" clue at the scene, and the kill counts toward your limit. Kill yourself
+  with your own TNT: no case. A player who walks onto a pressure plate wired to TNT: no case.
+- **An outsider in a duel.** Two players `/duel` and trade blows; a third kills one of them. The case
+  names only the third. Let the duel run out mid-fight and carry on: blows after it ended are charged.
+- **A duel's first blow.** In a duel, let the other player hit first. After the duel ends, kill them
+  without being hit again: it is not self-defence, and you get the wanted point.
+- **Offline notice by Discord.** With PlayerNotifications 1.5 and its Discord module, let a case go
+  cold while its detective is offline and has Discord linked: the DM arrives at once, and nothing
+  is pushed again when they join. A detective with no Discord link gets it on join, as before.
+- **A duel ends on any death.** In a duel, jump off a cliff, or let a third player kill you: both
+  duellists are told the duel is over because one of you died, and a kill between them after the
+  respawn opens a case. Killed by the other duellist: the "ended with a death" line, as before.
+- **Indirect kills.** Kill a player by hitting an end crystal beside them, by Channeling lightning in
+  a storm, and with a lingering Harming potion: each opens a case naming you and counts toward your
+  kill limit. Inside a duel, each opens no case. Drop an anvil on a player: no case, as before.
+- **A long burn.** In a duel, hit the other player once with a Fire Aspect II sword and let them
+  burn to death: no case opens, the duel ends with the "ended with a death" line, and the case-free
+  kill does not count. Outside a duel the same kill opens a case naming you, with the burn listed
+  as your hits.
+- **Wither and poison.** Kill a player with a tipped arrow or a splash potion of each: the case
+  names you and the suspect screen counts the effect's damage as yours. Drink milk mid-effect: what
+  hurts them after is not yours.
+- **Audit.** `/hs admin audit` from the console: a summary, the report in the plugin's folder
+  (`audit-report.tsv` unless `audit.report-file` in `config.yml` names another), and nothing
+  changed. `/hs admin audit apply` as a player with `void`: each case and point
+  it lists appears in `/hs voided`, fines are cancelled or refunded, and a player jailed only for a
+  voided point is released. Reinstate one of each. A second `apply` while one runs is refused.
 
 ### What is deliberately not automated
 
@@ -320,3 +614,8 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
   are the reasonable slice.
 - **CRUD for all 22 tables.** The repositories come from one generator; covering every table tests
   the generator.
+- **Another plugin's view of the api.** `ApiRegistrationTest` holds where `registerApi` is called,
+  and the live run holds that it logged its line. Nothing loads the service from a second plugin, so
+  that `load(HomelandSecurityApi.class)` is null before the line and works after it is unchecked.
+  To check by hand, a throwaway plugin with a soft depend on HomelandSecurity that loads the service
+  in its own `onEnable` (expect null) and on `ServiceRegisterEvent` (expect every getter to answer).

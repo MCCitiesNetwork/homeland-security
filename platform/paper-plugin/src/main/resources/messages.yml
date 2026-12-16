@@ -1,0 +1,595 @@
+# How these lines are coloured, so a new one reads like the rest:
+#   <green> something happened     <red> something did not     <yellow> a state you are in
+#   <gold> the thing acted on      <white> a live value, or a command to type
+#   <gray> a hint or a label       <dark_gray> structure only: brackets, dashes, separators
+# A line that stands alone starts with <prefix>. A row inside a listing, a label bound into
+# another line and text shown on a dialog do not.
+# A value in <angle brackets> is filled in by the plugin as plain text: a player's name can never
+# become markup. A few are a label, a link or a status the plugin builds, with its own colour, and
+# are not plain text. What clicking a link runs is never written here; the plugin attaches it.
+# A count has the s of its plural beside it, as <count_s> beside <count>: an s, or nothing after
+# exactly 1. So '<count> clue<count_s>' reads "1 clue" and "2 clues".
+#
+# The plugin's one identity. Every line a player sees carries it, whether it comes from this
+# file or from a game-config template - config templates get the same <prefix> tag, resolved
+# from here, so the prefix is written once and changed in one place.
+prefix: '<blue><b>POLICE</b></blue> <dark_gray>»<reset>'
+
+# Lines more than one command needs. Phrase these once: a detective should not be told
+# "Player not found" by one command and "No such player" by the next.
+common:
+  notification-inbox-title: '<gold>Homeland Security'
+  console-needs-player: '<prefix> <red>From the console this command needs a player: <white><usage>'
+  player-not-found: '<prefix> <red>No account named <white><player><red> has played here.'
+  player-lookup-failed: '<prefix> <red>Couldn''t look up that player: <white><error>'
+  jail-system-loading: '<prefix> <yellow>The jail system is still starting up. Try again in a moment.'
+  # A command was given a word that is not one of its choices. <input> <options>
+  unknown-option: '<prefix> <red><white><input></white> isn''t one of: <white><options><red>.'
+  # A command was given a length of time it could not read. <input>
+  bad-duration: '<prefix> <red><white><input></white> isn''t a length of time. Write <white>30m<red>, <white>2h<red> or <white>1d<red>.'
+
+reload:
+  started: '<prefix> <gray>Reloading configuration…'
+  finished-line: '<prefix> <green>Configuration reloaded.<gray> <white><clues><gray> clue<clues_s> registered.'
+  finished-without-tools: '<prefix> <green>Configuration reloaded.<gray> Tools were left alone - the investigation manager isn''t ready yet.'
+  jail-history-loaded: '<prefix> <gray>Jail history loaded.'
+  scanner-locations-loaded: '<prefix> <gray>Scanner locations reloaded.'
+  failed: '<prefix> <red>Reload failed. The console has the details.'
+  failed-kept: '<prefix> <red>Reload failed because a config file could not be read. Nothing was changed: the settings in force before the reload still are.'
+  failed-file: '<red> - <white><error>'
+  failed-status: 'Reload failed and nothing was changed: <error>'
+  failed-status-more: 'Reload failed and nothing was changed: <error> (and <count> more; the console has them all)'
+
+bail:
+  header: '<prefix> <gold><b>Bail for <white><prisoner></white></b>'
+  remaining: '<gray>Remaining sentence: <white><remaining>'
+  price: '<gray>Bail: <yellow><amount>'
+  own-bail-no-permission: '<prefix> <red>You don''t have permission to pay your own bail.'
+  others-bail-no-permission: '<prefix> <red>You may only pay your own bail.'
+  # Shown when bail-menu.yml's own line for the same case is blank.
+  unavailable: '<prefix> <yellow>Bails are not available right now.'
+  # <prisoner>
+  no-sentence: '<prefix> <yellow><prisoner> has no sentence to pay off.'
+
+sentence:
+  header: '<prefix> <gold><b>Sentence of <white><prisoner></white></b>'
+  status: '<gray>Status: <status>'
+  remaining: '<gray>Remaining: <white><remaining>'
+  jail: '<gray>Jail: <white><jail>'
+  reason: '<gray>Reason: <white><reason>'
+  others-no-permission: '<prefix> <red>Only detectives and staff can read another player''s sentence.'
+  state:
+    serving: '<yellow>Serving'
+    paused: '<gray>Paused'
+    fugitive: '<red><b>Fugitive'
+  # Said in chat when the player asked about has no active sentence. <prisoner>
+  not-serving: '<prefix> <yellow><prisoner> has no active sentence.'
+
+steps:
+  players-only: '<prefix> <red>Only a player has a step action bar.'
+  system-loading: '<prefix> <yellow>The step system is still starting up. Try again in a moment.'
+  action-bar-enabled: '<prefix> <green>Step action bar on.'
+  action-bar-disabled: '<prefix> <yellow>Step action bar off.'
+  now-following: '<prefix> <green>Your action bar now follows <white><title></white>.'
+  not-a-detective: '<prefix> <red>You aren''t a detective on any case titled <white><title><red>.'
+  next-unsearched: '<prefix> <green>Search done. <white><title></white> is still unsearched, so your steps move there.'
+
+wanted:
+  world-blacklisted: '<prefix> <red>You can''t travel to <white><world><red> while you''re wanted.'
+  world-ejected: '<prefix> <red>You can''t be here while wanted.<gray> Moved to <white><world><gray>.'
+  entry-save-failed: '<prefix> <red>Applied the entry, but couldn''t save it: <white><error>'
+  players-only: '<prefix> <red>The wanted screens are dialogs, so only a player can open them.'
+  records-loading: '<prefix> <yellow>Records are still starting up. Try again in a moment.'
+  list-no-permission: '<prefix> <red>You don''t have permission to view the wanted list.'
+  create-no-permission: '<prefix> <red>You don''t have permission to create wanted entries.'
+  resolve-failed: '<prefix> <red>Couldn''t look up <white><player><red>: <white><error>'
+
+investigation:
+  # A command was given a case that matches none the sender may use. <input> is what they typed.
+  no-match: '<prefix> <red>No investigation matches <white><input><red>.'
+  # Sent from the case screen's Crime Scene button, which guides the detective there with a boss bar
+  # rather than teleporting them. The second line is sent instead when no guidance could start.
+  guided-to-scene: '<prefix> <gray>Starting directions to the crime scene.'
+  scene-guidance-unavailable: '<prefix> <gray>The crime scene is at <white><x>, <y>, <z></white>.'
+  already-reported: '<prefix> <red>This case has already been reported, so nothing changes.'
+  loading: '<prefix> <yellow>Investigations are still starting up. Try again in a moment.'
+  # Sent by /hs investigation <case> for a case the player's case board does not show them, so they
+  # may not open it from the command either.
+  not-on-board: '<prefix> <red>Your case board doesn''t show you this case, so you can''t open it.'
+  unknown-type: '<prefix> <red>Unknown investigation type, so there''s nothing to show.'
+  header: '<prefix> <gold><b><title></b>'
+  reference: '<gray>Reference: <aqua><reference>'
+  status: '<gray>Status: <status>'
+  clues: '<gray>Clues: <white><clues>'
+  suspects: '<gray>Suspects: <white><suspects>'
+  victim: '<gray>Victim: <white><victim>'
+  crime-location: '<gray>Crime scene: <white><x>, <y>, <z>'
+  list-empty: '<prefix> <gray>No investigations on record.'
+  list-header: '<prefix> <gold><b>Investigations</b>'
+  list-entry: '<aqua><reference>  <yellow><title> <white>[<status>]'
+  list-total-line: '<gray><total> investigation<total_s>.'
+  pet-killed: '<prefix> <red>Your pet <white><pet><red> was killed at <white><x>, <y>, <z><red>. Find the body and call <white>/911<red> to report it.'
+
+record:
+  console-needs-player: '<prefix> <red>From the console this command needs a player name.'
+  no-permission: '<prefix> <red>You don''t have permission to view this record.'
+  police-header: '<prefix> <gold><b>Police record for <white><player></white></b>'
+  criminal-header: '<prefix> <red><b>Criminal record for <white><player></white></b>'
+  created: '<gray>Opened: <white><created>'
+  completed-investigations: '<gray>Cases closed: <yellow><count>'
+  involved-investigations: '<gray>Cases involved in: <yellow><count>'
+  wanted-level: '<gray>Wanted level: <yellow><level>'
+  police-load-failed: '<prefix> <red>Couldn''t load that police record: <white><error>'
+  criminal-load-failed: '<prefix> <red>Couldn''t load that criminal record: <white><error>'
+  # /hs me was run from the console. My Status is a dialog about the player who opens it.
+  status-players-only: '<prefix> <red>My Status is a dialog, so only a player can open it.'
+  # /hs player was run from the console. The player file is a dialog.
+  file-players-only: '<prefix> <red>The player file is a dialog, so only a player can open it.'
+
+emergency:
+  # Why a case cannot be reported again. One phrasing per status, so the refusal names the reason
+  # rather than saying "no".
+  reject-open: '<prefix> <red>A detective is already investigating this case.'
+  reject-searched: '<prefix> <red>This crime scene has already been searched.'
+  reject-solved: '<prefix> <red>This case has already been solved.'
+  reject-cold: '<prefix> <red>This case has gone cold and can no longer be reported.'
+  reject-other: '<prefix> <red>This case can''t be reported right now.'
+  targeting-unavailable: '<prefix> <red>Emergency targeting is unavailable: <white><error>'
+  submit-players-only: '<prefix> <red>Only a player can submit an emergency report.'
+  send-no-permission: '<prefix> <red>You don''t have permission to report a body.'
+  submitted: '<prefix> <green>Emergency reported.<gray> Reference <aqua><reference><gray>.'
+  submit-failed: '<prefix> <red>Couldn''t submit that emergency: <white><error>'
+  no-corpse-targeted: '<prefix> <red>No body in view. Look at the body and try again.'
+  self-report-available: '<prefix> <red>You were killed!<gray> Report it with <white>/911<gray> within <white><window><gray>. Otherwise, someone else has to find your body first.'
+  self-report-expired: '<prefix> <red>It''s been too long since you respawned to report your own death.<gray> Your body has to be found now.'
+  menu-players-only: '<prefix> <red>Only a player can open the emergency reports menu.'
+  list-header: '<prefix> <gold><b>Emergency reports</b> <gray>(<count>)'
+  list-entry: '<aqua><reference>  <gray>case <white><case><gray>, reported by <white><reporter>'
+  report-header: '<prefix> <gold><b>Report <white><reference></white></b>'
+  report-case: '<gray>Case: <white><case>'
+  report-reporter: '<gray>Reported by: <white><reporter>'
+  report-created: '<gray>Reported at: <white><created>'
+  report-not-found: '<prefix> <red>No report matches <white><reference><red>.'
+  report-ambiguous: '<prefix> <white><reference><red> fits <white><count><red> report<count_s>. Type more of the reference.'
+  report-lookup-failed: '<prefix> <red>Couldn''t look up the reports: <white><error>'
+  not-ready: '<prefix> <red>The emergency reports are still loading. Try again in a moment.'
+
+admin:
+  jail:
+    players-only: '<prefix> <red>Only a player can jail - the flow is a dialog. Use <white>/hs admin sentence<red> to change an existing sentence.'
+    target-offline: '<prefix> <red><player> is offline, and a player has to be here to be taken to jail.'
+    use-sentence: '<prefix> <yellow>Use <white>/hs admin sentence <player> set <duration><yellow> to change their current sentence.'
+    no-regions: '<prefix> <red>No jail regions are configured.'
+  release:
+    not-serving: '<prefix> <yellow><player> isn''t serving a sentence.'
+    released: '<prefix> <green>Released <white><player><green>, waiving <white><remaining><green>.'
+    failed: '<prefix> <red>Couldn''t release <white><player><red>: <white><error>'
+  scanner:
+    players-only: '<prefix> <red>Only a player can place a scanner.'
+    look-at-block: '<prefix> <red>Look at a block within 5 blocks to use this.'
+    already-there: '<prefix> <red>There''s already a scanner there.'
+    adding: '<prefix> <yellow>Adding scanner…'
+    added: '<prefix> <green>Scanner added at <white><x>, <y>, <z><green>.'
+    add-failed: '<prefix> <red>Couldn''t add that scanner: <white><error>'
+    removing: '<prefix> <yellow>Removing scanner…'
+    removed: '<prefix> <green>Scanner removed at <white><x>, <y>, <z><green>.'
+    none-there: '<prefix> <red>There''s no scanner there.'
+    remove-failed: '<prefix> <red>Couldn''t remove that scanner: <white><error>'
+  wanted:
+    charge-needs-a-point: '<prefix> <red>A charge needs at least 1 wanted point. To take one charge off, use <white>delete<red>.'
+    minutes-negative: '<prefix> <red>A charge can''t take time off a sentence. Use 0 minutes for a charge that adds none.'
+    charge-list-header: '<prefix> <gray>Charges on <white><player><gray>''s record, newest first. See what deleting one erases with <white>delete <reason><gray>:'
+    charge-list-line: '<gray>  <white><reason></white> <red>+<points></red> <gray><sentence>, filed <date>'
+    charge-list-tooltip: '<red>+<points></red> <gray><sentence>, filed <date>'
+    charge-list-empty: '<prefix> <yellow><player> has no charges on record.'
+    charge-reason-not-found: '<prefix> <red><player> has no charge called <white><reason><red>. Run <white>delete<red> on its own to list them.'
+    charge-delete-preview-line: '<prefix> <red>This permanently deletes <white><reason></white> (+<points>, filed <date>) from <white><player></white>''s record, as if it was never filed. It also erases <white><jailings></white> jailing<jailings_s>, and ends <white><released></white> running sentence<released_s>.'
+    charge-delete-fines: '<yellow>The fines levied for it are cancelled, up to <white><amount></white>. Whatever was already paid toward them is refunded by the government that received it.'
+    charge-delete-confirm: '<red>Run it again with <white>confirm<red> on the end to go ahead.'
+    charge-deleted-line: '<prefix> <green>Deleted <white><reason></white> from <white><player></white>''s record: wanted level <white><from></white> to <white><to></white>, <white><jailings></white> jailing<jailings_s> erased, <white><released></white> sentence<released_s> ended.'
+    kept-jailing-line: '<yellow>Kept: the jailing on <white><date></white> also answered for other charges. This charge''s reason comes out of its reason, and its sentence is <white><minutes></white> minute<minutes_s> shorter.'
+    kept-jailing-reason-not-found: '<yellow>The jailing on <white><date></white>: the charge''s reason wasn''t in its reason word for word, so that text was left as it was.'
+    eraser-unavailable: '<prefix> <yellow>The jail is still starting up. Try again in a moment.'
+    level-updated: '<prefix> <green>Wanted level for <white><player><green>: <white><from><green> to <white><to><green>.'
+    save-failed: '<prefix> <red>Couldn''t save that wanted level: <white><error>'
+    record-load-failed: '<prefix> <red>Couldn''t load that criminal record: <white><error>'
+  sentence:
+    not-serving: '<prefix> <yellow><player> isn''t serving a sentence, so there''s nothing to adjust. Use <white>/hs admin jail<yellow> to jail them.'
+    adjust-failed: '<prefix> <red>Couldn''t adjust <white><player><red>''s sentence: <white><error>'
+    adjusted: '<prefix> <green><change> the sentence of <white><player><green>: <white><from><green> to <white><to><green>.'
+    ended: '<prefix> <yellow>That ended the sentence - <white><player><yellow> has been released.'
+  minigame:
+    all-paused: '<prefix> <green>Every running minigame is paused.'
+    all-resumed: '<prefix> <green>Every paused minigame is running again.'
+    all-cancelled: '<prefix> <green>Every running minigame is cancelled.'
+    not-running: '<prefix> <red>That minigame isn''t running.'
+    not-paused: '<prefix> <red>That minigame isn''t paused.'
+    paused-for: '<prefix> <green>Minigame paused for <white><player><green>.'
+    resumed-for: '<prefix> <green>Minigame resumed for <white><player><green>.'
+    cancelled-for: '<prefix> <green>Minigame cancelled for <white><player><green>.'
+    force-won-for: '<prefix> <green>Minigame force-won for <white><player><green>.'
+    force-lost-for: '<prefix> <green>Minigame force-lost for <white><player><green>.'
+    none-active: '<prefix> <gray>No minigames are running.'
+    list-header: '<prefix> <gold><b>Running minigames</b>'
+    list-entry: '<gray>- <yellow><player> <white>[<state>] <aqua><time>'
+    list-total-line: '<gray><total> minigame<total_s>.'
+    none-for-player: '<prefix> <red>No minigame is running for <white><player><red>.'
+  config:
+    # Shown in place of a value the operator's file does not have.
+    missing: '<red>MISSING'
+    missing-hover: '<gray>Not in the file, so the shipped value is in use. Copy it from the reference copy under defaults/ to change it.'
+    # <count>
+    list-size-line: '<white><count> element<count_s>'
+    # <count>
+    list-more: '<dark_gray>    ... and <count> more'
+    parsed-label: '<dark_gray>    parsed: '
+    not-registered: '<prefix> <red>Configs aren''t registered yet. Try again in a moment.'
+    unknown: '<prefix> <red>Unknown config <white><config><red>. Tab completion lists them.'
+    inspect-failed: '<prefix> <red>Couldn''t inspect that config: <white><error>'
+    header: '<prefix> <gold><b>Config <yellow><config></yellow></b>'
+    file: '<gray>File: <white><file>'
+    file-missing: '<yellow>The file doesn''t exist yet - it''s written with defaults on the next load, so every field below reads as null, 0 or false.'
+    syntax-ok: '<green>Syntax: OK'
+    syntax-failed: '<red>Syntax: FAILED - <error>'
+    fields-header: '<gold>Fields (<count>):'
+    unknown-keys: '<yellow>Unknown keys (in the file, but nothing reads them): <white><keys>'
+  shots:
+    header: '<prefix> <gold><b>Missed shots</b>'
+    firearms: '<gray>Firearms plugin: <white><plugin>'
+    judged: '<gray>Shots judged since boot: <white><count>'
+    dropped: '<gray>Dropped - cooldown: <white><cooldown><gray>, tick cap: <white><cap><gray>, queue full: <white><queue>'
+    in-flight: '<gray>Waiting for the worker: <white><queued><gray>. Gun shots in flight: <white><guns><gray>. Hits awaiting their damage event: <white><hits>'
+  audit:
+    started: '<prefix> <gray>Judging every case again. This reads the whole wanted table.'
+    summary-line: '<prefix> <gold><b>Audit</b> <gray>Judged <white><judged></white> case<judged_s>. To void whole: <white><cases></white>. Wanted points to void on their own: <white><points></white>.'
+    nothing-line: '<prefix> <green>Judged <white><judged></white> case<judged_s>. Every wanted point still holds.'
+    settled-line: '<gray>Already off the record and left out: <white><settled></white> wanted point<settled_s>.'
+    report: '<gray>The list is in <white><file></white>. Nothing has been changed. <yellow>/hs admin audit apply</yellow> <gray>voids what it lists.'
+    applying: '<prefix> <gray>Voiding what the audit finds, one at a time. Each void is in <yellow>/hs voided</yellow> to review.'
+    applied: '<prefix> <green>Audit applied. Cases voided: <white><cases></white>. Wanted points voided: <white><points></white>. <gray>Voided but records not cleared: <white><notcleared></white>. Refused or failed: <white><failed></white>.'
+    busy: '<prefix> <red>An audit is already being applied.'
+    not-ready: '<prefix> <red>The audit can''t run yet. The cases, the rule or voiding are still loading.'
+    players-only: '<prefix> <red>Only a player can apply the audit, because each void records who made it.'
+    failed: '<prefix> <red>The audit failed: <error>'
+    void-reason: 'Audit: the blame rule no longer holds anybody to this'
+  investigation:
+    status-no-permission: '<prefix> <red>You don''t have permission to change a case''s status.'
+    status-updated: '<prefix> <green>Status set to <status><green>.'
+    delete-warning-line: '<prefix> <red>This permanently deletes <white><title></white> (<status>, <detectives> detective<detectives_s>, <clues> clue<clues_s>) - scene, clues, corpse, history, everything.'
+    delete-confirm-hint: '<red>Run it again with <white>confirm<red> on the end to go ahead.'
+    delete-records-preview-line: '<red>It also erases <white><charges></white> wanted charge<charges_s> and <white><jailings></white> jailing<jailings_s> from the records of <white><players></white> player<players_s>, as if the crime never happened. <white><released></white> of them would be released from a sentence on the spot.'
+    delete-records-fines: '<yellow>The fines levied for those charges are cancelled, up to <white><amount></white> in all. Whatever was already paid toward them is refunded by the government that received it.'
+    delete-kept-jailing-line: '<yellow>Kept: <white><player></white>''s jailing on <white><date></white> also answered for other charges. The case''s reasons come out of its reason, and its sentence is <white><minutes></white> minute<minutes_s> shorter.'
+    deleted: '<prefix> <green>Case deleted - world cleaned and database rows removed.'
+    delete-rows-failed: '<prefix> <red>Removed the case from the world, but couldn''t delete its database rows: <white><error>'
+    records-erased-line: '<prefix> <green>Erased <white><charges></white> wanted charge<charges_s> and <white><jailings></white> jailing<jailings_s>, and released <white><released></white> player<released_s>. Money already paid out and Discord posts already sent can''t be taken back.'
+    kept-jailing-reason-not-found: '<yellow><white><player></white>''s jailing on <white><date></white>: <white><count></white> of the case''s reasons weren''t in its reason word for word, so that text was left as it was.'
+    records-erase-failed: '<prefix> <red>Deleted the case, but couldn''t erase its wanted and jail records: <white><error>'
+    progress-updated: '<prefix> <green>Progress <white><from><green> to <white><to><green>.'
+    detective-not-on-case: '<prefix> <red>That player isn''t a detective on this case.'
+    detective-already-on-case: '<prefix> <yellow>That player is already a detective on this case.'
+    detective-added: '<prefix> <green>Detective added to the case.'
+    detective-removed: '<prefix> <green>Detective removed from the case.'
+    detective-none-left: '<prefix> <yellow>No detectives remain, so the case went back to reported and its report was re-issued.'
+    unbrush-done: '<prefix> <green>Cleared <white><count></white> clue(s) <white><player></white> brushed out of this case. Their next search buries them again.'
+    unbrush-none: '<prefix> <gray><player> has no clue of this case brushed out and still to analyse.'
+    unbrush-search-running: '<prefix> <red>A search of this case is running. Clear it once the search has ended.'
+    unbrush-search-won: '<prefix> <red>This case has been searched, so nothing brushed out of it is cleared.'
+    unbrush-failed: '<prefix> <red>Could not clear the brushed clues: <white><error>'
+    clues-players-only: '<prefix> <red>Only a player can be handed clue items.'
+    clues-none: '<prefix> <gray>That case has no item clues.'
+    clues-given-line: '<prefix> <green>Gave you <white><count><green> item clue<count_s>.'
+
+emergency-claim:
+  assigned: '<prefix> <green>You''re now detective on <white><case></white>. <open>'
+  # The label of the link bound into <open> above. Clicking it opens the case; what it runs is
+  # not written here, because nothing in a file can safely fill a click's command.
+  open-label: '<aqua>[Open the case]</aqua>'
+  not-a-detective: '<prefix> <red>You aren''t a detective.'
+  investigation-unavailable: '<prefix> <red>That investigation isn''t available.'
+  already-detective: '<prefix> <yellow>You''re already a detective on this case.'
+  case-taken: '<prefix> <red>This case is no longer available.'
+  at-limit: '<prefix> <red>You''re at your case limit. Close one before taking another.'
+  progress-tracking-failed: '<prefix> <yellow>You''re on the case, but your progress couldn''t be tracked.'
+
+jail:
+  # Sent to a prisoner freed because the case or wanted point they were jailed for was voided or
+  # deleted, and the jailing with it. Only they are told: nothing is announced. A prisoner who is
+  # offline gets it in their PlayerNotifications inbox, or else their EssentialsX mail, and reads it
+  # when they next join. A server with neither does not tell them. Blank, nobody is told.
+  released-erased: '<prefix> <green>You''re free to go.<white> What you were jailed for was taken off your record.'
+  # Sent to a prisoner whose jailing stays on their record, because it also covered other wanted
+  # points, when the time for a voided or deleted case or wanted point is taken off it and that
+  # leaves nothing to serve. It reaches an offline prisoner the same way as released-erased, or not
+  # at all on a server with neither. Blank, nobody is told.
+  released-time-removed: '<prefix> <green>You''re free to go.<white> Time was taken off your sentence, and none is left to serve.'
+  no-longer-cuffed: '<prefix> <green>You''re no longer handcuffed.'
+  cuffed-line: '<prefix> <green>Cuffed <white><player><green> for <white><seconds><green> second<seconds_s>.'
+  uncuffed: '<prefix> <green>Uncuffed <white><player><green>.'
+  no-teleport-cuffed: '<prefix> <red>You can''t teleport while handcuffed.'
+  no-teleport-processing: '<prefix> <red>You can''t teleport while being processed.'
+  sentence-too-short: '<prefix> <red>The sentence has to be longer than zero.'
+  recaptured-with-time-at-large: '<prefix> <white><player><gray> goes back to the sentence they escaped, plus <white><at_large><gray> for their time at large - <white><remaining><gray> to serve.'
+  no-solitary: '<prefix> <red>Jail <white><jail><red> has no solitary confinement free, so <white><player><red> can''t be jailed there.'
+  no-teleport-location: '<prefix> <red>Jail <white><jail><red> has no teleport location configured.'
+  ask-staff-line: '<prefix> <yellow>Ask staff for help.'
+  # <face> is the player's head, or nothing when their skin could not be resolved - a Bedrock or
+  # pet-owner account still gets the line.
+  marked-fugitive: '<prefix> <face><red>You''ve been marked as a fugitive.'
+  solitary-welcome: '<prefix> <face><dark_red>Welcome to solitary confinement.'
+  fugitive-still-wanted: '<prefix> <face><yellow>You''re inside a jail, but you''re still marked a fugitive.'
+  sentence-not-recorded: '<prefix> <red>The sentence for <white><player><red> wasn''t recorded. Jail them again.'
+
+surrender:
+  players-only: '<prefix> <red>Only a player can turn themselves in.'
+  disabled: '<prefix> <yellow>Turning yourself in isn''t available right now.'
+  not-wanted: '<prefix> <yellow>You aren''t wanted for anything, so there''s nothing to answer for.'
+  not-in-processing-room: '<prefix> <red>You have to be inside a police processing room to turn yourself in.'
+  already-serving: '<prefix> <yellow>You''re already serving a sentence.'
+  fugitive-refused: '<prefix> <red>You escaped custody. The police will come to you.'
+  no-jail: '<prefix> <red>This station has no jail to book you into.'
+  failed: '<prefix> <red>Couldn''t process your surrender. Try again.'
+
+tool:
+  # Somebody without the officer node used a police tool: the taser, the baton, the handcuffs or the
+  # pepper spray, one line each. A player is told one refusal in two seconds, whichever tool it was.
+  taser-no-permission: '<prefix> <red>You need officer permissions to use the taser.'
+  baton-no-permission-line: '<prefix> <red>You need officer permissions to use the baton.'
+  cuffs-no-permission-line: '<prefix> <red>You need officer permissions to use handcuffs.'
+  pepper-spray-no-permission-line: '<prefix> <red>You need officer permissions to use pepper spray.'
+  # Somebody in handcuffs tried to use a tool: handcuffs, taser, baton or pepper spray.
+  cuffed-cannot-use-line: '<prefix> <red>You can''t use that while you''re in handcuffs.'
+  players-only: '<prefix> <red>Only a player can be given a tool.'
+  no-permission: '<prefix> <red>You don''t have permission to give yourself tools.'
+  not-found: '<prefix> <red>No tool named <white><tool><red>.'
+  not-an-item: '<prefix> <red><tool> isn''t an item tool, so it can''t be given.'
+  # The next five are shown when the handcuffs config's own line for the same case is blank.
+  cuffed-cannot-fight: '<prefix> <red>You cannot fight while cuffed.'
+  # <remaining>
+  cuff-escape-cooldown: '<prefix> <yellow>You can try to slip the cuffs again in <white><remaining></white>.'
+  cuff-escape-failed: '<prefix> <red>You struggle against the cuffs, but they hold.'
+  cuff-escape-succeeded: '<prefix> <green>You slipped out of the cuffs!'
+  # <prisoner>
+  cuff-escape-officer-alert: '<prefix> <red><white><prisoner></white> broke out of your handcuffs!'
+
+minigame:
+  force-won: '<prefix> <gold>An administrator force-won your minigame.'
+  force-lost: '<prefix> <red>An administrator force-lost your minigame.'
+
+search:
+  already-searched: '<prefix> <red>This case has already been searched.'
+  not-detective: '<prefix> <red>You aren''t the detective on this case.'
+  no-permission: '<prefix> <red>You don''t have permission to search this body.'
+  # Why this body cannot be searched right now. One line per status, because the advice differs:
+  # an unreported crime has to be called in, an unclaimed one is waiting for a detective.
+  not-searchable-unreported: '<prefix> <red>This death hasn''t been reported yet.<gray> Report it with <white>/911<gray>.'
+  not-searchable-unclaimed: '<prefix> <red>Nobody has taken this case yet.<gray> Sneak and right-click the body to take it.'
+  not-searchable-searched: '<prefix> <red>This crime scene has already been searched.'
+  not-searchable-solved: '<prefix> <red>This case has already been solved.'
+  not-searchable-cold: '<prefix> <red>This case has gone cold.'
+  not-searchable-other: '<prefix> <red>This body can''t be searched right now.'
+  # Sent once, at the start of a search, when the scene buried a clue somewhere nothing can walk to.
+  # Handing it over is what keeps the search winnable, so the line has to say that it happened -
+  # otherwise a clue simply appears in the inventory and the count on the action bar jumps.
+  clues-unreachable-granted-line: '<prefix> <yellow><count><gray> clue<count_s> out of reach went straight to your inventory.'
+
+scanner:
+  unavailable: '<prefix> <red>The investigation scanner is unavailable right now.'
+  # In chat, because the bench screen closes on the press: the result is read where the detective
+  # already is rather than on another dialog stacked over the one they just used.
+  nothing-carried: '<prefix> <gray>You aren''t carrying any evidence to analyse.'
+  # One line per case in the batch. <scanned> is what this run logged, <known> what it had already
+  # seen, <refused> what it would not take.
+  result-case-line: '<prefix> <white><case><newline><gray>  Logged <green><scanned></green> for <green>+<points></green> progress<gray>, already known <white><known></white>'
+  refused-case-closed: '<gray>  Refused <white><refused></white><gray>: the case is closed.'
+  refused-not-detective: '<gray>  Refused <white><refused></white><gray>: you aren''t assigned to that case.'
+  refused-unknown: '<gray>  Refused <white><refused></white><gray>.'
+
+processing:
+  record-load-failed-for: '<prefix> <red>Couldn''t load the criminal record of <white><player><red>.'
+  quit-in-custody: '<prefix> <yellow><player> disconnected while in custody. You may sentence them in absentia.'
+  not-wanted: '<prefix> <red>That player isn''t wanted.'
+  players-only: '<prefix> <red>Only a player can be guided - the guide is an action bar.'
+  guide-off: '<prefix> <yellow>Processing guide cancelled.'
+  guide-not-running: '<prefix> <yellow>No processing guide was running.'
+  no-rooms: '<prefix> <red>No processing rooms are configured.'
+killlimit:
+  pair-reached: '<prefix> <red>You have reached the kill limit against <white><player><red>. You can''t hurt them for <white><remaining><red>.'
+  total-reached: '<prefix> <red>You have reached your kill limit. You can''t hurt anyone for <white><remaining><red>.'
+  pair-blocked: '<prefix> <red>You can''t hurt <white><player><red> yet.<gray> <white><remaining><gray> until you can.'
+  total-blocked: '<prefix> <red>You can''t hurt anyone yet.<gray> <white><remaining><gray> until you can.'
+replay:
+  preparing: '<prefix> <gray>Reconstructing the fight of case <white><reference><gray>...'
+  started: '<prefix> <green>Replay of case <white><reference><green> started.<gray> Control it with <white>/hs replay stop|pause|resume|reverse|speed<gray>.'
+  joined: '<prefix> <green>You joined the replay of case <white><reference><green>.'
+  not-allowed: '<prefix> <red>You can only watch the replay of a case you worked as a detective or were part of the fight in.'
+  left: '<prefix> <yellow>You left the replay.<gray> You''re back where you were.'
+  finished: '<prefix> <gray>The replay reached the end and is frozen there.<gray> Use <white>/hs replay reverse<gray> to roll it back or <white>/hs replay stop<gray> to leave.'
+  paused: '<prefix> <yellow>Replay paused.'
+  resumed: '<prefix> <green>Replay resumed.'
+  reversed: '<prefix> <green>Replay direction flipped.'
+  speed-set: '<prefix> <green>Replay speed set to <white><multiplier>x<green>.'
+  not-viewing: '<prefix> <red>You aren''t in a replay.<gray> Start one with <white>/hs replay <case><gray>.'
+  already-viewing: '<prefix> <red>You''re already in a replay.<gray> Use <white>/hs replay stop<gray> before joining another.'
+  nothing-to-replay: '<prefix> <red>That case has no fight to replay.'
+  unsupported-type: '<prefix> <red>That kind of case can''t be replayed.'
+  no-teleport: '<prefix> <red>You can''t teleport during a replay.<gray> Use <white>/hs replay stop<gray> to leave.'
+  restored: '<prefix> <gray>You were returned to where you stood before your last replay.'
+  failed: '<prefix> <red>Couldn''t prepare the replay.<gray> Try again, or check the console.'
+  pauses-on: '<prefix> <green>Fight pauses play in real time again.<gray> The replay restarted from the beginning.'
+  pauses-off: '<prefix> <green>Dead time in the fight is now skipped.<gray> The replay restarted from the beginning.'
+  reloaded: '<prefix> <green>Your view of the replay was rebuilt.<gray> Every actor and label was re-sent to your client.'
+  camera-seated: '<prefix> <green>You''re riding the replay camera.<gray> Fly it yourself with <white>/hs replay freecam<gray>, or watch through a participant with <white>/hs replay spectate<gray>.'
+  camera-unavailable: '<prefix> <yellow>No camera ride could be planned for this replay.<gray> It plays on without one.'
+  camera-freecam: '<prefix> <green>Freecam on.<gray> Fly wherever you like; <white>/hs replay lockcam<gray> snaps you back onto the ride.'
+  camera-locked: '<prefix> <green>Locked back onto the camera ride.'
+  camera-spectating: '<prefix> <green>Watching through <white><name><green>.<gray> Use <white>/hs replay lockcam<gray> to return to the ride.'
+  camera-spectate-ended: '<prefix> <yellow>The participant you were watching left the scene.<gray> You''re back on the camera ride.'
+  camera-not-seated: '<prefix> <red>You aren''t behind the replay camera.'
+  camera-unknown-actor: '<prefix> <red>No participant of this replay is named <white><name><red>.'
+  camera-actor-off-stage: '<prefix> <red><white><name><red> isn''t on stage right now.'
+  settings-adjusting: '<prefix> <yellow><name><gray> is adjusting the replay settings. The replay is paused while they work.'
+performance:
+  'on': '<prefix> <green>Performance mode on.<gray> Scene corpses now render only while you''re inside the scene.'
+  'off': '<prefix> <yellow>Performance mode off.<gray> Scene corpses render normally.'
+  players-only: '<prefix> <red>Performance mode changes what your client renders, so only a player can toggle it.'
+consent:
+  'on': '<prefix> <green>You have consented to being killed.<white> Your death will open no case, and nobody will be charged for it.'
+  'off': '<prefix> <red>You have withdrawn your consent.<white> Your death will be investigated as a crime again.'
+  status-on: '<prefix> <white>You have consented to being killed. Your death opens no case. Use /consent off to withdraw it.'
+  status-off: '<prefix> <white>You haven''t consented to being killed. Your death is investigated as a crime. Use /consent on to consent.'
+  status-on-other: '<prefix> <white><player> has consented to being killed. Their death would open no case.'
+  status-off-other: '<prefix> <white><player> hasn''t consented to being killed. Their death would be investigated as a crime.'
+  target-offline: '<prefix> <red><white><player></white> isn''t online to check.'
+  in-combat: '<prefix> <red>You''re in a fight.<white> Wait until it''s over to change this.'
+  players-only: '<prefix> <red>Only a player can consent to their own death.'
+# /hs settings, the screen with each personal setting.
+settings:
+  # /hs settings was run from the console. The Settings screen is a dialog.
+  players-only: '<prefix> <red>The Settings screen is a dialog, so only a player can open it.'
+# Sent the moment two players first come to blows in a fight - a shot that misses starts something
+# with its target just as much as one that lands, so this fires on either.
+# The three attacker lines named attacker-started were started-attacker before their text changed, and a
+# line whose text changes takes a new key. The other attacker lines keep their started-attacker names.
+fight:
+  attacker-started: '<prefix> <red>You started a fight with <white><player></white><white> using your <weapon>.'
+  attacker-started-shot-line: '<prefix> <red>You started a fight with <white><player></white><white> using your <weapon> from <distance> block<distance_s> away.'
+  attacker-started-unarmed: '<prefix> <red>You started a fight with <white><player></white><white> using your bare hands.'
+  started-victim: '<prefix> <red><white><player></white> is attacking you using their <weapon>!<white> You may defend yourself.'
+  started-victim-shot-line: '<prefix> <red><white><player></white> is attacking you using their <weapon> from <distance> block<distance_s> away!<white> You may defend yourself.'
+  started-victim-unarmed: '<prefix> <red><white><player></white> is attacking you using their bare hands!<white> You may defend yourself.'
+  # Sent when somebody's pet opens the fight. The owner is told the first, and the player it bit
+  # the second, where <player> is the pet as pet-label names it.
+  started-attacker-pet: '<prefix> <red>Your <pet> started a fight with <white><player></white><white>. Its attacks count as yours.'
+  started-victim-pet: '<prefix> <red><white><player></white> is attacking you!<white> You may defend yourself.'
+  # Sent when TNT somebody lit opens the fight.
+  started-attacker-explosive: '<prefix> <red>You started a fight with <white><player></white><white> using explosives.'
+  started-victim-explosive: '<prefix> <red><white><player></white> is attacking you using explosives!<white> You may defend yourself.'
+  # Sent when something else a player caused opens the fight: lightning from a Channeling trident,
+  # a lingering potion, a poison or a burn of theirs, a splash with nothing known of what threw it.
+  started-attacker-indirect: '<prefix> <red>You started a fight with <white><player></white><white>.'
+  started-victim-indirect: '<prefix> <red><white><player></white> is attacking you!<white> You may defend yourself.'
+  # Sent in place of the started-victim lines when striking the attacker down now would not be judged
+  # self-defence: the victim opened on them in a life that has ended, or their wolf did, and that
+  # exchange is still going. It promises nothing.
+  started-victim-no-promise: '<prefix> <red><white><player></white> is attacking you!'
+  # How a pet is named in the lines here: its owner's name and what it is. Plain text, no colours.
+  pet-label: '<owner>''s <pet>'
+  # Sent to other players near an attack. Who counts as near is defend-others-notice-radius-blocks in
+  # game-config/investigation-lifecycle.yml.
+  defend-others: '<prefix> <yellow><white><attacker></white> attacked <white><victim></white> near you.<white> You can step in to defend them without getting a wanted point, as long as the attack is still going.'
+# Duels: two players agreeing to fight each other. Timings are in game-config/duel-config.yml.
+duel:
+  challenge-sent: '<prefix> <yellow>You challenged <white><player></white> to a duel.<gray> They have <white><time></white> to accept.'
+  # Sent to the player challenged. <view> opens the duel screen; <accept> and <decline> answer from
+  # chat. The three are the buttons below.
+  challenge-received: '<prefix> <yellow><white><player></white> challenged you to a duel.<white> While it lasts, a kill between you two opens no case. <gray>(<time> to answer)</gray> <view> <accept> <decline>'
+  view-button: '<aqua><b>[View]</b>'
+  accept-button: '<green><b>[Accept]</b>'
+  decline-button: '<red><b>[Decline]</b>'
+  started: '<prefix> <green>Your duel with <white><player></white> has started.<white> For <time>, a kill between you two opens no case. Anyone else who joins in is still committing a crime.'
+  declined: '<prefix> <yellow>You declined <white><player></white>''s duel.'
+  declined-by: '<prefix> <yellow><white><player></white> declined your duel.'
+  ending-soon: '<prefix> <yellow>Your duel with <white><player></white> ends in <white><time></white>.<red> Stop fighting before then.<white> A kill after it ends is a crime.'
+  ended-time: '<prefix> <red>Your duel with <white><player></white> is over.<white> A kill between you is a crime again.'
+  ended-death: '<prefix> <yellow>Your duel with <white><player></white> ended with a death, and no case was opened.<white> A kill between you is a crime again.'
+  # Sent to both when one of them died to something other than the other duellist: a third player,
+  # a fall, lava. It makes no promise about a case, since somebody else's kill opens one.
+  ended-died: '<prefix> <yellow>Your duel with <white><player></white> is over, because one of you died.<white> A kill between you is a crime again.'
+  # Sent to both when somebody outside the duel got involved: <other> hit one of them, or was hit by
+  # one of them. The hit that did it is judged as any other.
+  interrupted: '<prefix> <red>Your duel with <white><player></white> is over, because <white><other></white> got involved.<white> A kill between you is a crime again.'
+  # Sent to that third player.
+  interrupted-outsider: '<prefix> <red>The duel between <white><first></white> and <white><second></white> is over, because you got involved.<white> You are judged as in any other fight.'
+  # Flashed above the hotbar of all three. The two lines alternate for a couple of seconds.
+  interrupted-bar: '<red><b>DUEL INTERRUPTED</b> <white>A kill is a crime again'
+  interrupted-bar-flash: '<yellow><b>DUEL INTERRUPTED</b> <white>A kill is a crime again'
+  ended-by: '<prefix> <yellow><white><player></white> ended your duel.<white> A kill between you is a crime again.'
+  ended-by-you: '<prefix> <yellow>You ended your duel with <white><player></white>.<white> A kill between you is a crime again.'
+  ended-quit: '<prefix> <yellow><white><player></white> left, so your duel is over.'
+  no-challenge: '<prefix> <red><white><player></white> hasn''t challenged you to a duel, or the challenge ran out.'
+  target-offline: '<prefix> <red><white><player></white> isn''t online.'
+  self: '<prefix> <red>You can''t duel yourself.'
+  already-duelling: '<prefix> <red>You''re already in a duel.<white> Use /duel end to end it first.'
+  target-duelling: '<prefix> <red><white><player></white> is already in a duel.'
+  in-combat: '<prefix> <red>You''re in a fight.<white> Wait until it''s over to start or end a duel.'
+  target-in-combat: '<prefix> <red><white><player></white> is in a fight.<white> Wait until it''s over.'
+  not-duelling: '<prefix> <red>You aren''t in a duel.'
+  players-only: '<prefix> <red>Only a player can duel.'
+tracking:
+  stopped: '<prefix> <yellow>Track cancelled.<gray> The compass has been put away.'
+  not-running: '<prefix> <yellow>You aren''t tracking anyone.'
+  # Sent once when the player an officer follows logs out. The track is held, not ended.
+  target-offline: '<prefix> <yellow><white><player></white> logged off.<white> Your compass waits, and picks up their trail when they''re back. <gray>/hs track cancel</gray> stops it.'
+  # Sent when they log back in while the track is held.
+  target-back: '<prefix> <green><white><player></white> is back online.<white> Your compass has their trail again.'
+  switched-off-line: '<prefix> <yellow>Tracking was switched off. You are no longer tracking <white><player></white>.'
+  # Sent when an officer loses the permission to track while a track is running or held. The track ends.
+  no-longer-officer-line: '<prefix> <yellow>You may no longer track players. You are no longer tracking <white><player></white>.'
+
+# Fines levied at a jailing, and the debt left when a balance could not cover them. <fine>, <taken>,
+# <owed> and <amount> are money, written the way the server's economy writes it.
+debt:
+  levied-paid: '<prefix> <gray>You were fined <white><fine></white> for <white><reason></white>. It was taken from your balance in full.'
+  levied-owing: '<prefix> <gray>You were fined <white><fine></white> for <white><reason></white>. <white><taken></white> was taken from your balance, and you still owe <red><owed></red>. The rest is taken from your balance as money comes in; see <white>/debt</white>.'
+  collected: '<prefix> <gray><white><taken></white> was taken from your balance toward your fines. You still owe <red><owed></red>.'
+  collected-cleared: '<prefix> <green><white><taken></white> was taken from your balance, and your fines are paid off.'
+  refunded: '<prefix> <green><white><amount></white> of fines was paid back to you, because the case it was for was erased.'
+  none: '<prefix> <green>You don''t owe any fines.'
+  none-other: '<prefix> <green><white><player></white> doesn''t owe any fines.'
+  list-header-other: '<prefix> <gray><white><player></white> owes <red><owed></red> in fines:'
+  list-line: '<gray>  <red><amount></red> to <white><government></white> for <white><reason></white>, fined <date>'
+  # Stands in for <government> when Treasury has no name for the account a fine is owed to.
+  unnamed-government: 'the government'
+  # Stands in for <reason> when neither the fined charges nor the jailing had one.
+  no-reason: 'your arrest'
+  pay-nothing-taken: '<prefix> <yellow>Your balance is empty, so nothing was taken. You still owe <red><owed></red>.'
+  loading: '<prefix> <yellow>The fines are still loading. Try again in a moment.'
+  unavailable: '<prefix> <red>Fines can''t be collected right now, because the server''s economy isn''t connected. What you owe is kept until it is.'
+  players-only: '<prefix> <red>Only a player can pay fines. Name a player to see what they owe: <white>/debt <player>'
+  others-no-permission: '<prefix> <red>You can only see your own fines.'
+  # /debt with no name, from a player who may see other players' fines but not keep their own.
+  own-no-permission: '<prefix> <red>You can only see other players'' fines. Name one: <white>/debt <player>'
+  forgiven: '<prefix> <green>Forgave <white><amount></white> of fines owed by <white><player></white>.'
+
+# What a void of a case or a charge says when it fails or is refused. Every void screen shares these.
+voided:
+  # The void failed and nothing changed. <error> is why.
+  failed: '<prefix> <red>The void did not go through, and nothing changed: <white><error>'
+  # The void stands, but taking its wanted points off the records failed. <error> is why.
+  records-not-cleared: '<prefix> <yellow>The void stands, but its records were not cleared: <white><error><yellow>. Clear them again from the review screen.'
+  # /voided was run from the console. The Voided list is a dialog.
+  players-only: '<prefix> <red>The Voided list is a dialog, so only a player can open it.'
+  # Why a void, or an action on one, was refused before it changed anything. One line each.
+  refusal:
+    # No reason was given. Every void says why it was made.
+    reason-blank: '<prefix> <red>A reason is needed to void anything.'
+    # The case was deleted or is no longer open.
+    case-not-loaded: '<prefix> <red>That case is no longer open, so nothing was voided.'
+    # Somebody else voided the case first.
+    already-voided: '<prefix> <red>That case is already voided.'
+    # The wanted points are no longer on the record: removed, served and erased, or voided already.
+    nothing-to-take-off: '<prefix> <red>Those wanted points are no longer on the record, so nothing was voided.'
+    # Another void, or another action on a void, is still running.
+    in-progress: '<prefix> <red>Another void is still running. Try again when it finishes.'
+    # The void was reinstated or deleted by somebody else.
+    not-voided: '<prefix> <red>That void no longer exists. Somebody reinstated or deleted it.'
+    # The void's records were cleared already, so there is nothing to run again.
+    records-already-cleared: '<prefix> <red>That void''s records are already cleared.'
+    # The void's records still carry its wanted points. Clearing them comes first.
+    records-not-cleared: '<prefix> <red>Clear that void''s records first.'
+    # Another reviewer marked the void upheld first.
+    already-upheld: '<prefix> <red>That void is already upheld.'
+    # Only a void of a whole case has a case to delete.
+    not-a-case-void: '<prefix> <red>Only a voided case can be deleted.'
+    # The voided case could not be read back from the database.
+    case-rows-gone: '<prefix> <red>The voided case could not be loaded back, so nothing changed.'
+
+help:
+  # The three below are shown when help-config.yml's own line for the same case is blank.
+  # <command>
+  no-commands: '<prefix> <red>You don''t have permission to use any <white><command></white> command.'
+  # <command>
+  header: '<prefix> <gold>--- <command> commands ---'
+  # <command> <description>
+  line: '<yellow><command> <dark_gray>- <gray><description>'

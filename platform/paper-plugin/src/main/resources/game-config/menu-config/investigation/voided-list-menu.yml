@@ -1,0 +1,40 @@
+# The Voided list: case voids and charge voids, oldest first. It is opened with /hs voided, or from
+# the Voided button on the case search screen, by holders of homelandsecurity.void.review. It opens
+# on the voids nobody has marked upheld. The Showing option and the find box choose what it lists.
+# Each row opens that void's review screen.
+# A count has the s of its plural beside it: %count_s% beside %count% is an s, or nothing after exactly 1.
+
+# The Voided button on the case search screen (MiniMessage). Its colour comes from dialog-style.yml. Shown only to holders of homelandsecurity.void.review.
+admin-search-button-label: 'Voided'
+# The area name in the list's title, before the » (MiniMessage)
+title-area: 'VOIDED'
+# The list's subject in its title, after the ». The back button of a void opened from it names it too (MiniMessage)
+title-subject: 'Voided List'
+# Shown above the rows instead of the page information when nothing has been voided (MiniMessage).
+empty-text-minimessage: '<gray><i>Nothing has been voided'
+# One row's label (MiniMessage). Placeholders: %kind% (the kind of void), %case_reference% (or filed by hand), %date% (when it was voided), %not_cleared% (not-cleared-marker when its records were not cleared, otherwise nothing)
+row-label-minimessage: '<white>%kind% <dark_gray>| <white>%case_reference% <dark_gray>| <gray>%date%%not_cleared%'
+# One row's tooltip (MiniMessage). Placeholders: %players% (the players whose wanted points it took off, or no-players-text), %voided_by%, %reason%, %charges% (how many wanted entries it took off)
+row-tooltip-minimessage: '<gray>Players: <white>%players%<newline><gray>Voided by: <white>%voided_by%<newline><gray>Reason: <white>%reason%<newline><gray>Wanted entries taken off: <white>%charges%'
+# Fills %not_cleared% when the void stands but the records still carry its wanted points (MiniMessage). Clear them from the review screen.
+not-cleared-marker: ' <red>(records not cleared)'
+# Fills %players% when the void took wanted points off nobody. Plain text, not MiniMessage.
+no-players-text: 'nobody'
+# Label of the find box (MiniMessage). It finds a case reference, a player the void named, or who voided it.
+find-input-label: 'Find <gray>(case, player or who voided)'
+# Label of the Showing option, which chooses which voids the list shows (MiniMessage)
+showing-input-label: 'Showing'
+# The Showing option for voids nobody has marked upheld. The list opens on it (MiniMessage).
+showing-to-review-label: 'To review'
+# The Showing option for voids a reviewer marked upheld (MiniMessage)
+showing-upheld-label: 'Upheld'
+# The Showing option for voids whose records still carry their wanted points (MiniMessage)
+showing-records-not-cleared-label: 'Records not cleared'
+# The Showing option for every void (MiniMessage)
+showing-all-label: 'All'
+# How many voids the list shows, above the rows (MiniMessage). Placeholders: %matches% (the voids that match), %voids% (how many voids there are)
+matches-line: '<gray>Showing <white>%matches%<gray> of <white>%voids%<gray> void%voids_s%'
+# Shown above the rows when there are voids but none match the find box and the Showing option (MiniMessage).
+no-matches-text-minimessage: '<gray><i>No voids match'
+# Added to the end of a row's label for a void a reviewer marked upheld (MiniMessage).
+upheld-marker: ' <green>(upheld)'

@@ -1,0 +1,43 @@
+# How a bench analysis runs. The scanner takes the whole batch of evidence a detective is
+# carrying in one go, so the time it takes scales with how much they brought back.
+# A count has the s of its plural beside it: %count_s% beside %count% is an s, or nothing after exactly 1.
+
+# How long the analysis runs per item of evidence, in ticks (20 = 1 second).
+# The total is this multiplied by the number of items in the batch.
+# Zero or less reads as 1.
+ticks-per-clue: 30
+
+# Shortest an analysis may run regardless of batch size, so a single item still reads as work
+# rather than as an instant click.
+# Zero or less reads as 1.
+minimum-ticks: 40
+
+# Sound repeated while the analysis runs. Leave empty to disable; a name that is not a sound key plays nothing.
+working-sound: 'block.beacon.ambient'
+
+# Ticks between repeats of the working sound.
+# Zero or less reads as 10.
+working-sound-interval-ticks: 12
+
+# Volume of the working sound. A value of 0 or less falls back to 1.0.
+working-sound-volume: 0.4
+
+# Pitch of the working sound. Rises towards the finish as the batch completes. A value of 0 or less falls back to 1.0.
+working-sound-pitch: 1.2
+
+# Sound played when the analysis finishes. Leave empty to disable; a name that is not a sound key plays nothing.
+complete-sound: 'block.beacon.activate'
+
+# Volume of the completion sound. A value of 0 or less falls back to 1.0.
+complete-sound-volume: 0.7
+
+# Pitch of the completion sound. A value of 0 or less falls back to 1.0.
+complete-sound-pitch: 1.4
+
+# Action bar shown while the analysis runs. Placeholders: %progress% (percent), %total%, %bar%.
+# Leave empty to show no action bar.
+actionbar-line: '<gray>Analysing <white>%total%</white> item%total_s%  <dark_gray>[<aqua>%bar%<dark_gray>]  <aqua>%progress%%'
+
+# How many characters wide the %bar% placeholder renders.
+# Zero or less reads as 20, and the longest is 64.
+actionbar-bar-length: 24

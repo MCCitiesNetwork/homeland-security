@@ -3,6 +3,10 @@
 **Goal:** All 47 dialogs share one layout, Back always returns to the previous screen, results show on screen, and the missing screens exist.
 **Spec:** `docs/superpowers/specs/2026-11-11-dialog-overhaul-design.md`
 
+> Superseded for logging by the class-shape stage's part B: `DialogStyle` takes a
+> `java.util.logging.Logger`, and nothing takes a `ComponentLogger`. The code below is kept as it
+> was planned.
+
 ## Stack
 
 One stack, made with `gh stack`, on `master`. Each branch passes `./gradlew build` on its own.

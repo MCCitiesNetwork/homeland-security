@@ -1,0 +1,10 @@
+# Times one player may kill the same victim before every further damage to that victim is cancelled. Zero or less disables the per-victim rule.
+per-victim-kill-limit: 3
+# Kills one player may carry across all victims before they cannot damage anyone. Zero or less disables the total rule.
+total-kill-limit: 15
+# Minutes after which a per-victim counter loses one kill. Each pair has its own clock. Zero or less reads as 60.
+per-victim-decay-minutes: 60
+# Minutes after which the total counter loses one kill, independently of the per-victim clocks. Zero or less reads as 60.
+total-decay-minutes: 60
+# Seconds between sweeps that persist decayed counters and delete the ones at zero. Reads are exact regardless; this only bounds how stale the database may be. Under 5 reads as 30.
+sweep-interval-seconds: 30
