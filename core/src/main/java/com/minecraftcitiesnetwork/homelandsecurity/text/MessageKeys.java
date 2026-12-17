@@ -133,6 +133,7 @@ public final class MessageKeys {
     public static final @NotNull String EMERGENCY_CLAIM_ALREADY_DETECTIVE = "emergency-claim.already-detective";
     public static final @NotNull String EMERGENCY_CLAIM_CASE_TAKEN = "emergency-claim.case-taken";
     public static final @NotNull String EMERGENCY_CLAIM_AT_LIMIT = "emergency-claim.at-limit";
+    public static final @NotNull String EMERGENCY_CLAIM_INVOLVED = "emergency-claim.involved";
     public static final @NotNull String EMERGENCY_CLAIM_PROGRESS_TRACKING_FAILED = "emergency-claim.progress-tracking-failed";
 
     // jail

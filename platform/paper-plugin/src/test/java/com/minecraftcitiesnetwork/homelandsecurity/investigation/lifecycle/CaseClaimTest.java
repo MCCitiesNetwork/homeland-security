@@ -7,7 +7,9 @@ import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.Investigati
 import com.minecraftcitiesnetwork.homelandsecurity.api.permission.HomelandSecurityPermission;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.InvestigationManager;
 import com.minecraftcitiesnetwork.homelandsecurity.text.MessageKeys;
+import com.minecraftcitiesnetwork.homelandsecurity.api.role.victim.Victim;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,7 @@ class CaseClaimTest {
         Mockito.doReturn(Optional.of(investigation)).when(manager).getInvestigation(caseId);
         Mockito.doReturn(List.of()).when(manager).getInvestigationsByDetectiveUniqueIdentifier(detectiveId);
         Mockito.when(investigation.status()).thenReturn(InvestigationStatus.REPORTED);
+        Mockito.doReturn(victimOf(UUID.randomUUID())).when(investigation).victim();
         Mockito.when(otherCase.status()).thenReturn(InvestigationStatus.OPEN);
         Mockito.when(detective.getUniqueId()).thenReturn(detectiveId);
         Mockito.when(detective.hasPermission(HomelandSecurityPermission.DETECTIVE.toString())).thenReturn(true);
@@ -70,6 +73,30 @@ class CaseClaimTest {
 
         Assertions.assertThat(CaseClaim.refusal(detective, () -> manager, plugin::investigationLifecycleConfig,
                 caseId)).contains(MessageKeys.EMERGENCY_CLAIM_AT_LIMIT);
+    }
+
+    @Test
+    @DisplayName("the victim of a case may not claim it")
+    void theVictimMayNotClaim() {
+        Mockito.doReturn(victimOf(detectiveId)).when(investigation).victim();
+
+        Assertions.assertThat(CaseClaim.refusal(detective, () -> manager, plugin::investigationLifecycleConfig,
+                caseId)).contains(MessageKeys.EMERGENCY_CLAIM_INVOLVED);
+    }
+
+    @Test
+    @DisplayName("a suspect in a case may not claim it")
+    void aSuspectMayNotClaim() {
+        Mockito.when(investigation.isPerpetrator(detectiveId)).thenReturn(true);
+
+        Assertions.assertThat(CaseClaim.refusal(detective, () -> manager, plugin::investigationLifecycleConfig,
+                caseId)).contains(MessageKeys.EMERGENCY_CLAIM_INVOLVED);
+    }
+
+    private static @NotNull Victim victimOf(@NotNull UUID id) {
+        Victim victim = Mockito.mock(Victim.class);
+        Mockito.when(victim.uniqueIdentifier()).thenReturn(id);
+        return victim;
     }
 
     @Test

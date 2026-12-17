@@ -141,6 +141,9 @@ public final class CaseClaim {
         if (!investigation.status().isClaimable()) {
             return Check.refused(MessageKeys.EMERGENCY_CLAIM_CASE_TAKEN);
         }
+        if (investigation.victim().uniqueIdentifier().equals(playerId) || investigation.isPerpetrator(playerId)) {
+            return Check.refused(MessageKeys.EMERGENCY_CLAIM_INVOLVED);
+        }
         if (atWorkloadLimit(investigationLifecycleConfigSupplier, investigationManagerSupplier, playerId)) {
             return Check.refused(MessageKeys.EMERGENCY_CLAIM_AT_LIMIT);
         }

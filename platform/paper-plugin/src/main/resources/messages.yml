@@ -290,6 +290,8 @@ emergency-claim:
   already-detective: '<prefix> <yellow>You''re already a detective on this case.'
   case-taken: '<prefix> <red>This case is no longer available.'
   at-limit: '<prefix> <red>You''re at your case limit. Close one before taking another.'
+  # Shown to a detective who is the victim of the case, or one of its suspects.
+  involved: '<prefix> <red>You can''t take a case you are the victim or a suspect in.'
   progress-tracking-failed: '<prefix> <yellow>You''re on the case, but your progress couldn''t be tracked.'
 
 jail:

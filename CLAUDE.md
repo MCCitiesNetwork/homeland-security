@@ -2254,7 +2254,7 @@ A confirmation leaves out a button that can no longer act by overriding
 `ConfirmScreen.canAct(viewer)`, and says why with `whyNot(viewer)`, a red line in the button's place
 that the screen shows even on its first build (once, when a refusal's line already says it). Claim
 asks `CaseClaim.refusal`, the checks the click makes, in its order: the case gone or taken, a viewer
-who is not a detective, one already on the case or at their case limit; the line is the refusal's own
+who is not a detective, one already on the case, its victim or one of its suspects, or one at their case limit; the line is the refusal's own
 message key. The incoming duel's Accept goes once the challenge has gone or the challenger is offline
 (its exit then reads Close, not Decline). Surrender's goes once the player has left the room or can no
 longer turn themselves in, the two refusals its click gives. A confirmation is drawn for its viewer:
