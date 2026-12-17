@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AnonymousProjectileAttackDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackerAttackDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.FightDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.StepInNotice;
@@ -83,10 +84,12 @@ public final class FightStartNotifications implements FirstExchangeObserver {
         // A hit recorded in a world that has since unloaded has nobody left near it to tell.
         Optional<Location> where = opening.location().asBukkitLocation();
 
-        // Silent for a blow that was lawful as it landed, which the recorder asked of whoever
-        // answers on each side. A duellist's wolf biting the other duellist is the duel.
+        // Silent for a blow that opens nothing, a duel's: a duellist's wolf biting the other duellist
+        // is the duel. Silent too in a place that makes no case: the blow opens the exchange for
+        // judgement, but nothing there is a crime, so a promise there would tell nothing true. A blow
+        // on somebody who consented is told like any other: they may still defend themselves.
         UUID struck = opening.victimUniqueIdentifier();
-        if (where.isEmpty() || opening.wasLawful()) {
+        if (where.isEmpty() || !tells(opening)) {
             return;
         }
 
@@ -110,6 +113,23 @@ public final class FightStartNotifications implements FirstExchangeObserver {
 
         TagResolver weaponValue = Messages.value("weapon", weapon.orElse(""));
         TagResolver distanceValue = Messages.value("distance", distance.orElse(""));
+
+        // A nearby player stepping in for somebody they were told they may defend started nothing: they
+        // are told so, the attacker they struck is not told they may defend themselves, and nobody is
+        // told they may defend the attacker.
+        Optional<UUID> defended = SelfDefenceResolver.defendedByOpening(fight, AttributionRules.from(lifecycleConfig));
+        if (defended.isPresent()) {
+            TagResolver defendedName = Messages.value("victim", PlayerNames.displayName(defended.get()));
+            Player stepper = server.getPlayer(attackerId);
+            if (stepper != null) {
+                Messages.send(stepper, MessageKeys.FIGHT_STEPPED_IN, Messages.value("player", victimLabel), defendedName);
+            }
+            Player attacked = struck.equals(victimId) ? server.getPlayer(victimId) : null;
+            if (attacked != null) {
+                Messages.send(attacked, MessageKeys.FIGHT_STEPPED_IN_AGAINST, Messages.value("player", attackerLabel), defendedName);
+            }
+            return;
+        }
 
         Player attacker = server.getPlayer(attackerId);
         if (attacker != null) {
@@ -268,6 +288,11 @@ public final class FightStartNotifications implements FirstExchangeObserver {
         }
     }
 
+    /** Whether a blow is told of: one that opens an exchange, anywhere but a place that makes no case. */
+    static boolean tells(@NotNull AttackDto blow) {
+        return blow.lawfulness() != Lawfulness.PLACE && Openers.BY_REASON.opens(blow);
+    }
+
     /**
      * A blow of an exchange already going: whoever was told of it in a life that has since ended -
      * they died and came back - and is near it again is told afresh, in the life they are in now. The
@@ -280,7 +305,7 @@ public final class FightStartNotifications implements FirstExchangeObserver {
         Optional<UUID> attacker = blow.answeringAttacker();
         UUID victimId = blow.answeringVictim();
         Player victim = server.getPlayer(victimId);
-        if (where.isEmpty() || attacker.isEmpty() || victim == null || blow.wasLawful() || !HitLives.isRecorded(blow)
+        if (where.isEmpty() || attacker.isEmpty() || victim == null || !tells(blow) || !HitLives.isRecorded(blow)
                 || !blow.victimUniqueIdentifier().equals(victimId)) {
             return;
         }

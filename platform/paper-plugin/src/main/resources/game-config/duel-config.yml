@@ -17,3 +17,5 @@ end-when-interrupted: true
 interrupted-grace-seconds: 2.0
 # How many hits each of the two may land on the other inside that grace. Past it, a hit is a crime even with time left. Zero gives no grace, and so does a negative value.
 interrupted-grace-hits: 1
+# Whether both duellists see a bar at the top of the screen counting down the duel. Set false to show no bar.
+duel-bar: true

@@ -41,7 +41,7 @@ class FightLimitsTest {
     @Test
     void aConfigHoldingZeroesGivesTheDefaults() {
         InvestigationLifecycleSettings config = new InvestigationLifecycleSettings(
-                30, 2, 1, 1, "%case%", 15, 10, 0.0D, 0, 30, 0.8D, false, 0, 1.5D, 1.0D, 10, 64, 1024, 32.0D, false, 5, 1.0D, 10);
+                30, 2, 1, 1, "%case%", 15, 10, 0.0D, 0, 30, 0.8D, false, 0, 1.5D, 1.0D, 10, 64, 1024, 32.0D, false, 10, 5, 1.0D, 10, true);
 
         Assertions.assertThat(FightLimits.from(() -> config)).isEqualTo(FightLimits.DEFAULT);
     }

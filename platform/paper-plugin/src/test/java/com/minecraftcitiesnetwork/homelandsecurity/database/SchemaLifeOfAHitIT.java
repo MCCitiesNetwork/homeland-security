@@ -1,6 +1,8 @@
 package com.minecraftcitiesnetwork.homelandsecurity.database;
 
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.UndoV12;
+import com.minecraftcitiesnetwork.homelandsecurity.fixtures.UndoV13;
+import com.minecraftcitiesnetwork.homelandsecurity.fixtures.UndoV14;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Loggers;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Modules;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.SqlScripts;
@@ -79,7 +81,7 @@ class SchemaLifeOfAHitIT {
             Assertions.assertThat(column(connection, "SELECT CONCAT(IFNULL(`attackerLife`, 'NULL'), IFNULL(`victimLife`, 'NULL'),"
                     + " IFNULL(`bystanderLife`, 'NULL')) FROM `StepInNotice`")).containsExactly("NULLNULLNULL");
             Assertions.assertThat(column(connection, "SELECT MAX(`version`) FROM `" + HomelandSecuritySchemaMigrator.VERSION_TABLE + "`"))
-                    .containsExactly("12");
+                    .containsExactly("14");
         }
         try (HomelandDatabase database = TestDatabases.open(MARIADB)) {
             List<AttackEntity> read = database.query(AttackMapper.class, mapper -> mapper.selectIn(CaseScope.one(UUID.fromString(CASE_ID)))).join();
@@ -182,12 +184,14 @@ class SchemaLifeOfAHitIT {
         }
     }
 
-    /** The tables as a server that has run V1 to V11 has them: neither column, and 12 not recorded. */
+    /** The tables as a server that has run V1 to V11 has them: neither column, and neither 12 nor 13 recorded. */
     private static void asItWasBeforeV12() throws Exception {
         boot();
         try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            UndoV14.run(statement);
+            UndoV13.run(statement);
             UndoV12.run(statement);
-            statement.execute("DELETE FROM `" + HomelandSecuritySchemaMigrator.VERSION_TABLE + "` WHERE `version` = 12");
+            statement.execute("DELETE FROM `" + HomelandSecuritySchemaMigrator.VERSION_TABLE + "` WHERE `version` >= 12");
         }
     }
 

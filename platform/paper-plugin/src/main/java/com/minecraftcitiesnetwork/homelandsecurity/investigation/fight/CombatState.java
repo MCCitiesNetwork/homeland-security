@@ -6,7 +6,14 @@ import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Fight
 import org.bukkit.Server;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -44,11 +51,46 @@ public final class CombatState {
             @NotNull UUID playerId) {
 
         return FightRouting.findOpenFightForParticipant(fightManager, limits, playerId)
-                .map(fight -> isBetweenPeople(fight, server, playerId))
+                .map(fight -> fold(fight, server, playerId).fighting())
                 .orElse(false);
     }
 
-    private static boolean isBetweenPeople(@NotNull FightDto fight, @NotNull Server server, @NotNull UUID playerId) {
+    /**
+     * Who this player is fighting, and when the fight last saw a blow.
+     *
+     * @param opponents             the people on the other side of each hit that holds this player in
+     *                              combat, from after their own last death; a pet's hit names its owner
+     * @param lastActivityAtEpochMs when the open fight last saw a hit
+     */
+    public record Fighting(@NotNull Set<UUID> opponents, long lastActivityAtEpochMs) {}
+
+    /**
+     * Who this player is fighting right now, for what shows them a fight. Empty when {@link #isInCombat}
+     * is false. Somebody who logged out is still on the other side: the fight holds them in combat.
+     *
+     * @param fightManager the live fight registry
+     * @param limits       how long a fight stays open, asked at each call
+     * @param server       tells a player from a creature
+     * @param playerId     the player asked about
+     */
+    public static @NotNull Optional<Fighting> fighting(
+            @NotNull FightManager fightManager,
+            @NotNull Supplier<FightLimits> limits,
+            @NotNull Server server,
+            @NotNull UUID playerId) {
+
+        return FightRouting.findOpenFightForParticipant(fightManager, limits, playerId).flatMap(fight -> {
+            Fold fold = fold(fight, server, playerId);
+            return fold.fighting() && !fold.opponents().isEmpty()
+                    ? Optional.of(new Fighting(Set.copyOf(fold.opponents()), fight.lastActivityAtEpochMs()))
+                    : Optional.<Fighting>empty();
+        });
+    }
+
+    /** What the hits of a fight say about one player: whether they are in combat, and with whom. */
+    private record Fold(boolean fighting, @NotNull Set<UUID> opponents) {}
+
+    private static @NotNull Fold fold(@NotNull FightDto fight, @NotNull Server server, @NotNull UUID playerId) {
         // From after their own death in it. A killing that opens no case - a duel, a consented one -
         // leaves the fight open, and whoever died in it was held in combat for as long as anybody
         // kept it going: somebody killed under consent could not withdraw it once they were back.
@@ -58,15 +100,94 @@ public final class CombatState {
         // back knows only the deaths its hits hold.
         OptionalInt held = fight instanceof FightDtoImp live ? live.presentLifeOf(playerId) : OptionalInt.empty();
         OptionalInt present = held.isPresent() ? held : HitLives.present(fight.attacks(), playerId);
+        List<AttackDto> attacks = List.copyOf(fight.attacks());
+        Map<LifeOf, Integer> killedAt = killingBlows(attacks);
         boolean fighting = false;
-        for (AttackDto attack : fight.attacks()) {
+        Set<UUID> opponents = new HashSet<>();
+        for (int index = 0; index < attacks.size(); index++) {
+            AttackDto attack = attacks.get(index);
             if (attack.wasLethal() && attack.wasHit() && playerId.equals(attack.victimUniqueIdentifier())) {
                 fighting = false;
-            } else if (!fighting && isBetweenPeople(attack, server, playerId, present)) {
+                opponents.clear();
+            } else if (isBetweenPeople(attack, server, playerId, present) && !onAPlayerSinceDead(fight, attack, playerId)
+                    && !byAPlayerBeforeTheyDied(fight, attack, index, killedAt, playerId)) {
                 fighting = true;
+                otherSide(attack, playerId).ifPresent(opponents::add);
             }
         }
-        return fighting;
+        return new Fold(fighting, opponents);
+    }
+
+    /** One life of one player. */
+    private record LifeOf(@NotNull UUID player, int life) {}
+
+    /** Where in the fight's hits each life it holds the killing blow of ended. */
+    private static @NotNull Map<LifeOf, Integer> killingBlows(@NotNull List<AttackDto> attacks) {
+        Map<LifeOf, Integer> killedAt = new HashMap<>();
+        for (int index = 0; index < attacks.size(); index++) {
+            AttackDto attack = attacks.get(index);
+            if (attack.wasLethal() && attack.wasHit() && attack.victimUniqueIdentifier().equals(attack.answeringVictim())
+                    && attack.victimSideLife().isPresent()) {
+                killedAt.put(new LifeOf(attack.answeringVictim(), attack.victimSideLife().getAsInt()), index);
+            }
+        }
+        return killedAt;
+    }
+
+    /**
+     * Whether this player dealt the hit on another player in a life that has since ended. Your blows
+     * on somebody who has died hold you in nothing: the fight with them is over, and they are told so.
+     * A fight goes on after a death that leaves somebody still able to step in for the dead player, so
+     * without this their killer stayed in a fight with nobody. Harm a dead player left behind, and a
+     * blow on a dead owner's pet, still hold whoever they land on and whoever struck the pet.
+     */
+    private static boolean onAPlayerSinceDead(@NotNull FightDto fight, @NotNull AttackDto attack, @NotNull UUID playerId) {
+        UUID struck = attack.victimUniqueIdentifier();
+        if (!attack.answeringAttacker().equals(Optional.of(playerId)) || !struck.equals(attack.answeringVictim())
+                || attack.victimSideLife().isEmpty() || !(fight instanceof FightDtoImp live)) {
+            return false;
+        }
+        OptionalInt theirs = live.presentLifeOf(struck);
+        return theirs.isPresent() && attack.victimSideLife().getAsInt() < theirs.getAsInt();
+    }
+
+    /**
+     * Whether a player who has since died dealt this hit on this player before their death. Their
+     * fight with somebody who has died is over, both ways: the survivor is told so, and the blows the
+     * dead player dealt while alive hold them in nothing. Harm the dead player left behind - a burn,
+     * an arrow, their pet's bite - still holds them. Where the fight holds the blow that killed them,
+     * a hit before it in the fight was dealt before the death and one after it was left behind; for a
+     * death somewhere else, only a hit in an earlier second than the death was surely dealt before it.
+     */
+    private static boolean byAPlayerBeforeTheyDied(@NotNull FightDto fight, @NotNull AttackDto attack, int index,
+                                                   @NotNull Map<LifeOf, Integer> killedAt, @NotNull UUID playerId) {
+        Optional<UUID> attacker = attack.answeringAttacker();
+        if (attacker.isEmpty() || attacker.get().equals(playerId) || !attack.answeringVictim().equals(playerId)
+                || attack.attackerLife().isEmpty() || !(fight instanceof FightDtoImp live)) {
+            return false;
+        }
+        int life = attack.attackerLife().getAsInt();
+        OptionalInt theirs = live.presentLifeOf(attacker.get());
+        if (theirs.isEmpty() || life >= theirs.getAsInt()) {
+            return false;
+        }
+        Integer killingBlow = killedAt.get(new LifeOf(attacker.get(), life));
+        if (killingBlow != null) {
+            return index < killingBlow;
+        }
+        OptionalLong ended = live.lifeEndedAt(attacker.get(), life);
+        return ended.isPresent()
+                && Math.floorDiv(attack.timestamp().toEpochMilliUtc(), 1_000L) < Math.floorDiv(ended.getAsLong(), 1_000L);
+    }
+
+    /** Whoever answers on the side of the hit this player is not on. */
+    private static @NotNull Optional<UUID> otherSide(@NotNull AttackDto attack, @NotNull UUID playerId) {
+        Optional<UUID> attacker = attack.answeringAttacker();
+        if (attacker.isEmpty()) {
+            return Optional.empty();
+        }
+        UUID other = attacker.get().equals(playerId) ? attack.answeringVictim() : attacker.get();
+        return other.equals(playerId) ? Optional.empty() : Optional.of(other);
     }
 
     /**

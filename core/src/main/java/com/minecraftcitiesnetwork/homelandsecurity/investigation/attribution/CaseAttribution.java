@@ -237,7 +237,11 @@ public final class CaseAttribution {
     /** What blows up, by the name an attack keeps for the entity that dealt it. */
     private static final @NotNull Set<String> EXPLOSIVES = Set.of("TNT", "TNT_MINECART", "END_CRYSTAL", SET_OFF_RESPAWN_POINT);
 
-    /** The name an attack keeps when Thorns armour dealt it: its wearer answers, and swung nothing. */
+    /**
+     * The name an attack keeps when Thorns armour dealt it. Nobody answers for it: its wearer swung
+     * nothing, and whoever struck them hurt themselves on it. {@code AttackRowMapper} reads a stored row
+     * of it by the same name.
+     */
     public static final @NotNull String THORNS = "THORNS";
 
     /** Whether Thorns armour dealt an attack. It leaves nothing to find: its wearer did nothing. */

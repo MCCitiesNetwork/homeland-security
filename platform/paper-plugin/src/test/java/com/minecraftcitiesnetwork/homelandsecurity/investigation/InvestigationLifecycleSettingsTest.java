@@ -9,7 +9,7 @@ class InvestigationLifecycleSettingsTest {
 
     private static InvestigationLifecycleSettings config(int playerMinutes, int petMinutes) {
         return new InvestigationLifecycleSettings(30, 2, 1, 1, "%case%", playerMinutes, petMinutes, 0.0D, 30, 30,
-                0.8D, false, 100, 1.5D, 1.0D, 10, 64, 1024, 32.0D, false, 5, 1.0D, 10);
+                0.8D, false, 100, 1.5D, 1.0D, 10, 64, 1024, 32.0D, false, 10, 5, 1.0D, 10, true);
     }
 
     @Test

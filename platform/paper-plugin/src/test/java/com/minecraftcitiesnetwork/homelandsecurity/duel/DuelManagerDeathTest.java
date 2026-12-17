@@ -41,7 +41,7 @@ class DuelManagerDeathTest {
     }
     private boolean endOnDeath = true;
     private final DuelManager duels = new DuelManager(
-            Mockito.mock(Server.class), () -> new DuelSettings(60, 300, 10, endOnDeath, true, 2.0D, 1), () -> 1_000_000L, published::add,
+            Mockito.mock(Server.class), () -> new DuelSettings(60, 300, 10, endOnDeath, true, 2.0D, 1, true), () -> 1_000_000L, published::add,
             ActionBarAlert.NONE);
 
     @AfterEach

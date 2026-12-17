@@ -11,6 +11,8 @@ export interface StoredAttack {
     /** The case it is stored under. */
     caseId: string;
     damageType: string; damage: number; wasHit: boolean; wasLethal: boolean; lawful: boolean | null;
+    /** Why it was no crime: CRIME, DUEL, CONSENT, PLACE or UNKNOWN (a row from before V13), or null when the row holds none. */
+    lawfulness: string | null;
     /** Who was there: the player, or the entity type of an entity's hit, or the hazard of a hazard's. */
     attacker: string | null; damager: string | null;
     /** Who answers for it, and whose side the victim is on. Null when nobody does. */
@@ -31,7 +33,7 @@ export interface StoredAttack {
     victimSideLife: number | null;
 }
 
-const COLUMNS = `a.investigationUuid, a.damageType, a.damagerEntityType, a.damage, a.wasHit, a.wasLethal, a.lawful,
+const COLUMNS = `a.investigationUuid, a.damageType, a.damagerEntityType, a.damage, a.wasHit, a.wasLethal, a.lawfulness,
                  a.attackerUuid, a.answeringAttackerUuid, a.answeringVictimUuid, a.victimUuid,
                  HEX(COALESCE(a.weaponBytes, '')), HEX(COALESCE(a.projectileBytes, '')), a.distance, a.timestampEpochMs, a.attackerLife,
                  a.victimSideLife`;
@@ -50,7 +52,7 @@ export function storedAttacks(where: string): StoredAttack[] {
         const weaponText = itemText(row[11]);
         return {
             caseId: row[0], damageType: row[1], damager: nullable(row[2]), damage: Number(row[3]),
-            wasHit: row[4] === '1', wasLethal: row[5] === '1', lawful: row[6] === 'NULL' ? null : row[6] === '1',
+            wasHit: row[4] === '1', wasLethal: row[5] === '1', lawful: row[6] === 'NULL' ? null : row[6] !== 'CRIME', lawfulness: nullable(row[6]),
             attacker: nullable(row[7]), answering: nullable(row[8]), answeringVictim: nullable(row[9]), victim: row[10],
             weaponText, projectileText: itemText(row[12]),
             weapon: /minecraft:[a-z_]+/.exec(weaponText)?.[0] ?? null,
@@ -96,5 +98,5 @@ export function itemText(hex: string): string {
 
 /** A row as one line, for a failure message. */
 export const described = (rows: StoredAttack[]) =>
-    rows.map(r => `${r.damageType} ${r.damager ?? ''} ${r.damage} hit=${r.wasHit} lethal=${r.wasLethal} lawful=${r.lawful}`
+    rows.map(r => `${r.damageType} ${r.damager ?? ''} ${r.damage} hit=${r.wasHit} lethal=${r.wasLethal} lawful=${r.lawfulness}`
         + ` by=${r.answering?.slice(0, 8)} on=${r.victim.slice(0, 8)} with=${r.weapon}`).join('\n');

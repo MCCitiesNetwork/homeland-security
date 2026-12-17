@@ -63,6 +63,6 @@ class HazardRulesTest {
 
     private static InvestigationLifecycleSettings config(int windowSeconds, double startSeconds, int maxFlightSeconds) {
         return new InvestigationLifecycleSettings(30, 2, 1, 1, "%case%", 15, 10, 0.0D, 30, 30, 0.8D, false, 100,
-                1.5D, 1.0D, 10, 64, 1024, 32.0D, false, windowSeconds, startSeconds, maxFlightSeconds);
+                1.5D, 1.0D, 10, 64, 1024, 32.0D, false, 10, windowSeconds, startSeconds, maxFlightSeconds, true);
     }
 }

@@ -250,7 +250,7 @@ class RecordVoiderOrderTest {
     void reinstatingFilesTheChargesAfterTheDelete() {
         UUID voidUuid = id("reinstated-void");
         UUID victim = id("victim");
-        ChargeJudgement judgement = new ChargeJudgement(31_000L, 0.75D, true);
+        ChargeJudgement judgement = new ChargeJudgement(31_000L, 0.75D, true, 7_000L);
         voids.put(new RecordVoid(voidUuid, VoidKind.CHARGE, CASE, T0, DHS, "Wrong suspect", true, 2, Set.of(ALICE), 0, 0, 0L));
         VoidedCharge full = new VoidedCharge(id("full"), ALICE, Optional.of(CASE), T0 + 1_000, 2, OptionalInt.of(15), 840_00L,
                 Optional.of("Murder of Steve"), Optional.of(victim), Optional.of(judgement));

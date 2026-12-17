@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.TimestampDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.UUID;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Players;
 import org.assertj.core.api.Assertions;
@@ -36,6 +38,35 @@ class CombatStateTest {
         Assertions.assertThat(inCombat(Players.ALICE)).isTrue();
         Assertions.assertThat(inCombat(Players.BOB)).isTrue();
         Assertions.assertThat(inCombat(Players.CARL)).isFalse();
+    }
+
+    @Test
+    @DisplayName("fighting names both sides of a brawl, and a pet's owner for its bite")
+    void fightingNamesWhoTheyFight() {
+        online(Players.ALICE, Players.BOB, Players.CARL);
+        route(hit(Players.ALICE, Players.BOB));
+        route(bite(WOLF, Players.CARL, Players.BOB));
+
+        Assertions.assertThat(fighting(Players.BOB)).hasValueSatisfying(
+                fighting -> Assertions.assertThat(fighting.opponents()).containsExactlyInAnyOrder(Players.ALICE, Players.CARL));
+        Assertions.assertThat(fighting(Players.ALICE)).hasValueSatisfying(
+                fighting -> Assertions.assertThat(fighting.opponents()).containsExactly(Players.BOB));
+        Assertions.assertThat(fighting(Players.CARL)).hasValueSatisfying(
+                fighting -> Assertions.assertThat(fighting.opponents()).containsExactly(Players.BOB));
+    }
+
+    @Test
+    @DisplayName("fighting names nobody from before the player's own death")
+    void fightingForgetsTheirDeath() {
+        online(Players.ALICE, Players.BOB, Players.CARL);
+        route(hit(Players.BOB, Players.ALICE));
+        route(carlKillsAlice());
+        route(hit(Players.ALICE, Players.CARL));
+
+        Assertions.assertThat(fighting(Players.ALICE)).hasValueSatisfying(
+                fighting -> Assertions.assertThat(fighting.opponents()).containsExactly(Players.CARL));
+        Assertions.assertThat(fighting(Players.ALICE).orElseThrow().lastActivityAtEpochMs()).isPositive();
+        Assertions.assertThat(fighting(Players.ALICE).orElseThrow().opponents()).doesNotContain(Players.BOB);
     }
 
     @Test
@@ -79,7 +110,7 @@ class CombatStateTest {
         online(Players.ALICE, Players.BOB);
         // The wolf has not bitten anybody: the hit itself says whose side it landed on.
         WeaponAttackDto onTheWolf = WeaponAttackDto.of(TimestampDto.now(), Players.BOB, WOLF, WHERE, true, 4.0D, false, NOTHING);
-        ((RecordedAttack) onTheWolf).answers(Players.BOB, Players.ALICE, false);
+        ((RecordedAttack) onTheWolf).answers(Players.BOB, Players.ALICE, Lawfulness.CRIME);
         route(onTheWolf);
 
         Assertions.assertThat(inCombat(Players.ALICE)).isTrue();
@@ -91,7 +122,7 @@ class CombatStateTest {
         online(Players.ALICE, Players.BOB, Players.CARL);
         route(carlKillsAlice());
         WeaponAttackDto onTheWolf = WeaponAttackDto.of(TimestampDto.now(), Players.BOB, WOLF, WHERE, true, 4.0D, false, NOTHING);
-        ((RecordedAttack) onTheWolf).answers(Players.BOB, Players.ALICE, false);
+        ((RecordedAttack) onTheWolf).answers(Players.BOB, Players.ALICE, Lawfulness.CRIME);
         // Struck while she is dead: on the life Carl ended.
         ((RecordedAttack) onTheWolf).inLives(0, 0);
         route(onTheWolf);
@@ -127,7 +158,7 @@ class CombatStateTest {
         online(Players.ALICE, Players.BOB, Players.CARL);
         route(carlKillsAlice());
         AttackDto burn = hit(Players.ALICE, Players.BOB);
-        ((RecordedAttack) burn).answers(Players.ALICE, Players.BOB, false);
+        ((RecordedAttack) burn).answers(Players.ALICE, Players.BOB, Lawfulness.CRIME);
         // Lit in the life Carl ended.
         ((RecordedAttack) burn).inLives(0, 0);
         route(burn);
@@ -136,15 +167,35 @@ class CombatStateTest {
         Assertions.assertThat(inCombat(Players.BOB)).as("who is burning").isTrue();
     }
 
+    @Test
+    @DisplayName("the survivor of a killing is out of the fight with the dead player, whose blows dealt alive hold them in nothing")
+    void theSurvivorIsDoneWithTheDead() {
+        online(Players.ALICE, Players.CARL);
+        AttackDto aliceHitsCarl = hit(Players.ALICE, Players.CARL);
+        ((RecordedAttack) aliceHitsCarl).answers(Players.ALICE, Players.CARL, Lawfulness.CRIME);
+        ((RecordedAttack) aliceHitsCarl).inLives(0, 0);
+        route(aliceHitsCarl);
+        Assertions.assertThat(inCombat(Players.CARL)).isTrue();
+
+        route(carlKillsAlice());
+
+        Assertions.assertThat(fighting(Players.CARL)).as("Carl, who killed her").isEmpty();
+        Assertions.assertThat(inCombat(Players.CARL)).isFalse();
+    }
+
     private static AttackDto carlKillsAlice() {
         WeaponAttackDto kill = WeaponAttackDto.of(TimestampDto.now(), Players.CARL, Players.ALICE, WHERE, true, 20.0D, true, NOTHING);
-        ((RecordedAttack) kill).answers(Players.CARL, Players.ALICE, false);
+        ((RecordedAttack) kill).answers(Players.CARL, Players.ALICE, Lawfulness.CRIME);
         ((RecordedAttack) kill).inLives(0, 0);
         return kill;
     }
 
     private boolean inCombat(UUID player) {
         return CombatState.isInCombat(fights, () -> FightLimits.DEFAULT, server, player);
+    }
+
+    private Optional<CombatState.Fighting> fighting(UUID player) {
+        return CombatState.fighting(fights, () -> FightLimits.DEFAULT, server, player);
     }
 
     private void route(AttackDto attack) {
@@ -163,7 +214,7 @@ class CombatStateTest {
 
     private static AttackDto bite(UUID pet, UUID owner, UUID victim) {
         WeaponAttackDto bite = WeaponAttackDto.of(TimestampDto.now(), pet, victim, WHERE, true, 4.0D, false, NOTHING);
-        ((RecordedAttack) bite).answers(owner, victim, false);
+        ((RecordedAttack) bite).answers(owner, victim, Lawfulness.CRIME);
         return bite;
     }
 }

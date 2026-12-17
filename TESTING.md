@@ -135,21 +135,23 @@ needs those has the bot swing (`bot.attack`) or shoot.
 What nothing here reaches: guns, since WeaponMechanics is not on the test server; fines and debts,
 since Treasury is not; how a dialog looks; Bedrock clients.
 
-### How the bots join a server newer than they are
+### How the bots join a 26.3 server
 
-The bots are Mineflayer, whose newest protocol is 26.1, and the server is 26.3. These make that
-work, and each cost a failed run to find:
+The bots run on MCCitiesNetwork's forks: plugwright (`com.minecraftcitiesnetwork.plugwright` from
+the MCN Maven repository, and its runner from the git tag `runner-v<version>`), and Mineflayer with
+the forks of minecraft-data, minecraft-protocol and prismarine-chunk under it, which speak 26.3. Upstream
+Mineflayer stops at 26.1. The bots speak the server's own version, so no protocol translator stands
+between them. What else it takes:
 
-- **ViaVersion and ViaBackwards** on the test server let a 26.1 client join.
-  `plugins/legacy-client.ts` tells the runner which protocol to speak; left alone it uses the
-  server's version, which Mineflayer has no data for.
-- **Paper build 222.** Plugwright takes the first build Paper lists for a version, and for 26.3
-  that is an alpha. The `e2eServerJar` task puts the build the plugin compiles against where
-  plugwright looks, checked against its SHA-256.
-- **Every movement packet is followed by `tick_end`.** A real client ends each tick with one,
-  and Mineflayer sends none. Without it the server answers "Invalid move player packet received"
-  and kicks the bot within a second. `legacy-client.ts` wraps the client's `write`, so the bots
-  keep their physics and can walk.
+- **One copy of each fork.** `package.json` names the same Mineflayer commit the runner depends on,
+  so npm keeps one Mineflayer, and one minecraft-data under it, the fork's. `npm ls mineflayer
+  minecraft-data` shows which copies are installed.
+- **Paper build 222.** Plugwright takes the newest build Paper lists for a version, which need not
+  be the one the plugin compiles against. The `e2eServerJar` task puts the build the plugin compiles
+  against where plugwright looks, checked against its SHA-256.
+- **Every movement packet is followed by `tick_end`.** A real client ends each tick with one, and
+  since 26.3 the server kicks a client that does not ("Invalid move player packet received"). The
+  Mineflayer fork sends it after each tick's movement, so nothing in the specs sends one.
 - **Each bot has a name of its own** (`pw_<run>_<n>`). The database outlives a test, and a name
   used twice finds the last test's record.
 - **A bot waits a tick before it presses a button.** Paper makes a dialog's buttons clickable on the
@@ -190,7 +192,7 @@ More, for whoever writes the next spec:
 - **The floor has edges.** A bot that walks off it falls out of the test. Keep walks short.
 - **Nothing the world grew stands above the floors.** The world is generated afresh with a random
   seed whenever its folder is deleted, so its ground lies anywhere. The floors are stone at y = 99,
-  and `legacy-client.ts` makes everything above them air up to the top of the world, with four blocks
+  and `test-world.ts` makes everything above them air up to the top of the world, with four blocks
   round each, at the start of every run. Only air from y = 100 to 104 was cleared before. Under a
   mountain that left a room five blocks high: the spawn moved up to the mountain's top, a bot put six
   blocks up for a mace smash stood in stone and choked (an unattributed hit in the case), a block set
@@ -203,7 +205,7 @@ More, for whoever writes the next spec:
   and hit that bot sixteen blocks on. Aim through `entityOf`, never `bot.players[name].entity`.
 
 `node_modules/`, `dist/` and `generated/` under `platform/paper-plugin/src/test/e2e/` are not committed. The first run
-downloads Paper and the six plugins the server needs. `acceptEula.set(true)` in the `plugwright {}`
+downloads Paper and the four plugins the server needs. `acceptEula.set(true)` in the `plugwright {}`
 block of `platform/paper-plugin/build.gradle.kts` records agreement to the Minecraft EULA for that server, so running the
 tests is agreeing to it.
 
@@ -413,7 +415,10 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    challenged player gets a chat message with View, Accept and Decline; View opens a screen with
    Accept, and Decline in the exit slot; the challenge expires. Leave the View screen open while the
    challenger logs off, then press Accept: the screen stays with a red line, no Accept, and Close in
-   place of Decline.
+   place of Decline. **Fight and duel bars**: hit a player in a fight: both see the fight bar naming
+   the other and counting down; when it ends, FIGHT OVER flashes. Duel: DUEL bar, then DUEL OVER.
+   Hit a player who has consent on: you are told you started a fight, they are told they may defend
+   themselves, and both see the fight bar.
    **Replay** (`/hs replay`): pause, direction, camera, watch from a player, stop and speed all work
    from the screen. **Settings** (`/hs settings`): Save stores each checkbox and the status line names
    what changed; consent changed during a fight is refused, in red, first. **Voided** (`/hs voided`):
@@ -445,7 +450,11 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    the queue-full counter should read zero.
 11. **Deaths that open no case, and defending others.** Three players. A hits B: C, standing
    nearby, is told they may step in; a fourth player out past the radius is not. C kills A, the
-   case opens, and solving it gives C no wanted point and C's kill-limit count does not move. Deny
+   case opens, and solving it gives C no wanted point and C's kill-limit count does not move. C sees
+   a green `DEFEND B from A` bar counting down until stepping in; their first blow tells them they
+   stepped in, and tells A that fighting back is not self-defence. Again, with A killing B first: C's
+   bar reads `B died` and counts down ten seconds; strike A inside it and C gets no point, outside it
+   `TOO LATE TO DEFEND B` flashes and a kill is charged. Have A kill C after C stepped in: A is charged. Deny
    `police-murder-cases` on a region and kill somebody inside it: no case, no kill counted, and
    nobody is told they may defend anyone. `/duel` a player, accept from the chat buttons, and kill
    them: no case, and the duel ends. Start another, let it run to its warning and then its end, and

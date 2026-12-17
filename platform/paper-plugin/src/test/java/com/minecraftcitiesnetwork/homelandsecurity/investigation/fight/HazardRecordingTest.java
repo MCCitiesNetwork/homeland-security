@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.destroystokyo.paper.event.entity.EntityKnockbackByEntityEvent;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
@@ -111,7 +112,7 @@ class HazardRecordingTest {
     private static final byte[] SWORD = {1, 2, 3};
 
     private final LawfulHits lawful =
-            (victim, victimSide, attacker, where) -> lawfulPairs.contains(Set.of(victimSide, attacker));
+            (victim, victimSide, attacker, where) -> lawfulPairs.contains(Set.of(victimSide, attacker)) ? Lawfulness.DUEL : Lawfulness.CRIME;
     private final LastingHarm lasting = new LastingHarm();
 
     private final SetOffBlasts setOffBlasts = new SetOffBlasts(tick::get, DamageSource::toString);
@@ -299,8 +300,8 @@ class HazardRecordingTest {
     }
 
     @Test
-    @DisplayName("Thorns is its wearer's to answer for, and is no swing of what they hold")
-    void thornsIsNoSwing() {
+    @DisplayName("Thorns is nobody's, and is no swing of what they hold")
+    void thornsIsNobodys() {
         EntityDamageByEntityEvent pricked = hit(bob, alice, 2.0D);
         Mockito.when(pricked.getCause()).thenReturn(EntityDamageEvent.DamageCause.THORNS);
         damage.onEntityDamageByEntity(pricked);
@@ -310,8 +311,22 @@ class HazardRecordingTest {
         Assertions.assertThat(onAlice).singleElement().satisfies(attack -> {
             Assertions.assertThat(attack).isNotInstanceOf(AttackerAttackDto.class);
             Assertions.assertThat(CaseAttribution.isThorns(attack)).isTrue();
-            Assertions.assertThat(attack.answeringAttacker()).contains(Players.BOB);
+            Assertions.assertThat(attack.answeringAttacker()).isEmpty();
         });
+    }
+
+    @Test
+    @DisplayName("Thorns moves nobody the hazard rule hears of: lava after it is still whoever knocked them")
+    void thornsKeepsTheKnockBeforeIt() {
+        damage.onEntityDamageByEntity(hit(carl, bob, 4.0D));
+        EntityDamageByEntityEvent pricked = hit(alice, bob, 2.0D);
+        Mockito.when(pricked.getCause()).thenReturn(EntityDamageEvent.DamageCause.THORNS);
+        damage.onEntityDamageByEntity(pricked);
+        tick.addAndGet(15L);
+        damage.onEntityDamage(hazard(bob, "lava", 4.0D));
+
+        Assertions.assertThat(attacksOnBob().getLast().answeringAttacker()).as("Carl's knock, not Alice's Thorns")
+                .contains(Players.CARL);
     }
 
     @Test
@@ -918,7 +933,7 @@ class HazardRecordingTest {
             damage.onEntityDamage(hazard(bob, "on_fire", 1.0D));
             Assertions.assertThat(recorder.lastHitOn(Players.BOB)).as("burning, second %s", second).hasValueSatisfying(last -> {
                 Assertions.assertThat(last.answeringAttacker()).as("or the death never asks the duel").contains(Players.ALICE);
-                Assertions.assertThat(last.lawful()).isTrue();
+                Assertions.assertThat(last.lawfulness()).isEqualTo(Lawfulness.DUEL);
             });
         }
     }
@@ -1382,6 +1397,20 @@ class HazardRecordingTest {
     }
 
     @Test
+    @DisplayName("a death tells of the exchanges in fights still open, and not of one gone quiet that nothing took away")
+    void aDeathTellsOnlyOfOpenFights() throws InterruptedException {
+        damage.onEntityDamageByEntity(hit(alice, bob, 4.0D));
+        damage.onEntityDamageByEntity(hit(bob, alice, 4.0D));
+        Assertions.assertThat(recorder.died(Players.BOB)).as("still going").containsExactly(Players.ALICE);
+
+        damage.onEntityDamageByEntity(hit(alice, bob, 4.0D));
+        damage.onEntityDamageByEntity(hit(bob, alice, 4.0D));
+        config.set(config(5, 0));
+        Thread.sleep(5L);
+        Assertions.assertThat(recorder.died(Players.BOB)).as("over by the clock").isEmpty();
+    }
+
+    @Test
     @DisplayName("a burn Alice lit, ticking after she died, is of the life that ended; one ticking before is of hers")
     void aBurnLitBeforeADeathIsOfTheLifeThatEnded() {
         damage.onEntityDamageByEntity(hit(alice, bob, 4.0D));
@@ -1646,8 +1675,8 @@ class HazardRecordingTest {
     }
 
     /**
-     * A body killed this tick can still be written as dealing a blow on it after its death - thorns
-     * answering the killing blow - and a blow can land on it after. Both are of the life that just
+     * A body killed this tick can still be written as dealing a blow on it after its death - a blow
+     * landing on the same tick - and a blow can land on it after. Both are of the life that just
      * ended, not of the next one.
      */
     @Test
@@ -1848,11 +1877,15 @@ class HazardRecordingTest {
 
     private static InvestigationLifecycleSettings configWithFightDistance(int fightMaxDistanceBlocks) {
         return new InvestigationLifecycleSettings(30, 2, 1, 1, "%case%", 15, 10, 0.0D, 30, 30, 0.8D, false, fightMaxDistanceBlocks,
-                1.5D, 1.0D, 10, 64, 1024, 32.0D, false, 5, 1.0D, 10);
+                1.5D, 1.0D, 10, 64, 1024, 32.0D, false, 10, 5, 1.0D, 10, true);
     }
 
     private static InvestigationLifecycleSettings config(int hazardWindowSeconds) {
-        return new InvestigationLifecycleSettings(30, 2, 1, 1, "%case%", 15, 10, 0.0D, 30, 30, 0.8D, false, 100,
-                1.5D, 1.0D, 10, 64, 1024, 32.0D, false, hazardWindowSeconds, 1.0D, 10);
+        return config(hazardWindowSeconds, 30);
+    }
+
+    private static InvestigationLifecycleSettings config(int hazardWindowSeconds, int fightTimeoutSeconds) {
+        return new InvestigationLifecycleSettings(30, 2, 1, 1, "%case%", 15, 10, 0.0D, fightTimeoutSeconds, 30, 0.8D, false, 100,
+                1.5D, 1.0D, 10, 64, 1024, 32.0D, false, 10, hazardWindowSeconds, 1.0D, 10, true);
     }
 }

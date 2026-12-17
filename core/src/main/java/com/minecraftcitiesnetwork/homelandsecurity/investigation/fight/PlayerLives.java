@@ -73,8 +73,8 @@ public final class PlayerLives {
      * A death on the very tick the harm was begun came after it: a dead player begins nothing, and
      * nobody comes back on the tick they died, so a Fire Aspect blow, an arrow or lit TNT whose author
      * dies later that tick is of the life that ended. Somebody who died on the tick it lands is dead as
-     * it lands, so harm of theirs written after their death on that tick - the thorns of a body killed
-     * this tick - is of the life that just ended too.
+     * it lands, so harm of theirs written after their death on that tick - a blow of a body killed
+     * this tick, landing after it - is of the life that just ended too.
      *
      * @param begunTick when the harm was begun: the swing, the shot, the lit fuse, the fire set
      * @param landsTick when it lands, which is now

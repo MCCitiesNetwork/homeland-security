@@ -475,9 +475,34 @@ fight:
   started-victim-no-promise: '<prefix> <red><white><player></white> is attacking you!'
   # How a pet is named in the lines here: its owner's name and what it is. Plain text, no colours.
   pet-label: '<owner>''s <pet>'
+  # The bar at the top of the screen while you are in a fight. <players> is who you are fighting,
+  # <time> how long until the fight ends on its own if nobody lands another blow.
+  bar-line: '<yellow><b>IN A FIGHT</b> <white>with <players> <gray>·</gray> <time>'
+  # Flashed above the hotbar when your fight ends. The two lines alternate for a couple of seconds.
+  over-line: '<green><b>FIGHT OVER</b>'
+  over-flash-line: '<white><b>FIGHT OVER</b>'
+  # Sent to each player who was fighting somebody when that somebody died. Their next blow on them,
+  # once they are back, would open a new fight with them as the attacker. Not sent where killing the
+  # dead player is no crime: a world that makes no cases, or somebody who consented.
+  over-after-death-line: '<prefix> <yellow><white><player></white> died. Your fight with them is over.<white> If they come back, killing them before they attack you is a crime.'
+  # Sent to a player when they respawn, naming who they were fighting when they died.
+  over-on-respawn-line: '<prefix> <yellow>Your fight with <white><players></white> is over.<white> If you attack them again, you start a new one.'
   # Sent to other players near an attack. Who counts as near is defend-others-notice-radius-blocks in
   # game-config/investigation-lifecycle.yml.
   defend-others: '<prefix> <yellow><white><attacker></white> attacked <white><victim></white> near you.<white> You can step in to defend them without getting a wanted point, as long as the attack is still going.'
+  # Sent in place of the started lines when the blow that opens a fight is a nearby player stepping in
+  # for somebody they were told they may defend. The first goes to whoever stepped in, the second to
+  # the attacker they struck, who is not told they may defend themselves. <victim> is who was defended.
+  stepped-in-line: '<prefix> <green>You stepped in to defend <white><victim></white> from <white><player></white>.'
+  stepped-in-against-line: '<prefix> <red><white><player></white> stepped in to defend <white><victim></white> from you.<white> Fighting back is not self-defence.'
+  # The bar at the top of the screen of a player told they may step in, while they still may. <time>
+  # is how long they have: until the attack lapses, or, once <victim> is killed, until the grace runs
+  # out (step-in-grace-seconds in game-config/investigation-lifecycle.yml).
+  step-in-bar-line: '<green><b>DEFEND</b> <white><victim> from <attacker> <gray>·</gray> <time>'
+  step-in-grace-bar-line: '<green><b>DEFEND</b> <white><victim> died. You can still stop <attacker> <gray>·</gray> <time>'
+  # Flashed above the hotbar when they may no longer step in. The two lines alternate.
+  step-in-over-line: '<red><b>TOO LATE TO DEFEND <victim></b> <white>Attacking <attacker> now is a crime'
+  step-in-over-flash-line: '<yellow><b>TOO LATE TO DEFEND <victim></b> <white>Attacking <attacker> now is a crime'
 # Duels: two players agreeing to fight each other. Timings are in game-config/duel-config.yml.
 duel:
   challenge-sent: '<prefix> <yellow>You challenged <white><player></white> to a duel.<gray> They have <white><time></white> to accept.'
@@ -501,6 +526,11 @@ duel:
   interrupted: '<prefix> <red>Your duel with <white><player></white> is over, because <white><other></white> got involved.<white> A kill between you is a crime again.'
   # Sent to that third player.
   interrupted-outsider: '<prefix> <red>The duel between <white><first></white> and <white><second></white> is over, because you got involved.<white> You are judged as in any other fight.'
+  # The bar at the top of the screen while you duel. <time> is what is left of it.
+  bar-line: '<red><b>DUEL</b> <white>with <player> <gray>·</gray> <time> left <gray>·</gray> a kill is not a crime'
+  # Flashed above the hotbar when your duel ends, however it ended but an interruption, which has its own line below.
+  over-line: '<red><b>DUEL OVER</b> <white>A kill is a crime again'
+  over-flash-line: '<yellow><b>DUEL OVER</b> <white>A kill is a crime again'
   # Flashed above the hotbar of all three. The two lines alternate for a couple of seconds.
   interrupted-bar: '<red><b>DUEL INTERRUPTED</b> <white>A kill is a crime again'
   interrupted-bar-flash: '<yellow><b>DUEL INTERRUPTED</b> <white>A kill is a crime again'

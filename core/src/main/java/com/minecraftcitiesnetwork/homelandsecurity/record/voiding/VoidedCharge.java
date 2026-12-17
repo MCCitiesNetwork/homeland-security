@@ -7,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 /**
@@ -59,6 +60,8 @@ public record VoidedCharge(
                 judgedBy.map(ChargeJudgement::windowMs).orElse(null),
                 judgedBy.map(ChargeJudgement::fairShareFraction).orElse(null),
                 judgedBy.map(ChargeJudgement::defendOthers).orElse(null),
+                judgedBy.map(ChargeJudgement::stepInGraceMs).filter(OptionalLong::isPresent).map(OptionalLong::getAsLong)
+                        .orElse(null),
                 victim.orElse(null));
     }
 

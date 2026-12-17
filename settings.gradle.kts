@@ -1,3 +1,13 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        // The live-server tests' plugwright, MCCitiesNetwork's fork.
+        maven("https://maven.minecraftcitiesnetwork.com/snapshots") {
+            content { includeGroupAndSubgroups("com.minecraftcitiesnetwork") }
+        }
+    }
+}
+
 plugins {
     // Lets Gradle download the Java 25 toolchain on a machine that lacks it. Auto-provisioning with
     // no toolchain repository configured is deprecated and becomes an error in Gradle 10.

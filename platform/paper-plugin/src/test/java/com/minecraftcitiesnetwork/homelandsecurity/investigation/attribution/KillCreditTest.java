@@ -25,6 +25,23 @@ class KillCreditTest {
     private static final UUID WOLF = UUID.nameUUIDFromBytes(new byte[] {'w', 'o', 'l', 'f'});
 
     @Test
+    @DisplayName("killed by the Thorns of somebody they attacked: nobody's kill, so the limit counts nothing for the wearer")
+    void thornsIsNobodysKill() {
+        Fights recorded = Fights.fight()
+                .consentHitFor(Players.ALICE, Players.BOB, 2.0D)
+                .thornsFor(Players.BOB, Players.ALICE, 2.0D)
+                .thornsFor(Players.BOB, Players.ALICE, 2.0D);
+        TimestampDto diedAt = TimestampDto.of(recorded.nextTimestampMs());
+        FightDto fight = recorded.build();
+        KillingBlows.stamp(fight, Players.ALICE, RULE, diedAt);
+
+        KillCredit.Credit credit = KillCredit.read(fight, Players.ALICE, RULE).orElseThrow();
+
+        Assertions.assertThat(credit.killers()).isEmpty();
+        Assertions.assertThat(credit.killer()).isEmpty();
+    }
+
+    @Test
     void oneKillerIsOneKill() {
         FightDto brawl = Fights.fight().melee(Players.ALICE, Players.BOB).kill(Players.ALICE, Players.BOB).build();
 

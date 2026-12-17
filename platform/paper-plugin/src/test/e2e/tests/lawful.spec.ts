@@ -1,6 +1,6 @@
 import { test, expect } from '@plugwright/runner';
 import type { PlayerWrapper } from '@plugwright/runner';
-import { casesAbout, casesAboutUntil, chatLine, dbUntil, gather, hit, leaksSeen, settle, until, uuidOf, wait, watch } from '../lib/world.js';
+import { casesAbout, casesAboutUntil, chatLine, dbUntil, gather, hit, leaksSeen, respawn, selfDefenceOf, settle, until, uuidOf, wait, watch } from '../lib/world.js';
 import type { Seen } from '../lib/world.js';
 
 /**
@@ -23,6 +23,24 @@ test('a player who consented to being killed dies without a case, and is told wh
 
   expect(casesAbout(victim.username)).toBe(0);
   expect(leaksSeen(v)).toEqual([]);
+});
+
+test('a player who consented and struck back is not charged', async ({ player, server, createPlayer }) => {
+  const victim = await createPlayer();
+  const v = watch(victim.bot);
+  await gather(server, [player.username, victim.username]);
+
+  victim.chat('/hs consent on');
+  await chatLine(v, /You have consented/);
+  await hit(server, player.username, victim.username, 2);
+  expect(await chatLine(v, /is attacking you/)).toContain('You may defend yourself');
+  await hit(server, victim.username, player.username, 100);
+  await settle();
+
+  // The attacker had not consented, so their death opens a case, with the consenting player named
+  // and judged as defending: the stored self-defence flag is set.
+  await casesAboutUntil(player.username, 1);
+  await dbUntil('the case judged as self-defence', selfDefenceOf(player.username), rows => rows[0]?.[0] === '1');
 });
 
 test('withdrawing consent makes the next killing a crime again', async ({ player, server, createPlayer }) => {
@@ -138,6 +156,23 @@ test('a kill between two duellists opens no case and ends the duel', async ({ pl
   expect(casesAbout(rival.username)).toBe(0);
   // Blows inside a duel are lawful: nobody is told they may defend themselves.
   expect(b.chat.filter(line => /You may defend yourself/.test(line))).toEqual([]);
+});
+
+test('a duel shows the DUEL bar, and when it ends the bar goes and DUEL OVER flashes', async ({ player, server, createPlayer }) => {
+  const rival = await createPlayer();
+  const a = watch(player.bot), b = watch(rival.bot);
+  await gather(server, [player.username, rival.username]);
+  await startDuel(player, rival, a, b);
+
+  expect(await until('the duel bar of the challenger', () => a.bossBars.find(title => /DUEL/.test(title)), a, 8000)).toContain(rival.username);
+  expect(await until('the duel bar of the other', () => b.bossBars.find(title => /DUEL/.test(title)), b, 8000)).toContain(player.username);
+
+  await hit(server, player.username, rival.username, 100);
+
+  await until('the bar taken away', () => b.bossBars.at(-1) === '(removed)', b, 8000);
+  await until('DUEL OVER above the hotbar', () => b.actionBars.find(line => /DUEL OVER/.test(line)), b, 8000);
+  await until('DUEL OVER for the winner too', () => a.actionBars.find(line => /DUEL OVER/.test(line)), a, 8000);
+  expect([...leaksSeen(a), ...leaksSeen(b)]).toEqual([]);
 });
 
 test('once a duel has ended with a death, the next kill between the two is a crime', async ({ player, server, createPlayer }) => {
@@ -308,4 +343,20 @@ test('after three kills of one player the killer cannot hurt them again, and is 
   expect(victim.bot.health).toBe(before);
   expect(casesAbout(victim.username)).toBe(3);
   expect(leaksSeen(k)).toEqual([]);
+});
+
+test('a duel ended by a death says nothing of a fight when the two only ever fought inside it', async ({ player, server, createPlayer }) => {
+  const rival = await createPlayer();
+  const a = watch(player.bot), b = watch(rival.bot);
+  await gather(server, [player.username, rival.username]);
+  await startDuel(player, rival, a, b);
+
+  await hit(server, player.username, rival.username, 5);
+  await hit(server, player.username, rival.username, 100);
+  await chatLine(a, /ended with a death, and no case was opened/);
+  await respawn(rival.bot);
+  await settle();
+
+  expect(a.chat.filter(line => /Your fight with/.test(line))).toEqual([]);
+  expect(b.chat.filter(line => /Your fight with/.test(line))).toEqual([]);
 });

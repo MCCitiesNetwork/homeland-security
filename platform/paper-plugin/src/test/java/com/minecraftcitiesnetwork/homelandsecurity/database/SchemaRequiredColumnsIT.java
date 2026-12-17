@@ -13,6 +13,8 @@ import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Modules;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.SqlScripts;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.TestDatabases;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.UndoV12;
+import com.minecraftcitiesnetwork.homelandsecurity.fixtures.UndoV13;
+import com.minecraftcitiesnetwork.homelandsecurity.fixtures.UndoV14;
 import com.minecraftcitiesnetwork.pluginInfrastructure.sql.MigrationStep;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -209,6 +211,8 @@ class SchemaRequiredColumnsIT {
             statement.execute("ALTER TABLE `" + INVESTIGATION + "` MODIFY `investigationType` VARCHAR(36) NULL");
             statement.execute("ALTER TABLE `" + SCANNER + "` MODIFY `xCoordinate` INT NULL, MODIFY `yCoordinate` INT NULL,"
                     + " MODIFY `zCoordinate` INT NULL, MODIFY `worldUniqueIdentifier` VARCHAR(36) NULL");
+            UndoV14.run(statement);
+            UndoV13.run(statement);
             UndoV12.run(statement);
             statement.execute("DELETE FROM `" + HomelandSecuritySchemaMigrator.VERSION_TABLE + "` WHERE `version` >= 11");
         }

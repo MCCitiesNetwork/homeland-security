@@ -19,8 +19,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -50,6 +52,13 @@ public class FightDtoImp implements FightDto {
      * whole list for each new pair would grow with it.
      */
     private final @NotNull Set<UnorderedPair> exchangedPairs = new HashSet<>();
+
+    /**
+     * Which of this fight's hits open an exchange ({@link Openers}), noted as each is added. A live
+     * fight's hits carry their reason; one loaded from rows stored before the reason was kept is read
+     * per pair.
+     */
+    private final @NotNull Openers openers = Openers.of(List.of());
 
     /**
      * The life each player is in as far as this fight's hits show ({@link HitLives#present}): kept as
@@ -106,6 +115,9 @@ public class FightDtoImp implements FightDto {
         this.fightEnd = Objects.requireNonNull(fightEnd, "fightEnd");
         this.attacks = new ArrayList<>(Objects.requireNonNull(attacks, "attacks"));
         this.damageManager = new DamageManagerImp();
+        // Every hit first: whether an old lawful hit opened anything turns on whether the other side
+        // landed one too, before or after it.
+        this.attacks.forEach(openers::note);
         for (AttackDto attack : this.attacks) {
             this.damageManager.addDamage(attack);
             recordExchangedPair(attack, isOfPresentLives(attack));
@@ -167,6 +179,15 @@ public class FightDtoImp implements FightDto {
         forgetExchangesOf(player);
     }
 
+    /**
+     * When a life of a player ended, on the clock the hits are stamped by, or empty when the fight
+     * knows of no end to it.
+     */
+    public @NotNull OptionalLong lifeEndedAt(@NotNull UUID player, int life) {
+        Long at = lifeEnds.get(new FightPrune.PlayerLife(player, life));
+        return at == null ? OptionalLong.empty() : OptionalLong.of(at);
+    }
+
     /** The life the fight knows this player to be in, or empty for one it has never seen. */
     public @NotNull OptionalInt presentLifeOf(@NotNull UUID player) {
         Integer life = presentLives.get(player);
@@ -185,6 +206,7 @@ public class FightDtoImp implements FightDto {
         Objects.requireNonNull(attackDto, "damageDto");
         this.attacks.add(attackDto);
         this.damageManager.addDamage(attackDto);
+        openers.note(attackDto);
         recordExchangedPair(attackDto, isOfPresentLives(attackDto));
         noteLives(attackDto);
         // Only somebody's attack keeps a fight going. A creature's bite and a fall are written into
@@ -203,6 +225,17 @@ public class FightDtoImp implements FightDto {
      */
     public boolean hasExchanged(@NotNull UUID attackerId, @NotNull UUID victimId) {
         return exchangedPairs.contains(UnorderedPair.of(attackerId, victimId));
+    }
+
+    /**
+     * The players this one has an exchange going with, by who answers on each side. A player they
+     * only struck lawfully, inside a duel say, is not one: that starts no exchange.
+     */
+    public @NotNull Set<UUID> exchangedWith(@NotNull UUID player) {
+        return exchangedPairs.stream()
+                .filter(pair -> pair.first().equals(player) || pair.second().equals(player))
+                .map(pair -> pair.first().equals(player) ? pair.second() : pair.first())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /**
@@ -236,16 +269,18 @@ public class FightDtoImp implements FightDto {
         withIt.add(attack);
         UUID attacker = attack.answeringAttacker().get();
         UUID victim = attack.answeringVictim();
-        return carriesOn(withIt, attacker, attack.attackerLife().getAsInt(), victim, lullMillis)
-                || carriesOn(withIt, victim, attack.victimSideLife().getAsInt(), attacker, lullMillis);
+        Openers withItsOpeners = Openers.of(withIt);
+        return carriesOn(withIt, attacker, attack.attackerLife().getAsInt(), victim, lullMillis, withItsOpeners)
+                || carriesOn(withIt, victim, attack.victimSideLife().getAsInt(), attacker, lullMillis, withItsOpeners);
     }
 
     private static boolean carriesOn(@NotNull List<AttackDto> withIt, @NotNull UUID owner, int life, @NotNull UUID opponent,
-                                     long lullMillis) {
+                                     long lullMillis, @NotNull Openers openers) {
         int last = withIt.size() - 1;
-        return PetFights.livesOfThePetsFight(withIt, last, owner, opponent)
+        return PetFights.livesOfThePetsFight(withIt, last, owner, opponent, openers)
                 .filter(earlier -> earlier < life)
-                .anyMatch(earlier -> PetFights.carriedInto(withIt, last, owner, earlier, opponent, lullMillis).equals(OptionalInt.of(life)));
+                .anyMatch(earlier -> PetFights.carriedInto(withIt, last, owner, earlier, opponent, lullMillis, openers)
+                        .equals(OptionalInt.of(life)));
     }
 
     private void noteLives(@NotNull AttackDto attack) {
@@ -264,10 +299,11 @@ public class FightDtoImp implements FightDto {
     }
 
     private void recordExchangedPair(@NotNull AttackDto attackDto, boolean ofPresentLives) {
-        // A lawful hit starts no exchange. Counted as one, the blows of a duel made the two
+        // A duel's hit starts no exchange. Counted as one, the blows of a duel made the two
         // duellists old acquaintances, and the first blow struck after the duel ended told nobody:
-        // not the player struck, and nobody near who might have stepped in.
-        if (attackDto.wasLawful()) {
+        // not the player struck, and nobody near who might have stepped in. A hit on somebody who
+        // consented, or in a place that makes no case, does start one (see Openers).
+        if (!openers.opens(attackDto)) {
             return;
         }
         // Nor does harm somebody left behind when they died, or a blow on a pet whose owner is dead:
@@ -322,7 +358,7 @@ public class FightDtoImp implements FightDto {
 
     /**
      * The fight that goes on after somebody has died in it, or empty when nobody in it but the
-     * deceased was ever hit.
+     * deceased was ever hit and nobody it holds a notice for may step in for them.
      * <p>
      * A death takes the fight with it, as its case's record. Everybody else in a brawl was then in
      * no fight at all: out of combat on the spot, and the next blow between two of them read as the
@@ -344,15 +380,24 @@ public class FightDtoImp implements FightDto {
      * <p>
      * The deceased starts afresh with everybody: no exchange with them is remembered and no notice
      * about them is kept, so the next blow on them or by them is told as a first blow.
+     *
+     * @param stepInOutlivesTheDefended whether somebody told they may defend the deceased may still
+     *                                  step in once they are dead: defending others is on, and the
+     *                                  grace after the killing is longer than nothing. When not, a
+     *                                  notice keeps no fight going.
      */
-    public @NotNull Optional<FightDtoImp> carriedOnAfter(@NotNull UUID deceased) {
+    public @NotNull Optional<FightDtoImp> carriedOnAfter(@NotNull UUID deceased, boolean stepInOutlivesTheDefended) {
         // A side, not who was there: a hit on somebody's wolf is a hit on them.
         boolean somebodyElseWasHit = attacks.stream().anyMatch(attack ->
                 !deceased.equals(attack.answeringVictim()) && !deceased.equals(attack.victimUniqueIdentifier()));
-        if (!somebodyElseWasHit) {
+        FightPrune prune = prune();
+        // Somebody told they may defend the deceased may still step in against their killer, for a
+        // grace after the death: that needs the notice, the killing blow and the blows before it.
+        boolean somebodyMayStillDefendThem = stepInOutlivesTheDefended && prune.notices().stream()
+                .anyMatch(notice -> deceased.equals(notice.victim()) && notice.lives().isPresent());
+        if (!somebodyElseWasHit && !somebodyMayStillDefendThem) {
             return Optional.empty();
         }
-        FightPrune prune = prune();
         return Optional.of(goneOnAfter(deceased, prune.hits().stream().map(AttackRowMapper::copy).toList(), UUID.randomUUID(), prune));
     }
 

@@ -178,10 +178,13 @@ public final class FightRouting {
     /**
      * Leaves everybody else in the fight a death has just closed in a fight of their own, as it
      * stood. After the killing blow is stamped: see {@link FightDtoImp#carriedOnAfter}.
+     *
+     * @param rule whether a told bystander may still defend the deceased once they are dead
      */
-    public static void carryOn(@NotNull FightManager fightManager, @NotNull FightDto closed, @NotNull UUID deceased) {
+    public static void carryOn(@NotNull FightManager fightManager, @NotNull FightDto closed, @NotNull UUID deceased,
+                               @NotNull AttributionRule rule) {
         if (closed instanceof FightDtoImp fight) {
-            fight.carriedOnAfter(deceased).ifPresent(fightManager::addFight);
+            fight.carriedOnAfter(deceased, rule.defendOthers() && rule.stepInGraceMs() > 0L).ifPresent(fightManager::addFight);
         }
     }
 

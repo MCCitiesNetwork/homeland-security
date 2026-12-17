@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.jetbrains.annotations.NotNull;
@@ -17,15 +18,19 @@ import java.util.function.Predicate;
  * Asked in one place so those three cannot drift apart. Asked separately, each with its own list of
  * exceptions, the notices promised "no wanted point" in worlds that never open a case at all.
  * <p>
- * Killing is not a crime:
+ * Killing is not a crime, and {@link #judge} says which of these is why:
  * <ul>
- *     <li>in a world outside the investigation worlds - lobbies, minigame worlds;</li>
+ *     <li>in a world outside the investigation worlds - lobbies, minigame worlds ({@link Lawfulness#PLACE});</li>
+ *     <li>between two duellists, and only between them ({@link Lawfulness#DUEL});</li>
  *     <li>when the victim consented to being killed - read from the victim alone, because consent is
- *         theirs to give and nobody else's to need;</li>
- *     <li>between two duellists, and only between them;</li>
+ *         theirs to give and nobody else's to need ({@link Lawfulness#CONSENT});</li>
  *     <li>where a region switches murder cases off - judged where the victim is, so a fight that
- *         spills out of an arena is a crime outside it.</li>
+ *         spills out of an arena is a crime outside it ({@link Lawfulness#PLACE}).</li>
  * </ul>
+ * A duel is asked before consent: it is the one reason that keeps a hit from opening an exchange,
+ * so where both hold, the stricter one is kept. A region that makes no case is asked before consent:
+ * the fight notices are silent only for the place, and in such a region nothing is a crime to
+ * promise anything about, whoever consented.
  * What else a death checks before opening a case - a suicide, a pet put down by its owner, nobody to
  * blame - is about that one death rather than about where and between whom fighting is a crime, and
  * stays with the death.
@@ -79,13 +84,52 @@ public final class CrimeScope {
      * @param where      where the victim is
      */
     public boolean isCrime(@NotNull UUID victim, @NotNull UUID victimSide, @NotNull UUID killer, @NotNull Location where) {
-        if (!inScope(victim, where)) {
-            return false;
+        return inScope(victim, where) && !duelling.test(victimSide, killer) && regionOpensCases.test(where);
+    }
+
+    /**
+     * Why killing would be no crime here, or that it would be one: the world, then a duel, then the
+     * region, then consent. The region is the one answer that costs a WorldGuard query: a duel's hit
+     * does not ask it, and {@link #isCrime} asks it only where no earlier exemption answers. A hit on
+     * somebody who consented asks it here, since only the region tells a place that makes no case from
+     * consent; that is the query every hit on somebody who did not consent makes as well.
+     *
+     * @param victim     the player or pet who would die
+     * @param victimSide the victim, or the owner of the pet
+     * @param killer     the player who answers for the killing
+     * @param where      where the victim is
+     */
+    public @NotNull Lawfulness judge(@NotNull UUID victim, @NotNull UUID victimSide, @NotNull UUID killer, @NotNull Location where) {
+        World world = where.getWorld();
+        if (world != null && !investigationWorld.test(world)) {
+            return Lawfulness.PLACE;
         }
         if (duelling.test(victimSide, killer)) {
-            return false;
+            return Lawfulness.DUEL;
         }
-        return regionOpensCases.test(where);
+        if (!regionOpensCases.test(where)) {
+            return Lawfulness.PLACE;
+        }
+        return consentedToBeingKilled.test(victim) ? Lawfulness.CONSENT : Lawfulness.CRIME;
+    }
+
+    /**
+     * As {@link #judge}, with any duel between the two set aside: what killing a player would be once
+     * a duel the death ends is over. A duel hides every other reason, so a dead duellist who consented,
+     * or who died where the region makes no case, is still no crime to kill once it ends.
+     *
+     * @param victim the player who would die
+     * @param where  where the victim is
+     */
+    public @NotNull Lawfulness judgeOnceTheDuelEnds(@NotNull UUID victim, @NotNull Location where) {
+        World world = where.getWorld();
+        if (world != null && !investigationWorld.test(world)) {
+            return Lawfulness.PLACE;
+        }
+        if (!regionOpensCases.test(where)) {
+            return Lawfulness.PLACE;
+        }
+        return consentedToBeingKilled.test(victim) ? Lawfulness.CONSENT : Lawfulness.CRIME;
     }
 
     /**

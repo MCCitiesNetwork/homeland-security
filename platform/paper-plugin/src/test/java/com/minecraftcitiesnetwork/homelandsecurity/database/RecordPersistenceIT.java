@@ -93,7 +93,7 @@ class RecordPersistenceIT {
         WantedLevelHistoryEntryDto charge = History.entry(Players.named("charge"), criminal,
                 Times.T0 + 1_001, 2, 5, "officer:" + Players.ALICE, "Murder of Steve", Players.named("case"), "{\"points\":3}",
                 47, Players.named("removed-charge"), OptionalLong.of(126_011L),
-                Players.named("the-victim"), new ChargeJudgement(31_000L, 0.75D, true));
+                Players.named("the-victim"), new ChargeJudgement(31_000L, 0.75D, true, 7_000L));
         WantedLevelHistoryEntryDto bare = History.entry(Players.named("bare"), criminal,
                 Times.T0 + 2_002, 5, 4, null, null, null, null, null, null, OptionalLong.empty());
 
@@ -129,9 +129,9 @@ class RecordPersistenceIT {
         wanted.recordWantedLevelChange(WantedLevelChange.of("player:Officer", 1).reason("Bare").build());
         wanted.recordWantedLevelChange(WantedLevelChange.of("system:case-solved", 3).reason("Full").investigation(caseId)
                 .metadata("Victim: Steve").sentenceMinutes(45).fineCents(126_011L).victim(victim)
-                .judgedBy(new ChargeJudgement(31_000L, 0.75D, true)).build());
+                .judgedBy(new ChargeJudgement(31_000L, 0.75D, true, 7_000L)).build());
         wanted.recordWantedLevelChange(WantedLevelChange.of("admin:console", -2).reason("Reduced").sentenceMinutes(30)
-                .fineCents(500L).victim(victim).judgedBy(new ChargeJudgement(1L, 0.5D, false)).build());
+                .fineCents(500L).victim(victim).judgedBy(new ChargeJudgement(1L, 0.5D, false, 9_000L)).build());
         writer.saveCriminalRecord(new CriminalRecordImp(criminal, Times.T0, 2, Mockito.mock(InvestigationManager.class))).join();
         awaitStoredChanges(criminal, 3);
 
@@ -149,6 +149,7 @@ class RecordPersistenceIT {
         Assertions.assertThat(bare.judgedWindowMs()).isNull();
         Assertions.assertThat(bare.judgedShare()).isNull();
         Assertions.assertThat(bare.judgedDefendOthers()).isNull();
+        Assertions.assertThat(bare.judgedStepInGraceMs()).isNull();
         Assertions.assertThat(bare.victimUniqueIdentifier()).isNull();
 
         WantedLevelHistoryEntity full = byReason.get("Full");
@@ -160,6 +161,8 @@ class RecordPersistenceIT {
         Assertions.assertThat(full.judgedWindowMs()).isEqualTo(31_000L);
         Assertions.assertThat(full.judgedShare()).isEqualTo(0.75D);
         Assertions.assertThat(full.judgedDefendOthers()).isTrue();
+        Assertions.assertThat(full.judgedStepInGraceMs()).isEqualTo(7_000L);
+        Assertions.assertThat(full.judgement()).contains(new ChargeJudgement(31_000L, 0.75D, true, 7_000L));
 
         WantedLevelHistoryEntity reduced = byReason.get("Reduced");
         Assertions.assertThat(reduced.sentenceMinutes()).as("a reduction is not a charge").isNull();
@@ -168,6 +171,7 @@ class RecordPersistenceIT {
         Assertions.assertThat(reduced.judgedWindowMs()).isNull();
         Assertions.assertThat(reduced.judgedShare()).isNull();
         Assertions.assertThat(reduced.judgedDefendOthers()).isNull();
+        Assertions.assertThat(reduced.judgedStepInGraceMs()).isNull();
     }
 
     @Test

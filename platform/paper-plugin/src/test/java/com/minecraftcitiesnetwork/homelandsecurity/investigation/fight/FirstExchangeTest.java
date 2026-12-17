@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.TimestampDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
@@ -83,13 +84,28 @@ class FirstExchangeTest {
     @DisplayName("the blows of a duel are no exchange: the first blow after it is told as a first blow")
     void aLawfulHitStartsNoExchange() {
         AttackDto duelling = hit(Players.ALICE, Players.BOB);
-        ((RecordedAttack) duelling).answers(Players.ALICE, Players.BOB, true);
+        ((RecordedAttack) duelling).answers(Players.ALICE, Players.BOB, Lawfulness.DUEL);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, duelling, observer, _ -> 0);
         heard.clear();
 
         route(hit(Players.ALICE, Players.BOB), Players.ALICE, Players.BOB);
 
         Assertions.assertThat(heard).containsExactly("ALICE>BOB");
+    }
+
+    @Test
+    @DisplayName("who somebody has an exchange going with is whoever answers on the other side, and not a duellist they only hit lawfully")
+    void exchangedWithNamesTheOtherSides() {
+        route(hit(Players.ALICE, Players.BOB), Players.ALICE, Players.BOB);
+        AttackDto duelling = hit(Players.ALICE, Players.CARL);
+        ((RecordedAttack) duelling).answers(Players.ALICE, Players.CARL, Lawfulness.DUEL);
+        FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, duelling, observer, _ -> 0);
+
+        FightDtoImp open = FightRouting.findOpenFightForParticipant(fights, () -> FightLimits.DEFAULT, Players.ALICE).orElseThrow();
+
+        Assertions.assertThat(open.exchangedWith(Players.ALICE)).containsExactly(Players.BOB);
+        Assertions.assertThat(open.exchangedWith(Players.BOB)).containsExactly(Players.ALICE);
+        Assertions.assertThat(open.exchangedWith(Players.CARL)).isEmpty();
     }
 
     @Test
@@ -100,7 +116,7 @@ class FirstExchangeTest {
         heard.clear();
 
         FightDto closed = FightRouting.closeOrCreateFallbackFight(fights, () -> FightLimits.DEFAULT, Players.BOB);
-        FightRouting.carryOn(fights, closed, Players.BOB);
+        FightRouting.carryOn(fights, closed, Players.BOB, AttributionRule.DEFAULT);
 
         Assertions.assertThat(closed.attacks()).as("the case keeps the whole fight").hasSize(2);
         Optional<FightDtoImp> goingOn = FightRouting.findOpenFightForParticipant(fights, () -> FightLimits.DEFAULT, Players.CARL);
@@ -126,7 +142,7 @@ class FirstExchangeTest {
         routeByNobody(ownFall, Players.ALICE);
 
         FightDto closed = FightRouting.closeOrCreateFallbackFight(fights, () -> FightLimits.DEFAULT, Players.ALICE);
-        FightRouting.carryOn(fights, closed, Players.ALICE);
+        FightRouting.carryOn(fights, closed, Players.ALICE, AttributionRule.DEFAULT);
 
         Optional<FightDtoImp> bobs = FightRouting.findOpenFightForParticipant(fights, () -> FightLimits.DEFAULT, Players.BOB);
         Assertions.assertThat(bobs).as("Bob was beaten by Alice, and her dying does not undo it").isPresent();
@@ -142,7 +158,7 @@ class FirstExchangeTest {
         route(hit(Players.ALICE, Players.BOB), Players.ALICE, Players.BOB);
 
         FightDto closed = FightRouting.closeOrCreateFallbackFight(fights, () -> FightLimits.DEFAULT, Players.BOB);
-        FightRouting.carryOn(fights, closed, Players.BOB);
+        FightRouting.carryOn(fights, closed, Players.BOB, AttributionRule.DEFAULT);
 
         Assertions.assertThat(FightRouting.findOpenFightForParticipant(fights, () -> FightLimits.DEFAULT, Players.ALICE)).isEmpty();
     }
@@ -153,9 +169,11 @@ class FirstExchangeTest {
         route(hit(Players.ALICE, Players.BOB), Players.ALICE, Players.BOB);
         route(hit(Players.ALICE, Players.CARL), Players.ALICE, Players.CARL);
         route(killing(Players.ALICE, Players.BOB), Players.ALICE, Players.BOB);
-        FightRouting.carryOn(fights, FightRouting.closeOrCreateFallbackFight(fights, () -> FightLimits.DEFAULT, Players.BOB), Players.BOB);
+        FightRouting.carryOn(fights, FightRouting.closeOrCreateFallbackFight(fights, () -> FightLimits.DEFAULT, Players.BOB),
+                Players.BOB, AttributionRule.DEFAULT);
         route(killing(Players.ALICE, Players.CARL), Players.ALICE, Players.CARL);
-        FightRouting.carryOn(fights, FightRouting.closeOrCreateFallbackFight(fights, () -> FightLimits.DEFAULT, Players.CARL), Players.CARL);
+        FightRouting.carryOn(fights, FightRouting.closeOrCreateFallbackFight(fights, () -> FightLimits.DEFAULT, Players.CARL),
+                Players.CARL, AttributionRule.DEFAULT);
         Assertions.assertThat(FightRouting.findOpenFightForParticipant(fights, () -> FightLimits.DEFAULT, Players.ALICE))
                 .as("Alice's blows on Bob keep the fight going").isPresent();
         heard.clear();
@@ -260,7 +278,7 @@ class FirstExchangeTest {
         heard.clear();
         // Her wolf bites Bob while she is dead, inside a duel of theirs.
         AttackDto bite = at(0L, REX, Players.BOB);
-        ((RecordedAttack) bite).answers(Players.ALICE, Players.BOB, true);
+        ((RecordedAttack) bite).answers(Players.ALICE, Players.BOB, Lawfulness.DUEL);
         ((RecordedAttack) bite).inLives(0, 0);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, bite, observer, _ -> 0);
         routeIn(at(2_000L, Players.ALICE, Players.BOB), Players.ALICE, Players.BOB, 1, 0);
@@ -297,18 +315,18 @@ class FirstExchangeTest {
     }
 
     private void routeIn(AttackDto attack, UUID answeringAttacker, UUID answeringVictim, int attackerLife, int victimSideLife) {
-        ((RecordedAttack) attack).answers(answeringAttacker, answeringVictim, false);
+        ((RecordedAttack) attack).answers(answeringAttacker, answeringVictim, Lawfulness.CRIME);
         ((RecordedAttack) attack).inLives(attackerLife, victimSideLife);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, attack, observer, _ -> 0);
     }
 
     private void route(AttackDto attack, UUID answeringAttacker, UUID answeringVictim) {
-        ((RecordedAttack) attack).answers(answeringAttacker, answeringVictim, false);
+        ((RecordedAttack) attack).answers(answeringAttacker, answeringVictim, Lawfulness.CRIME);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, attack, observer, _ -> 0);
     }
 
     private void routeByNobody(AttackDto attack, UUID answeringVictim) {
-        ((RecordedAttack) attack).answeredByNobody(answeringVictim, false);
+        ((RecordedAttack) attack).answeredByNobody(answeringVictim, Lawfulness.CRIME);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, attack, observer, _ -> 0);
     }
 

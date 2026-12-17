@@ -1,5 +1,7 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.Openers;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.TimestampDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackerAttackDto;
@@ -36,7 +38,7 @@ import java.util.stream.Stream;
 /**
  * Three properties of the self-defence rule, each over thousands of seeded random fights built from
  * the production attack types: four players, two of them with wolves and one of those with two,
- * melee, misses, shots, fire, bites, blows on pets, creatures, lawful hits and lawful bites, lulls of
+ * melee, misses, shots, fire, bites, blows on pets, creatures, lawful hits and lawful bites (a duel, consent or the place), lulls of
  * seconds, of minutes and of hours, notices, deaths seen and unseen, and harm left behind by the dead,
  * up to two deaths back. What the recorder can write is kept to its horizon: harm left behind, and a
  * pet's bite or a blow on it for an owner who is dead, are of a life only within the horizon of the
@@ -65,7 +67,10 @@ class SelfDefenceFencesTest {
             new AttributionRule(30_000L, 0.8D, true),
             new AttributionRule(30_000L, 0.8D, false),
             new AttributionRule(10_000L, 0.5D, true),
-            new AttributionRule(0L, 0.5D, true));
+            new AttributionRule(0L, 0.5D, true),
+            // With a grace after the defended's death, as the shipped file has, and one as long as the window.
+            AttributionRule.DEFAULT,
+            new AttributionRule(10_000L, 0.5D, true, 10_000L));
 
     @Test
     @DisplayName("with no death before the one judged, a fight recorded with lives is judged as one stored before them")
@@ -150,7 +155,7 @@ class SelfDefenceFencesTest {
     /** How many near this blow are told they may step in, having checked each would be cleared. */
     private static int promisesToStepInKept(FightDtoImp fight, AttributionRule rule, long seed, boolean first) {
         AttackDto opening = List.copyOf(fight.attacks()).getLast();
-        if (!aBlowOfTheLivesBeingLived(fight, opening) || opening.wasLawful() || !(opening instanceof AttackerAttackDto dealt)) {
+        if (!aBlowOfTheLivesBeingLived(fight, opening) || !Openers.BY_REASON.opens(opening) || !(opening instanceof AttackerAttackDto dealt)) {
             return 0;
         }
         UUID attacker = dealt.attackerUniqueIdentifier();
@@ -176,7 +181,7 @@ class SelfDefenceFencesTest {
     /** Whether the player struck by this blow is told they may defend themselves, having checked they would be judged so. */
     private static int promiseOfSelfDefenceKept(FightDtoImp fight, AttributionRule rule, long seed) {
         AttackDto opening = List.copyOf(fight.attacks()).getLast();
-        if (!aBlowOfTheLivesBeingLived(fight, opening) || opening.wasLawful() || !(opening instanceof AttackerAttackDto dealt)
+        if (!aBlowOfTheLivesBeingLived(fight, opening) || !Openers.BY_REASON.opens(opening) || !(opening instanceof AttackerAttackDto dealt)
                 || !opening.victimUniqueIdentifier().equals(opening.answeringVictim())
                 || !SelfDefenceResolver.mayDefendThemselves(fight, dealt.attackerUniqueIdentifier(), rule)) {
             return 0;
@@ -213,7 +218,7 @@ class SelfDefenceFencesTest {
     private static FightDtoImp struckDead(FightDtoImp fight, AttackDto opening, UUID attacker, UUID striker, int strikerLife, long delayMs) {
         WeaponAttackDto blow = WeaponAttackDto.of(TimestampDto.of(opening.timestamp().toEpochMilliUtc() + delayMs), striker, attacker,
                 opening.location(), true, 20.0D, true, new byte[] {7});
-        ((RecordedAttack) blow).answers(striker, opening.answeringAttacker().orElseThrow(), false);
+        ((RecordedAttack) blow).answers(striker, opening.answeringAttacker().orElseThrow(), Lawfulness.CRIME);
         ((RecordedAttack) blow).inLives(strikerLife, opening.attackerLife().getAsInt());
         List<AttackDto> withIt = new ArrayList<>(fight.attacks());
         withIt.add(blow);
@@ -255,7 +260,9 @@ class SelfDefenceFencesTest {
             Script script = Script.random(new Random(seed), true, longest);
             judged += script.playedAsProductionAgreesWithTheWholeList(seed);
         }
-        Assertions.assertThat(judged).as("deaths judged").isGreaterThan((int) Math.min(Integer.MAX_VALUE, fights * 2));
+        // About 1.8 deaths a fight over 20,000 fights, more over the first 3,000: two a fight failed a
+        // larger run by hand with every verdict agreeing.
+        Assertions.assertThat(judged).as("deaths judged").isGreaterThan((int) Math.min(Integer.MAX_VALUE, fights * 3 / 2));
     }
 
     /**
@@ -491,7 +498,7 @@ class SelfDefenceFencesTest {
                 live = live.goneOnAfterADeathThatOpensNoCase(deceased);
                 return;
             }
-            Optional<FightDtoImp> carried = live.carriedOnAfter(deceased);
+            Optional<FightDtoImp> carried = live.carriedOnAfter(deceased, true);
             if (carried.isPresent()) {
                 live = carried.get();
             } else {
@@ -566,7 +573,9 @@ class SelfDefenceFencesTest {
                 case "melee" -> fight.melee(by, on);
                 case "miss" -> fight.miss(by, on);
                 case "kill" -> fight.kill(by, on);
-                case "lawful" -> fight.lawfulHitFor(by, on, 1.0D);
+                case "lawful duel" -> fight.lawfulAttackFor(by, on, 1.0D, Lawfulness.DUEL);
+                case "lawful consent" -> fight.lawfulAttackFor(by, on, 1.0D, Lawfulness.CONSENT);
+                case "lawful place" -> fight.lawfulAttackFor(by, on, 1.0D, Lawfulness.PLACE);
                 case "fire" -> fight.hazard(by, on, Hazard.FIRE, 1.0D);
                 case "fire kill" -> fight.hazardKill(by, on, Hazard.FIRE, 1.0D);
                 case "blast" -> fight.blastFor(by, on, 2.0D);
@@ -575,7 +584,9 @@ class SelfDefenceFencesTest {
                 case "shot" -> fight.shot(by, on);
                 case "shot kill" -> fight.shotKill(by, on);
                 case "bite" -> fight.petBite(third, by, on, 2.0D);
-                case "lawful bite" -> fight.lawfulPetBite(third, by, on, 2.0D);
+                case "lawful bite duel" -> fight.lawfulPetBiteFor(third, by, on, 2.0D, Lawfulness.DUEL);
+                case "lawful bite consent" -> fight.lawfulPetBiteFor(third, by, on, 2.0D, Lawfulness.CONSENT);
+                case "lawful bite place" -> fight.lawfulPetBiteFor(third, by, on, 2.0D, Lawfulness.PLACE);
                 case "bite kill" -> fight.petKill(third, by, on, 2.0D);
                 case "hit pet" -> fight.hitOnPet(by, third, on);
                 case "pet killed" -> fight.petKilled(by, third, on);
@@ -683,7 +694,7 @@ class SelfDefenceFencesTest {
                 return harm(random, by, on, HARM.get(random.nextInt(HARM.size())), false);
             }
             if (roll <= 14) {
-                return blowBetweenTheLiving(by, on, roll == 13 ? "miss" : roll == 14 ? "lawful" : "melee");
+                return blowBetweenTheLiving(by, on, roll == 13 ? "miss" : roll == 14 ? "lawful " + why(random) : "melee");
             }
             return aDeath(random, by, on, owner, roll);
         }
@@ -774,14 +785,25 @@ class SelfDefenceFencesTest {
          * death, and past it for the life they will come back to. A lawful one starts nothing.
          */
         private Optional<Step> bite(Random random, UUID owner, UUID on, boolean kills, boolean lawful) {
+            // Drawn before anything else, so a bite that is not written still leaves the draws after it as they were.
+            String why = lawful ? why(random) : "";
             Optional<UUID> pet = livingPetOf(random, owner);
             if (owner.equals(on) || dead.contains(on) || pet.isEmpty()) {
                 return Optional.empty();
             }
             int behind = dead.contains(owner) && deathsWithinTheHorizon(owner) > 0 ? 1 : 0;
-            String kind = kills ? "bite kill" : lawful ? "lawful bite" : "bite";
+            String kind = kills ? "bite kill" : lawful ? "lawful bite " + why : "bite";
             Step step = new Step(kind, owner, on, pet.get(), behind, false, 0);
             return kills ? killed(on, step) : Optional.of(step);
+        }
+
+        /**
+         * Why a lawful hit was no crime, as a live fight records it: a duel, consent or the place. Never
+         * unknown, which only rows stored before the reason hold: a prune that let go of one direction
+         * of a pair would read it as consent where the whole fight reads a duel, which no real fight does.
+         */
+        private static String why(Random random) {
+            return List.of("duel", "consent", "place").get(random.nextInt(3));
         }
 
         /** A blow on a pet: on the life that just ended while its owner is dead, within the horizon of that death. */

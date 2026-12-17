@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.hazard;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Hazard;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -60,19 +61,19 @@ public final class HazardBlame {
      * @param attacker   who did it
      * @param causeBytes what they did it with, as an attack stores a weapon; empty for bare hands
      * @param tick       when
-     * @param lawful     whether it was no crime as it landed, inside a duel say. What it sends them
+     * @param lawfulness why it was no crime as it landed, inside a duel say, or that it was one. What it sends them
      *                   into is judged as it was, whatever has changed by the time they land
      * @param attackerLife which life of the attacker the hit that moved them is of: an arrow loosed, TNT
      *                   lit before they died is of the life that ended, and so is what it sends them
      *                   into, as of the same life by construction
      */
-    public record Contact(@NotNull UUID attacker, byte @NotNull [] causeBytes, long tick, boolean lawful, int attackerLife) {
+    public record Contact(@NotNull UUID attacker, byte @NotNull [] causeBytes, long tick, @NotNull Lawfulness lawfulness, int attackerLife) {
 
-        public Contact(@NotNull UUID attacker, byte @NotNull [] causeBytes, long tick, boolean lawful, int attackerLife) {
+        public Contact(@NotNull UUID attacker, byte @NotNull [] causeBytes, long tick, @NotNull Lawfulness lawfulness, int attackerLife) {
             this.attacker = attacker;
             this.causeBytes = causeBytes.clone();
             this.tick = tick;
-            this.lawful = lawful;
+            this.lawfulness = lawfulness;
             this.attackerLife = attackerLife;
         }
 
@@ -86,12 +87,12 @@ public final class HazardBlame {
         @Override
         public boolean equals(@Nullable Object other) {
             return other instanceof Contact that && attacker.equals(that.attacker) && Arrays.equals(causeBytes, that.causeBytes)
-                    && tick == that.tick && lawful == that.lawful && attackerLife == that.attackerLife;
+                    && tick == that.tick && lawfulness == that.lawfulness && attackerLife == that.attackerLife;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(attacker, Arrays.hashCode(causeBytes), tick, lawful, attackerLife);
+            return Objects.hash(attacker, Arrays.hashCode(causeBytes), tick, lawfulness, attackerLife);
         }
     }
 
@@ -101,10 +102,10 @@ public final class HazardBlame {
      * A player hit, pulled or launched somebody. Replaces what was there, unless they are in the
      * air from it. Doing it to yourself is {@link #interrupted}: it is your own flight now.
      *
-     * @param lawful       whether it was no crime as it landed
+     * @param lawfulness   why it was no crime as it landed, or that it was one
      * @param attackerLife which life of the attacker the hit that moved them is of
      */
-    public void contact(@NotNull UUID victim, @NotNull UUID attacker, byte @NotNull [] causeBytes, long tick, boolean lawful,
+    public void contact(@NotNull UUID victim, @NotNull UUID attacker, byte @NotNull [] causeBytes, long tick, @NotNull Lawfulness lawfulness,
                         int attackerLife) {
         if (victim.equals(attacker)) {
             interrupted(victim);
@@ -114,7 +115,7 @@ public final class HazardBlame {
         if (following != null && following.airborne()) {
             return;
         }
-        byVictim.put(victim, new Following(new Contact(attacker, causeBytes, tick, lawful, attackerLife)));
+        byVictim.put(victim, new Following(new Contact(attacker, causeBytes, tick, lawfulness, attackerLife)));
     }
 
     /**

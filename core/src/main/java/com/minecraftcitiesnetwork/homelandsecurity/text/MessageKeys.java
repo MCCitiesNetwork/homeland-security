@@ -408,7 +408,18 @@ public final class MessageKeys {
     public static final @NotNull String FIGHT_STARTED_VICTIM_INDIRECT = "fight.started-victim-indirect";
     public static final @NotNull String FIGHT_STARTED_VICTIM_NO_PROMISE = "fight.started-victim-no-promise";
     public static final @NotNull String FIGHT_PET_LABEL = "fight.pet-label";
+    public static final @NotNull String FIGHT_BAR_LINE = "fight.bar-line";
+    public static final @NotNull String FIGHT_OVER_LINE = "fight.over-line";
+    public static final @NotNull String FIGHT_OVER_FLASH_LINE = "fight.over-flash-line";
     public static final @NotNull String FIGHT_DEFEND_OTHERS = "fight.defend-others";
+    public static final @NotNull String FIGHT_STEPPED_IN = "fight.stepped-in-line";
+    public static final @NotNull String FIGHT_STEPPED_IN_AGAINST = "fight.stepped-in-against-line";
+    public static final @NotNull String FIGHT_STEP_IN_BAR = "fight.step-in-bar-line";
+    public static final @NotNull String FIGHT_STEP_IN_GRACE_BAR = "fight.step-in-grace-bar-line";
+    public static final @NotNull String FIGHT_STEP_IN_OVER_LINE = "fight.step-in-over-line";
+    public static final @NotNull String FIGHT_STEP_IN_OVER_FLASH_LINE = "fight.step-in-over-flash-line";
+    public static final @NotNull String FIGHT_OVER_AFTER_DEATH_LINE = "fight.over-after-death-line";
+    public static final @NotNull String FIGHT_OVER_ON_RESPAWN_LINE = "fight.over-on-respawn-line";
 
     // duel
     public static final @NotNull String DUEL_CHALLENGE_SENT = "duel.challenge-sent";
@@ -425,6 +436,9 @@ public final class MessageKeys {
     public static final @NotNull String DUEL_ENDED_DIED = "duel.ended-died";
     public static final @NotNull String DUEL_INTERRUPTED = "duel.interrupted";
     public static final @NotNull String DUEL_INTERRUPTED_OUTSIDER = "duel.interrupted-outsider";
+    public static final @NotNull String DUEL_BAR_LINE = "duel.bar-line";
+    public static final @NotNull String DUEL_OVER_LINE = "duel.over-line";
+    public static final @NotNull String DUEL_OVER_FLASH_LINE = "duel.over-flash-line";
     public static final @NotNull String DUEL_INTERRUPTED_BAR = "duel.interrupted-bar";
     public static final @NotNull String DUEL_INTERRUPTED_BAR_FLASH = "duel.interrupted-bar-flash";
     public static final @NotNull String DUEL_ENDED_BY = "duel.ended-by";

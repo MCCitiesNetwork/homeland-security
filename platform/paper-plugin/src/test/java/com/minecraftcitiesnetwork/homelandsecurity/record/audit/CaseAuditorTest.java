@@ -59,7 +59,7 @@ class CaseAuditorTest {
     void onlyTheAwardsPointsAreJudgedAgain() {
         WantedLevelHistoryEntity awarded = point(id("awarded"), Players.ALICE, 0, 1, null, null);
         WantedLevelHistoryEntity reinstated = new WantedLevelHistoryEntity(id("reinstated"), Players.BOB, T0 + 5, 0, 1, "player:Reviewer",
-                "Murder of Steve", CASE, null, 15, null, 840_00L, null, null, null, null);
+                "Murder of Steve", CASE, null, 15, null, 840_00L, null, null, null, null, null);
 
         Assertions.assertThat(CaseAuditor.isTheAwards(awarded)).isTrue();
         Assertions.assertThat(CaseAuditor.isTheAwards(reinstated)).isFalse();
@@ -147,12 +147,54 @@ class CaseAuditorTest {
         Assertions.assertThat(ran.get()).isNotNull().isNotSameAs(caller);
     }
 
+    @Test
+    @DisplayName("a case from before 2.0.0 is read with the death just before it: a told bystander who came just too late is cleared")
+    void aSplitCaseIsReadWithTheOneBefore() {
+        FightDtoImp alices = Fights.fight().livesNotRecorded().melee(Players.BOB, Players.ALICE)
+                .told(Players.BOB, Players.ALICE, Players.CARL).melee(Players.BOB, Players.ALICE).kill(Players.BOB, Players.ALICE).build();
+        FightDtoImp bobs = Fights.fight().livesNotRecorded().pause(10)
+                .melee(Players.CARL, Players.BOB).kill(Players.CARL, Players.BOB).build();
+        List<CaseAuditor.Snapshot> cases = List.of(
+                new CaseAuditor.Snapshot(Mockito.mock(MurderInvestigation.class), id("alice's case"), Players.ALICE, alices, "SOLVED"),
+                new CaseAuditor.Snapshot(Mockito.mock(MurderInvestigation.class), CASE, Players.BOB, bobs, "SOLVED"));
+        List<WantedLevelHistoryEntity> carls = List.of(point(id("carl's point"), Players.CARL, 0, 1, null, null));
+
+        Assertions.assertThat(CaseAuditor.judgeOn(Runnable::run, cases, carls, AttributionRule.DEFAULT).join())
+                .singleElement()
+                .satisfies(found -> Assertions.assertThat(found.finding().cleared()).containsExactly(Players.CARL));
+        Assertions.assertThat(CaseAuditor.judgeOn(Runnable::run, cases.subList(1, 2), carls, AttributionRule.DEFAULT).join()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the case before is looked for as far back as the rule each point was filed under reaches, its grace included")
+    void theCaseBeforeIsFoundByThePointsOwnRule() {
+        FightDtoImp alices = Fights.fight().livesNotRecorded().melee(Players.BOB, Players.ALICE)
+                .told(Players.BOB, Players.ALICE, Players.CARL).melee(Players.BOB, Players.ALICE).kill(Players.BOB, Players.ALICE).build();
+        FightDtoImp bobs = Fights.fight().livesNotRecorded().pause(10)
+                .melee(Players.CARL, Players.BOB).kill(Players.CARL, Players.BOB).build();
+        List<CaseAuditor.Snapshot> cases = List.of(
+                new CaseAuditor.Snapshot(Mockito.mock(MurderInvestigation.class), id("alice's case"), Players.ALICE, alices, "SOLVED"),
+                new CaseAuditor.Snapshot(Mockito.mock(MurderInvestigation.class), CASE, Players.BOB, bobs, "SOLVED"));
+        AttributionRule shortWindow = new AttributionRule(5_000L, 0.8D, true, 10_000L);
+        AttributionRule noGrace = new AttributionRule(5_000L, 0.8D, true, 0L);
+
+        Assertions.assertThat(CaseAuditor.judgeOn(Runnable::run, cases,
+                        List.of(point(id("carl's point"), Players.CARL, 0, 1, null, null)), shortWindow).join())
+                .as("a grace longer than the window").singleElement()
+                .satisfies(found -> Assertions.assertThat(found.finding().cleared()).containsExactly(Players.CARL));
+        Assertions.assertThat(CaseAuditor.judgeOn(Runnable::run, cases,
+                        List.of(point(id("carl's point"), Players.CARL, 0, 1, null, shortWindow)), noGrace).join())
+                .as("filed under a grace the server has since switched off").singleElement()
+                .satisfies(found -> Assertions.assertThat(found.finding().cleared()).containsExactly(Players.CARL));
+    }
+
     private static WantedLevelHistoryEntity point(UUID change, UUID criminal, int from, int to, UUID removes, AttributionRule judged) {
         return new WantedLevelHistoryEntity(change, criminal, T0 + change.hashCode() % 1_000, from, to, "system:case-solved",
                 "Murder of Steve", CASE, null, 15, removes, 840_00L,
                 judged == null ? null : judged.windowMs(),
                 judged == null ? null : judged.fairShareFraction(),
                 judged == null ? null : judged.defendOthers(),
+                judged == null ? null : judged.stepInGraceMs(),
                 null);
     }
 

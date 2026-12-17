@@ -43,6 +43,14 @@ class AttributionRulesTest {
     }
 
     @Test
+    @DisplayName("the step-in grace is read in milliseconds, and is never longer than the window")
+    void theGraceIsNoLongerThanTheWindow() {
+        Assertions.assertThat(AttributionRules.from(config(30, 0.8D, 10)).stepInGraceMs()).isEqualTo(10_000L);
+        Assertions.assertThat(AttributionRules.from(config(5, 0.8D, 10)).stepInGraceMs()).isEqualTo(5_000L);
+        Assertions.assertThat(AttributionRules.from(config(30, 0.8D, -3)).stepInGraceMs()).isZero();
+    }
+
+    @Test
     @DisplayName("a config that has not loaded reads as the shipped defaults, not as charge-everyone")
     void anAbsentConfigReadsAsTheShippedDefaults() {
         Assertions.assertThat(AttributionRules.from(() -> null)).isEqualTo(AttributionRule.DEFAULT);
@@ -61,6 +69,10 @@ class AttributionRulesTest {
     }
 
     private static InvestigationLifecycleSettings config(int windowSeconds, double fairShareFraction) {
+        return config(windowSeconds, fairShareFraction, 10);
+    }
+
+    private static InvestigationLifecycleSettings config(int windowSeconds, double fairShareFraction, int graceSeconds) {
         return new InvestigationLifecycleSettings(
                 30,
                 2,
@@ -82,8 +94,10 @@ class AttributionRulesTest {
                 1024,
                 32.0D,
                 false,
+                graceSeconds,
                 5,
                 1.0D,
-                10);
+                10,
+                true);
     }
 }

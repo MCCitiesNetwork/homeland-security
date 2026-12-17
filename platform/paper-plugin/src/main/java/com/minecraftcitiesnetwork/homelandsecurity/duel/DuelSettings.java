@@ -17,7 +17,8 @@ public record DuelSettings(
         @Setting("end-on-death") boolean endOnDeath,
         @Setting("end-when-interrupted") boolean endWhenInterrupted,
         @Setting("interrupted-grace-seconds") double interruptedGraceSeconds,
-        @Setting("interrupted-grace-hits") int interruptedGraceHits
+        @Setting("interrupted-grace-hits") int interruptedGraceHits,
+        @Setting("duel-bar") boolean duelBar
 ) {
 
     private static final int DEFAULT_REQUEST_EXPIRY_SECONDS = 60;

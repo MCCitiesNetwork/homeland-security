@@ -14,6 +14,7 @@ import org.assertj.core.api.Assertions;
 
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.FightDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Hazard;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.StepInNotice;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Fights;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightDtoImp;
@@ -376,6 +377,72 @@ class SelfDefenceResolverTest {
                 .build();
 
         Assertions.assertThat(SelfDefenceResolver.wasDefending(brawl, Players.BOB, Players.ALICE, RULE)).isTrue();
+    }
+
+    // ---- a consent or place blow opens the exchange; a duel's does not ----
+
+    @Test
+    @DisplayName("a player who consented to being killed and struck back was defending themselves")
+    void aConsentingPlayerWhoStrikesBackIsDefending() {
+        // The report: BOB had consent on. ALICE attacked him, he hit back and killed her.
+        FightDto fight = Fights.fight()
+                .consentHitFor(Players.ALICE, Players.BOB, 4.0D)
+                .melee(Players.BOB, Players.ALICE)
+                .kill(Players.BOB, Players.ALICE)
+                .build();
+
+        Assertions.assertThat(SelfDefenceResolver.wasDefending(fight, Players.ALICE, Players.BOB, RULE)).isTrue();
+        Assertions.assertThat(SelfDefenceResolver.isSelfDefence(fight, Players.ALICE, RULE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a hit in a place that makes no case still opens the exchange it carries out of")
+    void aPlaceHitOpensTheExchange() {
+        FightDto fight = Fights.fight()
+                .lawfulAttackFor(Players.ALICE, Players.BOB, 4.0D, Lawfulness.PLACE)
+                .melee(Players.BOB, Players.ALICE)
+                .kill(Players.BOB, Players.ALICE)
+                .build();
+
+        Assertions.assertThat(SelfDefenceResolver.wasDefending(fight, Players.ALICE, Players.BOB, RULE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("stored before the reason: lawful one way only reads as consent")
+    void anUnknownOneSidedHitReadsAsConsent() {
+        // A fight as production stores it: one side's hits lawful, the other's not.
+        FightDto fight = Fights.fight()
+                .unknownHitFor(Players.ALICE, Players.BOB, 4.0D)
+                .melee(Players.BOB, Players.ALICE)
+                .kill(Players.BOB, Players.ALICE)
+                .build();
+
+        Assertions.assertThat(SelfDefenceResolver.wasDefending(fight, Players.ALICE, Players.BOB, RULE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("stored before the reason: lawful both ways reads as a duel, and the kill after it is charged")
+    void anUnknownTwoSidedHitReadsAsADuel() {
+        FightDto fight = Fights.fight()
+                .unknownHitFor(Players.ALICE, Players.BOB, 4.0D)
+                .unknownHitFor(Players.BOB, Players.ALICE, 4.0D)
+                .melee(Players.BOB, Players.ALICE)
+                .kill(Players.BOB, Players.ALICE)
+                .build();
+
+        Assertions.assertThat(SelfDefenceResolver.wasDefending(fight, Players.ALICE, Players.BOB, RULE)).isFalse();
+    }
+
+    @Test
+    @DisplayName("a one-sided duel is still a duel: the kill after it ends is charged")
+    void aOneSidedDuelOpensNothing() {
+        FightDto fight = Fights.fight()
+                .lawfulHitFor(Players.ALICE, Players.BOB, 4.0D)
+                .melee(Players.BOB, Players.ALICE)
+                .kill(Players.BOB, Players.ALICE)
+                .build();
+
+        Assertions.assertThat(SelfDefenceResolver.wasDefending(fight, Players.ALICE, Players.BOB, RULE)).isFalse();
     }
 
     // ---- who is told they may step in: the notice has to be a promise the rule keeps ----
@@ -893,13 +960,15 @@ class SelfDefenceResolverTest {
     }
 
     @Test
-    @DisplayName("stepping in after the defended has died defends nobody, though the notice is kept")
+    @DisplayName("stepping in longer than the grace after the defended has died defends nobody, though the notice is kept")
     void aStepInAfterTheDefendedDiedIsNotDefence() {
-        // Bob attacks Carl, Alice is told, Bob kills Carl. Only then does Alice go for Bob, and she kills him.
+        // Bob attacks Carl, Alice is told, Bob kills Carl. Only eleven seconds later does Alice go for
+        // Bob, and she kills him.
         FightDto brawl = Fights.fight()
                 .melee(Players.BOB, Players.CARL)
                 .told(Players.BOB, Players.CARL, Players.ALICE)
                 .kill(Players.BOB, Players.CARL)
+                .pause(11)
                 .melee(Players.ALICE, Players.BOB)
                 .kill(Players.ALICE, Players.BOB)
                 .build();
@@ -1387,7 +1456,7 @@ class SelfDefenceResolverTest {
     }
 
     @Test
-    @DisplayName("Carl stepped in only after Dana had killed Bob: Bob was defending himself, Carl defended nobody")
+    @DisplayName("Carl stepped in only past the grace after Dana had killed Bob: Bob was defending himself, Carl defended nobody")
     void aBystanderWhoSteppedInAfterTheDefendedDiedIsNot() {
         FightDto fight = Fights.fight()
                 .melee(Players.DANA, Players.BOB)
@@ -1395,6 +1464,7 @@ class SelfDefenceResolverTest {
                 .melee(Players.BOB, Players.DANA)
                 .kill(Players.DANA, Players.BOB)
                 .hazard(Players.BOB, Players.DANA, Hazard.FIRE, 1.0).ofAnEarlierLife()
+                .pause(11)
                 .melee(Players.CARL, Players.DANA)
                 .hazardKill(Players.BOB, Players.DANA, Hazard.FIRE, 1.0).ofAnEarlierLife()
                 .build();
@@ -1802,8 +1872,8 @@ class SelfDefenceResolverTest {
     }
 
     /**
-     * P3. Alice opens on Bob and kills him, and on the same tick his thorns, answering her blow,
-     * kill her. The recorder writes that blow after his death on the tick, as of the life that ended
+     * P3. Alice opens on Bob and kills him, and on the same tick a blow of his, answering hers,
+     * kills her. The recorder writes that blow after his death on the tick, as of the life that ended
      * ({@code PlayerLives.lifeBegun}): he was defending. Read by its place after his death, it was his
      * next life striking first.
      */

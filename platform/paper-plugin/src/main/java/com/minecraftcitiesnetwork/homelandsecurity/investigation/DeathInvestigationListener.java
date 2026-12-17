@@ -19,6 +19,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.Kil
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.KillingBlows;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.WhoAnswers;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.clue.ClueCollector;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightOverNotices;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightRecorder;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightLimits;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightParticipants;
@@ -63,6 +64,7 @@ public final class DeathInvestigationListener implements Listener {
     private final @NotNull Supplier<FightLimits> fightLimits;
     private final @NotNull Supplier<ClueCollector> clueCollector;
     private final @NotNull Supplier<FightRecorder> fightRecorder;
+    private final @NotNull Supplier<FightOverNotices> fightOverNotices;
     private final @NotNull Supplier<CrimeScope> crimeScope;
     private final @NotNull Supplier<DuelManager> duelManager;
     private final @NotNull Supplier<CrimeSceneManager> crimeSceneManager;
@@ -80,7 +82,8 @@ public final class DeathInvestigationListener implements Listener {
 
     public DeathInvestigationListener(@NotNull Plugin plugin, @NotNull Logger logger, @NotNull Supplier<FightManager> fightManager,
             @NotNull Supplier<InvestigationLifecycleSettings> investigationLifecycleConfig, @NotNull Supplier<ClueCollector> clueCollector,
-            @NotNull Supplier<FightRecorder> fightRecorder, @NotNull Supplier<CrimeScope> crimeScope, @NotNull Supplier<DuelManager> duelManager,
+            @NotNull Supplier<FightRecorder> fightRecorder, @NotNull Supplier<FightOverNotices> fightOverNotices,
+            @NotNull Supplier<CrimeScope> crimeScope, @NotNull Supplier<DuelManager> duelManager,
             @NotNull Supplier<CrimeSceneManager> crimeSceneManager, @NotNull Supplier<InvestigationManager> investigationManager,
             @NotNull Supplier<OwnDeathTargetResolver> ownDeathTargetResolver, @NotNull Supplier<EmergencyTargetingSettings> emergencyTargetingConfig) {
         this.fightManager = fightManager;
@@ -88,6 +91,7 @@ public final class DeathInvestigationListener implements Listener {
         this.logger = logger;
         this.clueCollector = clueCollector;
         this.fightRecorder = fightRecorder;
+        this.fightOverNotices = fightOverNotices;
         this.crimeScope = crimeScope;
         this.duelManager = duelManager;
         this.crimeSceneManager = crimeSceneManager;
@@ -123,7 +127,12 @@ public final class DeathInvestigationListener implements Listener {
         // Whatever this player set going before now - a burn, an arrow, lit TNT - lands from here on
         // for the life that ended. Noted before anything else, for every death of a player.
         if (victimEntity instanceof Player) {
-            fightRecorder.get().died(victimEntity.getUniqueId());
+            // A pet has nobody to read to, so only a player's death tells the fight over.
+            UUID deceased = victimEntity.getUniqueId();
+            Location where = victimEntity.getLocation();
+            fightOverNotices.get().died(deceased, fightRecorder.get().died(deceased),
+                    survivor -> FightOverNotices.warns(crimeScope.get().judge(deceased, deceased, survivor, where),
+                            duelManager.get().endsOnDeath(), () -> crimeScope.get().judgeOnceTheDuelEnds(deceased, where)));
         }
 
         // Silent too, where killing is not a crime at all: a world that makes no cases, a victim who
@@ -140,7 +149,7 @@ public final class DeathInvestigationListener implements Listener {
         UUID victimSide = WhoAnswers.forVictim(victimEntity);
         // A blow recorded as lawful is no crime to die of. Asked afresh, a landing after a duel ran
         // out mid-fall was a crime here and nobody's in the fight.
-        boolean lawfulBlow = lastHit.map(FightRecorder.LastHit::lawful).orElse(false);
+        boolean lawfulBlow = lastHit.map(hit -> hit.lawfulness().isLawful()).orElse(false);
         boolean crime = !lawfulBlow && killer
                 .map(answering -> crimeScope.get().isCrime(victimEntity.getUniqueId(), victimSide, answering, victimEntity.getLocation()))
                 .orElseGet(() -> crimeScope.get().isCrimeWithNoKiller(victimEntity.getUniqueId(), victimEntity.getLocation()));
@@ -237,7 +246,7 @@ public final class DeathInvestigationListener implements Listener {
         KillingBlows.stamp(fight, victimId, rule, timeOfDeath);
 
         // The case takes this fight as its record. Everybody else in it fights on.
-        FightRouting.carryOn(fightManager.get(), fight, victimId);
+        FightRouting.carryOn(fightManager.get(), fight, victimId, rule);
 
         // Who the rule names. A blow struck inside a duel, or on somebody who had consented, is in
         // the fight and is nobody's to answer for, so a duellist beaten down by the other and

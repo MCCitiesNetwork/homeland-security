@@ -101,6 +101,14 @@ defend-others-notice-radius-blocks: 25
 # struck first, and nobody is told they may.
 allow-defending-others: true
 
+# Seconds after an attacker kills the player they were attacking that a nearby player who was told
+# they may step in can still strike the attacker as defence. Judged at their first blow: a burn or a
+# fight that started in time and ends later is still defence. Only a killing that was a crime starts
+# it, and only for the attacker who did the killing. Told players see the time left at the top of
+# their screen. 0 turns it off: stepping in counts only while the player they defend is alive. It is
+# never longer than death-attribution-window-seconds; a negative value reads as 0.
+step-in-grace-seconds: 10
+
 # Seconds a hazard goes on counting as the doing of whoever put somebody in it. When a player
 # knocks, pulls or launches somebody - a punch, an arrow, a snowball, a fishing rod, a wind charge -
 # and a fall, the void, lava, fire, a cactus, suffocation, drowning or freezing then hurts them, that
@@ -120,3 +128,5 @@ hazard-kill-start-seconds: 1.0
 # The longest a fall may last and still be the doing of whoever started it, in seconds. A fall is
 # followed until they land, and one into the void never does. Zero or less uses the built-in 10.
 hazard-kill-max-flight-seconds: 10
+# Whether a player in a fight sees a bar at the top of the screen naming who they are fighting and counting down to when the fight ends on its own. Set false to show no bar.
+fight-bar: true

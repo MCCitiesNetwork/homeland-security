@@ -46,6 +46,10 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
  * @param allowDefendingOthers                whether stepping in against an attacker to save the
  *                                            player they are attacking counts as defence; off, only
  *                                            defending yourself does, and nobody is told they may
+ * @param stepInGraceSeconds                  seconds after the attacker killed the person being
+ *                                            defended that a told bystander's first blow on the
+ *                                            attacker still counts as stepping in. Negative reads as
+ *                                            zero, and it is never longer than the attribution window
  * @param hazardKillWindowSeconds             seconds a hazard goes on counting as the hit of whoever
  *                                            put somebody in it. Zero is a real setting, which
  *                                            switches the rule off; negative reads as zero
@@ -76,9 +80,11 @@ public record InvestigationLifecycleSettings(
         @Setting("near-miss-queue-size") int nearMissQueueSize,
         @Setting("defend-others-notice-radius-blocks") double defendOthersNoticeRadiusBlocks,
         @Setting("allow-defending-others") boolean allowDefendingOthers,
+        @Setting("step-in-grace-seconds") int stepInGraceSeconds,
         @Setting("hazard-kill-window-seconds") int hazardKillWindowSeconds,
         @Setting("hazard-kill-start-seconds") double hazardKillStartSeconds,
-        @Setting("hazard-kill-max-flight-seconds") int hazardKillMaxFlightSeconds
+        @Setting("hazard-kill-max-flight-seconds") int hazardKillMaxFlightSeconds,
+        @Setting("fight-bar") boolean fightBar
 ) {
 
     /** Used when {@code fight-inactivity-timeout-seconds} is not positive, and by {@code FightLimits.DEFAULT}, so the number is written once. */
@@ -100,6 +106,8 @@ public record InvestigationLifecycleSettings(
         fightInactivityTimeoutSeconds = fightInactivityTimeoutSeconds > 0 ? fightInactivityTimeoutSeconds : DEFAULT_FIGHT_INACTIVITY_SECONDS;
         fightMaxDistanceBlocks = fightMaxDistanceBlocks == 0 ? DEFAULT_FIGHT_MAX_DISTANCE_BLOCKS : fightMaxDistanceBlocks;
         deathAttributionWindowSeconds = deathAttributionWindowSeconds > 0 ? deathAttributionWindowSeconds : DEFAULT_DEATH_ATTRIBUTION_WINDOW_SECONDS;
+        // The grace extends an exchange, and an exchange ends at the window.
+        stepInGraceSeconds = Math.clamp(stepInGraceSeconds, 0, deathAttributionWindowSeconds);
         blameFairShareFraction = blameFairShareFraction < 0.0D ? DEFAULT_BLAME_FAIR_SHARE_FRACTION : blameFairShareFraction;
         hazardKillWindowSeconds = Math.max(0, hazardKillWindowSeconds);
         hazardKillStartSeconds = Double.isFinite(hazardKillStartSeconds) && hazardKillStartSeconds > 0.0D

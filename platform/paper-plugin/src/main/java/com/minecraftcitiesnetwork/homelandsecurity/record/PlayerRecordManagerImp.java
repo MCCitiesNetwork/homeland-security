@@ -414,6 +414,8 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                 judged.map(ChargeJudgement::windowMs).orElse(null),
                 judged.map(ChargeJudgement::fairShareFraction).orElse(null),
                 judged.map(ChargeJudgement::defendOthers).orElse(null),
+                judged.map(ChargeJudgement::stepInGraceMs).filter(OptionalLong::isPresent).map(OptionalLong::getAsLong)
+                        .orElse(null),
                 entry.victimUniqueIdentifier().orElse(null));
         return database.update(WantedLevelHistoryMapper.class, mapper -> mapper.upsert(row));
     }

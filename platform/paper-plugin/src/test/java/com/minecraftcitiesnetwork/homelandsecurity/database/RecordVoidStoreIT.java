@@ -64,7 +64,7 @@ class RecordVoidStoreIT {
         VoidedCharge timed = new VoidedCharge(UUID.randomUUID(), alice, Optional.of(caseId), T0 + 7_000L,
                 4, OptionalInt.of(25), 840_00L, Optional.of("Murder of Steve"),
                 Optional.of(UUID.fromString("0f1c7000-0000-4000-8000-0000000000aa")),
-                Optional.of(new ChargeJudgement(31_000L, 0.75D, true)));
+                Optional.of(new ChargeJudgement(31_000L, 0.75D, true, 7_000L)));
         VoidedCharge untimed = new VoidedCharge(UUID.randomUUID(), bob, Optional.of(caseId), T0 + 13_000L,
                 2, OptionalInt.empty(), 0L, Optional.empty(), Optional.empty(), Optional.empty());
 
@@ -112,7 +112,7 @@ class RecordVoidStoreIT {
                 1, OptionalInt.empty(), 0L, Optional.empty(), Optional.empty(), Optional.empty());
         VoidedCharge full = new VoidedCharge(UUID.randomUUID(), alice, Optional.of(caseId), T0 + 5_000L,
                 3, OptionalInt.of(17), 51_00L, Optional.of("Arson"), Optional.of(UUID.randomUUID()),
-                Optional.of(new ChargeJudgement(29_000L, 0.5D, false)));
+                Optional.of(new ChargeJudgement(29_000L, 0.5D, false, 11_000L)));
         RecordVoid ofCase = new RecordVoid(UUID.randomUUID(), VoidKind.CASE, caseId, T0 + 63_000L, UUID.randomUUID(),
                 "Bystander", true, 1, Set.of(alice), 1, 0, 0L);
         store.write(new VoidSnapshot(byHand, List.of(bare))).join();
@@ -130,6 +130,7 @@ class RecordVoidStoreIT {
         Assertions.assertThat(bareRow.judgedWindowMs()).isNull();
         Assertions.assertThat(bareRow.judgedShare()).isNull();
         Assertions.assertThat(bareRow.judgedDefendOthers()).isNull();
+        Assertions.assertThat(bareRow.judgedStepInGraceMs()).isNull();
         Assertions.assertThat(bareRow.victimUniqueIdentifier()).isNull();
 
         Assertions.assertThat(voidRow(ofCase.voidUuid()).investigationUniqueIdentifier()).isEqualTo(caseId);
@@ -141,6 +142,7 @@ class RecordVoidStoreIT {
         Assertions.assertThat(fullRow.judgedWindowMs()).isEqualTo(29_000L);
         Assertions.assertThat(fullRow.judgedShare()).isEqualTo(0.5D);
         Assertions.assertThat(fullRow.judgedDefendOthers()).isFalse();
+        Assertions.assertThat(fullRow.judgedStepInGraceMs()).isEqualTo(11_000L);
         Assertions.assertThat(fullRow.victimUniqueIdentifier()).isNotNull();
     }
 

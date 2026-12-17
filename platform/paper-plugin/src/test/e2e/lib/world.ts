@@ -7,11 +7,13 @@ export { pluginFile } from './style.js';
 
 export const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-/** Everything a bot is shown, in the order it arrived: chat lines, dialogs and action bar lines. */
+/** Everything a bot is shown, in the order it arrived: chat lines, dialogs, action bar lines and boss bars. */
 export interface Seen {
     chat: string[];
     dialogs: Dialog[];
     actionBars: string[];
+    /** The title of each boss bar added or retitled, in order, and '(removed)' for each one taken away. */
+    bossBars: string[];
     /** Chat, dialog titles and action bars together, tagged, for a failure message. */
     all: string[];
     stop(): void;
@@ -34,7 +36,7 @@ export function plainText(node: unknown): string {
 
 /** Starts recording what a bot is shown. */
 export function watch(bot: Bot): Seen {
-    const seen: Seen = { chat: [], dialogs: [], actionBars: [], all: [], stop: () => undefined };
+    const seen: Seen = { chat: [], dialogs: [], actionBars: [], bossBars: [], all: [], stop: () => undefined };
     const onMessage = (message: { toString(): string }) => {
         const line = message.toString();
         seen.chat.push(line); seen.all.push('chat: ' + line);
@@ -48,13 +50,22 @@ export function watch(bot: Bot): Seen {
         const line = plainText(text ?? packet);
         seen.actionBars.push(line); seen.all.push('actionbar: ' + line);
     };
+    const onBossBar = (packet: unknown) => {
+        const fields = typeof packet === 'object' && packet !== null ? packet as Record<string, unknown> : {};
+        // Actions: 0 add, 1 remove, 2 health, 3 title, 4 style, 5 flags. Only add and title carry a title.
+        const line = fields.action === 1 ? '(removed)' : fields.action === 0 || fields.action === 3 ? plainText(fields.title) : undefined;
+        if (line === undefined) return;
+        seen.bossBars.push(line); seen.all.push('bossbar: ' + line);
+    };
     bot.on('message', onMessage);
     bot._client.on('show_dialog', onDialog);
     bot._client.on('action_bar', onActionBar);
+    bot._client.on('boss_bar', onBossBar);
     seen.stop = () => {
         bot.removeListener('message', onMessage);
         bot._client.removeListener('show_dialog', onDialog);
         bot._client.removeListener('action_bar', onActionBar);
+        bot._client.removeListener('boss_bar', onBossBar);
     };
     return seen;
 }
@@ -153,7 +164,7 @@ let spotsTaken = 0;
 
 /**
  * The floor the tests stand on: 48 blocks wide and four times that deep, built by
- * plugins/legacy-client.ts. A helper that wants room around a spot measures against these, never
+ * plugins/test-world.ts. A helper that wants room around a spot measures against these, never
  * against numbers of its own. North is -z, as in the game.
  */
 export const FLOOR = { west: -32, east: 15, north: -176, south: 15 };
@@ -264,6 +275,15 @@ export function leaksSeen(seen: Seen): string[] {
 /** How many cases there are about this victim's death. A case is titled after its victim. */
 export function casesAbout(victim: string): number {
     return Number(dbValue(`SELECT COUNT(*) FROM Investigation WHERE titlePlainText LIKE '${victim} %'`));
+}
+
+/**
+ * The stored self-defence flag of the murder case about this victim, as a query for `dbUntil`: one
+ * row with the flag as '1' or '0', and none until a case is stored.
+ */
+export function selfDefenceOf(victim: string): string {
+    return `SELECT m.isSelfDefence FROM MurderInvestigation m JOIN Investigation i
+            ON i.investigationUniqueIdentifier = m.investigationUniqueIdentifier WHERE i.titlePlainText LIKE '${victim} %'`;
 }
 
 /** Waits until there are this many cases about a victim. */

@@ -272,6 +272,78 @@ test('every bystander near an attack is told once that he may step in, and one w
   expect(leaksOfAll(seen)).toEqual([]);
 });
 
+test('a told bystander sees the DEFEND bar, and stepping in tells each side what happened', async ({ player, server, createPlayer }) => {
+  const attacker = await createPlayer(), victim = await createPlayer(), helper = await createPlayer(), other = await createPlayer();
+  const sa = watch(attacker.bot), sh = watch(helper.bot), so = watch(other.bot);
+  await server.execute(`tp ${player.username} ${FAR_AWAY}`);
+  const here = innerSpot();
+  await gather(server, [attacker.username, victim.username], here);
+  await gather(server, [helper.username, other.username], besides(here, 3));
+  await armWithSwords(server, [attacker, helper]);
+
+  await strikeInReach(server, attacker, victim);
+  await chatLine(sh, new RegExp(`${attacker.username} attacked ${victim.username} near you`));
+  const bar = await until('the DEFEND bar', () => sh.bossBars.find(line => /DEFEND/.test(line) && !/died/.test(line)), sh, 6000);
+  expect(bar).toContain(victim.username);
+  expect(bar).toContain(attacker.username);
+  await chatLine(so, new RegExp(`${attacker.username} attacked ${victim.username} near you`));
+
+  // Out of reach of a sword's sweep, which would hit the victim as well and start a fight of its own.
+  await server.execute(`tp ${victim.username} ${besides(here, 8)}`);
+  await rested();
+  await strikeInReach(server, helper, attacker);
+  await chatLine(sh, new RegExp(`You stepped in to defend ${victim.username} from ${attacker.username}`));
+  await chatLine(sa, new RegExp(`${helper.username} stepped in to defend ${victim.username} from you. Fighting back is not self-defence`));
+  await wait(1200);
+  expect(sh.chat.filter(line => /started a fight/.test(line))).toEqual([]);
+  // Nobody is told they may defend the attacker from the one who stepped in.
+  expect(countOf(so, new RegExp(`${helper.username} attacked ${attacker.username} near you`))).toBe(0);
+  expect(countOf(sa, /You can defend yourself/)).toBe(0);
+});
+
+test('a bystander has ten seconds after the victim is killed to stop the attacker, and is not charged for it', async ({ player, server, createPlayer }) => {
+  const attacker = await createPlayer(), victim = await createPlayer(), helper = await createPlayer();
+  const sa = watch(attacker.bot), sh = watch(helper.bot);
+  await server.execute(`tp ${player.username} ${FAR_AWAY}`);
+  const here = innerSpot();
+  await gather(server, [attacker.username, victim.username], here);
+  await gather(server, [helper.username], besides(here, 3));
+  await armWithSwords(server, [attacker, helper]);
+
+  await strikeInReach(server, attacker, victim);
+  await chatLine(sh, new RegExp(`${attacker.username} attacked ${victim.username} near you`));
+  expect(await beatToDeath(server, attacker, victim)).toBe(true);
+  const grace = await until('the bar after the death', () => sh.bossBars.find(line => /died\. You can still stop/.test(line)), sh, 6000);
+  expect(grace).toContain(victim.username);
+  expect(grace).toContain(attacker.username);
+
+  expect(await beatToDeath(server, helper, attacker)).toBe(true);
+  await chatLine(sa, /You were killed/);
+  const murder = await latestCase(attacker.username);
+  expect(murder.selfDefence).toBe(true);
+  await report(attacker, sa);
+  expect(await solveAndCharge(server, murder.id)).toEqual([]);
+});
+
+test('a bystander who is too late sees the bar go and is told so', async ({ player, server, createPlayer }) => {
+  const attacker = await createPlayer(), victim = await createPlayer(), helper = await createPlayer();
+  const sh = watch(helper.bot);
+  await server.execute(`tp ${player.username} ${FAR_AWAY}`);
+  const here = innerSpot();
+  await gather(server, [attacker.username, victim.username], here);
+  await gather(server, [helper.username], besides(here, 3));
+  await armWithSwords(server, [attacker]);
+
+  await strikeInReach(server, attacker, victim);
+  await chatLine(sh, new RegExp(`${attacker.username} attacked ${victim.username} near you`));
+  expect(await beatToDeath(server, attacker, victim)).toBe(true);
+  await until('the grace bar', () => sh.bossBars.some(line => /died\. You can still stop/.test(line)), sh, 6000);
+  await until('the bar gone', () => sh.bossBars[sh.bossBars.length - 1] === '(removed)', sh, 14000);
+  const late = await until('the too late line', () => sh.actionBars.find(line => /TOO LATE TO DEFEND/.test(line)), sh, 3000);
+  expect(late).toContain(victim.username);
+  expect(late).toContain(attacker.username);
+});
+
 test('a bystander too far away to be told, who comes over and kills the attacker, is not cleared', async ({ player, server, createPlayer }) => {
   const attacker = await createPlayer(), victim = await createPlayer(), far = await createPlayer();
   const sa = watch(attacker.bot), sf = watch(far.bot);
@@ -481,6 +553,8 @@ test('a third player\'s swing ends a duel, and each duellist then has one blow o
   const hits = await hitsUntil(murder.id);
   const byA = hits.filter(h => h.attacker === idOf(a) && h.victim === idOf(b));
   expect(byA.slice(0, 3).map(h => h.lawful)).toEqual([true, true, false]);
+  expect(byA.slice(0, 2).map(h => h.lawfulness)).toEqual(['DUEL', 'DUEL']);
+  expect(byA[2].lawfulness).toBe('CRIME');
   expect(byA.slice(2).every(h => h.lawful === false)).toBe(true);
   expect(hits.find(h => h.attacker === idOf(c))?.lawful).toBe(false);
   expect(leaksOfAll(seen)).toEqual([]);
@@ -507,6 +581,7 @@ test('a duellist\'s blow after the grace has run out is a crime', async ({ playe
   const hits = await hitsUntil(murder.id);
   const byA = hits.filter(h => h.attacker === idOf(a) && h.victim === idOf(b));
   expect(byA[0].lawful).toBe(true);
+  expect(byA[0].lawfulness).toBe('DUEL');
   expect(byA.length).toBeGreaterThan(1);
   expect(byA.slice(1).every(h => h.lawful === false)).toBe(true);
   await player.makeOp();
@@ -573,6 +648,7 @@ test('a duel that runs out mid-fight warns both, and the next killing between th
     const murder = await latestCase(b.username);
     const hits = await hitsUntil(murder.id);
     expect(hits.filter(h => h.lawful).length).toBe(2);
+    expect(hits.filter(h => h.lawful).every(h => h.lawfulness === 'DUEL')).toBe(true);
     expect(hits.filter(h => h.wasLethal)[0].lawful).toBe(false);
   } finally {
     await restoreDuelConfig(server, original);
@@ -581,7 +657,7 @@ test('a duel that runs out mid-fight warns both, and the next killing between th
 
 // ---------------------------------------------------------------- consent
 
-test('killing somebody who consented, sword in hand, opens no case and tells nobody to defend him', async ({ player, server, createPlayer }) => {
+test('killing somebody who consented, sword in hand, opens no case, and opens a fight that tells him and the one nearby', async ({ player, server, createPlayer }) => {
   const killer = await createPlayer(), victim = await createPlayer(), watcher = await createPlayer();
   const sk = watch(killer.bot), sv = watch(victim.bot), sw = watch(watcher.bot);
   await server.execute(`tp ${player.username} ${FAR_AWAY}`);
@@ -595,7 +671,10 @@ test('killing somebody who consented, sword in hand, opens no case and tells nob
   await beatToDeath(server, killer, victim);
   await settle();
   expect(casesAbout(victim.username)).toBe(0);
-  expect([...sk.chat, ...sv.chat, ...sw.chat].filter(line => /is attacking you|You started a fight|near you/.test(line))).toEqual([]);
+  // A consent hit opens a fight like any but a duel's: the one struck may defend himself, and the one near may step in.
+  expect(sk.chat.filter(line => /You started a fight/.test(line)).length).toBe(1);
+  expect(sv.chat.filter(line => /is attacking you/.test(line)).length).toBe(1);
+  expect(sw.chat.filter(line => /near you/.test(line)).length).toBe(1);
 });
 
 test('consent cannot be withdrawn in the middle of a fight, so the killing stays no crime', async ({ player, server, createPlayer }) => {
@@ -641,6 +720,7 @@ test('in one brawl, the player who consented dies without a case and the one who
   const onWilling = hits.filter(h => h.victim === idOf(willing));
   expect(onWilling.length).toBeGreaterThan(0);
   expect(onWilling.every(h => h.lawful)).toBe(true);
+  expect(onWilling.every(h => h.lawfulness === 'CONSENT')).toBe(true);
   await player.makeOp();
   await wait(400);
   expect(await suspectsShown(player, unwilling.username, [killer, willing])).toEqual(new Set([killer.username]));

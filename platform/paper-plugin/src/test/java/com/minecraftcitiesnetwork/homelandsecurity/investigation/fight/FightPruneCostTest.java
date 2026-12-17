@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.TimestampDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
@@ -255,7 +256,7 @@ class FightPruneCostTest {
             UUID by = kind == 3 ? WOLVES.get(attacker) : PLAYERS.get(attacker);
             UUID on = kind == 4 ? WOLVES.get(victim) : PLAYERS.get(victim);
             AttackDto hit = new CountedHit(reads, TimestampDto.of(START + second * 1_000L), by, on, HERE, kills);
-            ((RecordedAttack) hit).answers(PLAYERS.get(attacker), PLAYERS.get(victim), false);
+            ((RecordedAttack) hit).answers(PLAYERS.get(attacker), PLAYERS.get(victim), Lawfulness.CRIME);
             if (recorded) {
                 ((RecordedAttack) hit).inLives(lives[attacker], lives[victim]);
             }
@@ -267,7 +268,7 @@ class FightPruneCostTest {
             int victim = (attacker + 1 + random.nextInt(PLAYERS.size() - 1)) % PLAYERS.size();
             AttackDto hit = new CountedHit(reads, TimestampDto.of(START + second * 1_000L), PLAYERS.get(attacker), PLAYERS.get(victim), HERE,
                     kills);
-            ((RecordedAttack) hit).answers(PLAYERS.get(attacker), PLAYERS.get(victim), false);
+            ((RecordedAttack) hit).answers(PLAYERS.get(attacker), PLAYERS.get(victim), Lawfulness.CRIME);
             if (recorded) {
                 ((RecordedAttack) hit).inLives(lives[attacker], lives[victim]);
             }

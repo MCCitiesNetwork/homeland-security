@@ -140,7 +140,7 @@ class AttackPersistenceIT {
                 Players.OVERWORLD, 128.5, 64.25, -256.75, true, 4.25, true, Players.ALICE, "ARROW",
                 new byte[]{10, 20, 30}, new byte[]{40, 50, 60}, 12.5, 45.0, -30.0, 7,
                 UUID.fromString("0a11ce00-0000-4000-8000-00000000000a"),
-                UUID.fromString("0b0b0000-0000-4000-8000-00000000000b"), true, 2, 3);
+                UUID.fromString("0b0b0000-0000-4000-8000-00000000000b"), "CONSENT", 2, 3);
         save(row);
 
         AttackEntity stored = read(attackId);
@@ -160,7 +160,7 @@ class AttackPersistenceIT {
         Assertions.assertThat(stored.dealtOrder()).isEqualTo(7);
         Assertions.assertThat(stored.answeringAttackerUuid()).isEqualTo(UUID.fromString("0a11ce00-0000-4000-8000-00000000000a"));
         Assertions.assertThat(stored.answeringVictimUuid()).isEqualTo(UUID.fromString("0b0b0000-0000-4000-8000-00000000000b"));
-        Assertions.assertThat(stored.lawful()).isTrue();
+        Assertions.assertThat(stored.lawfulness()).isEqualTo("CONSENT");
         Assertions.assertThat(stored.wasLethal()).isTrue();
         Assertions.assertThat(stored.attackerUuid()).as("attacker").isEqualTo(Players.ALICE);
         Assertions.assertThat(stored.damagerEntityType()).isEqualTo("ARROW");

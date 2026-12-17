@@ -194,7 +194,7 @@ class WantedLevelManagerTest {
     void aChargeKeepsWhatItWasGiven() {
         UUID caseId = UUID.nameUUIDFromBytes(new byte[] {1});
         UUID victim = UUID.nameUUIDFromBytes(new byte[] {2});
-        ChargeJudgement judgement = new ChargeJudgement(31_000L, 0.75D, true);
+        ChargeJudgement judgement = new ChargeJudgement(31_000L, 0.75D, true, 7_000L);
 
         manager.recordWantedLevelChange(WantedLevelChange.of("system:case-solved", 2).reason("Murder of Steve")
                 .investigation(caseId).metadata("Victim: Steve").sentenceMinutes(15).fineCents(840_00L).victim(victim)
@@ -226,7 +226,7 @@ class WantedLevelManagerTest {
     void aReductionCarriesNoChargeExtras() {
         manager.recordWantedLevelChange(WantedLevelChange.of("system:case-solved", 3).reason("Murder of Steve").fineCents(0L).build());
         manager.recordWantedLevelChange(WantedLevelChange.of("admin:console", -1).reason("pardon").fineCents(500L)
-                .victim(UUID.nameUUIDFromBytes(new byte[] {3})).judgedBy(new ChargeJudgement(1L, 0.5D, false)).build());
+                .victim(UUID.nameUUIDFromBytes(new byte[] {3})).judgedBy(new ChargeJudgement(1L, 0.5D, false, 9_000L)).build());
 
         List<WantedLevelHistoryEntryDto> history = List.copyOf(manager.wantedLevelHistory());
         Assertions.assertThat(history.get(0).fineCents()).isEmpty();

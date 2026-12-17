@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.fixtures;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.TimestampDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
@@ -155,7 +156,7 @@ public final class Fights {
      */
     public Fights anonymousShotFor(UUID archer, UUID victim) {
         AttackDto shot = AnonymousProjectileAttackDto.of(tick(), victim, pen(), true, 5.0, false, BOW, ARROW, 14.5, 30.0, -10.0);
-        ((RecordedAttack) shot).answers(archer, victim, false);
+        ((RecordedAttack) shot).answers(archer, victim, Lawfulness.CRIME);
         attacks.add(shot);
         involved.add(victim);
         return this;
@@ -228,14 +229,14 @@ public final class Fights {
 
     /** As {@link #petBite}, but no crime as it landed: the owner's duel with the victim, say. */
     public Fights lawfulPetBite(UUID pet, UUID owner, UUID victim, double damage) {
-        return petAttack(pet, owner, victim, damage, false, true);
+        return petAttack(pet, owner, victim, damage, false, Lawfulness.DUEL);
     }
 
     private Fights petAttack(UUID pet, UUID owner, UUID victim, double damage, boolean wasLethal) {
-        return petAttack(pet, owner, victim, damage, wasLethal, false);
+        return petAttack(pet, owner, victim, damage, wasLethal, Lawfulness.CRIME);
     }
 
-    private Fights petAttack(UUID pet, UUID owner, UUID victim, double damage, boolean wasLethal, boolean lawful) {
+    private Fights petAttack(UUID pet, UUID owner, UUID victim, double damage, boolean wasLethal, Lawfulness lawful) {
         WeaponAttackDto bite = WeaponAttackDto.of(tick(), pet, victim, pen(), true, damage, wasLethal, new byte[0]);
         ((RecordedAttack) bite).answers(owner, victim, lawful);
         attacks.add(bite);
@@ -256,26 +257,46 @@ public final class Fights {
 
     private Fights hitOnPet(UUID attacker, UUID pet, UUID owner, boolean wasLethal) {
         WeaponAttackDto hit = WeaponAttackDto.of(tick(), attacker, pet, pen(), true, 4.0, wasLethal, SWORD);
-        ((RecordedAttack) hit).answers(attacker, owner, false);
+        ((RecordedAttack) hit).answers(attacker, owner, Lawfulness.CRIME);
         attacks.add(hit);
         involved.add(attacker);
         involved.add(pet);
         return this;
     }
 
-    /** A hit that was no crime as it landed - inside a duel, say. In the record, and nobody's to answer for. */
+    /** A hit inside a duel: no crime as it landed, nobody's to answer for, and it opens no exchange. */
     public Fights lawfulHitFor(UUID attacker, UUID victim, double damage) {
-        return lawfulAttack(attacker, victim, damage, false);
+        return lawfulAttack(attacker, victim, damage, false, Lawfulness.DUEL);
     }
 
     /** As {@link #lawfulHitFor}, but the hit that killed them. */
     public Fights lawfulKillFor(UUID attacker, UUID victim, double damage) {
-        return lawfulAttack(attacker, victim, damage, true);
+        return lawfulAttack(attacker, victim, damage, true, Lawfulness.DUEL);
     }
 
-    private Fights lawfulAttack(UUID attacker, UUID victim, double damage, boolean wasLethal) {
+    /** A hit on somebody who had consented to being killed: lawful, and it opens the exchange. */
+    public Fights consentHitFor(UUID attacker, UUID victim, double damage) {
+        return lawfulAttack(attacker, victim, damage, false, Lawfulness.CONSENT);
+    }
+
+    /** A lawful hit stored before the reason was kept (V9 to V12). */
+    public Fights unknownHitFor(UUID attacker, UUID victim, double damage) {
+        return lawfulAttack(attacker, victim, damage, false, Lawfulness.UNKNOWN);
+    }
+
+    /** A hit that was no crime as it landed, for the reason given. */
+    public Fights lawfulAttackFor(UUID attacker, UUID victim, double damage, Lawfulness why) {
+        return lawfulAttack(attacker, victim, damage, false, why);
+    }
+
+    /** As {@link #lawfulPetBite}, for the reason given. */
+    public Fights lawfulPetBiteFor(UUID pet, UUID owner, UUID victim, double damage, Lawfulness why) {
+        return petAttack(pet, owner, victim, damage, false, why);
+    }
+
+    private Fights lawfulAttack(UUID attacker, UUID victim, double damage, boolean wasLethal, Lawfulness why) {
         WeaponAttackDto hit = WeaponAttackDto.of(tick(), attacker, victim, pen(), true, damage, wasLethal, SWORD);
-        ((RecordedAttack) hit).answers(attacker, victim, true);
+        ((RecordedAttack) hit).answers(attacker, victim, why);
         attacks.add(hit);
         involved.add(attacker);
         involved.add(victim);
@@ -292,10 +313,19 @@ public final class Fights {
         return blast(lighter, victim, damage, true);
     }
 
-    /** Thorns armour hurting whoever struck its wearer: no attacker of its own, and the wearer answers. */
+    /** Thorns armour hurting whoever struck its wearer: no attacker of its own, and nobody answers. */
     public Fights thornsFor(UUID wearer, UUID victim, double damage) {
         EntityAttackDto pricked = EntityAttackDto.of(tick(), victim, pen(), true, damage, false, "THORNS");
-        ((RecordedAttack) pricked).answers(wearer, victim, false);
+        ((RecordedAttack) pricked).answeredByNobody(victim, Lawfulness.CRIME);
+        attacks.add(pricked);
+        involved.add(victim);
+        return this;
+    }
+
+    /** Thorns as rows written before it was nobody's hold it: its wearer answering. */
+    public Fights storedThornsFor(UUID wearer, UUID victim, double damage) {
+        EntityAttackDto pricked = EntityAttackDto.of(tick(), victim, pen(), true, damage, false, "THORNS");
+        ((RecordedAttack) pricked).answers(wearer, victim, Lawfulness.CRIME);
         attacks.add(pricked);
         involved.add(victim);
         return this;
@@ -304,7 +334,7 @@ public final class Fights {
     /** A lingering cloud somebody's potion spread killing them: no attacker of its own, and the thrower answers. */
     public Fights cloudKillFor(UUID thrower, UUID victim, double damage) {
         EntityAttackDto cloud = EntityAttackDto.of(tick(), victim, pen(), true, damage, true, "AREA_EFFECT_CLOUD");
-        ((RecordedAttack) cloud).answers(thrower, victim, false);
+        ((RecordedAttack) cloud).answers(thrower, victim, Lawfulness.CRIME);
         attacks.add(cloud);
         involved.add(victim);
         return this;
@@ -312,7 +342,7 @@ public final class Fights {
 
     private Fights blast(UUID lighter, UUID victim, double damage, boolean wasLethal) {
         EntityAttackDto blast = EntityAttackDto.of(tick(), victim, pen(), true, damage, wasLethal, "TNT");
-        ((RecordedAttack) blast).answers(lighter, victim, false);
+        ((RecordedAttack) blast).answers(lighter, victim, Lawfulness.CRIME);
         attacks.add(blast);
         involved.add(victim);
         return this;
@@ -348,7 +378,7 @@ public final class Fights {
      */
     public Fights killNobodyAnswersFor(UUID attacker, UUID victim, double damage) {
         AttackDto blow = WeaponAttackDto.of(tick(), attacker, victim, pen(), true, damage, true, SWORD);
-        ((RecordedAttack) blow).answeredByNobody(victim, false);
+        ((RecordedAttack) blow).answeredByNobody(victim, Lawfulness.CRIME);
         attacks.add(blow);
         involved.add(attacker);
         involved.add(victim);

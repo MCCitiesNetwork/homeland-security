@@ -17,9 +17,10 @@ import java.util.UUID;
  * fights have several hits in one, so the time alone cannot say who struck first. Null on a row
  * written before the column existed.
  * <p>
- * {@code answeringAttackerUuid}, {@code answeringVictimUuid} and {@code lawful} are what a hit could
- * only say as it landed: who answers for it (null for nobody), who it was on, and whether it was no
- * crime there and then. A row written before they were kept has all three null, and
+ * {@code answeringAttackerUuid}, {@code answeringVictimUuid} and {@code lawfulness} are what a hit could
+ * only say as it landed: who answers for it (null for nobody), who it was on, and why it was no crime
+ * there and then, or that it was one: a {@code Lawfulness} by name, {@code UNKNOWN} on a lawful row
+ * written before the reason was kept (V13). A row written before they were kept has all three null, and
  * {@code answeringVictimUuid} is never null on one written since, which is how the two are told apart.
  * <p>
  * {@code attackerLife} is which life of whoever answers for the hit its harm was begun in, and
@@ -49,7 +50,7 @@ public record AttackEntity(
         @Nullable Integer dealtOrder,
         @Nullable UUID answeringAttackerUuid,
         @Nullable UUID answeringVictimUuid,
-        @Nullable Boolean lawful,
+        @Nullable String lawfulness,
         @Nullable Integer attackerLife,
         @Nullable Integer victimSideLife
 ) {
@@ -95,6 +96,6 @@ public record AttackEntity(
         return new AttackEntity(id, investigationUuid, damageType, timestampEpochMs, victimUuid, world,
                 attackXLocation, attackYLocation, attackZLocation, wasHit, damage, wasLethal, attackerUuid,
                 damagerEntityType, weaponBytes, projectileBytes, distance, yaw, pitch, dealtOrder,
-                answeringAttackerUuid, answeringVictimUuid, lawful, attackerLife, victimSideLife);
+                answeringAttackerUuid, answeringVictimUuid, lawfulness, attackerLife, victimSideLife);
     }
 }

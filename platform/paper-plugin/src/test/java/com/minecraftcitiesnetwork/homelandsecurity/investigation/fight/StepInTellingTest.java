@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.TimestampDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
@@ -20,6 +21,11 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.FightDto;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.AttributionRule;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.KillingBlows;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.SelfDefenceResolver;
+import com.minecraftcitiesnetwork.homelandsecurity.text.MessageKeys;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -95,7 +101,7 @@ class StepInTellingTest {
     void harmLeftBehindTellsNobodyAgain() {
         blow(0, 0);
         AttackDto carlKillsBob = EntityAttackDto.of(TimestampDto.now(), Players.BOB, HERE, true, 20.0D, true, "TNT");
-        ((RecordedAttack) carlKillsBob).answers(Players.CARL, Players.BOB, false);
+        ((RecordedAttack) carlKillsBob).answers(Players.CARL, Players.BOB, Lawfulness.CRIME);
         ((RecordedAttack) carlKillsBob).inLives(0, 0);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, carlKillsBob, notifications, _ -> 0);
         lives.died(Players.ALICE, 10L);
@@ -111,7 +117,7 @@ class StepInTellingTest {
         // Alice is told, and steps in: she and Bob are trading blows.
         blow(0, 0);
         AttackDto aliceHitsBob = EntityAttackDto.of(TimestampDto.now(), Players.BOB, HERE, true, 1.0D, false, "TNT");
-        ((RecordedAttack) aliceHitsBob).answers(Players.ALICE, Players.BOB, false);
+        ((RecordedAttack) aliceHitsBob).answers(Players.ALICE, Players.BOB, Lawfulness.CRIME);
         ((RecordedAttack) aliceHitsBob).inLives(0, 0);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, aliceHitsBob, notifications, _ -> 0);
         // Her own TNT kills her, which the fight never holds. Back, she is in no exchange with him, and
@@ -129,11 +135,11 @@ class StepInTellingTest {
     void aVictimWhoOpenedIsNotPromisedSelfDefence() {
         // Carl opens on Bob; a zombie kills Carl; back, Carl is attacked by Bob.
         AttackDto carlHitsBob = EntityAttackDto.of(TimestampDto.now(), Players.BOB, HERE, true, 1.0D, false, "TNT");
-        ((RecordedAttack) carlHitsBob).answers(Players.CARL, Players.BOB, false);
+        ((RecordedAttack) carlHitsBob).answers(Players.CARL, Players.BOB, Lawfulness.CRIME);
         ((RecordedAttack) carlHitsBob).inLives(0, 0);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, carlHitsBob, notifications, _ -> 0);
         AttackDto zombie = EntityAttackDto.of(TimestampDto.now(), Players.CARL, HERE, true, 20.0D, true, "ZOMBIE");
-        ((RecordedAttack) zombie).answeredByNobody(Players.CARL, false);
+        ((RecordedAttack) zombie).answeredByNobody(Players.CARL, Lawfulness.CRIME);
         ((RecordedAttack) zombie).inLives(0, 0);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, zombie, notifications, _ -> 0);
         // What the recorder does at every death of a player.
@@ -149,6 +155,117 @@ class StepInTellingTest {
                 .noneMatch(line -> line.contains("defend yourself") || line.endsWith("started-victim-explosive"));
     }
 
+    @Test
+    @DisplayName("a fight opened on somebody who consented is told like any other: both sides, and whoever may step in")
+    void aConsentOpeningIsTold() {
+        blow(Lawfulness.CONSENT);
+
+        Assertions.assertThat(notices()).extracting(StepInNotice::bystander).containsExactly(Players.ALICE);
+        Assertions.assertThat(linesTo(carl)).as("what Carl is told").isNotEmpty();
+        Assertions.assertThat(linesTo(bob)).as("what Bob is told").isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("a fight opened in a place that makes no case tells nobody: nothing there is a crime to promise about")
+    void aPlaceOpeningTellsNobody() {
+        blow(Lawfulness.PLACE);
+
+        Assertions.assertThat(notices()).isEmpty();
+        Assertions.assertThat(linesTo(carl)).isEmpty();
+        Assertions.assertThat(linesTo(bob)).isEmpty();
+        Assertions.assertThat(linesTo(alice)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a duel's blow starts no fight, so it tells nobody")
+    void aDuelOpeningTellsNobody() {
+        blow(Lawfulness.DUEL);
+
+        Assertions.assertThat(notices()).isEmpty();
+        Assertions.assertThat(linesTo(carl)).isEmpty();
+        Assertions.assertThat(linesTo(bob)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Alice, told, steps in on Bob: she is told she stepped in, Bob that fighting back is no defence, and nobody may defend Bob")
+    void aStepInIsToldAsOne() {
+        blow(0, 0);
+        Mockito.clearInvocations(alice, bob, carl);
+        AttackDto aliceHitsBob = EntityAttackDto.of(TimestampDto.now(), Players.BOB, HERE, true, 1.0D, false, "TNT");
+        ((RecordedAttack) aliceHitsBob).answers(Players.ALICE, Players.BOB, Lawfulness.CRIME);
+        ((RecordedAttack) aliceHitsBob).inLives(0, 0);
+        FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, aliceHitsBob, notifications, _ -> 0);
+
+        // Read off the shipped lines, whichever test loaded them first.
+        Assertions.assertThat(linesTo(alice)).as("what Alice is told").singleElement().asString()
+                .satisfiesAnyOf(line -> Assertions.assertThat(line).isEqualTo(MessageKeys.FIGHT_STEPPED_IN),
+                        line -> Assertions.assertThat(line).contains("You stepped in to defend"));
+        Assertions.assertThat(linesTo(bob)).as("what Bob is told").singleElement().asString()
+                .satisfiesAnyOf(line -> Assertions.assertThat(line).isEqualTo(MessageKeys.FIGHT_STEPPED_IN_AGAINST),
+                        line -> Assertions.assertThat(line).contains("Fighting back is not self-defence"));
+        Assertions.assertThat(linesTo(carl)).as("what Carl is told").isEmpty();
+        Assertions.assertThat(notices()).extracting(StepInNotice::attacker).containsOnly(Players.BOB);
+    }
+
+    @Test
+    @DisplayName("Bob kills Carl, whom nobody else fought: the fight goes on through the grace, and Alice stepping in is told so and cleared")
+    void aStepInAfterTheDeathFindsItsFight() {
+        blow(0, 0);
+        // The death, as the death listener has it: the recorder tells every fight, the fight closes as
+        // the case's record, its killing blow is stamped, and what goes on is carried on.
+        TimestampDto diedAt = TimestampDto.now();
+        fights.fights().stream().map(FightDtoImp.class::cast).forEach(fight -> fight.lifeEnded(Players.CARL, 0, diedAt.toEpochMilliUtc()));
+        FightDto closed = FightRouting.closeOrCreateFallbackFight(fights, () -> FightLimits.DEFAULT, Players.CARL);
+        KillingBlows.stamp(closed, Players.CARL, AttributionRule.DEFAULT, diedAt);
+        FightRouting.carryOn(fights, closed, Players.CARL, AttributionRule.DEFAULT);
+        lives.died(Players.CARL, 10L);
+        Mockito.clearInvocations(alice, bob, carl);
+
+        hit(Players.ALICE, Players.BOB, false);
+
+        Assertions.assertThat(linesTo(alice)).as("what Alice is told").singleElement().asString()
+                .satisfiesAnyOf(line -> Assertions.assertThat(line).isEqualTo(MessageKeys.FIGHT_STEPPED_IN),
+                        line -> Assertions.assertThat(line).contains("You stepped in to defend"));
+        hit(Players.ALICE, Players.BOB, true);
+        FightDto carried = FightRouting.findOpenFightForParticipant(fights, () -> FightLimits.DEFAULT, Players.BOB).orElseThrow();
+        Assertions.assertThat(SelfDefenceResolver.wasDefending(carried, Players.BOB, Players.ALICE, AttributionRule.DEFAULT)).isTrue();
+    }
+
+    @Test
+    @DisplayName("with no grace after a death, Bob killing Carl, whom nobody else fought, leaves no fight going on")
+    void noGraceCarriesNothingOn() {
+        blow(0, 0);
+        TimestampDto diedAt = TimestampDto.now();
+        FightDto closed = FightRouting.closeOrCreateFallbackFight(fights, () -> FightLimits.DEFAULT, Players.CARL);
+        KillingBlows.stamp(closed, Players.CARL, AttributionRule.DEFAULT, diedAt);
+
+        FightRouting.carryOn(fights, closed, Players.CARL, new AttributionRule(30_000L, 0.8D, true, 0L));
+
+        Assertions.assertThat(fights.fights()).as("nobody can step in after the death, so nothing needs the fight").isEmpty();
+    }
+
+    /** A blast one sets off on the other, in their first lives. */
+    private void hit(UUID by, UUID on, boolean lethal) {
+        AttackDto hit = EntityAttackDto.of(TimestampDto.now(), on, HERE, true, 1.0D, lethal, "TNT");
+        ((RecordedAttack) hit).answers(by, on, Lawfulness.CRIME);
+        ((RecordedAttack) hit).inLives(0, 0);
+        FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, hit, notifications, _ -> 0);
+    }
+
+    private static List<String> linesTo(Player player) {
+        ArgumentCaptor<Component> told = ArgumentCaptor.forClass(Component.class);
+        Mockito.verify(player, Mockito.atLeast(0)).sendMessage(told.capture());
+        return told.getAllValues().stream().map(line -> PlainTextComponentSerializer.plainText().serialize(line)).toList();
+    }
+
+    /** Bob hits Carl, for this reason, in their first lives. */
+    private void blow(Lawfulness why) {
+        AttackDto hit = EntityAttackDto.of(TimestampDto.now(), Players.CARL, HERE, true, 1.0D, false, "TNT");
+        ((RecordedAttack) hit).answers(Players.BOB, Players.CARL, why);
+        ((RecordedAttack) hit).inLives(0, 0);
+        FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, hit, notifications, _ -> 0);
+    }
+
     private List<StepInNotice> notices() {
         return fights.fights().stream().flatMap(fight -> fight.stepInNotices().stream()).toList();
     }
@@ -157,7 +274,7 @@ class StepInTellingTest {
     private void blow(int bobsLife, int carlsLife) {
         // A blast Bob set off: no item to read, which needs a running server.
         AttackDto hit = EntityAttackDto.of(TimestampDto.now(), Players.CARL, HERE, true, 1.0D, false, "TNT");
-        ((RecordedAttack) hit).answers(Players.BOB, Players.CARL, false);
+        ((RecordedAttack) hit).answers(Players.BOB, Players.CARL, Lawfulness.CRIME);
         ((RecordedAttack) hit).inLives(bobsLife, carlsLife);
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, hit, notifications, _ -> 0);
     }
@@ -178,6 +295,7 @@ class StepInTellingTest {
         Mockito.when(settings.deathAttributionWindowSeconds()).thenReturn(30);
         Mockito.when(settings.blameFairShareFraction()).thenReturn(0.8D);
         Mockito.when(settings.allowDefendingOthers()).thenReturn(true);
+        Mockito.when(settings.stepInGraceSeconds()).thenReturn(10);
         Mockito.when(settings.defendOthersNoticeRadiusBlocks()).thenReturn(32.0D);
         return settings;
     }

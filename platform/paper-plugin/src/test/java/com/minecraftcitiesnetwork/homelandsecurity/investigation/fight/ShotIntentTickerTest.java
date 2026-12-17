@@ -115,6 +115,6 @@ class ShotIntentTickerTest {
 
     private static InvestigationLifecycleSettings config(boolean disableMisses) {
         return new InvestigationLifecycleSettings(30, 2, 1, 1, "%case%", 15, 10, 0.0D, 30, 30, 0.8D, disableMisses, 100,
-                1.5D, 1.0D, 10, 64, 1024, 32.0D, true, 5, 1.0D, 10);
+                1.5D, 1.0D, 10, 64, 1024, 32.0D, true, 10, 5, 1.0D, 10, true);
     }
 }

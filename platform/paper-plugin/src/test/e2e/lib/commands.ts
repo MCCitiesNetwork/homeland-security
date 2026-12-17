@@ -19,7 +19,7 @@ const PATH_WORDS = 8;
 /**
  * A value that names something another test made, and so depends on what ran before: a case or a
  * report by its reference, a full id, or another bot. A bot's name is {@code pw_} and four hex digits,
- * as the runner makes it, or the name that cannot repeat that legacy-client gives it instead:
+ * as the runner makes it, or the name that cannot repeat that test-world gives it instead:
  * {@code pw_}, the run and a count. Another bot online at the same time is in the server's list of
  * players. None of these is recorded or walked; this bot's own name is, as {@code <player>}.
  */

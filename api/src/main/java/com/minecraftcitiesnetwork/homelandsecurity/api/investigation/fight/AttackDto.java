@@ -51,15 +51,26 @@ public interface AttackDto extends Dto {
     }
 
     /**
-     * Whether killing the victim with this attack, there and then, would have been no crime: the two
-     * were duelling, the victim had consented, or it landed where no case is made.
+     * Why killing the victim with this attack, there and then, would have been no crime - the two
+     * were duelling, the victim had consented, it landed where no case is made - or that it would
+     * have been one.
+     * <p>
+     * A duel can begin after the first blows and run out mid-fight, so this is a fact about each
+     * attack and not about the fight. An attack recorded before it was kept is a {@link Lawfulness#CRIME}.
+     */
+    default @NotNull Lawfulness lawfulness() {
+        return Lawfulness.CRIME;
+    }
+
+    /**
+     * Whether killing the victim with this attack, there and then, would have been no crime.
      * <p>
      * A lawful attack is in the record, and nobody answers for it: its damage counts in the split as
-     * the world's does, and it starts nothing. A duel can begin after the first blows and run out
-     * mid-fight, so this is a fact about each attack and not about the fight.
+     * the world's does. Whether it opens an exchange depends on why it was lawful: see
+     * {@link Lawfulness}.
      */
     default boolean wasLawful() {
-        return false;
+        return lawfulness().isLawful();
     }
 
     /**

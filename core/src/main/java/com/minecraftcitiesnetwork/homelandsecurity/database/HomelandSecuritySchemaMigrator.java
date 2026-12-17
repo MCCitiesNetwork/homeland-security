@@ -82,7 +82,11 @@ public final class HomelandSecuritySchemaMigrator extends SchemaMigrator {
             new MigrationStep(11, "Refuse a NULL in the case type and in a scanner's position and world",
                     "V11__require_five_columns.sql"),
             new MigrationStep(12, "Record which life of each side a hit is of",
-                    "V12__record_the_life_of_a_hit.sql"));
+                    "V12__record_the_life_of_a_hit.sql"),
+            new MigrationStep(13, "Keep why a hit was no crime: a duel, consent or the place",
+                    "V13__store_why_a_hit_was_no_crime.sql"),
+            new MigrationStep(14, "Keep the step-in grace on each wanted point",
+                    "V14__keep_the_step_in_grace_on_a_point.sql"));
 
     @Override
     protected @NotNull String bootstrapDdl() {

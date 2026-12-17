@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.homelandsecurity.record.audit;
 
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.FightDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Hazard;
+import com.minecraftcitiesnetwork.homelandsecurity.api.record.ChargeJudgement;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.AttributionRule;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.SelfDefenceResolver;
 import org.junit.jupiter.api.DisplayName;
@@ -75,6 +76,37 @@ class CaseAuditTest {
     }
 
     @Test
+    @DisplayName("stored before the reason, struck by somebody their consent covered: the one who struck back loses the point")
+    void aPointOnAConsentingPlayerWhoStruckBackGoes() {
+        // As production stores it: Alice's hit lawful because Bob had consented, Bob's blows crimes.
+        FightDto consent = Fights.fight()
+                .unknownHitFor(Players.ALICE, Players.BOB, 4.0D).pause(2)
+                .melee(Players.BOB, Players.ALICE).pause(2)
+                .kill(Players.BOB, Players.ALICE)
+                .livesNotRecorded()
+                .build();
+
+        Assertions.assertThat(CaseAudit.judge(consent, Players.ALICE, Map.of(Players.BOB, RULE), RULE)).hasValueSatisfying(finding -> {
+            Assertions.assertThat(finding.action()).isEqualTo(CaseAudit.Action.VOID_CHARGES);
+            Assertions.assertThat(finding.cleared()).containsExactly(Players.BOB);
+        });
+    }
+
+    @Test
+    @DisplayName("stored before the reason, lawful both ways: a duel, and the kill after it keeps its point")
+    void aPointAfterADuelStoredBeforeTheReasonStands() {
+        FightDto duel = Fights.fight()
+                .unknownHitFor(Players.ALICE, Players.BOB, 4.0D).pause(2)
+                .unknownHitFor(Players.BOB, Players.ALICE, 4.0D).pause(2)
+                .melee(Players.BOB, Players.ALICE).pause(2)
+                .kill(Players.BOB, Players.ALICE)
+                .livesNotRecorded()
+                .build();
+
+        Assertions.assertThat(CaseAudit.judge(duel, Players.ALICE, Map.of(Players.BOB, RULE), RULE)).isEmpty();
+    }
+
+    @Test
     void aDefenderWhoWasNeverChargedLeavesTheCaseStanding() {
         FightDto defence = Fights.fight().melee(Players.BOB, Players.ALICE).pause(2).kill(Players.ALICE, Players.BOB).build();
 
@@ -114,6 +146,43 @@ class CaseAuditTest {
         Assertions.assertThat(CaseAudit.judge(steppedIn, Players.BOB, Map.of(Players.ALICE, DEFENDING_OTHERS), DEFENDING_OTHERS))
                 .as("filed while it was: charging her was a mistake, whatever the setting is now")
                 .hasValueSatisfying(finding -> Assertions.assertThat(finding.cleared()).containsExactly(Players.ALICE));
+    }
+
+    @Test
+    @DisplayName("a point keeps the step-in grace it was filed under: held with it, voided without")
+    void aPointIsJudgedByTheGraceItWasFiledUnder() {
+        // BOB opens on CARL, ALICE is told she may step in, and BOB kills CARL. Five seconds later ALICE
+        // hits BOB, which counts as stepping in for CARL only inside the grace. BOB then kills ALICE.
+        FightDto fight = Fights.fight().melee(Players.BOB, Players.CARL).told(Players.BOB, Players.CARL, Players.ALICE).pause(2)
+                .kill(Players.BOB, Players.CARL).pause(5)
+                .melee(Players.ALICE, Players.BOB).melee(Players.BOB, Players.ALICE).kill(Players.BOB, Players.ALICE).build();
+        AttributionRule filedWithGrace = AttributionRule.of(new ChargeJudgement(30_000L, 0.8D, true, 10_000L), RULE);
+        AttributionRule filedWithNone = AttributionRule.of(new ChargeJudgement(30_000L, 0.8D, true, 0L), RULE);
+
+        Assertions.assertThat(CaseAudit.judge(fight, Players.ALICE, Map.of(Players.BOB, filedWithGrace), filedWithGrace))
+                .as("her blow was a step-in, so BOB was not defending himself: his point is held")
+                .isEmpty();
+        Assertions.assertThat(CaseAudit.judge(fight, Players.ALICE, Map.of(Players.BOB, filedWithNone), filedWithGrace))
+                .as("with no grace her blow was no step-in, BOB was defending himself, and the point goes")
+                .hasValueSatisfying(finding -> Assertions.assertThat(finding.cleared()).containsExactly(Players.BOB));
+    }
+
+    @Test
+    @DisplayName("a point filed before the grace was kept is judged with the grace as it stands")
+    void aPointWithNoStoredGraceIsJudgedWithTheCurrentGrace() {
+        // BOB opens on CARL and kills CARL; ALICE, told she may step in, hits BOB eight seconds later and kills him.
+        FightDto fight = Fights.fight().melee(Players.BOB, Players.CARL).told(Players.BOB, Players.CARL, Players.ALICE).pause(2)
+                .kill(Players.BOB, Players.CARL).pause(7)
+                .melee(Players.ALICE, Players.BOB).kill(Players.ALICE, Players.BOB).build();
+        ChargeJudgement beforeV14 = new ChargeJudgement(30_000L, 0.8D, true);
+        ChargeJudgement filedWithNone = new ChargeJudgement(30_000L, 0.8D, true, 0L);
+
+        Assertions.assertThat(CaseAudit.judge(fight, Players.BOB, Map.of(Players.ALICE, AttributionRule.of(beforeV14, RULE)), RULE))
+                .as("no grace stored: the current ten seconds covers a step-in after eight, so her point goes")
+                .hasValueSatisfying(finding -> Assertions.assertThat(finding.cleared()).containsExactly(Players.ALICE));
+        Assertions.assertThat(CaseAudit.judge(fight, Players.BOB, Map.of(Players.ALICE, AttributionRule.of(filedWithNone, RULE)), RULE))
+                .as("filed with a grace of none, which is kept: zero is not a missing grace")
+                .isEmpty();
     }
 
     @Test

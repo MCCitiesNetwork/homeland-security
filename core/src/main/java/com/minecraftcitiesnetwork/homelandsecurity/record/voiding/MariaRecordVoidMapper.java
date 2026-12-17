@@ -35,10 +35,11 @@ public interface MariaRecordVoidMapper extends RecordVoidMapper {
             INSERT INTO `RecordVoidCharge`
                 (`changeUuid`, `voidUuid`, `criminalUniqueIdentifier`, `investigationUniqueIdentifier`,
                  `changedAtEpochMs`, `wantedPoints`, `sentenceMinutes`, `fineCents`, `reason`,
-                 `judgedWindowMs`, `judgedShare`, `judgedDefendOthers`, `victimUniqueIdentifier`)
+                 `judgedWindowMs`, `judgedShare`, `judgedDefendOthers`, `judgedStepInGraceMs`, `victimUniqueIdentifier`)
             VALUES (#{entity.changeUuid}, #{entity.voidUuid}, #{entity.criminalUniqueIdentifier}, #{entity.investigationUniqueIdentifier},
                     #{entity.changedAtEpochMs}, #{entity.wantedPoints}, #{entity.sentenceMinutes}, #{entity.fineCents}, #{entity.reason},
-                    #{entity.judgedWindowMs}, #{entity.judgedShare}, #{entity.judgedDefendOthers}, #{entity.victimUniqueIdentifier})
+                    #{entity.judgedWindowMs}, #{entity.judgedShare}, #{entity.judgedDefendOthers},
+                    #{entity.judgedStepInGraceMs}, #{entity.victimUniqueIdentifier})
             """)
     void insertCharge(@Param("entity") @NotNull RecordVoidChargeEntity entity);
 
@@ -88,7 +89,7 @@ public interface MariaRecordVoidMapper extends RecordVoidMapper {
     @Select("""
             SELECT `changeUuid`, `voidUuid`, `criminalUniqueIdentifier`, `investigationUniqueIdentifier`,
                    `changedAtEpochMs`, `wantedPoints`, `sentenceMinutes`, `fineCents`, `reason`,
-                   `judgedWindowMs`, `judgedShare`, `judgedDefendOthers`, `victimUniqueIdentifier`
+                   `judgedWindowMs`, `judgedShare`, `judgedDefendOthers`, `judgedStepInGraceMs`, `victimUniqueIdentifier`
             FROM `RecordVoidCharge`
             WHERE `voidUuid` = #{id}
             ORDER BY `changedAtEpochMs`
@@ -106,6 +107,7 @@ public interface MariaRecordVoidMapper extends RecordVoidMapper {
             @Arg(column = "judgedWindowMs", javaType = Long.class),
             @Arg(column = "judgedShare", javaType = Double.class),
             @Arg(column = "judgedDefendOthers", javaType = Boolean.class),
+            @Arg(column = "judgedStepInGraceMs", javaType = Long.class),
             @Arg(column = "victimUniqueIdentifier", javaType = UUID.class)
     })
     @NotNull List<RecordVoidChargeEntity> selectCharges(@Param("id") @NotNull UUID voidUuid);

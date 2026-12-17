@@ -38,14 +38,14 @@ public abstract class RecordedAttack implements AttackDto {
     private volatile boolean wasLethal;
 
     /**
-     * Who answers for this attack, who it was on, and whether it was lawful: set once, by the
+     * Who answers for this attack, who it was on, and why it was lawful: set once, by the
      * recorder as it writes the attack or by the load as it reads it. Until then
      * {@code answeringVictim} is null, and the attack answers for itself the way one always did.
      * Once set, a null {@code answeringAttacker} is nobody.
      */
     private volatile @Nullable UUID answeringAttacker;
     private volatile @Nullable UUID answeringVictim;
-    private volatile boolean lawful;
+    private volatile @NotNull Lawfulness lawfulness = Lawfulness.CRIME;
 
     /**
      * Which life of its answerer the harm was begun in, and which life of whoever's side it is on it
@@ -85,24 +85,24 @@ public abstract class RecordedAttack implements AttackDto {
     }
 
     /**
-     * Records who answers for this attack, who it was on and whether it was lawful.
+     * Records who answers for this attack, who it was on and why it was lawful, or that it was a crime.
      * <p>
      * A setter on an otherwise immutable object, for the reason {@link #markLethal()} is one: these
      * are known only where the attack is recorded, with the entities there to ask, and every kind of
      * attack is built through a factory that knows nothing of them. A pet can die or change hands
      * afterwards and a duel can end, so the attack is the only place they are kept.
      */
-    public void answers(@NotNull UUID answeringAttacker, @NotNull UUID answeringVictim, boolean lawful) {
+    public void answers(@NotNull UUID answeringAttacker, @NotNull UUID answeringVictim, @NotNull Lawfulness lawfulness) {
         this.answeringAttacker = Objects.requireNonNull(answeringAttacker, "answeringAttacker");
         this.answeringVictim = Objects.requireNonNull(answeringVictim, "answeringVictim");
-        this.lawful = lawful;
+        this.lawfulness = Objects.requireNonNull(lawfulness, "lawfulness");
     }
 
     /** As {@link #answers}, for an attack nobody answers for: a creature's, a fall of their own. */
-    public void answeredByNobody(@NotNull UUID answeringVictim, boolean lawful) {
+    public void answeredByNobody(@NotNull UUID answeringVictim, @NotNull Lawfulness lawfulness) {
         this.answeringAttacker = null;
         this.answeringVictim = Objects.requireNonNull(answeringVictim, "answeringVictim");
-        this.lawful = lawful;
+        this.lawfulness = Objects.requireNonNull(lawfulness, "lawfulness");
     }
 
     /**
@@ -150,8 +150,8 @@ public abstract class RecordedAttack implements AttackDto {
     }
 
     @Override
-    public boolean wasLawful() {
-        return lawful;
+    public @NotNull Lawfulness lawfulness() {
+        return lawfulness;
     }
 
     @Override

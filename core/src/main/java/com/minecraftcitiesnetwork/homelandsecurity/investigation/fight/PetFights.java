@@ -39,23 +39,25 @@ public final class PetFights {
      * further apart than the window. That later life is the next one with a hit between the two,
      * whichever number it is: a life the owner died in again before anything of it was written is
      * passed over. The opponent must still be in the life they were in at the pet's last hit: a pet's
-     * fight with somebody who has died since carries nothing on into their next life. A lawful hit -
-     * inside a duel, on somebody who consented - starts nothing, and carries nothing on.
+     * fight with somebody who has died since carries nothing on into their next life. A duel's hit
+     * starts nothing, and carries nothing on; a hit on somebody who consented, or in a place that makes
+     * no case, does ({@link Openers}).
      *
      * @param upTo     the last hit read; nothing after it is
      * @param windowMs the longest lull an exchange goes on through; zero or less means any
+     * @param openers  which of these hits open an exchange
      */
     public static @NotNull OptionalInt carriedInto(@NotNull List<AttackDto> attacks, int upTo, @NotNull UUID owner, int life,
-                                                   @NotNull UUID opponent, long windowMs) {
+                                                   @NotNull UUID opponent, long windowMs, @NotNull Openers openers) {
         OptionalInt lastPetHit = IntStream.rangeClosed(0, upTo)
-                .filter(index -> isAPetFightHit(attacks.get(index), owner, life, opponent))
+                .filter(index -> isAPetFightHit(attacks.get(index), owner, life, opponent, openers))
                 .max();
         if (lastPetHit.isEmpty()) {
             return OptionalInt.empty();
         }
         AttackDto petHit = attacks.get(lastPetHit.getAsInt());
         OptionalInt nextLife = IntStream.rangeClosed(lastPetHit.getAsInt() + 1, upTo)
-                .filter(index -> isBetweenTheTwo(attacks.get(index), owner, opponent)
+                .filter(index -> isBetweenTheTwo(attacks.get(index), owner, opponent, openers)
                         && HitLives.of(attacks.get(index), owner).orElse(-1) > life)
                 .findFirst()
                 .stream()
@@ -68,10 +70,10 @@ public final class PetFights {
 
     /** Every life of the owner's on a hit between their pet and the opponent, up to {@code upTo}: the lives a fight can carry on from. */
     public static @NotNull IntStream livesOfThePetsFight(@NotNull List<AttackDto> attacks, int upTo, @NotNull UUID owner,
-                                                        @NotNull UUID opponent) {
+                                                        @NotNull UUID opponent, @NotNull Openers openers) {
         return IntStream.rangeClosed(0, upTo)
                 .mapToObj(attacks::get)
-                .filter(attack -> isBetweenTheTwo(attack, owner, opponent) && HitLives.isAPetHitOf(attack, owner))
+                .filter(attack -> isBetweenTheTwo(attack, owner, opponent, openers) && HitLives.isAPetHitOf(attack, owner))
                 .mapToInt(attack -> HitLives.of(attack, owner).orElse(-1))
                 .filter(life -> life >= 0)
                 .distinct();
@@ -136,8 +138,8 @@ public final class PetFights {
      * was struck, against whoever answers on the other side. A carry is read from the last of these, so
      * while any is kept the hits the carry is read from must be too.
      */
-    public static @NotNull List<PetFight> fightsOf(@NotNull AttackDto attack) {
-        if (!HitLives.isRecorded(attack) || attack.wasLawful() || attack.answeringAttacker().isEmpty()) {
+    public static @NotNull List<PetFight> fightsOf(@NotNull AttackDto attack, @NotNull Openers openers) {
+        if (!HitLives.isRecorded(attack) || !openers.opens(attack) || attack.answeringAttacker().isEmpty()) {
             return List.of();
         }
         UUID attacker = attack.answeringAttacker().get();
@@ -173,8 +175,9 @@ public final class PetFights {
         Map<UUID, Map<Integer, Set<Integer>>> into = new HashMap<>();
         List<Read> reads = new ArrayList<>();
         Map<List<UUID>, TreeMap<Integer, LastPetHit>> waiting = new HashMap<>();
+        Openers openers = Openers.of(attacks);
         IntStream.range(0, attacks.size())
-                .filter(index -> HitLives.isRecorded(attacks.get(index)) && !attacks.get(index).wasLawful()
+                .filter(index -> HitLives.isRecorded(attacks.get(index)) && openers.opens(attacks.get(index))
                         && attacks.get(index).answeringAttacker().isPresent())
                 .forEach(index -> {
                     AttackDto attack = attacks.get(index);
@@ -217,12 +220,14 @@ public final class PetFights {
         }
     }
 
-    private static boolean isAPetFightHit(@NotNull AttackDto attack, @NotNull UUID owner, int life, @NotNull UUID opponent) {
-        return isBetweenTheTwo(attack, owner, opponent) && HitLives.isAPetHitOf(attack, owner)
+    private static boolean isAPetFightHit(@NotNull AttackDto attack, @NotNull UUID owner, int life, @NotNull UUID opponent,
+                                          @NotNull Openers openers) {
+        return isBetweenTheTwo(attack, owner, opponent, openers) && HitLives.isAPetHitOf(attack, owner)
                 && HitLives.of(attack, owner).orElse(-1) == life;
     }
 
-    private static boolean isBetweenTheTwo(@NotNull AttackDto attack, @NotNull UUID owner, @NotNull UUID opponent) {
-        return HitLives.isRecorded(attack) && !attack.wasLawful() && HitLives.isBetween(attack, owner, opponent);
+    private static boolean isBetweenTheTwo(@NotNull AttackDto attack, @NotNull UUID owner, @NotNull UUID opponent,
+                                           @NotNull Openers openers) {
+        return HitLives.isRecorded(attack) && openers.opens(attack) && HitLives.isBetween(attack, owner, opponent);
     }
 }

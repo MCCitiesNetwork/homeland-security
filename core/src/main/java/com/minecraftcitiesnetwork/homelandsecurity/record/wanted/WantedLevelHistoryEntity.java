@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 /**
@@ -22,6 +23,8 @@ import java.util.UUID;
  *                        before the rule was kept
  * @param judgedShare     the share of a fair share that rule charged at
  * @param judgedDefendOthers whether stepping in for somebody else counted as defence under it
+ * @param judgedStepInGraceMs the step-in grace of that rule, in milliseconds. Null on a point stored before V14,
+ *                        which is judged with the grace as it stands
  * @param victimUniqueIdentifier the victim an officer named on a point filed by hand, or null
  */
 public record WantedLevelHistoryEntity(
@@ -40,11 +43,12 @@ public record WantedLevelHistoryEntity(
         @Nullable Long judgedWindowMs,
         @Nullable Double judgedShare,
         @Nullable Boolean judgedDefendOthers,
+        @Nullable Long judgedStepInGraceMs,
         @Nullable UUID victimUniqueIdentifier
 ) {
 
     /**
-     * The rule this point was judged by, or empty when it carries none. All three columns or
+     * The rule this point was judged by, or empty when it carries none. The first three columns or
      * nothing: a point is judged by a whole rule, and a row with only some of it says nothing. The
      * columns are null on every point filed before they existed, so this is where that null stops.
      */
@@ -52,6 +56,7 @@ public record WantedLevelHistoryEntity(
         if (judgedWindowMs == null || judgedShare == null || judgedDefendOthers == null) {
             return Optional.empty();
         }
-        return Optional.of(new ChargeJudgement(judgedWindowMs, judgedShare, judgedDefendOthers));
+        return Optional.of(new ChargeJudgement(judgedWindowMs, judgedShare, judgedDefendOthers,
+                judgedStepInGraceMs == null ? OptionalLong.empty() : OptionalLong.of(judgedStepInGraceMs)));
     }
 }

@@ -1,34 +1,12 @@
 import { definePlugin } from '@plugwright/runner';
-import { BOT_PROTOCOL } from '../lib/bot-protocol.js';
 
 /**
- * The part of the runner's environment this plugin sets. The runner types no such field, but reads
- * it each time it connects a bot; it is reached through this one narrow shape and checked.
- */
-interface EnvironmentWithConfig {
-    config?: { minecraftVersion?: string };
-}
-
-/** What a client sends to say where it is and which way it faces. */
-const MOVEMENT_PACKETS = new Set(['position', 'position_look', 'look', 'flying']);
-
-/**
- * Makes the bots join as an older client than the server.
- *
- * In local mode the runner gives a bot the server's own version, and Mineflayer has no data for
- * a server newer than it knows. The runner reads the version from the environment's config each
- * time it connects a bot, so setting it here, before the first bot joins, is enough.
+ * Gives each bot a name that does not repeat inside a run, and lays out the world the specs play in.
  */
 export default definePlugin({
-    name: 'legacy-client',
+    name: 'test-world',
 
     async setup({ env, session }) {
-        const config = (env as unknown as EnvironmentWithConfig).config;
-        if (!config) {
-            throw new Error('legacy-client: the runner did not hand over its environment config');
-        }
-        config.minecraftVersion = BOT_PROTOCOL;
-
         const createBot = session.createBot.bind(session);
         // The runner names a bot pw_ and four random hex digits. A run makes hundreds of bots,
         // so two draw the same name now and then - and a name is a player: the second bot would
@@ -39,29 +17,12 @@ export default definePlugin({
         const run = Date.now().toString(36).slice(-4);
         let made = 0;
         const unique = (name: string) => /^pw_[0-9a-f]{4}$/.test(name) ? `pw_${run}_${(made++).toString(36)}` : name;
-        session.createBot = options => {
-            const bot = createBot({ ...options, username: unique(options.username) });
-            // A real client ends every tick by telling the server so. Mineflayer does not, and
-            // since 26.3 the server refuses a second position until the client has said its tick
-            // is over, and kicks for "invalid move player packet". So every movement packet the
-            // bot sends is followed by an end of tick, wherever it is sent from: a movement step,
-            // or the answer to a teleport or a respawn. With that the bot keeps its physics, and
-            // can stand, fall and walk. No timer, so nothing outlives the bot.
-            const client = bot._client;
-            const write = client.write.bind(client);
-            client.write = (name: string, params: unknown) => {
-                write(name, params);
-                if (MOVEMENT_PACKETS.has(name)) write('tick_end', {});
-            };
-            return bot;
-        };
+        session.createBot = options => createBot({ ...options, username: unique(options.username) });
 
-        // This Paper build ships with the whitelist on, and the bots have fresh names every run.
         const serverConsole = env.console();
         if (!serverConsole) {
-            throw new Error('legacy-client: the environment has no server console, so the whitelist cannot be turned off');
+            throw new Error('test-world: the environment has no server console, so the world cannot be laid out');
         }
-        await serverConsole.execute('whitelist off');
 
         // The world the specs play in: a stone floor to stand on at the spawn, and floors under
         // the jail, the processing room and the arena.
@@ -104,7 +65,7 @@ export default definePlugin({
             const answer = await serverConsole.execute(command);
             // A fill that is refused says why and changes nothing: too many blocks, or not loaded.
             if (command.startsWith('fill') && !/Successfully filled|No blocks were filled/.test(answer)) {
-                throw new Error(`legacy-client: '${command}' did not clear the air above the floor: ${answer}`);
+                throw new Error(`test-world: '${command}' did not clear the air above the floor: ${answer}`);
             }
         }
         await serverConsole.execute(`gamerule max_block_modifications ${DEFAULT_BLOCK_MODIFICATIONS}`);

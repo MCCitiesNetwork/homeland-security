@@ -1,12 +1,15 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Players;
 import org.assertj.core.api.Assertions;
 
 import com.minecraftcitiesnetwork.homelandsecurity.duel.DuelRegistry;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.util.Set;
 import java.util.UUID;
@@ -21,6 +24,49 @@ class CrimeScopeTest {
 
     /** No world: a Location needs no server without one, and the world rule is skipped for it. */
     private static final Location SOMEWHERE = new Location(null, 12.5, 64, -30.25);
+
+    @Test
+    @DisplayName("a hit says why it is no crime, and a duel wins over consent")
+    void judgeNamesTheReason() {
+        Location inAWorld = new Location(Mockito.mock(World.class), 0, 64, 0);
+        CrimeScope consent = new CrimeScope(_ -> true, Players.BOB::equals, (_, _) -> false, _ -> true);
+        CrimeScope duelAndConsent = new CrimeScope(_ -> true, Players.BOB::equals, (_, _) -> true, _ -> true);
+        CrimeScope otherWorld = new CrimeScope(_ -> false, _ -> false, (_, _) -> false, _ -> true);
+        CrimeScope region = new CrimeScope(_ -> true, _ -> false, (_, _) -> false, _ -> false);
+        CrimeScope crime = new CrimeScope(_ -> true, _ -> false, (_, _) -> false, _ -> true);
+
+        Assertions.assertThat(consent.judge(Players.BOB, Players.BOB, Players.ALICE, inAWorld)).isEqualTo(Lawfulness.CONSENT);
+        Assertions.assertThat(duelAndConsent.judge(Players.BOB, Players.BOB, Players.ALICE, inAWorld)).isEqualTo(Lawfulness.DUEL);
+        Assertions.assertThat(otherWorld.judge(Players.BOB, Players.BOB, Players.ALICE, inAWorld)).isEqualTo(Lawfulness.PLACE);
+        Assertions.assertThat(region.judge(Players.BOB, Players.BOB, Players.ALICE, inAWorld)).isEqualTo(Lawfulness.PLACE);
+        Assertions.assertThat(crime.judge(Players.BOB, Players.BOB, Players.ALICE, inAWorld)).isEqualTo(Lawfulness.CRIME);
+        Assertions.assertThat(crime.isCrime(Players.BOB, Players.BOB, Players.ALICE, inAWorld)).isTrue();
+        Assertions.assertThat(consent.isCrime(Players.BOB, Players.BOB, Players.ALICE, inAWorld)).isFalse();
+    }
+
+    @Test
+    @DisplayName("a hit on somebody who consented, where the region makes no case, is the place's")
+    void aPlaceThatMakesNoCaseWinsOverConsent() {
+        Location inAWorld = new Location(Mockito.mock(World.class), 0, 64, 0);
+        CrimeScope consentInANoCaseRegion = new CrimeScope(_ -> true, Players.BOB::equals, (_, _) -> false, _ -> false);
+
+        Assertions.assertThat(consentInANoCaseRegion.judge(Players.BOB, Players.BOB, Players.ALICE, inAWorld))
+                .as("the fight notices are silent only for the place, and nothing there is a crime to promise about")
+                .isEqualTo(Lawfulness.PLACE);
+    }
+
+    @Test
+    @DisplayName("once a duel ends, killing is judged by the place and consent alone")
+    void onceTheDuelEnds() {
+        Location inAWorld = new Location(Mockito.mock(World.class), 0, 64, 0);
+        CrimeScope duelAndConsent = new CrimeScope(_ -> true, Players.BOB::equals, (_, _) -> true, _ -> true);
+        CrimeScope duelInANoCaseRegion = new CrimeScope(_ -> true, _ -> false, (_, _) -> true, _ -> false);
+        CrimeScope duelOnly = new CrimeScope(_ -> true, _ -> false, (_, _) -> true, _ -> true);
+
+        Assertions.assertThat(duelAndConsent.judgeOnceTheDuelEnds(Players.BOB, inAWorld)).isEqualTo(Lawfulness.CONSENT);
+        Assertions.assertThat(duelInANoCaseRegion.judgeOnceTheDuelEnds(Players.BOB, inAWorld)).isEqualTo(Lawfulness.PLACE);
+        Assertions.assertThat(duelOnly.judgeOnceTheDuelEnds(Players.BOB, inAWorld)).isEqualTo(Lawfulness.CRIME);
+    }
 
     @Test
     void anOrdinaryKillingIsACrime() {

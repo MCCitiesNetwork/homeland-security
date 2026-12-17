@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.TimestampDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AnonymousAttackDto;
@@ -29,12 +30,15 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Tameable;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * The fight recorder: turns the damage somebody took into an {@link AttackDto} and routes it into
@@ -68,10 +72,11 @@ public final class FightRecorder {
      * @param answeringAttacker who answers for it, or empty for nobody
      * @param written           false for a hit with the same player on both sides, which is written
      *                          nowhere and is still what the victim died to
-     * @param lawful            whether it was no crime as it was recorded. A death by it is none
-     *                          either, whatever has changed since: a landing takes it from the knock
+     * @param lawfulness        why it was no crime as it was recorded, or that it was one. A death
+     *                          by it is judged the same, whatever has changed since: a landing takes it
+     *                          from the knock
      */
-    public record LastHit(@NotNull Optional<UUID> answeringAttacker, boolean written, boolean lawful) {
+    public record LastHit(@NotNull Optional<UUID> answeringAttacker, boolean written, @NotNull Lawfulness lawfulness) {
     }
 
     private final @NotNull Function<DamageSource, Optional<Hazard>> hazards;
@@ -178,7 +183,7 @@ public final class FightRecorder {
         // before whoever lit it died is of the life that ended.
         int attackerLife = charged.map(Charged::attackerLife).orElse(0);
         Optional<UUID> chargedTo = charged.map(Charged::attacker);
-        if (describe(dto, chargedTo, victimEntity, charged.map(Charged::lawful), attackerLife)) {
+        if (describe(dto, chargedTo, victimEntity, charged.map(Charged::lawfulness), attackerLife)) {
             write(dto);
         }
         return chargedTo;
@@ -188,12 +193,12 @@ public final class FightRecorder {
      * Who damage with no attacker of its own is charged to, and as what.
      *
      * @param causeBytes what they did it with, as an attack stores a weapon
-     * @param lawful     whether what began it was no crime as it happened
+     * @param lawfulness why what began it was no crime as it happened, or that it was one
      * @param hazard     what the attack is recorded as
      * @param attackerLife which life of the attacker it is of: the knock's, or the life the burn or the
      *                   poison was begun in
      */
-    private record Charged(@NotNull UUID attacker, byte @NotNull [] causeBytes, boolean lawful, @NotNull Hazard hazard,
+    private record Charged(@NotNull UUID attacker, byte @NotNull [] causeBytes, @NotNull Lawfulness lawfulness, @NotNull Hazard hazard,
                            int attackerLife) {
     }
 
@@ -214,7 +219,7 @@ public final class FightRecorder {
         // Nearly everybody hurt this way has had nothing applied to them, so the damage is not read.
         Optional<LastingHarm.Kind> lasting = lastingHarm.follows(victimId) ? lastingKinds.apply(source) : Optional.empty();
         Optional<Charged> applied = lasting.flatMap(kind -> lastingHarm.charge(victimId, kind, tick)
-                .map(by -> new Charged(by.attacker(), by.causeBytes(), by.lawful(), kind.hazard(),
+                .map(by -> new Charged(by.attacker(), by.causeBytes(), by.lawfulness(), kind.hazard(),
                         by.attackerLife().orElseGet(() -> lives.lifeBegun(by.attacker(), by.appliedTick(), tick)))));
         if (applied.isPresent()) {
             return applied;
@@ -235,10 +240,10 @@ public final class FightRecorder {
             HazardBlame.Contact by = knocked.get();
             // Of the knock's life, though it burns from now.
             lastingHarm.appliedInLife(victimId, LastingHarm.Kind.BURN, by.attacker(), by.causeBytes(), by.attackerLife(), tick,
-                    victim.getFireTicks(), by.lawful());
+                    victim.getFireTicks(), by.lawfulness());
         }
         // Of the life the hit that moved them is of: an arrow loosed, TNT lit before its author died.
-        return knocked.map(by -> new Charged(by.attacker(), by.causeBytes(), by.lawful(), hazard, by.attackerLife()));
+        return knocked.map(by -> new Charged(by.attacker(), by.causeBytes(), by.lawfulness(), hazard, by.attackerLife()));
     }
 
     /**
@@ -267,7 +272,10 @@ public final class FightRecorder {
         }
 
         buildNonProjectileDamageDto(victimEntity, damager, finalDamage, thorns).ifPresent(dto -> {
-            Optional<UUID> answering = WhoAnswers.forDamage(source, damager);
+            // Thorns is nobody's. Its wearer did nothing: whoever struck them hurt themselves on it.
+            // Answered by the wearer, somebody attacked while wearing it was charged with the murder of
+            // their attacker, and the first prick read as the wearer opening the fight.
+            Optional<UUID> answering = thorns ? Optional.empty() : WhoAnswers.forDamage(source, damager);
             int attackerLife = attackerLife(answering, damager);
             // A swing that reached them and took nothing off them: a shield held up, Resistance.
             if (!dto.wasHit()) {
@@ -279,7 +287,11 @@ public final class FightRecorder {
                 return;
             }
             write(dto);
-            movedBy(dto, causeOf(dto));
+            // Thorns moves nobody the hazard rule should hear of: taken as a move by nobody, it wiped
+            // out the knock that really sent them.
+            if (!thorns) {
+                movedBy(dto, causeOf(dto));
+            }
         });
     }
 
@@ -318,16 +330,28 @@ public final class FightRecorder {
      * A player died: harm they began before now, landing from here on, is of the life that ended.
      * Every open fight they are in is told as well, whether or not it holds the blow - their own TNT,
      * a death somewhere else - so it never takes harm of the life that ended as of the present one.
+     *
+     * @return the players they had an exchange going with in any open fight, read before the fights
+     *         forget them; a fight quiet for longer than the inactivity window is over, and is left
+     *         out, since only routing takes it out of the registry
      */
-    public void died(@NotNull UUID player) {
+    public @NotNull Set<UUID> died(@NotNull UUID player) {
         lives.died(player, currentTick.getAsLong());
         int ended = lives.life(player) - 1;
         long now = TimestampDto.now().toEpochMilliUtc();
-        fightManager.fights().stream()
+        List<FightDtoImp> theirs = fightManager.fights().stream()
                 .filter(FightDtoImp.class::isInstance)
                 .map(FightDtoImp.class::cast)
                 .filter(fight -> fight.presentLifeOf(player).isPresent() || fight.involvedPlayers().contains(player))
-                .forEach(fight -> fight.lifeEnded(player, ended, now));
+                .toList();
+        long realNow = System.currentTimeMillis();
+        long window = fightLimits.get().inactivityWindowMillis();
+        Set<UUID> fought = theirs.stream()
+                .filter(fight -> realNow - fight.lastActivityAtEpochMs() <= window)
+                .flatMap(fight -> fight.exchangedWith(player).stream())
+                .collect(Collectors.toUnmodifiableSet());
+        theirs.forEach(fight -> fight.lifeEnded(player, ended, now));
+        return fought;
     }
 
     /** What a hit was dealt with, for the hazard rule to keep: the weapon, or nothing. */
@@ -344,7 +368,7 @@ public final class FightRecorder {
     private void movedBy(@NotNull AttackDto dto, byte @NotNull [] causeBytes) {
         dto.answeringAttacker().ifPresentOrElse(
                 answering -> hazardBlame.contact(dto.victimUniqueIdentifier(), answering, causeBytes, currentTick.getAsLong(),
-                        dto.wasLawful(), dto.attackerLife().orElse(0)),
+                        dto.lawfulness(), dto.attackerLife().orElse(0)),
                 () -> hazardBlame.interrupted(dto.victimUniqueIdentifier()));
     }
 
@@ -499,7 +523,7 @@ public final class FightRecorder {
     /** Writes a hit that landed, and notes it for the death that may follow on the same tick. */
     private void write(@NotNull AttackDto dto) {
         FightRouting.recordDamage(fightManager, fightLimits, dto, firstExchanges, lives::life);
-        lastHits.note(dto.victimUniqueIdentifier(), new LastHit(dto.answeringAttacker(), true, dto.wasLawful()));
+        lastHits.note(dto.victimUniqueIdentifier(), new LastHit(dto.answeringAttacker(), true, dto.lawfulness()));
     }
 
     /**
@@ -542,35 +566,35 @@ public final class FightRecorder {
     }
 
     /**
-     * @param knownLawful whether it was lawful, where that was settled earlier: a hazard takes it
+     * @param knownLawfulness why it was lawful or that it was a crime, where that was settled earlier: a hazard takes it
      *                    from the hit that sent them into it. Empty to ask now
      * @param attackerLife which life of whoever answers for it its harm was begun in; every hit
      *                    written says it and the victim side's, so only a hit stored before lives
      *                    were kept is not recorded
      */
     private boolean describe(@NotNull AttackDto dto, @NotNull Optional<UUID> answeringAttacker, @NotNull LivingEntity victim,
-                             @NotNull Optional<Boolean> knownLawful, int attackerLife) {
+                             @NotNull Optional<Lawfulness> knownLawfulness, int attackerLife) {
         UUID answeringVictim = WhoAnswers.forVictim(victim);
         if (answeringAttacker.filter(answeringVictim::equals).isPresent()) {
             // Noted, though not written: it is still what they died to if they die now. And their
             // own doing from here on, whatever it knocks them into.
-            lastHits.note(victim.getUniqueId(), new LastHit(Optional.of(answeringVictim), false, false));
+            lastHits.note(victim.getUniqueId(), new LastHit(Optional.of(answeringVictim), false, Lawfulness.CRIME));
             hazardBlame.interrupted(victim.getUniqueId());
             return false;
         }
         if (dto instanceof RecordedAttack recorded) {
-            boolean lawfulHit = knownLawful.orElseGet(() -> answeringAttacker
-                    .filter(attacker -> lawful.lawful(victim.getUniqueId(), answeringVictim, attacker, victim.getLocation()))
-                    .isPresent());
+            Lawfulness lawfulness = knownLawfulness.orElseGet(() -> answeringAttacker
+                    .map(attacker -> lawful.lawfulness(victim.getUniqueId(), answeringVictim, attacker, victim.getLocation()))
+                    .orElse(Lawfulness.CRIME));
             answeringAttacker.ifPresentOrElse(
-                    attacker -> recorded.answers(attacker, answeringVictim, lawfulHit),
-                    () -> recorded.answeredByNobody(answeringVictim, lawfulHit));
+                    attacker -> recorded.answers(attacker, answeringVictim, lawfulness),
+                    () -> recorded.answeredByNobody(answeringVictim, lawfulness));
             recorded.inLives(attackerLife, victimSideLife(victim, answeringVictim));
             // Told once the hit has its answer, so a duel this hit ends was still standing when it
             // was judged. Not of a hit that takes an earlier lawful answer - the landing after a
             // knock inside a duel - which is that knock again and nothing new.
-            if (!(lawfulHit && knownLawful.isPresent())) {
-                answeringAttacker.ifPresent(attacker -> judgedHits.judged(attacker, answeringVictim, lawfulHit));
+            if (!(lawfulness.isLawful() && knownLawfulness.isPresent())) {
+                answeringAttacker.ifPresent(attacker -> judgedHits.judged(attacker, answeringVictim, lawfulness.isLawful()));
             }
         }
         return true;

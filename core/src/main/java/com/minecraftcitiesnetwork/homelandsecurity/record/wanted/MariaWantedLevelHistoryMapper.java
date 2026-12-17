@@ -25,7 +25,7 @@ public interface MariaWantedLevelHistoryMapper extends WantedLevelHistoryMapper 
             SELECT `changeUuid`, `criminalUniqueIdentifier`, `changedAtEpochMs`, `previousWantedLevel`,
                 `newWantedLevel`, `actorIdentifier`, `reason`, `investigationUniqueIdentifier`, `metadata`,
                 `sentenceMinutes`, `removesChangeUuid`, `fineCents`,
-                `judgedWindowMs`, `judgedShare`, `judgedDefendOthers`, `victimUniqueIdentifier`
+                `judgedWindowMs`, `judgedShare`, `judgedDefendOthers`, `judgedStepInGraceMs`, `victimUniqueIdentifier`
             FROM `WantedLevelHistory`
             """;
 
@@ -34,11 +34,11 @@ public interface MariaWantedLevelHistoryMapper extends WantedLevelHistoryMapper 
             INSERT INTO `WantedLevelHistory` (`changeUuid`, `criminalUniqueIdentifier`, `changedAtEpochMs`,
                 `previousWantedLevel`, `newWantedLevel`, `actorIdentifier`, `reason`,
                 `investigationUniqueIdentifier`, `metadata`, `sentenceMinutes`, `removesChangeUuid`, `fineCents`,
-                `judgedWindowMs`, `judgedShare`, `judgedDefendOthers`, `victimUniqueIdentifier`)
+                `judgedWindowMs`, `judgedShare`, `judgedDefendOthers`, `judgedStepInGraceMs`, `victimUniqueIdentifier`)
             VALUES (#{entity.changeUuid}, #{entity.criminalUniqueIdentifier}, #{entity.changedAtEpochMs}, #{entity.previousWantedLevel},
                 #{entity.newWantedLevel}, #{entity.actorIdentifier}, #{entity.reason}, #{entity.investigationUniqueIdentifier}, #{entity.metadata},
                 #{entity.sentenceMinutes}, #{entity.removesChangeUuid}, #{entity.fineCents},
-                #{entity.judgedWindowMs}, #{entity.judgedShare}, #{entity.judgedDefendOthers}, #{entity.victimUniqueIdentifier})
+                #{entity.judgedWindowMs}, #{entity.judgedShare}, #{entity.judgedDefendOthers}, #{entity.judgedStepInGraceMs}, #{entity.victimUniqueIdentifier})
             ON DUPLICATE KEY UPDATE
                 `criminalUniqueIdentifier` = VALUES(`criminalUniqueIdentifier`),
                 `changedAtEpochMs` = VALUES(`changedAtEpochMs`),
@@ -54,6 +54,7 @@ public interface MariaWantedLevelHistoryMapper extends WantedLevelHistoryMapper 
                 `judgedWindowMs` = VALUES(`judgedWindowMs`),
                 `judgedShare` = VALUES(`judgedShare`),
                 `judgedDefendOthers` = VALUES(`judgedDefendOthers`),
+                `judgedStepInGraceMs` = VALUES(`judgedStepInGraceMs`),
                 `victimUniqueIdentifier` = VALUES(`victimUniqueIdentifier`)
             """)
     void upsert(@Param("entity") @NotNull WantedLevelHistoryEntity entity);
@@ -78,6 +79,7 @@ public interface MariaWantedLevelHistoryMapper extends WantedLevelHistoryMapper 
             @Arg(column = "judgedWindowMs", javaType = Long.class),
             @Arg(column = "judgedShare", javaType = Double.class),
             @Arg(column = "judgedDefendOthers", javaType = Boolean.class),
+            @Arg(column = "judgedStepInGraceMs", javaType = Long.class),
             @Arg(column = "victimUniqueIdentifier", javaType = UUID.class)
     })
     @NotNull List<WantedLevelHistoryEntity> selectByCriminal(@Param("criminal") @NotNull UUID criminal);
@@ -104,6 +106,7 @@ public interface MariaWantedLevelHistoryMapper extends WantedLevelHistoryMapper 
             @Arg(column = "judgedWindowMs", javaType = Long.class),
             @Arg(column = "judgedShare", javaType = Double.class),
             @Arg(column = "judgedDefendOthers", javaType = Boolean.class),
+            @Arg(column = "judgedStepInGraceMs", javaType = Long.class),
             @Arg(column = "victimUniqueIdentifier", javaType = UUID.class)
     })
     @NotNull List<WantedLevelHistoryEntity> selectByCriminals(@Param("criminals") @NotNull Collection<UUID> criminals);
@@ -128,6 +131,7 @@ public interface MariaWantedLevelHistoryMapper extends WantedLevelHistoryMapper 
             @Arg(column = "judgedWindowMs", javaType = Long.class),
             @Arg(column = "judgedShare", javaType = Double.class),
             @Arg(column = "judgedDefendOthers", javaType = Boolean.class),
+            @Arg(column = "judgedStepInGraceMs", javaType = Long.class),
             @Arg(column = "victimUniqueIdentifier", javaType = UUID.class)
     })
     @NotNull List<WantedLevelHistoryEntity> selectByInvestigation(@Param("investigation") @NotNull UUID investigation);
@@ -152,6 +156,7 @@ public interface MariaWantedLevelHistoryMapper extends WantedLevelHistoryMapper 
             @Arg(column = "judgedWindowMs", javaType = Long.class),
             @Arg(column = "judgedShare", javaType = Double.class),
             @Arg(column = "judgedDefendOthers", javaType = Boolean.class),
+            @Arg(column = "judgedStepInGraceMs", javaType = Long.class),
             @Arg(column = "victimUniqueIdentifier", javaType = UUID.class)
     })
     @NotNull List<WantedLevelHistoryEntity> selectFiledUnderCases();

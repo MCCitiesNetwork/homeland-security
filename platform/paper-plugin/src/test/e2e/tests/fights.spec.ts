@@ -1,6 +1,6 @@
 import { test, expect } from '@plugwright/runner';
 import { casesInFile } from '../lib/files.js';
-import { casesAbout, casesAboutUntil, chatLine, db, dbUntil, gather, hit, hurt, leaksSeen, NO_CRIME_ARENA, settle, until, wait, watch } from '../lib/world.js';
+import { casesAbout, casesAboutUntil, chatLine, db, dbUntil, gather, hit, hurt, leaksSeen, NO_CRIME_ARENA, respawn, settle, until, wait, watch } from '../lib/world.js';
 
 /**
  * Who a death is blamed on. Every rule here is one the plugin got wrong in production once:
@@ -281,4 +281,42 @@ test('where a region switches murder cases off, a killing opens none', async ({ 
   await chatLine(seen, new RegExp(`${victim.username} was (slain|killed) by ${killer.username}`));
   await settle();
   expect(casesAbout(victim.username)).toBe(0);
+});
+
+test('a fight shows a bar naming the opponent, and when the fight ends the bar goes and FIGHT OVER flashes', async ({ player, server, createPlayer }) => {
+  const victim = await createPlayer();
+  const killer = await createPlayer();
+  const a = watch(player.bot), v = watch(victim.bot);
+  await gather(server, [player.username, victim.username, killer.username]);
+
+  await hit(server, player.username, victim.username, 2);
+
+  expect(await until('the fight bar of the attacker', () => a.bossBars.find(title => /IN A FIGHT/.test(title)), a, 8000)).toContain(victim.username);
+  expect(await until('the fight bar of the victim', () => v.bossBars.find(title => /IN A FIGHT/.test(title)), v, 8000)).toContain(player.username);
+
+  // A death ends the dead player's fight at once, with no wait for the clock.
+  await hit(server, killer.username, player.username, 100);
+
+  await until('the bar taken away', () => a.bossBars.at(-1) === '(removed)', a, 8000);
+  await until('FIGHT OVER above the hotbar', () => a.actionBars.find(line => /FIGHT OVER/.test(line)), a, 8000);
+  expect([...leaksSeen(a), ...leaksSeen(v)]).toEqual([]);
+});
+
+test('after a death the survivor is told the fight is over, and the dead player is told once they are back', async ({ player, server, createPlayer }) => {
+  const victim = await createPlayer();
+  const a = watch(player.bot), v = watch(victim.bot);
+  await gather(server, [player.username, victim.username]);
+
+  await hit(server, player.username, victim.username, 2);
+  await hit(server, player.username, victim.username, 100);
+
+  const told = await chatLine(a, /died\. Your fight with them is over/);
+  expect(told).toContain(victim.username);
+  expect(told).toContain('killing them before they attack you is a crime');
+
+  await respawn(victim.bot);
+  const back = await chatLine(v, /Your fight with .* is over/);
+  expect(back).toContain(player.username);
+  expect(back).toContain('you start a new one');
+  expect([...leaksSeen(a), ...leaksSeen(v)]).toEqual([]);
 });

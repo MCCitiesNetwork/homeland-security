@@ -1,5 +1,7 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
+import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Fights;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Players;
 import org.assertj.core.api.Assertions;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.RecordedAttack;
@@ -103,7 +105,7 @@ class AttackRowMapperTest {
                 17.25,
                 -112.5,
                 22.5);
-        ((RecordedAttack) original).answers(Players.CARL, Players.DANA, true);
+        ((RecordedAttack) original).answers(Players.CARL, Players.DANA, Lawfulness.CONSENT);
         ((RecordedAttack) original).inLives(4, 7);
 
         AttackDto copied = AttackRowMapper.copy(original);
@@ -124,7 +126,7 @@ class AttackRowMapperTest {
         Assertions.assertThat(shot.pitchAngleAtShot()).as("pitch").isEqualTo(22.5);
         Assertions.assertThat(shot.answeringAttacker()).as("who answers").contains(Players.CARL);
         Assertions.assertThat(shot.answeringVictim()).as("whose side").isEqualTo(Players.DANA);
-        Assertions.assertThat(shot.wasLawful()).as("lawful").isTrue();
+        Assertions.assertThat(shot.lawfulness()).as("why it was lawful").isEqualTo(Lawfulness.CONSENT);
         Assertions.assertThat(shot.attackerLife()).as("its shooter's life").hasValue(4);
         Assertions.assertThat(shot.victimSideLife()).as("the life of its victim's side").hasValue(7);
         assertLocationSurvived(shot);
@@ -177,7 +179,7 @@ class AttackRowMapperTest {
                 row.victimUuid(), row.world(), row.attackXLocation(), row.attackYLocation(), row.attackZLocation(), row.wasHit(),
                 row.damage(), row.wasLethal(), row.attackerUuid(), row.damagerEntityType(), row.weaponBytes(), row.projectileBytes(),
                 row.distance(), row.yaw(), row.pitch(), row.dealtOrder(), row.answeringAttackerUuid(), row.answeringVictimUuid(),
-                row.lawful(), attackerLife, victimSideLife);
+                row.lawfulness(), attackerLife, victimSideLife);
     }
 
     @Test
@@ -273,30 +275,43 @@ class AttackRowMapperTest {
     }
 
     @Test
-    @DisplayName("who answers for a hit, who it was on and whether it was lawful all survive the row")
+    @DisplayName("who answers for a hit, who it was on and why it was lawful all survive the row")
     void whatAHitSaidAsItLandedSurvivesTheRow() {
         // A pet's bite on somebody's pet, inside a duel: all three differ from what the hit names.
         WeaponAttackDto bite = WeaponAttackDto.of(TimestampDto.of(TIMESTAMP_MS), Players.ALICE, Players.BOB, LOCATION, true, 4.5, false, WEAPON);
-        ((RecordedAttack) bite).answers(Players.CARL, Players.DANA, true);
+        ((RecordedAttack) bite).answers(Players.CARL, Players.DANA, Lawfulness.DUEL);
 
         AttackDto read = roundTrip(bite);
 
         Assertions.assertThat(((AttackerAttackDto) read).attackerUniqueIdentifier()).as("still recorded under the pet").isEqualTo(Players.ALICE);
         Assertions.assertThat(read.answeringAttacker()).contains(Players.CARL);
         Assertions.assertThat(read.answeringVictim()).isEqualTo(Players.DANA);
-        Assertions.assertThat(read.wasLawful()).isTrue();
+        Assertions.assertThat(read.lawfulness()).isEqualTo(Lawfulness.DUEL);
     }
 
     @Test
     @DisplayName("an explosion nobody dealt keeps the player who lit it")
     void aBlastKeepsItsLighter() {
         EntityAttackDto blast = EntityAttackDto.of(TimestampDto.of(TIMESTAMP_MS), Players.BOB, LOCATION, true, 9.5, false, "TNT");
-        ((RecordedAttack) blast).answers(Players.ALICE, Players.BOB, false);
+        ((RecordedAttack) blast).answers(Players.ALICE, Players.BOB, Lawfulness.CRIME);
 
         AttackDto read = roundTrip(blast);
 
         Assertions.assertThat(read).isNotInstanceOf(AttackerAttackDto.class);
         Assertions.assertThat(read.answeringAttacker()).contains(Players.ALICE);
+    }
+
+    @Test
+    @DisplayName("Thorns stored as its wearer's reads back as nobody's: rows written before it was nobody's named the wearer")
+    void storedThornsReadsAsNobodys() {
+        AttackDto stored = Fights.fight().storedThornsFor(Players.BOB, Players.ALICE, 2.0D).build().attacks().iterator().next();
+
+        AttackEntity row = AttackRowMapper.toEntity(INVESTIGATION, stored, 3);
+        Assertions.assertThat(row.answeringAttackerUuid()).as("written as it was stored then").isEqualTo(Players.BOB);
+
+        AttackDto read = AttackRowMapper.fromEntity(row);
+        Assertions.assertThat(read.answeringAttacker()).isEmpty();
+        Assertions.assertThat(read.answeringVictim()).isEqualTo(Players.ALICE);
     }
 
     @Test
@@ -307,7 +322,7 @@ class AttackRowMapperTest {
         AttackEntity row = AttackRowMapper.toEntity(INVESTIGATION, punch, 3);
         Assertions.assertThat(row.answeringAttackerUuid()).isNull();
         Assertions.assertThat(row.answeringVictimUuid()).isNull();
-        Assertions.assertThat(row.lawful()).isNull();
+        Assertions.assertThat(row.lawfulness()).isNull();
 
         AttackDto read = AttackRowMapper.fromEntity(row);
         Assertions.assertThat(read.answeringAttacker()).contains(Players.ALICE);
@@ -319,13 +334,13 @@ class AttackRowMapperTest {
     @DisplayName("a hit told nobody answers for it is written as nobody's and reads back as nobody's, not its attacker's")
     void aHitNobodyAnswersForStaysNobodys() {
         WeaponAttackDto swing = WeaponAttackDto.of(TimestampDto.of(TIMESTAMP_MS), Players.ALICE, Players.BOB, LOCATION, true, 4.5, false, WEAPON);
-        ((RecordedAttack) swing).answeredByNobody(Players.BOB, false);
+        ((RecordedAttack) swing).answeredByNobody(Players.BOB, Lawfulness.CRIME);
         Assertions.assertThat(swing.answeringAttacker()).isEmpty();
 
         AttackEntity row = AttackRowMapper.toEntity(INVESTIGATION, swing, 3);
         Assertions.assertThat(row.answeringAttackerUuid()).isNull();
         Assertions.assertThat(row.answeringVictimUuid()).as("so the row says it was told").isEqualTo(Players.BOB);
-        Assertions.assertThat(row.lawful()).isFalse();
+        Assertions.assertThat(row.lawfulness()).isEqualTo("CRIME");
 
         AttackDto read = AttackRowMapper.fromEntity(row);
         Assertions.assertThat(((AttackerAttackDto) read).attackerUniqueIdentifier()).isEqualTo(Players.ALICE);

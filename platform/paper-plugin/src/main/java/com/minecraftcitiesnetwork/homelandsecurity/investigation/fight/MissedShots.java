@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.RecordedAttack;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.TimestampDto;
@@ -68,7 +69,7 @@ public final class MissedShots {
                 details.pitch());
         // A shot is fired by a player at a player, so each answers for themselves.
         if (dto instanceof RecordedAttack recorded) {
-            recorded.answers(shot.shooter(), miss.victim(), isLawful(lawful, shot, miss, where));
+            recorded.answers(shot.shooter(), miss.victim(), lawfulness(lawful, shot, miss, where));
             // An arrow loosed before its archer died, passing somebody after, is of the life it was
             // loosed in. With no firing known, it is taken as fired on the tick it passed them.
             recorded.inLives(lives.lifeBegun(shot.shooter(), details.firedTick().orElse(shot.tick()), now),
@@ -81,16 +82,16 @@ public final class MissedShots {
     }
 
     /**
-     * Whether the shot was lawful where it passed them. With nothing to ask, or in a world that has
-     * since unloaded, it was not: no world is looked up that nobody needs.
+     * Why the shot was lawful where it passed them, or that it was a crime. With nothing to ask, or in
+     * a world that has since unloaded, it was a crime: no world is looked up that nobody needs.
      */
-    private static boolean isLawful(@NotNull LawfulHits lawful, @NotNull ShotSegment shot, @NotNull NearMiss miss,
+    private static @NotNull Lawfulness lawfulness(@NotNull LawfulHits lawful, @NotNull ShotSegment shot, @NotNull NearMiss miss,
                                     @NotNull LocationDto where) {
         if (lawful == LawfulHits.NONE) {
-            return false;
+            return Lawfulness.CRIME;
         }
         return where.asBukkitLocation()
-                .map(near -> lawful.lawful(miss.victim(), miss.victim(), shot.shooter(), near))
-                .orElse(false);
+                .map(near -> lawful.lawfulness(miss.victim(), miss.victim(), shot.shooter(), near))
+                .orElse(Lawfulness.CRIME);
     }
 }

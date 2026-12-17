@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.homelandsecurity.record.audit;
 
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.FightDto;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.Openers;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightDtoImp;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.AttributionRule;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.CaseAttribution;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.function.ToIntFunction;
 
 /**
@@ -87,9 +89,10 @@ public final class CaseAudit {
         if (asLoaded.isEmpty()) {
             return Optional.empty();
         }
+        Openers openers = Openers.of(fight.attacks());
         List<ToIntFunction<AttackDto>> placesInASecond = List.of(
-                attack -> SelfDefenceResolver.byTheDeceased(attack, victim) ? 1 : 0,
-                attack -> SelfDefenceResolver.byTheDeceased(attack, victim) ? 0 : 1,
+                attack -> SelfDefenceResolver.byTheDeceased(attack, victim, openers) ? 1 : 0,
+                attack -> SelfDefenceResolver.byTheDeceased(attack, victim, openers) ? 0 : 1,
                 attack -> isADeath(attack) ? 0 : 1,
                 attack -> isADeath(attack) ? 1 : 0);
         List<Finding> all = new ArrayList<>(List.of(asLoaded.get()));
@@ -107,6 +110,35 @@ public final class CaseAudit {
 
         Set<UUID> cleared = new LinkedHashSet<>(asLoaded.get().cleared());
         all.forEach(finding -> cleared.retainAll(finding.cleared()));
+        return cleared.isEmpty()
+                ? Optional.empty()
+                : Optional.of(new Finding(Action.VOID_CHARGES, Set.copyOf(cleared)));
+    }
+
+    /**
+     * As {@link #judge(FightDto, UUID, Map, AttributionRule)}, and then a second look at each point
+     * still held: a player the second look clears is cleared too. The second look is the audit's
+     * reading of a case together with the cases just before it ({@link SplitCases}).
+     *
+     * @param secondLook whether a player, by the rule their point was filed under, is cleared on a second look
+     */
+    public static @NotNull Optional<Finding> judge(
+            @NotNull FightDto fight,
+            @NotNull UUID victim,
+            @NotNull Map<UUID, AttributionRule> charged,
+            @NotNull AttributionRule current,
+            @NotNull BiPredicate<UUID, AttributionRule> secondLook
+    ) {
+        Optional<Finding> first = judge(fight, victim, charged, current);
+        if (first.filter(finding -> finding.action() == Action.VOID_CASE).isPresent()) {
+            return first;
+        }
+        Set<UUID> cleared = new LinkedHashSet<>(first.map(Finding::cleared).orElse(Set.of()));
+        charged.forEach((player, rule) -> {
+            if (!cleared.contains(player) && secondLook.test(player, rule)) {
+                cleared.add(player);
+            }
+        });
         return cleared.isEmpty()
                 ? Optional.empty()
                 : Optional.of(new Finding(Action.VOID_CHARGES, Set.copyOf(cleared)));

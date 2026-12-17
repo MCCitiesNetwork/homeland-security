@@ -1,16 +1,77 @@
--- Undoes V12__record_the_life_of_a_hit.sql, then V11__require_five_columns.sql, then
--- V10__rename_tables_and_columns.sql: the life columns dropped, the five columns V11 made NOT NULL
--- allowed to be NULL again, every table and column back to its snake_case name, and the version table
--- back to `schema_version` with every step from the tenth on forgotten.
+-- Undoes V14__keep_the_step_in_grace_on_a_point.sql, V13__store_why_a_hit_was_no_crime.sql, V12__record_the_life_of_a_hit.sql,
+-- V11__require_five_columns.sql, then V10__rename_tables_and_columns.sql: a hit's reason back to a
+-- yes or no, the step-in grace dropped from the wanted points, the life columns dropped, the five columns V11 made NOT NULL allowed to be NULL again,
+-- every table and column back to its snake_case name, and the version table back to `schema_version`
+-- with every step from the tenth on forgotten.
 --
 -- Run it by hand, with the server stopped, only to go back to a jar from before V10. That jar
 -- cannot read the new names, and a jar with V10 would rename everything again at its next boot.
--- Past V12 and V11, nothing but names changes, and no row is read or written, apart from the version rows.
+-- Past V13, V12 and V11, nothing but names changes, and no row is read or written, apart from the
+-- version rows and `Attack.lawful`, which is filled back from `lawfulness`.
 --
 -- Safe to run twice, and against a database V10 only half finished: each step runs only where the
--- new name, or what V12 added, is still there.
+-- new name, or what V12 or V13 added, is still there.
 
--- First, V12__record_the_life_of_a_hit.sql is undone: the five life columns dropped, and the key of
+-- First, V14__keep_the_step_in_grace_on_a_point.sql is undone: `judgedStepInGraceMs` dropped from
+-- `WantedLevelHistory` and `RecordVoidCharge`. Each step runs only where the column is still there.
+
+SET @statement := IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'WantedLevelHistory' AND COLUMN_NAME = 'judgedStepInGraceMs') > 0,
+  'ALTER TABLE `WantedLevelHistory` DROP COLUMN `judgedStepInGraceMs`',
+  'DO 0'
+);
+
+PREPARE drop_history_grace FROM @statement;
+EXECUTE drop_history_grace;
+DEALLOCATE PREPARE drop_history_grace;
+
+SET @statement := IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'RecordVoidCharge' AND COLUMN_NAME = 'judgedStepInGraceMs') > 0,
+  'ALTER TABLE `RecordVoidCharge` DROP COLUMN `judgedStepInGraceMs`',
+  'DO 0'
+);
+
+PREPARE drop_void_charge_grace FROM @statement;
+EXECUTE drop_void_charge_grace;
+DEALLOCATE PREPARE drop_void_charge_grace;
+
+-- Then V13__store_why_a_hit_was_no_crime.sql is undone: `lawful` back beside `answeringVictimUuid`,
+-- false for a crime and true for every reason, NULL where nothing was said, and `lawfulness` dropped.
+-- Each step runs only where `lawfulness` is still there.
+
+SET @run := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Attack' AND COLUMN_NAME = 'lawfulness') > 0;
+
+SET @statement := IF(
+  @run AND (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Attack' AND COLUMN_NAME = 'lawful') = 0,
+  'ALTER TABLE `Attack` ADD COLUMN `lawful` BOOLEAN NULL AFTER `answeringVictimUuid`',
+  'DO 0'
+);
+
+PREPARE add_lawful FROM @statement;
+EXECUTE add_lawful;
+DEALLOCATE PREPARE add_lawful;
+
+SET @statement := IF(
+  @run,
+  'UPDATE `Attack` SET `lawful` = IF(`lawfulness` IS NULL, NULL, `lawfulness` <> ''CRIME'')',
+  'DO 0'
+);
+
+PREPARE fill_lawful FROM @statement;
+EXECUTE fill_lawful;
+DEALLOCATE PREPARE fill_lawful;
+
+SET @statement := IF(
+  @run,
+  'ALTER TABLE `Attack` DROP COLUMN `lawfulness`',
+  'DO 0'
+);
+
+PREPARE drop_lawfulness FROM @statement;
+EXECUTE drop_lawfulness;
+DEALLOCATE PREPARE drop_lawfulness;
+
+-- Then V12__record_the_life_of_a_hit.sql is undone: the five life columns dropped, and the key of
 -- `StepInNotice` narrowed back. Each step runs only where what V12 added is still there.
 --
 -- A bystander told twice of the same attack has two notices, which the narrower key cannot hold: the

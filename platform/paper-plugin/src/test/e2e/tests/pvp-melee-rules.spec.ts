@@ -1,6 +1,6 @@
 import { test, expect } from '@plugwright/runner';
-import { attacksOf, face, give, idOf, rested, swing } from '../lib/combat.js';
-import { casesAboutUntil, chatLine, gather, wait, watch } from '../lib/world.js';
+import { attacksOf, deathOf, face, give, idOf, rested, swing } from '../lib/combat.js';
+import { casesAbout, casesAboutUntil, chatLine, dbValue, gather, settle, wait, watch } from '../lib/world.js';
 import {
   lowerMaxHealth, lowerShield, placeAt, raiseShield, restoreMaxHealth,
 } from '../lib/combat-melee.js';
@@ -130,4 +130,36 @@ test('Thorns hurting the swinger is not stored as a swing of the wearer\'s sword
   const thornsRows = onAttacker.slice(0, firstSwordBlow < 0 ? onAttacker.length : firstSwordBlow);
   expect(thornsRows.length).toBeGreaterThan(0);
   expect(thornsRows.reduce((sum, row) => sum + row.damage, 0)).toBeCloseTo(thorns, 3);
+});
+
+test('Thorns killing the swinger charges the wearer with nothing and opens no case', async ({ server, createPlayer }) => {
+  const attacker = await createPlayer();
+  const wearer = await createPlayer();
+  const a = watch(attacker.bot);
+  const spot = await gather(server, [attacker.username, wearer.username]);
+  await placeAt(server, wearer, spot, -1.5, 0);
+  const thorns = '[minecraft:enchantments={"minecraft:thorns":3}]';
+  // Four pieces, so nearly every blow is answered. The wearer holds nothing and never swings.
+  await give(server, wearer, `minecraft:diamond_helmet${thorns}`, 'armor.head');
+  await give(server, wearer, `minecraft:diamond_chestplate${thorns}`, 'armor.chest');
+  await give(server, wearer, `minecraft:diamond_leggings${thorns}`, 'armor.legs');
+  await give(server, wearer, `minecraft:diamond_boots${thorns}`, 'armor.feet');
+  await lowerMaxHealth(server, attacker, 3);
+
+  // Bare fists deal 1 and the swinger has 3: it is Thorns that finishes them, which the death message says.
+  let dead = false;
+  const died = deathOf(attacker).then(() => { dead = true; });
+  for (let blow = 0; blow < 10 && !dead; blow++) {
+    await rested();
+    if (!dead) await swing(attacker, wearer);
+  }
+  await died;
+  await chatLine(a, /was killed while trying to hurt/);
+  await restoreMaxHealth(server, attacker);
+
+  // Nothing could be written in the time a case takes to arrive, so wait it out.
+  await settle();
+  expect(casesAbout(attacker.username)).toBe(0);
+  expect(casesAbout(wearer.username)).toBe(0);
+  expect(dbValue(`SELECT COUNT(*) FROM WantedLevelHistory WHERE criminalUniqueIdentifier = '${idOf(wearer)}'`)).toBe('0');
 });

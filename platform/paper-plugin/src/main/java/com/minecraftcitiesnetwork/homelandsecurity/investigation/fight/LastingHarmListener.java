@@ -258,7 +258,7 @@ public final class LastingHarmListener implements Listener {
             return;
         }
         lastingHarm.applied(victimId, kind, by.get(), bytes.get(), begunTick, currentTick.getAsLong(), durationTicks,
-                lawful.lawful(victimId, victimSide, by.get(), victim.getLocation()));
+                lawful.lawfulness(victimId, victimSide, by.get(), victim.getLocation()));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

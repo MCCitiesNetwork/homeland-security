@@ -33,6 +33,36 @@ class CaseAttributionTest {
     private static final UUID WOLF = UUID.nameUUIDFromBytes("a-wolf".getBytes(StandardCharsets.UTF_8));
 
     @Test
+    @DisplayName("Thorns names nobody: the attacker who pricked themselves on it is not a murder")
+    void thornsAloneNamesNobody() {
+        // The report: ALICE attacked BOB, who had consented, and his Thorns killed her.
+        Fights recorded = Fights.fight()
+                .consentHitFor(Players.ALICE, Players.BOB, 2.0D)
+                .thornsFor(Players.BOB, Players.ALICE, 2.0D)
+                .thornsFor(Players.BOB, Players.ALICE, 2.0D);
+        TimestampDto diedAt = TimestampDto.of(recorded.nextTimestampMs());
+        FightDto fight = recorded.build();
+        KillingBlows.stamp(fight, Players.ALICE, AttributionRule.DEFAULT, diedAt);
+
+        Assertions.assertThat(CaseAttribution.resolvePerpetratorIds(fight, Players.ALICE, AttributionRule.DEFAULT)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Thorns finishing somebody another player beat down names that player")
+    void thornsFinishingABeatingNamesTheBeater() {
+        Fights recorded = Fights.fight()
+                .meleeFor(Players.CARL, Players.ALICE, 16.0D)
+                .melee(Players.ALICE, Players.BOB)
+                .thornsFor(Players.BOB, Players.ALICE, 3.0D);
+        TimestampDto diedAt = TimestampDto.of(recorded.nextTimestampMs());
+        FightDto fight = recorded.build();
+        KillingBlows.stamp(fight, Players.ALICE, AttributionRule.DEFAULT, diedAt);
+
+        Assertions.assertThat(CaseAttribution.resolvePerpetratorIds(fight, Players.ALICE, AttributionRule.DEFAULT))
+                .containsExactly(Players.CARL);
+    }
+
+    @Test
     @DisplayName("a bystander in the same brawl is not a suspect")
     void bystanderInTheSameBrawlIsNotASuspect() {
         // ALICE kills BOB. CARL and DANA trade blows in the same fight, having touched neither.

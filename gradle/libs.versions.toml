@@ -10,17 +10,15 @@ errorprone-plugin = "5.2.0"
 error-prone = "2.53.0"
 nullaway = "0.14.4"
 run-paper = "3.0.2"
-plugwright = "3.0.0"
+# MCCitiesNetwork's fork, whose bots speak 26.3. Its runner is the tag of the same version, in
+# platform/paper-plugin/src/test/e2e/package.json.
+plugwright = "3.1.0-SNAPSHOT"
 
 # Only for the live-server tests (./gradlew plugwrightTest). A Modrinth file is addressed by its
 # version id as well as its version, and the id cannot be derived from it.
 e2e-worldedit = "7.4.6"
 e2e-modrinth-worldedit = "YFnqiUlL"
 e2e-modrinth-worldguard = "9YdeGXiK"
-e2e-viaversion = "5.12.3-SNAPSHOT"
-e2e-modrinth-viaversion = "3gjXc79F"
-e2e-viabackwards = "5.12.3-SNAPSHOT"
-e2e-modrinth-viabackwards = "7DqQGlNz"
 e2e-luckperms = "5.5.71"
 e2e-modrinth-luckperms = "b0mk8uS6"
 # The Paper build the tests run on, which is the one paper-api names. Fill's file is addressed by its
@@ -112,4 +110,4 @@ mariadb-client = { module = "org.mariadb.jdbc:mariadb-java-client", version.ref 
 
 [plugins]
 run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }
-plugwright = { id = "io.github.drownek.plugwright", version.ref = "plugwright" }
+plugwright = { id = "com.minecraftcitiesnetwork.plugwright", version.ref = "plugwright" }

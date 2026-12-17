@@ -135,11 +135,12 @@ final class FightPrune {
             byFight.computeIfAbsent(read.fight(), _ -> new ArrayList<>()).add(read);
         });
         Set<PetFights.PetFight> fightsSeen = new HashSet<>();
+        Openers openers = Openers.of(attacks);
         Deque<Integer> toSee = new ArrayDeque<>(kept);
         while (!toSee.isEmpty()) {
             int index = toSee.pop();
             Stream.concat(byHit.getOrDefault(index, List.of()).stream(),
-                            PetFights.fightsOf(attacks.get(index)).stream().filter(fightsSeen::add)
+                            PetFights.fightsOf(attacks.get(index), openers).stream().filter(fightsSeen::add)
                                     .flatMap(fight -> byFight.getOrDefault(fight, List.of()).stream()))
                     .flatMap(read -> Stream.of(read.lastPetHit(), read.carriedOnBy()))
                     .filter(kept::add)

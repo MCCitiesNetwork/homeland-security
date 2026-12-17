@@ -26,11 +26,13 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -370,15 +372,22 @@ public final class CaseAuditor {
     private static @NotNull List<Found> judge(@NotNull List<Snapshot> cases,
             @NotNull List<WantedLevelHistoryEntity> rows, @NotNull AttributionRule current) {
         Map<UUID, List<WantedLevelHistoryEntity>> pointsByCase = pointsByCase(rows);
+        // Each case as the second look reads it, made once, so a case is its neighbours' neighbour by
+        // identity, and indexed once by its death.
+        Map<UUID, SplitCases.StoredCase> stored = new HashMap<>();
+        cases.forEach(one -> stored.put(one.id(), new SplitCases.StoredCase(one.fight(), one.victim())));
+        NavigableMap<Long, List<SplitCases.StoredCase>> byDeath = SplitCases.byDeath(stored.values());
         return cases.stream()
-                .map(one -> judgeCase(one, pointsByCase.getOrDefault(one.id(), List.of()), current))
+                .map(one -> judgeCase(one, pointsByCase.getOrDefault(one.id(), List.of()), current,
+                        Objects.requireNonNull(stored.get(one.id()), "every case was stored"), byDeath))
                 .flatMap(Optional::stream)
                 .toList();
     }
 
     /** What no longer holds in one case, given the points still filed under it; nothing when all of it does. */
     private static @NotNull Optional<Found> judgeCase(@NotNull Snapshot one,
-            @NotNull List<WantedLevelHistoryEntity> points, @NotNull AttributionRule current) {
+            @NotNull List<WantedLevelHistoryEntity> points, @NotNull AttributionRule current,
+            @NotNull SplitCases.StoredCase asStored, @NotNull NavigableMap<Long, List<SplitCases.StoredCase>> byDeath) {
         // A point a person filed under this case is their decision, and the audit leaves the
         // whole case to it: a reviewer who reinstated what the audit voided re-files the points
         // under their own name, and judged again they would be voided again, every run.
@@ -391,13 +400,33 @@ public final class CaseAuditor {
             charged.put(point.criminalUniqueIdentifier(), filedUnder(point, current));
             pointsOf.computeIfAbsent(point.criminalUniqueIdentifier(), _ -> new ArrayList<>()).add(point.changeUuid());
         }
-        return CaseAudit.judge(one.fight(), one.victim(), charged, current)
+        // A case stored before 2.0.0 is read with the cases just before it as well, which the jar of
+        // the time split it from. Its neighbours are found only when a point needs a second look, as
+        // far back as any rule a point here is judged by reaches: a lull of its window, or a step-in
+        // its grace after the death before.
+        long reach = SplitCases.reach(charged.values(), current);
+        Supplier<List<SplitCases.StoredCase>> neighbours = memoized(() -> SplitCases.neighbours(asStored, byDeath, reach));
+        return CaseAudit.judge(one.fight(), one.victim(), charged, current,
+                        (player, rule) -> asStored.storedBeforeLives() && SplitCases.cleared(asStored, player, rule, neighbours.get(), byDeath,
+                                // The hits were written by this server, in its own zone.
+                                ZoneId.systemDefault()))
                 .map(finding -> {
                     Map<UUID, UUID> cleared = new HashMap<>();
                     finding.cleared().forEach(player ->
                             pointsOf.getOrDefault(player, List.of()).forEach(point -> cleared.put(point, player)));
                     return new Found(one.investigation(), finding, Map.copyOf(cleared));
                 });
+    }
+
+    /** The value, worked out the first time it is asked for. One thread. */
+    private static <T> @NotNull Supplier<T> memoized(@NotNull Supplier<T> compute) {
+        List<T> once = new ArrayList<>(1);
+        return () -> {
+            if (once.isEmpty()) {
+                once.add(compute.get());
+            }
+            return once.getFirst();
+        };
     }
 
     /**
@@ -425,10 +454,11 @@ public final class CaseAuditor {
         return byCase;
     }
 
-    /** The rule a point was filed under, or the rule as it stands for a point that carries none. */
+    /** The rule a point was filed under, or the rule as it stands for a point that carries none. A point that
+     * carries a rule but no grace, filed before V14, is judged with the grace as it stands. */
     static @NotNull AttributionRule filedUnder(@NotNull WantedLevelHistoryEntity point, @NotNull AttributionRule current) {
         return point.judgement()
-                .map(AttributionRule::of)
+                .map(judged -> AttributionRule.of(judged, current))
                 .orElse(current);
     }
 

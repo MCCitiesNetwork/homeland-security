@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.data.TimestampDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
@@ -44,8 +45,7 @@ import java.util.stream.Stream;
 class CarriedFightTest {
 
     /** Defending others on, so the step-in half of self-defence is asked as well. */
-    private static final AttributionRule RULE =
-            new AttributionRule(AttributionRule.DEFAULT.windowMs(), AttributionRule.DEFAULT.fairShareFraction(), true);
+    private static final AttributionRule RULE = AttributionRule.DEFAULT;
 
     private static final UUID REX = UUID.nameUUIDFromBytes("rex".getBytes(StandardCharsets.UTF_8));
     private static final List<UUID> PLAYERS = List.of(Players.ALICE, Players.BOB, Players.CARL, Players.DANA, Players.EVE);
@@ -87,7 +87,7 @@ class CarriedFightTest {
         List<AttackDto> hits = new ArrayList<>(brawl());
         long after = lastAt(hits) + PAST_THE_HORIZON_SECONDS * 1_000L;
         AttackDto zombie = EntityAttackDto.of(TimestampDto.of(after), Players.EVE, HERE, true, 20.0D, true, "ZOMBIE");
-        ((RecordedAttack) zombie).answeredByNobody(Players.EVE, false);
+        ((RecordedAttack) zombie).answeredByNobody(Players.EVE, Lawfulness.CRIME);
         ((RecordedAttack) zombie).inLives(0, 1);
         hits.add(zombie);
         return List.copyOf(hits);
@@ -632,7 +632,7 @@ class CarriedFightTest {
             fight.addAttack(hits.get(1));
             fight.lifeEnded(Players.ALICE, 0, hits.get(1).timestamp().toEpochMilliUtc());
             fight.addAttack(hits.get(2));
-            FightDtoImp after = opensACase ? fight.carriedOnAfter(Players.CARL).orElseThrow()
+            FightDtoImp after = opensACase ? fight.carriedOnAfter(Players.CARL, true).orElseThrow()
                     : fight.goneOnAfterADeathThatOpensNoCase(Players.CARL);
 
             Assertions.assertThat(after.hasExchanged(Players.ALICE, Players.DANA)).as("a case opened: %s", opensACase).isFalse();
@@ -726,16 +726,16 @@ class CarriedFightTest {
         fight.addAttack(blow(start, Players.DANA, Players.BOB, 0, 0, false));
         fight.addStepInNotice(told);
         fight.addAttack(creatureKill(start + 1_000L, Players.CARL, 0));
-        fight = fight.carriedOnAfter(Players.CARL).orElseThrow();
+        fight = fight.carriedOnAfter(Players.CARL, true).orElseThrow();
 
         long ninetyMinutes = PlayerLives.HORIZON.toMillis() * 3 / 2;
         fight.addAttack(blow(start + ninetyMinutes, Players.DANA, Players.BOB, 0, 0, false));
         fight.addAttack(creatureKill(start + ninetyMinutes + 1_000L, Players.EVE, 0));
-        FightDtoImp afterNinetyMinutes = fight.carriedOnAfter(Players.EVE).orElseThrow();
+        FightDtoImp afterNinetyMinutes = fight.carriedOnAfter(Players.EVE, true).orElseThrow();
         long pastTwiceTheHour = FightPrune.KEPT_AFTER_A_LIFE.toMillis() + 10_000L;
         afterNinetyMinutes.addAttack(blow(start + pastTwiceTheHour, Players.DANA, Players.BOB, 0, 0, false));
         afterNinetyMinutes.addAttack(creatureKill(start + pastTwiceTheHour + 1_000L, Players.EVE, 1));
-        FightDtoImp afterTwiceTheHour = afterNinetyMinutes.carriedOnAfter(Players.EVE).orElseThrow();
+        FightDtoImp afterTwiceTheHour = afterNinetyMinutes.carriedOnAfter(Players.EVE, true).orElseThrow();
 
         Assertions.assertThat(afterNinetyMinutes.stepInNotices()).as("between the hour and twice it").containsExactly(told);
         Assertions.assertThat(afterTwiceTheHour.stepInNotices()).isEmpty();
@@ -782,27 +782,27 @@ class CarriedFightTest {
         long at = 1_735_689_600_000L + life * apartMs;
         // A zombie bites Eve, who lives through it all, so each death leaves a fight to carry on.
         AttackDto bite = EntityAttackDto.of(TimestampDto.of(at - 500L), Players.EVE, HERE, true, 1.0D, false, "ZOMBIE");
-        ((RecordedAttack) bite).answeredByNobody(Players.EVE, false);
+        ((RecordedAttack) bite).answeredByNobody(Players.EVE, Lawfulness.CRIME);
         ((RecordedAttack) bite).inLives(0, 0);
         fight.addAttack(bite);
         fight.addAttack(blow(at, Players.DANA, Players.BOB, 0, life, false));
         fight.addStepInNotice(new StepInNotice(Players.DANA, Players.BOB, Players.CARL, at, Optional.of(new StepInNotice.Lives(0, life, life))));
         fight.addAttack(creatureKill(at + 1_000L, Players.BOB, life));
-        FightDtoImp afterBob = fight.carriedOnAfter(Players.BOB).orElseThrow();
+        FightDtoImp afterBob = fight.carriedOnAfter(Players.BOB, true).orElseThrow();
         afterBob.addAttack(creatureKill(at + 2_000L, Players.CARL, life));
-        return afterBob.carriedOnAfter(Players.CARL).orElseThrow();
+        return afterBob.carriedOnAfter(Players.CARL, true).orElseThrow();
     }
 
     private static AttackDto creatureKill(long at, UUID victim, int victimLife) {
         AttackDto kill = EntityAttackDto.of(TimestampDto.of(at), victim, HERE, true, 20.0D, true, "ZOMBIE");
-        ((RecordedAttack) kill).answeredByNobody(victim, false);
+        ((RecordedAttack) kill).answeredByNobody(victim, Lawfulness.CRIME);
         ((RecordedAttack) kill).inLives(0, victimLife);
         return kill;
     }
 
     private static AttackDto blow(long at, UUID attacker, UUID victim, int attackerLife, int victimLife, boolean kills) {
         WeaponAttackDto blow = WeaponAttackDto.of(TimestampDto.of(at), attacker, victim, HERE, true, kills ? 20.0D : 2.0D, kills, SWORD);
-        ((RecordedAttack) blow).answers(attacker, victim, false);
+        ((RecordedAttack) blow).answers(attacker, victim, Lawfulness.CRIME);
         ((RecordedAttack) blow).inLives(attackerLife, victimLife);
         return blow;
     }
@@ -823,7 +823,7 @@ class CarriedFightTest {
         StepInNotice told = new StepInNotice(Players.BOB, Players.ALICE, Players.CARL, 0L, Optional.of(new StepInNotice.Lives(0, 0, 0)));
         AttackDto arrow = ProjectileAttackDto.of(TimestampDto.of(lastAt(hits) + 1_000L), Players.CARL, Players.BOB, HERE, true, 20.0D, true,
                 SWORD, SWORD, 12.0D, 0.0D, 0.0D);
-        ((RecordedAttack) arrow).answers(Players.CARL, Players.BOB, false);
+        ((RecordedAttack) arrow).answers(Players.CARL, Players.BOB, Lawfulness.CRIME);
         // Loosed in the life the zombie ended.
         ((RecordedAttack) arrow).inLives(0, 0);
 
@@ -856,7 +856,7 @@ class CarriedFightTest {
                 live.addInvolvedPlayer(dealt.attackerUniqueIdentifier());
             }
             if (hit.wasLethal()) {
-                live = live.carriedOnAfter(hit.victimUniqueIdentifier()).orElseThrow();
+                live = live.carriedOnAfter(hit.victimUniqueIdentifier(), true).orElseThrow();
             }
         }
         return live;

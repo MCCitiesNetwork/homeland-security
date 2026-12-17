@@ -17,6 +17,8 @@ V9__add_hit_order_and_judged_rule.sql  4aef6eab3e99efe4fdadfb95219233bfeb85ba9cb
 V10__rename_tables_and_columns.sql  1a3558b7ec0b2ba37396a5d3f85a34f400a8f5f816c7918eedebaf0c1d8c6896
 V11__require_five_columns.sql  cb0312e33e52292e0f68ded8330e807fe90945212858f4f564d826c879ad2c25
 V12__record_the_life_of_a_hit.sql  b5d52e7d8aa7041b3c2ef17371e4f37cf330f79adbf0ad40a7bcf7df980a75bc
+V13__store_why_a_hit_was_no_crime.sql  413d8fb6040ec796bbf1f790b7fc351cc1e0fd69d2a230f24b1e15c89abd75b5
+V14__keep_the_step_in_grace_on_a_point.sql  d1ffb75291f59ba52cf9cbe2547adef70fded4cd7d8de544869a1f0e28d9c18d
 
 # The test fixture of the tables before V10, which SchemaRenameIT migrates. Not a migration, and
 # pinned the same way: an edit would change what the rename is tested against.

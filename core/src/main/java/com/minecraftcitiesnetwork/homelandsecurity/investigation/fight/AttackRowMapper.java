@@ -6,6 +6,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Attac
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackerAttackDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.EntityAttackDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.HazardAttackDto;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.ProjectileAttackDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.WeaponAttackDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.RecordedAttack;
@@ -13,6 +14,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Recor
 import com.minecraftcitiesnetwork.homelandsecurity.database.DamageType;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -66,7 +68,7 @@ final class AttackRowMapper {
                 // back as it was read, with none of the three.
                 described ? attack.answeringAttacker().orElse(null) : null,
                 described ? attack.answeringVictim() : null,
-                described ? attack.wasLawful() : null,
+                described ? attack.lawfulness().name() : null,
                 // Not recorded is how it reads back: a row from before it was kept stays one.
                 attack.attackerLife().isPresent() ? attack.attackerLife().getAsInt() : null,
                 attack.victimSideLife().isPresent() ? attack.victimSideLife().getAsInt() : null);
@@ -117,11 +119,17 @@ final class AttackRowMapper {
     /** The case a copied hit is not yet in. Never stored. */
     private static final @NotNull UUID NO_CASE = new UUID(0L, 0L);
 
+    /** Whether Thorns armour dealt it, as {@code CaseAttribution.isThorns} reads it: the fight package cannot name attribution. */
+    private static boolean isThorns(@NotNull AttackDto attack) {
+        return attack instanceof EntityAttackDto dealt && "THORNS".equals(dealt.entityType());
+    }
+
     static @NotNull AttackDto fromEntity(@NotNull AttackEntity row) {
         AttackDto attack = built(row);
         if (row.answeringVictimUuid() != null && attack instanceof RecordedAttack read) {
-            boolean lawful = Boolean.TRUE.equals(row.lawful());
-            if (row.answeringAttackerUuid() != null) {
+            Lawfulness lawful = lawfulnessOf(row);
+            // Thorns is nobody's. Rows written before it was named its wearer.
+            if (row.answeringAttackerUuid() != null && !isThorns(attack)) {
                 read.answers(row.answeringAttackerUuid(), row.answeringVictimUuid(), lawful);
             } else {
                 read.answeredByNobody(row.answeringVictimUuid(), lawful);
@@ -132,6 +140,18 @@ final class AttackRowMapper {
             row.storedAttackerLife().ifPresent(attackerLife -> read.inLives(attackerLife, victimSideLife.orElseThrow()));
         }
         return attack;
+    }
+
+    /**
+     * The reason a row stored. NULL is a hit from before V9, and a value nothing writes reads as a
+     * crime too: the reading that charges as before, so a corrupt row can never clear anybody.
+     */
+    private static @NotNull Lawfulness lawfulnessOf(@NotNull AttackEntity row) {
+        String stored = row.lawfulness();
+        return Arrays.stream(Lawfulness.values())
+                .filter(value -> value.name().equals(stored))
+                .findFirst()
+                .orElse(Lawfulness.CRIME);
     }
 
     private static @NotNull AttackDto built(@NotNull AttackEntity row) {

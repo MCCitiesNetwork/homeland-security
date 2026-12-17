@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.fight;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.AttackDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.FightDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.ProjectileAttackDto;
@@ -152,7 +153,7 @@ class MissedShotsTest {
 
         AttackDto punch = WeaponAttackDto.of(TimestampDto.now(), Players.ALICE, Players.BOB,
                 LocationDto.of(Players.OVERWORLD, 0, 0, 10), true, 2.0D, false, new byte[0]);
-        ((RecordedAttack) punch).answers(Players.ALICE, Players.BOB, false);
+        ((RecordedAttack) punch).answers(Players.ALICE, Players.BOB, Lawfulness.CRIME);
         ((RecordedAttack) punch).inLives(lives.life(Players.ALICE), lives.life(Players.BOB));
         FightRouting.recordDamage(fights, () -> FightLimits.DEFAULT, punch, observer, lives::life);
 

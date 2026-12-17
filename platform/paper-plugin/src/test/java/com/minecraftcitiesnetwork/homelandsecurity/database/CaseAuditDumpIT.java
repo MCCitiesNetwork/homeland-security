@@ -8,6 +8,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.clue.corpse
 import com.minecraftcitiesnetwork.homelandsecurity.config.PluginSettings;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.attribution.AttributionRule;
 import com.minecraftcitiesnetwork.homelandsecurity.record.audit.CaseAudit;
+import com.minecraftcitiesnetwork.homelandsecurity.record.audit.SplitCases;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.MurderInvestigationDtoBuilder;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.storage.MurderInvestigationPersistenceService;
 import org.junit.jupiter.api.Test;
@@ -22,11 +23,15 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.ZoneId;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
@@ -43,7 +48,9 @@ import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Modules;
  * Runs only when {@code build/audit-db.properties} names a database to read (host, port, database,
  * user, password). Point it at a restored dump with every migration applied, never at production.
  * {@code defendOthers} in that file is the server's {@code allow-defending-others}; the shipped
- * value, true, when it is left out.
+ * value, true, when it is left out. {@code zone} is the zone the server that wrote the database runs
+ * in, such as {@code UTC}: a hit is stamped in that server's local time, and a step-in notice is read
+ * against the hits in it. It is required, since this machine's own zone may not be the server's.
  */
 class CaseAuditDumpIT {
 
@@ -68,9 +75,11 @@ class CaseAuditDumpIT {
                 settings.getProperty("host", ""), Integer.parseInt(settings.getProperty("port")),
                 settings.getProperty("database", ""), settings.getProperty("user", "root"), settings.getProperty("password", ""), false);
 
-        // The shipped rule: thirty seconds, eighty percent, defending others on.
+        ZoneId hitsZone = ZoneId.of(Objects.requireNonNull(settings.getProperty("zone"),
+                "audit-db.properties must name the zone the server runs in, as zone=UTC"));
+        // The shipped rule: thirty seconds, eighty percent, defending others on, the shipped grace.
         AttributionRule current = new AttributionRule(30_000L, 0.8D,
-                Boolean.parseBoolean(settings.getProperty("defendOthers", "true")));
+                Boolean.parseBoolean(settings.getProperty("defendOthers", "true")), AttributionRule.DEFAULT.stepInGraceMs());
 
         Map<UUID, Map<UUID, AttributionRule>> chargedByCase = new HashMap<>();
         Map<UUID, String> statusByCase = new HashMap<>();
@@ -80,7 +89,7 @@ class CaseAuditDumpIT {
              Statement statement = connection.createStatement()) {
             try (ResultSet rows = statement.executeQuery("""
                     SELECT investigationUniqueIdentifier, criminalUniqueIdentifier,
-                           judgedWindowMs, judgedShare, judgedDefendOthers, actorIdentifier
+                           judgedWindowMs, judgedShare, judgedDefendOthers, actorIdentifier, judgedStepInGraceMs
                     FROM WantedLevelHistory charge
                     WHERE investigationUniqueIdentifier IS NOT NULL
                       AND newWantedLevel > previousWantedLevel
@@ -93,10 +102,14 @@ class CaseAuditDumpIT {
                         leftToAPerson.add(UUID.fromString(rows.getString(1)));
                     }
                     long window = rows.getLong(3);
+                    boolean carriesRule = !rows.wasNull();
+                    // NULL on a point stored before V14, which is judged with the grace as it stands.
+                    long storedGrace = rows.getLong(7);
+                    long grace = rows.wasNull() ? current.stepInGraceMs() : storedGrace;
                     // A point that carries no rule is judged by the rule as it stands.
-                    AttributionRule filedUnder = rows.wasNull()
+                    AttributionRule filedUnder = !carriesRule
                             ? current
-                            : new AttributionRule(window, rows.getDouble(4), rows.getBoolean(5));
+                            : new AttributionRule(window, rows.getDouble(4), rows.getBoolean(5), grace);
                     chargedByCase.computeIfAbsent(UUID.fromString(rows.getString(1)), _ -> new HashMap<>())
                             .put(UUID.fromString(rows.getString(2)), filedUnder);
                 }
@@ -123,9 +136,10 @@ class CaseAuditDumpIT {
 
         Map<String, Integer> counts = new TreeMap<>();
         List<String> lines = new ArrayList<>();
-        lines.add("action\tstatus\tcase\tcharged\tcleared");
+        lines.add("action\tstatus\tcase\tcharged\tcleared\tcleared only with the case before");
         int judged = 0;
         int unreadable = 0;
+        Map<UUID, SplitCases.StoredCase> stored = new LinkedHashMap<>();
         for (Map.Entry<UUID, MurderInvestigationDtoBuilder> entry : builders.entrySet()) {
             MurderInvestigationDto dto;
             try {
@@ -138,23 +152,35 @@ class CaseAuditDumpIT {
                 unreadable++;
                 continue;
             }
+            stored.put(entry.getKey(), new SplitCases.StoredCase(dto.fight(), corpse.entityUniqueIdentifier()));
+        }
+        // As the auditor does: a case from before 2.0.0 is read again with the deaths just before it.
+        NavigableMap<Long, List<SplitCases.StoredCase>> byDeath = SplitCases.byDeath(stored.values());
+        for (Map.Entry<UUID, SplitCases.StoredCase> entry : stored.entrySet()) {
             UUID caseId = entry.getKey();
+            SplitCases.StoredCase one = entry.getValue();
             if (leftToAPerson.contains(caseId)) {
                 continue;
             }
             judged++;
             Map<UUID, AttributionRule> charged = chargedByCase.getOrDefault(caseId, Map.of());
 
-            Optional<CaseAudit.Finding> finding = CaseAudit.judge(dto.fight(), corpse.entityUniqueIdentifier(), charged, current);
+            Optional<CaseAudit.Finding> alone = CaseAudit.judge(one.fight(), one.victim(), charged, current);
+            Optional<CaseAudit.Finding> finding = CaseAudit.judge(one.fight(), one.victim(), charged, current,
+                    (player, rule) -> SplitCases.cleared(one, player, rule,
+                            SplitCases.neighbours(one, byDeath, SplitCases.reach(charged.values(), current)), byDeath, hitsZone));
             if (finding.isEmpty()) {
                 counts.merge("stands, or nothing firm", 1, Integer::sum);
                 continue;
             }
             CaseAudit.Finding found = finding.get();
+            Set<UUID> across = new HashSet<>(found.cleared());
+            alone.ifPresent(single -> across.removeAll(single.cleared()));
             counts.merge(found.action() + (charged.isEmpty() ? ", nobody charged" : ", somebody charged"), 1, Integer::sum);
             counts.merge("players cleared", found.cleared().size(), Integer::sum);
+            counts.merge("players cleared only with the case before", across.size(), Integer::sum);
             lines.add(found.action() + "\t" + statusByCase.getOrDefault(caseId, "?") + "\t" + caseId + "\t"
-                    + charged.size() + "\t" + found.cleared());
+                    + charged.size() + "\t" + found.cleared() + "\t" + across);
         }
 
         List<String> summary = new ArrayList<>();

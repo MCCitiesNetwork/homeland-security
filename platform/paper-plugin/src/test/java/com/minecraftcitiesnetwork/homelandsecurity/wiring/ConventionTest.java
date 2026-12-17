@@ -802,7 +802,7 @@ class ConventionTest {
      * floor, so a new listener needs no edit here, but a scan that finds fewer has stopped seeing
      * some of them.
      */
-    private static final int LISTENERS_AT_LEAST = 60;
+    private static final int LISTENERS_AT_LEAST = 61;
 
     /**
      * Registered by something other than the plugin class, each for the reason given. The plugin's

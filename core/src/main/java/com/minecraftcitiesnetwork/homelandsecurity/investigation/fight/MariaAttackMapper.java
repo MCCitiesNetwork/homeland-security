@@ -23,7 +23,7 @@ public interface MariaAttackMapper extends AttackMapper {
             a.`world`, a.`attackXLocation`, a.`attackYLocation`, a.`attackZLocation`, a.`wasHit`, a.`damage`,
             a.`wasLethal`, a.`attackerUuid`, a.`damagerEntityType`, a.`weaponBytes`, a.`projectileBytes`,
             a.`distance`, a.`yaw`, a.`pitch`, a.`dealtOrder`, a.`answeringAttackerUuid`,
-            a.`answeringVictimUuid`, a.`lawful`, a.`attackerLife`, a.`victimSideLife`
+            a.`answeringVictimUuid`, a.`lawfulness`, a.`attackerLife`, a.`victimSideLife`
             """;
 
     @Override
@@ -33,12 +33,12 @@ public interface MariaAttackMapper extends AttackMapper {
                  `world`, `attackXLocation`, `attackYLocation`, `attackZLocation`, `wasHit`, `damage`,
                  `wasLethal`, `attackerUuid`, `damagerEntityType`, `weaponBytes`, `projectileBytes`,
                  `distance`, `yaw`, `pitch`, `dealtOrder`, `answeringAttackerUuid`,
-                 `answeringVictimUuid`, `lawful`, `attackerLife`, `victimSideLife`)
+                 `answeringVictimUuid`, `lawfulness`, `attackerLife`, `victimSideLife`)
             VALUES (#{entity.uniqueIdentifier}, #{entity.investigationUuid}, #{entity.damageType}, #{entity.timestampEpochMs}, #{entity.victimUuid},
                     #{entity.world}, #{entity.attackXLocation}, #{entity.attackYLocation}, #{entity.attackZLocation}, #{entity.wasHit}, #{entity.damage},
                     #{entity.wasLethal}, #{entity.attackerUuid}, #{entity.damagerEntityType}, #{entity.weaponBytes}, #{entity.projectileBytes},
                     #{entity.distance}, #{entity.yaw}, #{entity.pitch}, #{entity.dealtOrder}, #{entity.answeringAttackerUuid},
-                    #{entity.answeringVictimUuid}, #{entity.lawful}, #{entity.attackerLife},
+                    #{entity.answeringVictimUuid}, #{entity.lawfulness}, #{entity.attackerLife},
                     #{entity.victimSideLife})
             ON DUPLICATE KEY UPDATE `uniqueIdentifier` = `uniqueIdentifier`
             """)
@@ -74,7 +74,7 @@ public interface MariaAttackMapper extends AttackMapper {
             @Arg(column = "dealtOrder", javaType = Integer.class),
             @Arg(column = "answeringAttackerUuid", javaType = UUID.class),
             @Arg(column = "answeringVictimUuid", javaType = UUID.class),
-            @Arg(column = "lawful", javaType = Boolean.class),
+            @Arg(column = "lawfulness", javaType = String.class),
             @Arg(column = "attackerLife", javaType = Integer.class),
             @Arg(column = "victimSideLife", javaType = Integer.class)
     })
@@ -105,7 +105,7 @@ public interface MariaAttackMapper extends AttackMapper {
             @Arg(column = "dealtOrder", javaType = Integer.class),
             @Arg(column = "answeringAttackerUuid", javaType = UUID.class),
             @Arg(column = "answeringVictimUuid", javaType = UUID.class),
-            @Arg(column = "lawful", javaType = Boolean.class),
+            @Arg(column = "lawfulness", javaType = String.class),
             @Arg(column = "attackerLife", javaType = Integer.class),
             @Arg(column = "victimSideLife", javaType = Integer.class)
     })

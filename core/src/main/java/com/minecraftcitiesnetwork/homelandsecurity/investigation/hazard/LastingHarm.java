@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.investigation.hazard;
 
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Lawfulness;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.fight.Hazard;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -77,26 +78,26 @@ public final class LastingHarm {
      * @param appliedTick when it was begun: set alight, withered, poisoned, or knocked into the lava
      *                   that set them alight. Which life of the attacker it is of reads from here
      * @param untilTick  when it runs out, if nothing ends it sooner
-     * @param lawful     whether it was no crime as it was applied. It is judged as it was, whatever
+     * @param lawfulness why it was no crime as it was applied, or that it was one. It is judged as it was, whatever
      *                   has changed by the time it hurts them: a duel can run out while they burn
      * @param attackerLife which life of the attacker it is of, where that was known as it was applied -
      *                   a burn lava set, of the life of the knock that sent them in; empty to read it
      *                   from {@code appliedTick}
      */
-    public record Applied(@NotNull UUID attacker, byte @NotNull [] causeBytes, long appliedTick, long untilTick, boolean lawful,
+    public record Applied(@NotNull UUID attacker, byte @NotNull [] causeBytes, long appliedTick, long untilTick, @NotNull Lawfulness lawfulness,
                           @NotNull OptionalInt attackerLife) {
 
         public Applied(@NotNull UUID attacker,
                        byte @NotNull [] causeBytes,
                        long appliedTick,
                        long untilTick,
-                       boolean lawful,
+                       @NotNull Lawfulness lawfulness,
                        @NotNull OptionalInt attackerLife) {
             this.attacker = attacker;
             this.causeBytes = causeBytes.clone();
             this.appliedTick = appliedTick;
             this.untilTick = untilTick;
-            this.lawful = lawful;
+            this.lawfulness = lawfulness;
             this.attackerLife = attackerLife;
         }
 
@@ -110,13 +111,13 @@ public final class LastingHarm {
         @Override
         public boolean equals(@Nullable Object other) {
             return other instanceof Applied that && attacker.equals(that.attacker) && Arrays.equals(causeBytes, that.causeBytes)
-                    && appliedTick == that.appliedTick && untilTick == that.untilTick && lawful == that.lawful
+                    && appliedTick == that.appliedTick && untilTick == that.untilTick && lawfulness == that.lawfulness
                     && attackerLife.equals(that.attackerLife);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(attacker, Arrays.hashCode(causeBytes), appliedTick, untilTick, lawful, attackerLife);
+            return Objects.hash(attacker, Arrays.hashCode(causeBytes), appliedTick, untilTick, lawfulness, attackerLife);
         }
     }
 
@@ -139,9 +140,9 @@ public final class LastingHarm {
      * @param durationTicks how long it lasts from {@code tick}
      */
     public void applied(@NotNull UUID victim, @NotNull Kind kind, @NotNull UUID attacker,
-                        byte @NotNull [] causeBytes, long begunTick, long tick, long durationTicks, boolean lawful) {
+                        byte @NotNull [] causeBytes, long begunTick, long tick, long durationTicks, @NotNull Lawfulness lawfulness) {
         byVictim.computeIfAbsent(victim, _ -> new EnumMap<>(Kind.class))
-                .put(kind, new Applied(attacker, causeBytes, begunTick, tick + durationTicks, lawful, OptionalInt.empty()));
+                .put(kind, new Applied(attacker, causeBytes, begunTick, tick + durationTicks, lawfulness, OptionalInt.empty()));
     }
 
     /**
@@ -152,9 +153,9 @@ public final class LastingHarm {
      * @param tick         when it was applied, from which it lasts
      */
     public void appliedInLife(@NotNull UUID victim, @NotNull Kind kind, @NotNull UUID attacker, byte @NotNull [] causeBytes,
-                              int attackerLife, long tick, long durationTicks, boolean lawful) {
+                              int attackerLife, long tick, long durationTicks, @NotNull Lawfulness lawfulness) {
         byVictim.computeIfAbsent(victim, _ -> new EnumMap<>(Kind.class))
-                .put(kind, new Applied(attacker, causeBytes, tick, tick + durationTicks, lawful, OptionalInt.of(attackerLife)));
+                .put(kind, new Applied(attacker, causeBytes, tick, tick + durationTicks, lawfulness, OptionalInt.of(attackerLife)));
     }
 
     /**

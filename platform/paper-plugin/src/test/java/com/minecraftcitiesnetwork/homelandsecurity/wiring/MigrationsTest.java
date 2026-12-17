@@ -265,7 +265,8 @@ class MigrationsTest {
      * again: V10 changed nothing but names, so an old table's columns in camelCase are the new
      * table's columns, in order. The table V3 made has the same columns as {@code jail_inventory}, so
      * it cannot be told apart this way and is named. A column a later step added is left out of the
-     * shipped table, as {@link #ADDED_AFTER_V10} lists it.
+     * shipped table, as {@link #ADDED_AFTER_V10} lists it, and one it put in place of another is read
+     * as the one it replaced ({@link #REPLACED_AFTER_V10}).
      */
     private static Map<String, String> expectedRenames() throws Exception {
         Map<List<String>, String> newByColumns = new HashMap<>();
@@ -296,13 +297,21 @@ class MigrationsTest {
         return renames;
     }
 
-    /** Columns a step after V10 added to a shipped table, by table: V12's. */
+    /** Columns a step after V10 added to a shipped table, by table: V12's and V14's. */
     private static final Map<String, List<String>> ADDED_AFTER_V10 = Map.of("Attack", List.of("attackerLife", "victimSideLife"),
-            "StepInNotice", List.of("attackerLife", "victimLife", "bystanderLife"));
+            "StepInNotice", List.of("attackerLife", "victimLife", "bystanderLife"),
+            "WantedLevelHistory", List.of("judgedStepInGraceMs"), "RecordVoidCharge", List.of("judgedStepInGraceMs"));
+
+    /** Columns a step after V10 put in place of another, by table, each named as it was before: V13's. */
+    private static final Map<String, Map<String, String>> REPLACED_AFTER_V10 = Map.of("Attack", Map.of("lawfulness", "lawful"));
 
     private static List<String> columnsBeforeLaterSteps(String table, String body) {
         List<String> added = ADDED_AFTER_V10.getOrDefault(table, List.of());
-        return columnsOf(body).stream().filter(column -> !added.contains(column)).toList();
+        Map<String, String> replaced = REPLACED_AFTER_V10.getOrDefault(table, Map.of());
+        return columnsOf(body).stream()
+                .filter(column -> !added.contains(column))
+                .map(column -> replaced.getOrDefault(column, column))
+                .toList();
     }
 
     private static List<String> columnsOf(String body) {

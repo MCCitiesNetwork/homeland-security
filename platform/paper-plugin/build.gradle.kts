@@ -72,8 +72,7 @@ dependencies {
 }
 
 // Live-server tests. A separate task: never wired into test, check or build.
-// The bots speak 26.1, the newest protocol Mineflayer has. ViaVersion and ViaBackwards let
-// them join the server; platform/paper-plugin/src/test/e2e/plugins/legacy-client.ts tells the runner which protocol.
+// The bots are MCCitiesNetwork's fork of Mineflayer, which speaks 26.3, the server's own version.
 // Every version below is in gradle/libs.versions.toml, under the e2e- names where it is only for these tests.
 // -Pe2eLane=1 moves the server, its console and its database up one port and names the database
 // apart, so a second checkout can run the live tests while this one does.
@@ -108,8 +107,6 @@ plugwright {
                 url(modrinth("1u6JkXh5", libs.versions.e2e.modrinth.worldedit, "worldedit-bukkit-${libs.versions.e2e.worldedit.get()}.jar"))
                 url(modrinth("DKY9btbd", libs.versions.e2e.modrinth.worldguard, "worldguard-bukkit-${libs.versions.worldguard.get()}.jar"))
                 url("https://github.com/retrooper/packetevents/releases/download/v${libs.versions.packetevents.get()}/packetevents-spigot-${libs.versions.packetevents.get()}.jar")
-                url(modrinth("P1OZGk5p", libs.versions.e2e.modrinth.viaversion, "ViaVersion-${libs.versions.e2e.viaversion.get()}.jar"))
-                url(modrinth("NpvuJQoq", libs.versions.e2e.modrinth.viabackwards, "ViaBackwards-${libs.versions.e2e.viabackwards.get()}.jar"))
                 // Permission nodes one at a time: a detective who is not staff, an officer who is no detective.
                 url(modrinth("Vebnzrzj", libs.versions.e2e.modrinth.luckperms, "LuckPerms-Bukkit-${libs.versions.e2e.luckperms.get()}.jar"))
             }
@@ -187,14 +184,14 @@ plugwright {
                 """.trimIndent())
             }
             plugins {
-                local("legacy-client")
+                local("test-world")
             }
         }
     }
 }
 
-// Plugwright takes the first build Paper lists for a version, which for 26.3 is an alpha from
-// before dialogs worked. This puts the build the plugin compiles against where it looks.
+// Plugwright takes the newest build Paper lists for a version, which is not always the one the
+// plugin compiles against. This puts that build where it looks.
 val e2eServerJar = tasks.register("e2eServerJar") {
     description = "Downloads the Paper build the live-server tests run on."
     group = "verification"

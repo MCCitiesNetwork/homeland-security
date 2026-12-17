@@ -58,7 +58,7 @@ class VoidSnapshotTest {
         UUID voidUuid = UUID.nameUUIDFromBytes("void".getBytes(StandardCharsets.UTF_8));
         VoidedCharge charge = new VoidedCharge(UUID.nameUUIDFromBytes("c1".getBytes(StandardCharsets.UTF_8)),
                 ALICE, Optional.of(CASE), T0 + 3, 2, OptionalInt.of(15), 840_00L, Optional.of("Murder"), Optional.of(BOB),
-                Optional.of(new ChargeJudgement(31_000L, 0.75D, true)));
+                Optional.of(new ChargeJudgement(31_000L, 0.75D, true, 7_000L)));
         VoidedCharge untimed = new VoidedCharge(UUID.nameUUIDFromBytes("c2".getBytes(StandardCharsets.UTF_8)),
                 BOB, Optional.empty(), T0 + 7, 3, OptionalInt.empty(), 0L, Optional.empty(), Optional.empty(), Optional.empty());
 

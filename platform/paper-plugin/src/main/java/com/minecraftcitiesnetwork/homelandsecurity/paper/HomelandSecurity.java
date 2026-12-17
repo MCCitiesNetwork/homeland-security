@@ -157,8 +157,11 @@ import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightReco
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.SetOffBlasts;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.PlayerLives;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.DroppedBlocks;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightBars;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightLimits;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightManagerImp;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightOverListener;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightOverNotices;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightStartNotifications;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.HazardBlameListener;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.LastingHarmListener;
@@ -630,6 +633,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
     private final @NotNull AtomicReference<AdminSearchMenuSettings> adminSearchMenuConfig = new AtomicReference<>();
     private final @NotNull AtomicReference<LockedFeatureNotificationDialogSettings> lockedFeatureNotificationDialogConfig = new AtomicReference<>();
 
+    private @Nullable FightBars fightBars;
     private final @NotNull AtomicReference<InvestigationLifecycleSettings> investigationLifecycleConfig = new AtomicReference<>();
 
     private final @NotNull AtomicReference<InvestigationStepsConfig> investigationStepsConfig = new AtomicReference<>();
@@ -2116,7 +2120,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
         // Asked as each hit is recorded: a hit that would be no crime there and then is nobody's to
         // answer for, and a duel or a region is known only at that moment.
         LawfulHits lawfulHits = (victim, answeringVictim, answeringAttacker, where) ->
-                !crimeScope().isCrime(victim, answeringVictim, answeringAttacker, where);
+                crimeScope().judge(victim, answeringVictim, answeringAttacker, where);
 
         getServer().getScheduler().runTaskTimer(this, new ShotIntentTicker(
                 fightManager(), fightStartNotifications, shotIntentPipeline(), projectileShots, getServer(),
@@ -2147,6 +2151,13 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
 
         // Warns duellists before their duel runs out, then ends it: after that a kill is a crime again.
         getServer().getScheduler().runTaskTimer(this, duelManager()::tick, 20L, 20L);
+
+        // Pulled from what the fights and the duels say, so no end can be missed: a fight ends by the clock.
+        FightBars bars = new FightBars(getServer(), this::fightManager, fightLimits(), this::duelManager,
+                this::investigationLifecycleConfig, this::duelConfig, new FlashingActionBar(this), System::currentTimeMillis,
+                playerLives);
+        this.fightBars = bars;
+        getServer().getScheduler().runTaskTimer(this, bars::tick, 20L, 20L);
 
         // Only touches its own map while handling events, so it belongs in the early batch: a death
         // it misses is a death its victim cannot report.
@@ -2543,6 +2554,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
                         this::investigationLifecycleConfig,
                         this::clueCollector,
                         this::fightRecorder,
+                        this::fightOverNotices,
                         this::crimeScope,
                         this::duelManager,
                         this::crimeSceneManager,
@@ -2554,6 +2566,18 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
         } catch (Exception e) {
             StyledLog.error(getLogger(), "Boot", "Could not register DeathInvestigationListener", e);
         }
+    }
+
+    private @Nullable FightOverNotices fightOverNoticesOrNull;
+
+    /** The two lines a death tells, built once on first use so the listener and the death share one. */
+    private @NotNull FightOverNotices fightOverNotices() {
+        FightOverNotices notices = fightOverNoticesOrNull;
+        if (notices == null) {
+            notices = new FightOverNotices(getServer());
+            fightOverNoticesOrNull = notices;
+        }
+        return notices;
     }
 
     private void registerListeners() {
@@ -2575,12 +2599,14 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
                         this::investigationLifecycleConfig,
                         this::clueCollector,
                         this::fightRecorder,
+                        this::fightOverNotices,
                         this::crimeScope,
                         this::duelManager,
                         this::crimeSceneManager,
                         this::investigationManager,
                         this::ownDeathTargetResolver,
                         this::emergencyTargetingConfig),
+                new FightOverListener(fightOverNotices()),
                 new InvestigationStatusListener(getLogger(), this::crimeSceneManager),
                 new ClueItemLossListener(new LostClueItems(this::investigationManager,
                         new ClueTakeBacks(this::investigationProgressManager,
@@ -2931,6 +2957,10 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
 
         // First, so no other plugin is handed managers that are being torn down.
         getServer().getServicesManager().unregister(HomelandSecurityApi.class, this);
+
+        if (fightBars != null) {
+            fightBars.hideAll();
+        }
 
         // packetevents is its own plugin and outlives this one: a listener left registered keeps
         // this instance alive and runs twice beside its replacement when the plugin is loaded again.

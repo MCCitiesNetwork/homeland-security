@@ -260,7 +260,8 @@ Three kinds, and the middle one is the unusual one:
   `fightStartEpochMs`). V10 renamed every one of them from snake_case, changing nothing but names;
   `SchemaRenameIT` holds a migrated database to the schema a new server gets, and
   `docs/database/V10-rollback.sql` is the way back, held by the same test, which runs the whole file
-  twice: every step in it is guarded, the version table's too. It starts with V12's columns, dropped and
+  twice: every step in it is guarded, the version table's too. It starts with V13, `lawful` put back
+  from `lawfulness` (any reason but `CRIME` is 1), then V12's columns, dropped and
   the notices' key narrowed, then the `MODIFY ... NULL` of V11's five columns, since the migrated tables
   name them so, and its version delete is `>= 10`. It runs
   from two "before" pictures, each on its own: `tables-before-v10.sql`, the shipped DDL at version 9, and
@@ -473,11 +474,11 @@ recorder is `FightRecorder`, which `DamageRecordListener` hands each damage even
 which the death and `HazardBlameListener` call. The vanilla projectiles in flight are
 `ProjectileShots`, which `ProjectileShotListener` tells of each launch and landing and the recorder
 and `ShotIntentTicker` read. `DeathInvestigationListener` still carries its logic itself, since its
-one handler holds the whole death. There are 60: 56
+one handler holds the whole death. There are 61: 57
 Bukkit listeners, each implementing `Listener` and nothing else, and four packetevents listeners,
 which extend `PacketListenerAbstract`. `AbstractMovementListener` is the one abstract base, for the two
 packet listeners that watch movement. `ConventionTest` finds them by kind in the main classes, fails
-when it finds fewer than 60, and holds the name, the `final`, the single interface and the
+when it finds fewer than 61, and holds the name, the `final`, the single interface and the
 registration: each must be an element of an array that reaches the plugin class's `registerListeners(...)`
 or `registerPacketListeners(...)`, followed through the bytecode from where the array is made to the
 call, in the plugin class, its lambdas and its nested and anonymous classes. An array built and never
@@ -1035,6 +1036,24 @@ asks `DuelManager.coveredByDuel`, which is the duel or the grace. Asking uses no
 hit is counted as the recorder records it. All three are shown a flashing line above the hotbar
 (`ActionBarAlert`), since a chat line is easy to miss in a fight.
 
+**A fight and a duel each show a bar** (`FightBars`): a boss bar at the top of the screen, one per
+player, naming who they fight and counting down. It is pulled once a second on the main thread from
+`CombatState.fighting` and `DuelManager.duelOf`, never pushed: a fight ends by the clock with nothing
+to tell anybody, and a duel ends in six ways, so asking is the one path that cannot miss an end. A
+boss bar and not the action bar, which a flash, a clue and chat lines already use. When a bar goes
+the end line flashes (`FIGHT OVER`, `DUEL OVER`), except after an interruption, which flashed its own:
+`DuelManager.takeFlashed`, whose mark the bars also take while a player is not in or just out of a
+duel, so one they never saw cannot swallow a later end. An opponent who logs out stays on the bar: the
+fight still holds the player in combat. `fight-bar` in `investigation-lifecycle.yml` and `duel-bar` in
+`duel-config.yml` switch them off; `onDisable` hides every bar.
+
+A player told they may step in sees a bar too, while they still may and are in no fight or duel of
+their own: `DEFEND Carl from Bob`, counting down to the end of the attack, and once Bob has killed
+Carl, the grace (below). It shows only while `SelfDefenceResolver.stepInWindow` says a first blow of
+theirs now would be judged as defending, through the code the judgement runs, so the bar cannot
+promise what the rule will not keep. When it goes to nothing, `TOO LATE TO DEFEND Carl` flashes; when
+it gives way to the fight bar, they stepped in, and nothing flashes. `fight-bar` switches it off too.
+
 **Every hit says who answers for it, as it lands.** Three things are known only at that moment, so
 the recorder works them out once and they are kept on the attack and in its row (V9):
 
@@ -1044,8 +1063,11 @@ the recorder works them out once and they are kept on the attack and in its row 
   of their own, TNT set off by redstone.
 - **Whose side the victim is on** (`answeringVictim`, `answeringVictimUuid`): the victim, or
   the owner of the pet. Striking somebody's wolf is striking them, whether or not it ever bit back.
-- **Whether it was lawful** (`wasLawful`, `lawful`): `CrimeScope`, asked of those two, there and
-  then. A duel between them, a victim who had consented, a place that makes no case.
+- **Why it was no crime** (`AttackDto.lawfulness`, the `lawfulness` column, V13): `CrimeScope.judge`,
+  asked of those two, there and then. `CRIME`, or the reason it was not: `DUEL` between them, `CONSENT`
+  from the victim, `PLACE` that makes no case. `wasLawful()` is any reason but `CRIME`. A row from
+  before V13 that was lawful reads `UNKNOWN`, since the old column kept only yes or no; a value the
+  plugin does not know reads as `CRIME`.
 - **Which life of each side it is of** (`attackerLife` and `victimSideLife`, `OptionalInt`s, V12). A
   life is a number: how many times that player had died since the server started. `PlayerLives` keeps
   one counter per player who has died, never lowers it, and keeps it for as long as the server runs; a
@@ -1055,8 +1077,8 @@ the recorder works them out once and they are kept on the attack and in its row 
   the tick it lands. A death on the very tick the harm was begun came after it: a dead player begins
   nothing and nobody comes back on the tick they died, so a Fire Aspect blow, an arrow or lit TNT whose
   author dies later that tick is of the life that ended. Somebody who died on the tick it lands is dead
-  as it lands, so harm of theirs written after their death on that tick - the thorns of a body killed
-  this tick - is of the life that just ended, and so is a pet's bite while its owner is dead. Only
+  as it lands, so harm of theirs written after their death on that tick - a blow of a body killed
+  this tick, landing after it - is of the life that just ended, and so is a pet's bite while its owner is dead. Only
   deaths within `PlayerLives.HORIZON` (an hour, on the wall clock) are counted, and a pet acts for the
   life that ended only within it of the death: so nothing is ever written as of a life more than the
   horizon after the death that ended it, which is what lets a fight let go of it. When harm was begun is
@@ -1146,8 +1168,7 @@ What follows from it, with no code of its own:
   life is the next one with a hit between the two, whichever number it is: a life the owner died in
   again before anything of it was written is passed over. The opponent must still be in the life they
   were in at the pet's last hit: a pet's fight with somebody who has died since carries nothing on. A
-  lawful hit - inside a duel, on somebody who consented - starts nothing and carries nothing on, so it
-  bridges no lull. And so on from the later life. `SelfDefenceResolver` judges the joined lives as one
+  duel's hit starts nothing and carries nothing on, so it bridges no lull (`Openers`, below). And so on from the later life. `SelfDefenceResolver` judges the joined lives as one
   exchange (the rule below), so whoever opened the pet's fight is the one who opened it, whichever
   blow lands first after the owner is back. The blow that carries it on is no first exchange and tells
   nobody (`FightDtoImp.continuesAPetsFight`, asked last, with the window
@@ -1162,9 +1183,14 @@ What follows from it, with no code of its own:
   names nobody. A shot written with no shooter on it, whose archer had left the world when it
   landed, is no such attack though its archer answers for it: it is a shot (`CaseAttribution.isShot`),
   leaves the bow and what it threw, and is told as a shot.
-- **Thorns is its wearer's to answer for, and no swing.** It is an `EntityAttackDto` named
-  `CaseAttribution.THORNS`, and leaves no evidence (`CaseAttribution.leavesEvidence`). Written as a swing, the case showed a blow with
-  whatever the wearer held and laid that at the scene.
+- **Thorns is nobody's, and no swing.** It is an `EntityAttackDto` named `CaseAttribution.THORNS`
+  that nobody answers for (`FightRecorder.recordHit`), and leaves no evidence
+  (`CaseAttribution.leavesEvidence`). Its wearer did nothing: whoever struck them hurt themselves on
+  it. Answered by the wearer, a player attacked while wearing it was charged with their attacker's
+  murder, and its first prick read as the wearer opening the fight. It moves nobody the hazard rule
+  hears of, so a knock before it still stands. A row stored when it named its wearer reads back as
+  nobody's (`AttackRowMapper.fromEntity`). Written as a swing, the case showed a blow with whatever
+  the wearer held and laid that at the scene.
 - **Evidence is taken in turns, the killer's first** (`ClueCollector.inTurns`): one from each
   player before a second from anybody. A scene holds `max-item-clues` and takes them from the front;
   in the order the blows fell, four swings of one sword filled it and the killer's axe left nothing.
@@ -1189,8 +1215,18 @@ What follows from it, with no code of its own:
   was there - the wolf - so killing the wolf is covered and killing its owner is not; for TNT that
   is the lighter.
 - **A lawful hit is in the record and nobody's to answer for** (`CaseAttribution.answerableFor`).
-  Its damage counts in the split as the world's does, and it starts no exchange. `FightDtoImp` keeps
-  no exchanged pair for one, so the first blow after a duel ends is told as a first blow, to the
+  Its damage counts in the split as the world's does.
+- **Only a duel's hit opens no exchange** (`Openers`, in `investigation.fight`, which every rule that
+  asks who struck first reads: `SelfDefenceResolver`, `PetFights`, `FightDtoImp`, `CaseAudit` and the
+  fight notices). A hit on somebody who consented, or in a place that makes no case, opens one:
+  consent spares the attacker a charge, and does not make the one they struck the aggressor when they
+  answer. Read as opening nothing, a consenting player who struck back was the one who started it,
+  and was charged with the killing. A lawful hit stored before V13 (`UNKNOWN`) is read per pair: a
+  duel when the other side landed one too, consent when not. A fight opened in a place that makes no
+  case tells nobody (`FightStartNotifications.tells`): nothing there is a crime to promise about.
+  So `CrimeScope.judge` asks the region before consent, and a hit on somebody who consented in such a
+  region is the place's. A duel is still asked first.
+  `FightDtoImp` keeps no exchanged pair for a duel's hit, so the first blow after a duel ends is told as a first blow, to the
   player struck and to whoever is near enough to step in. So a duellist is not
   named when an outsider kills their opponent, and a blow struck inside a duel cannot be read as the
   opening blow of a killing after it ended. A duel can begin after the first blows and run out
@@ -1234,7 +1270,7 @@ their lives; lives a pet's fight joined (above) are one set.
    judged on its own blows, so no life is compared on its side.
 2. **The participant's lives** are their lives on every hit between them and the deceased's lives,
    either way: on the deceased or the deceased's pet, or from them on the participant or the
-   participant's pet. A lawful hit is nobody's. They are grouped: consecutive lives the participant's
+   participant's pet. A duel's hit is nobody's (`Openers`). They are grouped: consecutive lives the participant's
    pet's fight with the deceased joined are one group.
 3. **Each group has its own exchange** with the deceased's lives: the hits between the two whose life
    on each side is in its set, walked back from the killing blow as always - the longest lull, and a
@@ -1249,10 +1285,14 @@ their lives; lives a pet's fight joined (above) are one set.
    attacker's life is one of the deceased's, whose victim's life is one of the defended's and whose
    bystander's life is one of the participant's (`StepInNotice.lives`; a notice that names none proves
    nothing in a fight recorded with lives). The latest of the defended's lives must not have been
-   ended by a blow before the participant's first blow; the participant must not have been trading
-   blows with them; and the deceased must have struck them first. So a step-in begun after the
-   defended died defends nobody: the life the deceased was attacking was over, unless their pet's fight
-   carried it on.
+   ended by a blow before the participant's first blow, but for a grace: a blow of the deceased's that
+   was a crime, no more than `step-in-grace-seconds` before it (`AttributionRule.stepInGraceMs`,
+   shipped 10, never longer than the window); the participant must not have been trading blows with
+   them; and the deceased must have opened on them: struck first, with a blow that was no step-in
+   against them (below). So a step-in begun past the grace after the defended died, or after they died
+   at somebody else's hand, defends nobody: the life the deceased was attacking was over, unless their
+   pet's fight carried it on. The grace is judged at the first blow, as every step-in is, so a burn
+   begun in time that kills later is in time.
 6. **Telling is the judgement asked in advance, and no more than the telling it always was.** In a
    fight recorded with lives, `mayStepIn` tells a bystander only when both hold: they are trading
    blows neither with the attacker nor with the one they would defend, in the lives they are in (the
@@ -1341,6 +1381,22 @@ was told can still hold such a notice, and the rule must not lean on who was tol
 verdict on those old cases when they load, which `/hs admin audit` then finds.
 `AttributionRule.DEFAULT` is the shipped file's rule, defending others included, and a test reads the
 file to hold it.
+
+**A step-in opens nothing against the one stepped in against** (`SelfDefenceResolver.defendedFrom`).
+The deceased striking first clears nobody when that blow was a told bystander stepping in against the
+participant for somebody the participant had opened on. Read as an opening blow like any other, an
+attacker who killed whoever stepped in to stop them was cleared as defending themselves, was told they
+might, and other bystanders were told they might defend the attacker. The same question is asked
+wherever the rule asks who opened on whom, so stepping in for the attacker defends nobody, and a chain
+of step-ins is followed back, each time to an earlier blow. It is asked of both modes, so a fight
+with no earlier death still gets the same verdict from both. With `allow-defending-others` off a
+step-in is an opening blow, and the attacker may defend themselves against it. The blow that steps in
+tells its dealer `fight.stepped-in-line` and the attacker `fight.stepped-in-against-line`, which
+promises nothing, and nobody nearby is told they may step in
+(`SelfDefenceResolver.defendedByOpening`). A wanted point keeps the grace it was filed with
+(`ChargeJudgement.stepInGraceMs`, V14, zero included). A point filed before V14 kept none, an empty
+`OptionalLong`, and is judged with the grace as it stands, as a point that carries no rule at all is
+judged by the rule as it stands (`AttributionRule.of(judgement, current)`).
 The kill limit reads `wasDefending` as well.
 
 **Stepping in is defence only for somebody who was told.** `FightStartNotifications` records each
@@ -1453,9 +1509,23 @@ blow) reads under fifteen times as much for ten times the hits (`MayStepInCostTe
 fight whole, and they must agree; notices told before the deaths are compared too, against every
 notice told.
 
+**A death tells both sides the fight is over** (`FightOverNotices`, `FightOverListener`). The death
+asks `FightRecorder.died` who the player had an exchange going with (`FightDtoImp.exchangedWith`),
+read before the fights forget them. Each survivor online is told at once (`fight.over-after-death-line`)
+where killing the dead player would be a crime for them (`FightOverNotices.warns`), since the line
+warns that it is: not in a world that makes no cases, nor of somebody who consented, and after a duel
+only when the death ends it (`end-on-death`) and killing them would be a crime once it is over
+(`CrimeScope.judgeOnceTheDuelEnds`): a duel hides consent and the place,
+and the dead player when they respawn (`fight.over-on-respawn-line`, once, forgotten on quit): their
+next blow on any of them opens a new fight with them as the attacker. A pet's death tells nobody.
+
 **Somebody is in combat from after their own death** (`CombatState`). A killing that opens no case
 leaves the fight open, and whoever died in it was held in combat while anybody kept it going, so
-somebody killed under consent could not withdraw it once they were back.
+somebody killed under consent could not withdraw it once they were back. And nobody is in combat
+with somebody who has died since: neither their blows on the dead player nor the dead player's blows
+dealt alive hold them, so the survivor told the fight is over is shown out of it. Harm the dead player
+left behind still holds whoever it lands on. Where the fight holds the killing blow, a hit before it
+was dealt alive; for a death elsewhere, only a hit in an earlier second (`CombatState`).
 
 **Only somebody's attack keeps a fight going.** A creature's bite and a fall are written into the
 fight, and `FightDtoImp.addAttack` does not count them as activity. When they did, somebody punched
@@ -1500,10 +1570,10 @@ blame, the killing blow and self-defence read like any other attacker's attack.
   and takes nothing over.
 - **The hitter is whoever answers for the hit:** the player who dealt it, the owner of the pet,
   whoever lit the TNT. `FightRecorder.movedBy` tells `HazardBlame` in one place.
-- **A landing is as lawful as what sent them.** `HazardBlame.Contact` keeps whether the knock was
-  lawful, and the hazard's hit takes it. Asked again at the landing, a duel that ran out during the
-  fall made a crime of it. The death reads the same answer off `LastHit.lawful` before it asks
-  `CrimeScope`, and the fight notices read `wasLawful()` off the opening attack: nothing asks again
+- **A landing is as lawful as what sent them.** `HazardBlame.Contact` keeps why the knock was
+  lawful, if it was, and the hazard's hit takes it. Asked again at the landing, a duel that ran out during the
+  fall made a crime of it. The death reads the same answer off `LastHit.lawfulness` before it asks
+  `CrimeScope`, and the fight notices read it off the opening attack: nothing asks again
   what a recorded hit already says.
 - **Being moved by anything else wipes the slate:** a creature's hit, TNT nobody lit, their own wind
   charge or projectile, an ender pearl, a teleport command.
@@ -1939,6 +2009,22 @@ move. `/hs admin audit` brings the two back together, without anybody editing th
 - **Only the award's own points are judged again** (`system:case-solved`), and a case a person
   filed a point under is left alone whole. A reviewer who reinstates what the audit voided re-files
   under their own name; judged again, it would be voided again on every run.
+- **A case from before 2.0.0 is read with the deaths just before it** (`SplitCases`). The jar of the
+  time closed a fight at each death, so what decides such a case can be in the case before: the notice
+  that told a bystander they could step in, or the opening blow of somebody whose burn killed the
+  opener after they died. A point the case alone still holds is read again with its neighbours (each
+  death no more than a rule's reach before its first hit, the longer of its window and its grace for
+  every rule a point is judged by, and no later than its own, sharing a player with it, one level deep) and
+  cleared on two checks, each held to whole seconds. A told bystander stepped in, where the point's rule
+  counts defending somebody else: their first blow on
+  the attacker landed after the defended's death and within the point's grace (a gap equal to it
+  clears, as the live rule has it), or before the death,
+  in the case before, with the fight going on into this one; they had not died since they were
+  told, since a notice proves only the life it was told in; and they had struck the attacker in no
+  exchange still going at that first blow, walked back across every neighbour to a lull longer than
+  the window or the attacker's death before (their own death ends nothing, as in the live rule), since
+  somebody already fighting the attacker is not stepping in. Or harm left behind: every blow of the
+  charged player here landed after their own death at the hands of the deceased, who opened on them. It only clears, and only in the audit: loading a case is unchanged.
 - **It cannot see what was never stored.** A case opened by a duel fought with guns, a creature's
   blow or a player's own grenade, before those were fixed, looks like a real one. Those are voided
   by hand from the case screen.
@@ -1953,7 +2039,10 @@ move. `/hs admin audit` brings the two back together, without anybody editing th
 - **`CaseAuditDumpIT` is the same audit over a copy of a database.** It runs only when
   `platform/paper-plugin/build/audit-db.properties` names one, and writes
   `platform/paper-plugin/build/audit-report.tsv`. Point it at a restored
-  dump with every migration applied, never at production.
+  dump with every migration applied, never at production. The file names the zone the server runs in
+  (`zone=UTC`), which it requires: a hit is stamped in that server's local time, and a step-in
+  notice, stamped on the real clock, is read against the hits in it (`SplitCases`). The plugin's own
+  audit reads them in the server's zone.
 
 A hand-filed point's victim is `victimUniqueIdentifier` (V9). It was a name inside `metadata`,
 which went stale on a rename; `VictimNoteConversion` gives each distinct name its account once, at

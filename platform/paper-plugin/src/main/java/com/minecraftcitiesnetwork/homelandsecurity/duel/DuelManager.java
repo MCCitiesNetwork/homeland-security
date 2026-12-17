@@ -16,9 +16,11 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
@@ -45,6 +47,9 @@ public final class DuelManager implements JudgedHits {
 
     /** What each duellist of an interrupted duel may still do to the other, under the one who may. */
     private final @NotNull Map<UUID, Pardon> pardons = new HashMap<>();
+
+    /** Players an interruption flashed its own end line to, until the duel bars take the mark. */
+    private final @NotNull Set<UUID> flashed = new HashSet<>();
 
     /** Hits one duellist may still land on the other after their duel was interrupted. */
     private static final class Pardon {
@@ -150,12 +155,31 @@ public final class DuelManager implements JudgedHits {
             for (UUID told : new UUID[] {duel.challenger(), duel.challenged(), outsider}) {
                 Player player = server.getPlayer(told);
                 if (player != null) {
+                    flashed.add(told);
                     alerts.flash(player, Messages.withoutPrefix(MessageKeys.DUEL_INTERRUPTED_BAR),
                             Messages.withoutPrefix(MessageKeys.DUEL_INTERRUPTED_BAR_FLASH));
                 }
             }
             events.publish(new DuelEndedEvent(duel, DuelEndedEvent.Cause.INTERRUPTED, attacker));
         });
+    }
+
+    /**
+     * Whether an interruption flashed this player its own end line, taking the mark. The duel bars ask
+     * before flashing the end of a duel, so the interrupted one is not covered by a second line. Only
+     * they clear it, never {@link #tick}, so the order the two timers run in does not matter.
+     */
+    public boolean takeFlashed(@NotNull UUID player) {
+        return flashed.remove(player);
+    }
+
+    /** Whether a duel ends when either duellist dies (`end-on-death`); as shipped before the config has loaded. */
+    public boolean endsOnDeath() {
+        try {
+            return config.get().endOnDeath();
+        } catch (IllegalStateException notLoadedYet) {
+            return true;
+        }
     }
 
     public boolean areDuelling(@NotNull UUID first, @NotNull UUID second) {
@@ -269,13 +293,7 @@ public final class DuelManager implements JudgedHits {
         }
         boolean byTheOther = dealtBy.test(theirs.get().opponentOf(victim));
 
-        boolean endOnDeath;
-        try {
-            endOnDeath = config.get().endOnDeath();
-        } catch (IllegalStateException notLoadedYet) {
-            endOnDeath = true;
-        }
-        if (endOnDeath) {
+        if (endsOnDeath()) {
             registry.end(victim).ifPresent(duel -> {
                 tellBoth(duel, byTheOther ? MessageKeys.DUEL_ENDED_DEATH : MessageKeys.DUEL_ENDED_DIED);
                 events.publish(new DuelEndedEvent(duel, DuelEndedEvent.Cause.DEATH, victim));

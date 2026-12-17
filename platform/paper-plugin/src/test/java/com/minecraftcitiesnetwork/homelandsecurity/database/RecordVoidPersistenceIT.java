@@ -54,9 +54,9 @@ class RecordVoidPersistenceIT {
                 UUID.randomUUID(), "Bystander named by the old blame rule", false, 2, 1, 42_00L, null, null);
         RecordVoidChargeEntity timed = new RecordVoidChargeEntity(UUID.randomUUID(), written.voidUuid(),
                 UUID.randomUUID(), caseId, T0 + 3, 2, 15, 840_00L, "Murder of Steve",
-                31_000L, 0.75D, true, UUID.fromString("0f1c7000-0000-4000-8000-0000000000aa"));
+                31_000L, 0.75D, true, 7_000L, UUID.fromString("0f1c7000-0000-4000-8000-0000000000aa"));
         RecordVoidChargeEntity untimed = new RecordVoidChargeEntity(UUID.randomUUID(), written.voidUuid(),
-                UUID.randomUUID(), null, T0 + 7, 3, null, null, null, null, null, null, null);
+                UUID.randomUUID(), null, T0 + 7, 3, null, null, null, null, null, null, null, null);
 
         database.transaction(session -> {
             RecordVoidMapper mapper = session.getMapper(RecordVoidMapper.class);
@@ -172,6 +172,6 @@ class RecordVoidPersistenceIT {
 
     private static RecordVoidChargeEntity chargeRow(UUID charge, UUID voidUuid) {
         return new RecordVoidChargeEntity(charge, voidUuid, UUID.randomUUID(), null, T0 + 1, 1, 10, null, "Assault",
-                null, null, null, null);
+                null, null, null, null, null);
     }
 }

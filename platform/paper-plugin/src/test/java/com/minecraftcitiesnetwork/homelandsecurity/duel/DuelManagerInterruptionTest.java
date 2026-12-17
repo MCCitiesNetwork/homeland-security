@@ -41,7 +41,7 @@ class DuelManagerInterruptionTest {
 
     private final DuelManager duels = new DuelManager(
             Mockito.mock(Server.class),
-            () -> new DuelSettings(60, 300, 10, true, endWhenInterrupted, graceSeconds, graceHits),
+            () -> new DuelSettings(60, 300, 10, true, endWhenInterrupted, graceSeconds, graceHits, true),
             clock::get, published::add, ActionBarAlert.NONE);
 
     @BeforeEach
