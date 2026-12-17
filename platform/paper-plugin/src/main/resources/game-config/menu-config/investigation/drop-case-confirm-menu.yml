@@ -6,7 +6,8 @@ title-area: 'CASE %case_reference%'
 # What this screen is called in its title (MiniMessage). Placeholders: as the area
 title-subject: 'Drop case'
 # What dropping does (MiniMessage). Placeholders: as the area, and %detective_count%, how many detectives are on the case
-info-text-minimessage: '<gray>Drop case <white>%case_reference%<gray>?<newline><gray>It goes back to the reports queue for another detective to claim. Every detective on it loses it (%detective_count% now), and their progress on it is lost.'
+# Replaces info-text-minimessage, which is no longer read.
+question-line: 'Drop case <#FFC24D>%case_reference%</#FFC24D>?<newline>It goes back to the reports queue for another detective to claim. Every detective on it, <#FFE44D>%detective_count%</#FFE44D> now, loses it and their progress on it.'
 # Button that drops the case (MiniMessage).
 confirm-label: 'Drop case'
 # Shown at the top of the screen you land on after dropping the case (MiniMessage). Placeholders: as the area

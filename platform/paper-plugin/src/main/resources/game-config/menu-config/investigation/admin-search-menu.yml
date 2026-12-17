@@ -7,31 +7,32 @@ results-title-area: 'SEARCH %player_name%'
 # The results' subject in their title. The back button of a case opened from them names it too (MiniMessage)
 results-title-subject: 'Results'
 # The line above the results (MiniMessage). Placeholders: %type% (the search type's option label), %resolution% (the resolution's option label), %matches% (how many cases matched), %player_name%
-results-summary-minimessage: '<#9AA4BA>As %type%<#9AA4BA>, %resolution%<#9AA4BA>: <#EEF1F8>%matches%<#9AA4BA> cases'
+# Replaces results-summary-minimessage, which is no longer read.
+results-summary-line: 'Matching cases: <#FFE44D>%matches%</#FFE44D>. Searched player <#FFC24D>%player_name%</#FFC24D> as %type%<reset>, resolution %resolution%<reset>.'
 # Label of the player text field. A name or a UUID is accepted.
-player-input-label-minimessage: '<gray>Player (name or UUID)'
+player-input-label-minimessage: 'Player <#9AA4BA>(name or UUID)'
 # Maximum characters of the player field
 player-input-max-length: 40
 # Label of the search-type option cycle
-type-input-label-minimessage: '<gray>Search by'
+type-input-label-minimessage: 'Search by'
 # Option label: search cases where the player is a suspect
-type-suspect-label-minimessage: '<red>Suspect'
+type-suspect-label-minimessage: 'Suspect'
 # Option label: search cases where the player is the victim
-type-victim-label-minimessage: '<aqua>Victim'
+type-victim-label-minimessage: 'Victim'
 # Option label: search cases the player is a detective on
-type-detective-label-minimessage: '<green>Detective'
+type-detective-label-minimessage: 'Detective'
 # Label of the resolution option cycle, narrowing results by how the case was resolved
-resolution-input-label-minimessage: '<gray>Resolution'
+resolution-input-label-minimessage: 'Resolution'
 # Option label: every case, whatever its resolution
-resolution-default-label-minimessage: '<white>All'
+resolution-default-label-minimessage: 'All'
 # Option label: only cases the rules found to be self-defence
-resolution-self-defence-label-minimessage: '<yellow>Self-defence'
+resolution-self-defence-label-minimessage: 'Self-defence'
 # The button that runs the search. Its colour comes from dialog-style.yml (MiniMessage)
 search-label: 'Search'
 # One result row, its name tinted with the status colour. Placeholders: %status_color%, %status% (styled), %title%, %reference% (literal)
 result-row-minimessage: '%status_color%%title%'
 # Shown in place of the rows when the search matched no cases
-no-results-minimessage: '<gray><i>No cases match that search.'
+no-results-minimessage: 'No cases match that search.'
 # The results button that opens the search form with the same player filled in (MiniMessage)
 new-search-label: 'New Search'
 # Shown at the top of the form when Search is pressed with no player typed (MiniMessage)

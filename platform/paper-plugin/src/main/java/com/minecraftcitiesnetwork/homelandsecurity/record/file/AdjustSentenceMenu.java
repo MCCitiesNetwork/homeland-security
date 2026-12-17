@@ -187,7 +187,7 @@ public class AdjustSentenceMenu extends ConfirmScreen {
                     Map<String, String> values = Map.of(
                             "%from%", DurationUtil.format(previousMs),
                             "%to%", DurationUtil.format(currentMs));
-                    return Outcome.ok(text.text(currentMs <= 0L ? settings.endedStatus() : settings.adjustedStatus(),
+                    return Outcome.ok(text.text(currentMs <= 0L ? settings.endedStatus() : settings.adjustedResult(),
                             values), PlayerFileMenu.class);
                 }, mainThread(staff));
     }

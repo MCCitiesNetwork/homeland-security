@@ -128,7 +128,7 @@ public class EmergencyCallsMenu extends ListScreen<EmergencyCall> {
     protected @NotNull ListRow row(@NotNull EmergencyCall call) {
         Map<String, String> values = EmergencyCallsQuery.rowValues(call,
                 PlayerNames.displayName(call.reporterId()), DisplayValues.since(call.reportedAtEpochMs()));
-        Component label = text.text(text.settings().callRowMiniMessage(), values);
+        Component label = text.text(text.settings().callEntry(), values);
         // Claiming is a detective's. Somebody given only emergency.view reads the list, and a row that
         // opened a claim screen with no Claim button would be a dead end, so theirs is plain text.
         if (!HomelandSecurityPermission.DETECTIVE.has(viewer)) {

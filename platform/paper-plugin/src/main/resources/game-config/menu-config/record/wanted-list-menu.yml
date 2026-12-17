@@ -15,17 +15,17 @@ offline-label: 'Offline (%count%)'
 # Board button into the full list. Placeholders: %count%
 all-label: 'All (%count%)'
 # Shown on the board when nobody is wanted
-nothing-minimessage: '<gray><i>Nobody is currently wanted'
+nothing-minimessage: 'Nobody is currently wanted'
 # One row per wanted player; clicking it opens their criminal record (MiniMessage). Placeholders:
 # %player_name%, %wanted_level%
-wanted-entry-minimessage: '<white>%player_name% <dark_gray>| <gray>Wanted <red>%wanted_level%'
+wanted-entry-minimessage: '<#FFC24D>%player_name%</#FFC24D> Wanted <#FFE44D>%wanted_level%</#FFE44D>'
 # Hover tooltip on a wanted row: what they are still wanted for. This is its first line.
 # Placeholders: %player_name%, %wanted_level%. Blank drops the line.
-charges-header-minimessage: '<white>%player_name% <dark_gray>| <gray>Wanted <red>%wanted_level%'
+charges-header-minimessage: '<#FFC24D>%player_name%</#FFC24D> Wanted <#FFE44D>%wanted_level%</#FFE44D>'
 # Body line listing what they are answering for (MiniMessage). Same placeholders as the header.
-charges-line-minimessage: '<gray>- <white>%reason%'
-# Tooltip line shown instead of the charge list when nothing is outstanding (MiniMessage).
-charges-empty-minimessage: '<dark_gray><i>No outstanding charges'
+charges-line-minimessage: '- %reason%'
+# Tooltip line shown instead of the wanted point list when nothing is outstanding (MiniMessage). Replaces charges-empty-minimessage, which is no longer read.
+points-empty-line: 'No outstanding wanted points'
 # Tooltip line standing in for the charges past charges-max-lines (MiniMessage). Placeholder:
 # %count%.
 charges-more-minimessage: '<dark_gray><i>... and %count% more'
@@ -33,4 +33,4 @@ charges-more-minimessage: '<dark_gray><i>... and %count% more'
 # taller than the screen shows nothing useful.
 charges-max-lines: 8
 # Shown in the body of a list with nobody on it (MiniMessage).
-no-wanted-minimessage: '<gray><i>Nobody is currently wanted'
+no-wanted-minimessage: 'Nobody is currently wanted'

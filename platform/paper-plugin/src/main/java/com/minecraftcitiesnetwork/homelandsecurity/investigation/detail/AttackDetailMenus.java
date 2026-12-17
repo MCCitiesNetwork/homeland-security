@@ -122,7 +122,7 @@ public final class AttackDetailMenus {
     public static @NotNull Map<String, String> attackBadges(@NotNull AttackDto attack) {
         return Map.of(
                 "%attack_was_hit%", attack.wasHit() ? "<green>Hit</green>" : "<red>Missed</red>",
-                "%attack_was_lethal%", attack.wasLethal() ? "<dark_red>[LETHAL]</dark_red>" : "<yellow>[NON LETHAL]</yellow>"
+                "%attack_was_lethal%", attack.wasLethal() ? "<#FF4D4D>[LETHAL]</#FF4D4D>" : "<#FFE44D>[NON LETHAL]</#FFE44D>"
         );
     }
 }

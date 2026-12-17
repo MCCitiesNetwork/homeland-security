@@ -14,16 +14,16 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record ReinstateVoidConfirmMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-line") @Required @NotNull String infoLine,
-        @Setting("charge-entry") @Required @NotNull String chargeEntry,
-        @Setting("no-charges-text-minimessage") @Required @NotNull String noChargesTextMiniMessage,
-        @Setting("case-note-text-minimessage") @Required @NotNull String caseNoteTextMiniMessage,
-        @Setting("case-back-cold-text-minimessage") @Required @NotNull String caseBackColdTextMiniMessage,
-        @Setting("case-back-as-text-minimessage") @Required @NotNull String caseBackAsTextMiniMessage,
+        @Setting("question-line") @Required @NotNull String questionLine,
+        @Setting("filed-again-entry") @Required @NotNull String filedAgainEntry,
+        @Setting("no-charges-line") @Required @NotNull String noChargesLine,
+        @Setting("case-back-general-note") @Required @NotNull String caseBackGeneralNote,
+        @Setting("case-back-cold-note") @Required @NotNull String caseBackColdNote,
+        @Setting("case-back-as-note") @Required @NotNull String caseBackAsNote,
         @Setting("kind-case-text") @Required @NotNull String kindCaseText,
         @Setting("kind-charge-text") @Required @NotNull String kindChargeText,
         @Setting("no-reason-text") @Required @NotNull String noReasonText,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
-        @Setting("reinstated-result") @Required @NotNull String reinstatedResult
+        @Setting("void-reinstated-result") @Required @NotNull String voidReinstatedResult
 ) implements ScreenSettings {
 }

@@ -70,15 +70,15 @@ class MessageKeysTest {
     }
 
     private static final List<Fallback> FALLBACKS = List.of(
-            new Fallback("bail.unavailable", "game-config/menu-config/jail/bail-menu.yml", "bails-disabled-minimessage"),
+            new Fallback("bail.unavailable-result", "game-config/menu-config/jail/bail-menu.yml", "bails-disabled-minimessage"),
             new Fallback("bail.no-sentence", "game-config/menu-config/jail/bail-menu.yml", "not-jailed-minimessage"),
-            new Fallback("tool.cuffed-cannot-fight", "game-config/tool-configs/handcuffs-config.yml", "cuffed-attack-blocked-minimessage"),
+            new Fallback("tool.cuffed-cannot-fight-result", "game-config/tool-configs/handcuffs-config.yml", "cuffed-attack-blocked-minimessage"),
             new Fallback("tool.cuff-escape-cooldown", "game-config/tool-configs/handcuffs-config.yml", "escape-cooldown-minimessage"),
             new Fallback("tool.cuff-escape-failed", "game-config/tool-configs/handcuffs-config.yml", "escape-fail-minimessage"),
             new Fallback("tool.cuff-escape-succeeded", "game-config/tool-configs/handcuffs-config.yml", "escape-success-minimessage"),
             new Fallback("tool.cuff-escape-officer-alert", "game-config/tool-configs/handcuffs-config.yml", "escape-officer-alert-minimessage"),
             new Fallback("help.no-commands", "game-config/help-config.yml", "no-commands-minimessage"),
-            new Fallback("help.header", "game-config/help-config.yml", "header-minimessage"),
+            new Fallback("help.header-result", "game-config/help-config.yml", "header-minimessage"),
             new Fallback("help.line", "game-config/help-config.yml", "line-minimessage"));
 
     @Test

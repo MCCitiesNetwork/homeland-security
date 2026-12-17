@@ -14,7 +14,7 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record DropCaseConfirmMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-text-minimessage") @Required @NotNull String infoTextMiniMessage,
+        @Setting("question-line") @Required @NotNull String questionLine,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
         @Setting("dropped-status-minimessage") @Required @NotNull String droppedStatusMiniMessage,
         @Setting("unavailable-status-minimessage") @Required @NotNull String unavailableStatusMiniMessage) implements ScreenSettings {

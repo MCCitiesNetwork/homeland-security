@@ -21,12 +21,12 @@ test('an officer may give a wanted point at most the jail time the server allows
   expect(refused.body[0]).toBe('✘ Jail time: write 30m for minutes, 2h for hours or 1d for days, or 0 for none. Longest allowed: 72h.');
   expect(dbValue(`SELECT COUNT(*) FROM WantedLevelHistory WHERE reason = 'Long sentence' AND criminalUniqueIdentifier = '${uuidOf(crook.bot)}'`)).toBe('0');
   const allowed = await follow(player, refused, 'File Charges', { ...typed, wanted_jail_time: '72h' });
-  expect(allowed.body[0]).toMatch(/^✔ Charges filed/);
+  expect(allowed.body[0]).toMatch(/^✔ Filed 1 wanted point against /);
 
   // Staff with the admin tools are not held to it, as the admin commands are not.
   await grant(server, player.username, 'admin.tools');
   const filed = await follow(player, await open(player, `/hs wanted create ${crook.username}`), 'File Charges', typed);
-  expect(filed.body[0]).toMatch(/^✔ Charges filed/);
+  expect(filed.body[0]).toMatch(/^✔ Filed 1 wanted point against /);
   await revoke(server, player.username, 'wanted.create', 'admin.tools');
 });
 
@@ -75,8 +75,8 @@ test('a charge filed on the form is one wanted point with its time and fine, and
 
   expect(file.title).toBe(`PLAYER ${crook.username} » File`);
   // The test server has no Treasury, but fines are on: the fine is owed, and collected once Treasury runs.
-  expect(file.body[0]).toBe(`✔ Charges filed against ${crook.username}: +1 wanted point, 2h 0m 0s of jail time and a 250.00 fine. Now at 1.`);
-  expect(file.body).toContain('Wanted level: 1 | Outstanding wanted points: 1');
+  expect(file.body[0]).toBe(`✔ Filed 1 wanted point against ${crook.username}: 2h 0m 0s of jail time and a 250.00 fine. They are now at wanted level 1.`);
+  expect(file.body).toContain('Wanted level: 1. Outstanding wanted points: 1');
   expect(labels(file)).toContain('Clear Wanted Points');
   const rows = await dbUntil('the stored charge', `SELECT newWantedLevel - previousWantedLevel, sentenceMinutes, fineCents, actorIdentifier FROM WantedLevelHistory WHERE reason = '${reason}'`, r => r.length === 1);
   // Who filed it is written by account, so a rename does not leave a stale name behind.
@@ -93,7 +93,7 @@ test('markup typed into a reason is shown as it was typed, on every screen and i
   const typed = `<red>bold</red> <click:run_command:'/op ${crook.username}'>click</click> %player% <prefix> ${crook.username}`;
   const form = await open(player, `/hs wanted create ${crook.username}`);
   const file = await follow(player, form, 'File Charges', { wanted_reason: typed, wanted_victim: victim.username, wanted_jail_time: '10m', wanted_fine: '0' });
-  expect(file.body[0]).toMatch(/^✔ Charges filed/);
+  expect(file.body[0]).toMatch(/^✔ Filed 1 wanted point against /);
 
   // In chat the line is what was typed, letter for letter: nothing was parsed, nothing substituted.
   expect(await chatLine(seen, /is now wanted at level 1 for/)).toContain(typed);
@@ -158,7 +158,7 @@ describe.serial('a wanted point, voided and reviewed', () => {
     const after = await follow(player, confirm, 'Void charge', { void_reason: names.voidReason });
 
     expect(after.title).toBe(`RECORD ${names.crook} » Wanted Points`);
-    expect(after.body[0]).toBe(`✔ Voided ${names.reason} on ${names.crook}. They are now at 0 wanted. The void is kept for review.`);
+    expect(after.body[0]).toBe(`✔ Voided ${names.reason} on ${names.crook}. They are now at wanted level 0. The void is kept for review.`);
     expect(after.body).toContain('No outstanding wanted points');
     const voids = await dbUntil('the stored void', `SELECT voidKind, reason, recordsErased, reviewedAtEpochMs FROM RecordVoid WHERE reason = '${names.voidReason}'`, r => r.length === 1 && r[0][2] === '1');
     expect(voids[0]).toEqual(['CHARGE', names.voidReason, '1', 'NULL']);
@@ -229,7 +229,7 @@ test('a charge filed by command follows the same rules as the form', async ({ pl
   expect(chargesFor(uuidOf(crook.bot), 'Nothing')).toEqual([]);
 
   player.chat(`/hs admin wanted ${crook.username} add 3 45 1200 Cmd ${crook.username} robbery`);
-  expect(await chatLine(seen, /Wanted level for .*: 0 to 3/)).toContain(crook.username);
+  expect(await chatLine(seen, /'s wanted level went from 0 to 3\./)).toContain(crook.username);
   const rows = await dbUntil('the charge', `SELECT newWantedLevel - previousWantedLevel, sentenceMinutes, fineCents FROM WantedLevelHistory WHERE reason = 'Cmd ${crook.username} robbery'`, r => r.length === 1);
   expect(rows[0]).toEqual(['3', '45', '120000']);
   expect(leaksSeen(seen)).toEqual([]);
@@ -252,13 +252,13 @@ test('deleting a charge by command lists them, shows what it would erase, and on
   expect(await chatLine(seen, /has no charge called/)).toContain('no_such_charge');
 
   player.chat(`/hs admin wanted ${crook.username} delete ${reason}`);
-  expect(await chatLine(seen, /This permanently deletes/)).toContain(reason);
-  await chatLine(seen, /Run it again with confirm/);
+  expect(await chatLine(seen, /This can't be undone/)).toContain(reason);
+  await chatLine(seen, /run it again with confirm/);
   await wait(600);
   expect(dbValue(`SELECT COUNT(*) FROM WantedLevelHistory WHERE reason = '${reason}'`)).toBe('1');
 
   player.chat(`/hs admin wanted ${crook.username} delete confirm ${reason}`);
-  expect(await chatLine(seen, /Deleted .* from .* record: wanted level 2 to 0/)).toContain(reason);
+  expect(await chatLine(seen, /Deleted .* from .* record\. Wanted level went from 2 to 0/)).toContain(reason);
   await dbUntil('the charge gone', `SELECT COUNT(*) FROM WantedLevelHistory WHERE reason = '${reason}'`, r => r[0][0] === '0');
   expect(leaksSeen(seen)).toEqual([]);
 });
@@ -273,7 +273,7 @@ test('clearing a wanted level settles every charge and leaves the history', asyn
   await until('level 3', () => levelAfter(`First${crook.username}`) === '3');
 
   player.chat(`/hs admin wanted ${crook.username} clear`);
-  expect(await chatLine(seen, /Wanted level for .*: 3 to 0/)).toContain(crook.username);
+  expect(await chatLine(seen, /'s wanted level went from 3 to 0\./)).toContain(crook.username);
   await until('level 0', () => levelAfter(`First${crook.username}`) === '0');
 
   const points = await follow(player, await open(player, `/hs player ${crook.username}`), 'Wanted Points');
@@ -296,7 +296,7 @@ test('the Most Wanted board lists a wanted player with their level, and opens th
   expect(board.title).toMatch(/^WANTED » Most Wanted \(\d+\)$/);
   const online = await follow(player, board, /^Online \(\d+\)$/);
   const row = labels(online).find(label => label.startsWith(crook.username))!;
-  expect(row).toBe(`${crook.username} | Wanted 4`);
+  expect(row).toBe(`${crook.username} Wanted 4`);
   const file = await follow(player, online, row);
   expect(file.title).toBe(`PLAYER ${crook.username} » File`);
 });

@@ -5,10 +5,10 @@ effect-duration-millis: 4500.0
 cooldown-duration-millis: 5000
 
 # The MiniMessage description of the object
-description-mini-message: '<gray>A pressurized canister used to incapacitate suspects.</gray>'
+description-mini-message: 'A pressurized canister used to incapacitate suspects.'
 
 # The MiniMessage name of the object
-name-mini-message: '<red>Pepper Spray</red>'
+name-mini-message: '<#FF4D4D>Pepper Spray</#FF4D4D>'
 
 # The namespace of the object
 namespace: 'police'
@@ -30,10 +30,10 @@ item-name-mini-message: '<gradient:red:dark_red><bold>Pepper Spray Canister</bol
 # Leave empty for no lore.
 item-lore-mini-message:
   - ''
-  - '<yellow>Range:</yellow> <white>9 Blocks</white>'
-  - '<yellow>Effects:</yellow> <white>Blindness</white>'
+  - '<#9AA4BA>Range:</#9AA4BA> <#FFE44D>9</#FFE44D> Blocks'
+  - '<#9AA4BA>Effects:</#9AA4BA> Blindness'
   - ''
-  - '<dark_gray>Right-click to discharge</dark_gray>'
+  - 'Right-click to discharge'
 
 # Whether the item should have an enchanted appearance
 enchanted: false

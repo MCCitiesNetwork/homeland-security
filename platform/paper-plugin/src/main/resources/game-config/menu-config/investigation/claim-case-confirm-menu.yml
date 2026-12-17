@@ -6,7 +6,8 @@ title-area: 'CASE %case_reference%'
 # What this screen is called in its title
 title-subject: 'Claim'
 # The question. Placeholders: %investigation_title%, %investigation_id%, %victim_name%, %clue_count%, %suspect_count%
-info-text-minimessage: '<gray>Claim case <white>#%investigation_id%<gray> for <white>%victim_name%<gray>?'
+# Replaces info-text-minimessage, which is no longer read. %case_reference% carries its #; %investigation_id% does not.
+info-line: '<white>Claim case <#FFC24D>%case_reference%<white> for <#FFC24D>%victim_name%<white>?'
 # Button that claims the case. The button's role sets its colour.
 confirm-label: 'Claim case'
 # Shown at the top of the case screen once the case is yours

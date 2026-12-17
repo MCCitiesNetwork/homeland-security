@@ -15,7 +15,7 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record InvestigationStepsMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("step-entry-minimessage") @Required @NotNull String stepEntryMiniMessage,
+        @Setting("step-entry") @Required @NotNull String stepEntry,
         @Setting("status-completed-minimessage") @Required @NotNull String statusCompletedMiniMessage,
         @Setting("status-current-minimessage") @Required @NotNull String statusCurrentMiniMessage,
         @Setting("status-pending-minimessage") @Required @NotNull String statusPendingMiniMessage,

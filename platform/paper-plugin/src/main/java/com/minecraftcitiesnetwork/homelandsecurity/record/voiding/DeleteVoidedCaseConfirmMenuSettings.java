@@ -15,7 +15,7 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record DeleteVoidedCaseConfirmMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-line") @Required @NotNull String infoLine,
+        @Setting("question-line") @Required @NotNull String questionLine,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
         @Setting("deleted-status") @Required @NotNull String deletedStatus
 ) implements ScreenSettings {

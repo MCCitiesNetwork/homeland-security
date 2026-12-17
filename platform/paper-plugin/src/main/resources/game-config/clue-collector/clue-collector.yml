@@ -2,7 +2,7 @@
 max-item-clues: 4
 
 # Default title for murder investigation includes %player% placeholder
-default-murder-investigation-title-mini-message: '<red>%player% Murder</red>'
+default-murder-investigation-title-mini-message: '<#FFC24D>%player% Murder</#FFC24D>'
 
 # World names where deaths may create investigations. A death in a world not listed creates no
 # case. Leave empty to allow every world.

@@ -24,7 +24,7 @@ public record AdjustSentenceMenuSettings(
         @Setting("duration-input-max-length") int durationInputMaxLength,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
         @Setting("duration-refused-status") @Required @NotNull String durationRefusedStatus,
-        @Setting("adjusted-status") @Required @NotNull String adjustedStatus,
+        @Setting("adjusted-result") @Required @NotNull String adjustedResult,
         @Setting("ended-status") @Required @NotNull String endedStatus,
         @Setting("not-serving-status") @Required @NotNull String notServingStatus,
         @Setting("failed-status") @Required @NotNull String failedStatus

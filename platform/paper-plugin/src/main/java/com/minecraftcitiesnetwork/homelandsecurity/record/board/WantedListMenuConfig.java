@@ -36,7 +36,7 @@ public class WantedListMenuConfig extends ScreenText<WantedListMenuSettings> {
         addLine(lines, settings().chargesHeaderMiniMessage(), rowPlaceholders);
 
         if (charges.isEmpty()) {
-            addLine(lines, settings().chargesEmptyMiniMessage(), rowPlaceholders);
+            addLine(lines, settings().pointsEmptyLine(), rowPlaceholders);
         } else {
             int limit = settings().chargesMaxLines();
             for (String reason : charges.subList(0, Math.min(limit, charges.size()))) {

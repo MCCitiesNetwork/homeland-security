@@ -3,15 +3,15 @@ title-area: 'RECORD %player_name%'
 # The subject part of the title, after the area. Screens opened from here name it on their back button. Placeholders: %player_name%
 title-subject: 'Criminal Record'
 # Label showing the player name. Placeholders: %player_name%
-player-name-minimessage: '<gray>Subject Identity: <white>%player_name%'
+player-name-minimessage: '<gray>Subject Identity:</gray> <#FFC24D>%player_name%</#FFC24D>'
 # Label showing record creation date. Placeholders: %created_at%
-created-at-minimessage: '<gray>Date of Registry: <white>%created_at%'
+created-at-minimessage: '<gray>Date of Registry:</gray> <#FFE44D>%created_at%</#FFE44D>'
 # Label showing wanted level. Placeholders: %wanted_level%
-wanted-level-label-minimessage: '<gray>Wanted Status: <yellow>%wanted_level%'
+wanted-level-label-minimessage: '<gray>Wanted Status:</gray> <#FFE44D>%wanted_level%</#FFE44D>'
 # Label showing investigation count. Placeholders: %involved_count%
-involved-investigations-label-minimessage: '<gray>Linked Investigations: <blue>%involved_count%'
+involved-investigations-label-minimessage: '<gray>Linked Investigations:</gray> <#FFE44D>%involved_count%</#FFE44D>'
 # Label showing the fines the player still owes: levied at a jailing and not yet collected from their balance. Placeholders: %debt% (written the way the server's economy writes money; zero when nothing is owed)
-outstanding-debt-label-minimessage: '<gray>Unpaid Fines: <red>%debt%'
+outstanding-debt-label-minimessage: '<gray>Unpaid Fines:</gray> <#FFE44D>%debt%</#FFE44D>'
 # Button that opens the cases this player is linked to
 case-history-label: 'Case History'
 # Button that opens the wanted points this player still answers for

@@ -3,6 +3,6 @@ title-area: 'JAIL %player_name%'
 # The subject after the area in the title (MiniMessage). Placeholders: %player_name%
 title-subject: 'Choose a jail'
 # text for each jail item button in the menu (MiniMessage)
-jail-item-button-minimessage: '<white>%jail_name%'
+jail-item-button-minimessage: '<#FFC24D>%jail_name%</#FFC24D>'
 # message shown when there are no jails to display (MiniMessage)
-no-jails-minimessage: '<gray><i>No detention centers found in the database'
+no-jails-minimessage: 'No detention centers found in the database'

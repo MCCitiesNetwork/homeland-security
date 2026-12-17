@@ -15,8 +15,8 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record VoidChargeConfirmMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-text-minimessage") @Required @NotNull String infoTextMiniMessage,
-        @Setting("effect-record-line") @Required @NotNull String effectRecordLine,
+        @Setting("question-line") @Required @NotNull String questionLine,
+        @Setting("effect-removal-line") @Required @NotNull String effectRemovalLine,
         @Setting("effect-level-line") @Required @NotNull String effectLevelLine,
         @Setting("effect-jailing-line") @Required @NotNull String effectJailingLine,
         @Setting("effect-kept-entry") @Required @NotNull String effectKeptEntry,
@@ -26,7 +26,7 @@ public record VoidChargeConfirmMenuSettings(
         @Setting("reason-input-max-length") int reasonInputMaxLength,
         @Setting("missing-reason-minimessage") @Required @NotNull String missingReasonMiniMessage,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
-        @Setting("voided-status") @Required @NotNull String voidedStatus
+        @Setting("voided-result") @Required @NotNull String voidedResult
 ) implements ReasonSettings {
 
     public VoidChargeConfirmMenuSettings {

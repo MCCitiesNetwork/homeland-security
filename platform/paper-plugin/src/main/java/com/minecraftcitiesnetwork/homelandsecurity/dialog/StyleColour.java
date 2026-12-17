@@ -16,7 +16,7 @@ public enum StyleColour {
     SETTING("setting-button-colour", "#FFE44D", DialogStyleSettings::settingColour),
     IRREVERSIBLE("irreversible-button-colour", "#FF2E2E", DialogStyleSettings::irreversibleColour),
     EXIT("exit-button-colour", "#FF4D4D", DialogStyleSettings::exitColour),
-    PAGING("paging-button-colour", "#FFFFFF", DialogStyleSettings::pagingColour),
+    PAGING("page-turn-button-colour", "#2EE6A6", DialogStyleSettings::pageTurnButtonColour),
     /** The part of a button that says something waits on the player. */
     WAITING("waiting-colour", "#FFB000", DialogStyleSettings::waitingColour),
     LABEL("label-colour", "#9AA4BA", DialogStyleSettings::labelColour),

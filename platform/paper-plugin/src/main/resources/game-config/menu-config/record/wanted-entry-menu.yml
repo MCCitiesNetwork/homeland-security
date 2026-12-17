@@ -8,10 +8,10 @@ title-area: 'RECORD %player_name%'
 title-subject: 'Wanted Point'
 
 # Body showing a charge that came from a case. Placeholders: %player_name%, %points%, %sentence% (the jail time this charge adds), %fine% (what it is fined when the player is jailed for it), %date%, %officer%, %reason%, %investigation% (the case's title, or unknown-case-text when the case is no longer on file), %case_reference% (the case's reference, e.g. 8F14-E45F), %status% (one of the status texts below), %metadata%
-entry-detail-case-minimessage: '<gray>Reason: <white>%reason%<newline><gray>Case: <white>%investigation% <dark_gray>(<white>%case_reference%<dark_gray>)<newline><gray>Worth: <red>+%points% <gray>wanted<newline><gray>Jail time: <white>%sentence%<newline><gray>Fine: <white>%fine%<newline><gray>Filed: <white>%date%<newline><gray>By: <white>%officer%<newline><gray>Status: <white>%status%'
+entry-detail-case-minimessage: '<gray>Reason:</gray> %reason%<newline><gray>Case:</gray> <#FFC24D>%investigation%</#FFC24D> (<#FFC24D>%case_reference%</#FFC24D>)<newline><gray>Worth:</gray> <#FFE44D>+%points%</#FFE44D> wanted<newline><gray>Jail time:</gray> <#FFE44D>%sentence%</#FFE44D><newline><gray>Fine:</gray> <#FFE44D>%fine%</#FFE44D><newline><gray>Filed:</gray> <#FFE44D>%date%</#FFE44D><newline><gray>By:</gray> <#FFC24D>%officer%</#FFC24D><newline><gray>Status:</gray> %status%'
 
 # Body showing a charge filed by hand, which belongs to no case. Same placeholders as entry-detail-case-minimessage, less %investigation% and %case_reference%.
-entry-detail-no-case-minimessage: '<gray>Reason: <white>%reason%<newline><gray>Case: <white>None <gray>(filed by hand)<newline><gray>Worth: <red>+%points% <gray>wanted<newline><gray>Jail time: <white>%sentence%<newline><gray>Fine: <white>%fine%<newline><gray>Filed: <white>%date%<newline><gray>By: <white>%officer%<newline><gray>%metadata%<newline><gray>Status: <white>%status%'
+entry-detail-no-case-minimessage: '<gray>Reason:</gray> %reason%<newline><gray>Case:</gray> None (filed by hand)<newline><gray>Worth:</gray> <#FFE44D>+%points%</#FFE44D> wanted<newline><gray>Jail time:</gray> <#FFE44D>%sentence%</#FFE44D><newline><gray>Fine:</gray> <#FFE44D>%fine%</#FFE44D><newline><gray>Filed:</gray> <#FFE44D>%date%</#FFE44D><newline><gray>By:</gray> <#FFC24D>%officer%</#FFC24D><newline>%metadata%<newline><gray>Status:</gray> %status%'
 
 # Shown through %investigation% when a charge names a case that is no longer on file. Plain text, not MiniMessage.
 unknown-case-text: 'Case no longer on file'
@@ -27,7 +27,7 @@ no-reason-text: 'No reason recorded'
 
 # What %status% says about a charge, on this screen and on the past points list (MiniMessage). %when% is how long ago it happened.
 # Still counted against the player.
-status-outstanding-minimessage: '<red>Outstanding'
+status-outstanding-minimessage: '<#FFB000>Outstanding</#FFB000>'
 # A jailing or a recapture answered for it.
 status-served-minimessage: 'Served at a jailing %when%'
 # Taken back by name. %by% is who removed it, %why% the reason they gave.

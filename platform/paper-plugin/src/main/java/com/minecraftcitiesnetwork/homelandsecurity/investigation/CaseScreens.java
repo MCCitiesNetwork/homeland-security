@@ -186,7 +186,7 @@ public final class CaseScreens {
      */
     public static @NotNull Map<String, String> titlePlaceholders(@NotNull Investigation<?, ?> investigation) {
         return Map.of(
-                "%case_reference%", CaseReference.of(investigation.uniqueIdentifier()),
+                "%case_reference%", CaseReference.label(investigation.uniqueIdentifier()),
                 "%investigation_title%", InvestigationTitles.display(investigation.title()));
     }
 

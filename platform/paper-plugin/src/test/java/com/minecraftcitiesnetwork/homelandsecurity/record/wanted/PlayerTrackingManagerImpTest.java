@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicReference;
 class PlayerTrackingManagerImpTest {
 
     /** The shipped {@code tracking.switched-off-line}, with the prefix's plain text in front of it. */
-    private static final String SWITCHED_OFF = "Tracking was switched off. You are no longer tracking Morgan.";
+    private static final String SWITCHED_OFF = "Tracking was switched off. You're no longer tracking Morgan.";
 
     /** More base ticks than any interval the settings allow, so one run of the task draws every track. */
     private static final int TICKS_FOR_ONE_DRAW = 40;

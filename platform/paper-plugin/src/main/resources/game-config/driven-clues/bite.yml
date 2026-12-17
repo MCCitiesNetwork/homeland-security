@@ -1,12 +1,12 @@
 # Material of the item, e.g., DIAMOND_SWORD
 item-material: "RABBIT_HIDE"
 # MiniMessage formatted name of the item
-item-name-mini-message: "<gold>Tuft of fur</gold>"
+item-name-mini-message: "<#FFC24D>Tuft of fur</#FFC24D>"
 # List of MiniMessage formatted lore lines for the item
 # Leave empty for no lore.
 item-lore-mini-message:
-  - "<gray> Found near the body</gray>"
-  - "<dark_gray>Shed by an animal in the struggle</dark_gray>"
+  - "Found near the body"
+  - "Shed by an animal in the struggle"
 # Whether the item should have an enchanted appearance
 enchanted: false
 # The type of attack that triggers this clue.
@@ -16,9 +16,9 @@ namespace: "driven-clues"
 # The key of the object
 key: "bite"
 # The MiniMessage name of the object
-name-mini-message: "<gray>tuft of fur"
+name-mini-message: "tuft of fur"
 # The MiniMessage description of the object
-description-mini-message: "<gray>What an attacking pet left at the scene"
+description-mini-message: "What an attacking pet left at the scene"
 # Materials that trigger this clue when used in an attack, e.g. IRON_SWORD. Empty lets any material
 # trigger it, which leaves the choice to trigger-attack-type alone.
 trigger-materials: []

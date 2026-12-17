@@ -111,7 +111,7 @@ public class ScannerListMenu extends ListScreen<Location> {
 
     @Override
     protected @NotNull ListRow row(@NotNull Location location) {
-        return ListRow.button(text.text(text.settings().rowLabel(), placeholders(location)),
+        return ListRow.button(text.text(text.settings().rowEntry(), placeholders(location)),
                 (player, _) -> openRemove(player, location));
     }
 

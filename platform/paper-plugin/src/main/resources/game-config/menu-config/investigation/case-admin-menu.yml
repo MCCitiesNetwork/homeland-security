@@ -8,17 +8,19 @@ title-area: 'CASE %case_reference%'
 # What this screen is called in its title, and on the Back button of a screen opened from it (MiniMessage). Placeholders: as the area
 title-subject: 'Case admin'
 # The case's status (MiniMessage). Placeholders: %investigation_status%, and those of the area
-status-minimessage: '<gray>Status: %investigation_status%'
+status-minimessage: '<#9AA4BA>Status:</#9AA4BA> %investigation_status%'
 # How many detectives are on the case, above one line per detective (MiniMessage). Placeholders: %detective_count%
-detectives-minimessage: '<gray>Detectives: <white>%detective_count%'
+detectives-minimessage: '<#9AA4BA>Detectives:</#9AA4BA> <#FFE44D>%detective_count%'
 # One line per detective (MiniMessage). Placeholders: %detective_name%, %progress% (their progress points on this case, as /hs admin investigation progress counts them)
-detective-line-minimessage: '<white>%detective_name% <dark_gray>| <gray>Progress: <white>%progress%'
+# Replaces detective-line-minimessage, which is no longer read.
+detective-entry: 'Detective <#FFC24D>%detective_name%</#FFC24D>, progress <#FFE44D>%progress%</#FFE44D>'
 # Shown instead of the detective lines when nobody is on the case (MiniMessage).
-no-detectives-minimessage: '<gray><i>No detectives'
+# Replaces no-detectives-minimessage, which is no longer read.
+no-detectives-line: 'No detectives are on this case.'
 # Label of the status option (MiniMessage). Shown only to holders of homelandsecurity.investigation.status.
 status-input-label: 'Status'
 # Label of the box where a player is typed to add them as a detective (MiniMessage). A name or a UUID is read.
-add-detective-input-label: 'Add a detective <gray>(name or UUID)'
+add-detective-input-label: 'Add a detective <#9AA4BA>(name or UUID)'
 # Longest text the add box takes. A UUID is 36 characters. Less than 1 is read as 1.
 add-detective-input-max-length: 36
 # Button that adds the player typed in the add box (MiniMessage).

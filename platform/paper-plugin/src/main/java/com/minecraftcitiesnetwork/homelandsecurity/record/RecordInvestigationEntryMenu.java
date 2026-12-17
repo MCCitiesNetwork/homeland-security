@@ -105,7 +105,7 @@ public class RecordInvestigationEntryMenu implements SingleCaseScreen {
         DialogStyle current = plugin.dialogStyle();
         // The styled parts compose into the template before parsing, so the status colour applies.
         Component detail = text.text(MiniMessageUtil.composeTemplate(
-                text.settings().entryDetailMiniMessage(), InvestigationRows.styled(investigation)));
+                text.settings().entryDetail(), InvestigationRows.styled(investigation)));
         return MenuDialogs.screen(
                 this,
                 current,

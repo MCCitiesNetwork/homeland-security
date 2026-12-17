@@ -11,6 +11,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.Investigati
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.InvestigationStatus;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.MurderInvestigation;
 import com.minecraftcitiesnetwork.homelandsecurity.api.util.DisplayValues;
+import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.CaseReference;
 import com.minecraftcitiesnetwork.homelandsecurity.api.profile.PlayerNames;
 import com.minecraftcitiesnetwork.homelandsecurity.api.permission.HomelandSecurityPermission;
 import com.minecraftcitiesnetwork.homelandsecurity.command.CommandArguments;
@@ -190,6 +191,7 @@ public final class InvestigationAdminCommand {
 
         administration(plugin).setStatus(investigation.get(), newStatus);
         Messages.send(sender, MessageKeys.ADMIN_INV_STATUS_UPDATED,
+                Messages.value("case", CaseReference.label(investigation.get().uniqueIdentifier())),
                 Messages.markup("status", DisplayValues.statusComponent(newStatus)));
         return Command.SINGLE_SUCCESS;
     }
@@ -446,7 +448,9 @@ public final class InvestigationAdminCommand {
                 Messages.send(sender, MessageKeys.ADMIN_INV_DETECTIVE_ALREADY_ON_CASE);
                 return;
             }
-            Messages.send(sender, MessageKeys.ADMIN_INV_DETECTIVE_ADDED);
+            Messages.send(sender, MessageKeys.ADMIN_INV_DETECTIVE_ADDED,
+                    Messages.value("player", PlayerNames.displayName(uuid)),
+                    Messages.value("case", CaseReference.label(investigation.uniqueIdentifier())));
         });
         return Command.SINGLE_SUCCESS;
     }
@@ -473,7 +477,9 @@ public final class InvestigationAdminCommand {
                 Messages.send(sender, MessageKeys.ADMIN_INV_DETECTIVE_NOT_ON_CASE);
                 return;
             }
-            Messages.send(sender, MessageKeys.ADMIN_INV_DETECTIVE_REMOVED);
+            Messages.send(sender, MessageKeys.ADMIN_INV_DETECTIVE_REMOVED,
+                    Messages.value("player", PlayerNames.displayName(uuid)),
+                    Messages.value("case", CaseReference.label(investigation.uniqueIdentifier())));
             if (change == CaseAdministration.DetectiveChange.REMOVED_NONE_LEFT) {
                 Messages.send(sender, MessageKeys.ADMIN_INV_DETECTIVE_NONE_LEFT);
             }

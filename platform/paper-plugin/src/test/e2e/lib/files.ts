@@ -59,10 +59,10 @@ export const labels = (dialog: Dialog) => dialog.buttons.map(button => button.la
 
 /**
  * The cases a player's file lists, as staff see them: one line per case, naming the case and the
- * part the player had in it, such as "Steve Murder | Suspect".
+ * part the player had in it, such as "Steve Murder Suspect".
  */
 export async function casesInFile(staff: Player, name: string): Promise<string[]> {
     const file = await open(staff, `/hs player ${name}`);
     const cases = await follow(staff, file, /^Cases \(\d+\)$/);
-    return labels(cases).filter(label => label.includes(' | '));
+    return labels(cases).filter(label => / (Suspect|Victim|Detective)$/.test(label));
 }

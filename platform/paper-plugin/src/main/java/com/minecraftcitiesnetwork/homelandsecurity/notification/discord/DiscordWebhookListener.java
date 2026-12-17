@@ -236,7 +236,7 @@ public final class DiscordWebhookListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onCaseVoided(@NotNull CaseVoidedEvent event) {
         post(WebhookEvent.CASE_VOIDED, () -> Map.of(
-                "%case_reference%", CaseReference.of(event.caseId()),
+                "%case_reference%", CaseReference.label(event.caseId()),
                 "%voided_by%", PlayerNames.displayName(event.voidedBy()),
                 "%reason%", event.reason(),
                 "%charges%", Integer.toString(event.chargesErased())));
@@ -249,7 +249,7 @@ public final class DiscordWebhookListener implements Listener {
         post(WebhookEvent.CHARGE_VOIDED, () -> Map.of(
                 "%player_name%", PlayerNames.displayName(event.criminal()),
                 "%points%", Integer.toString(event.wantedPoints()),
-                "%case_reference%", event.caseId().map(CaseReference::of).orElse(""),
+                "%case_reference%", event.caseId().map(CaseReference::label).orElse(""),
                 "%voided_by%", PlayerNames.displayName(event.voidedBy()),
                 "%reason%", event.reason()));
     }
@@ -303,7 +303,7 @@ public final class DiscordWebhookListener implements Listener {
             detectives.add(detective.uniqueIdentifier());
         }
         Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%case_reference%", CaseReference.of(investigation.uniqueIdentifier()));
+        placeholders.put("%case_reference%", CaseReference.label(investigation.uniqueIdentifier()));
         placeholders.put("%case_title%", PlainTextComponentSerializer.plainText().serialize(investigation.title()));
         placeholders.put("%victim_name%", PlayerNames.displayName(investigation.victim().uniqueIdentifier()));
         placeholders.put("%status%", DisplayValues.status(status));

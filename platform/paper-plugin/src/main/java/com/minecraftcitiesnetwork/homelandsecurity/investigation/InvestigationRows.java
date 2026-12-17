@@ -38,7 +38,7 @@ public final class InvestigationRows {
     public static @NotNull Map<String, String> values(@NotNull Investigation<?, ?> investigation) {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("%title%", InvestigationTitles.display(investigation.title()));
-        values.put("%reference%", CaseReference.of(investigation.uniqueIdentifier()));
+        values.put("%reference%", CaseReference.label(investigation.uniqueIdentifier()));
         return values;
     }
 

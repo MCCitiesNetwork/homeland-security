@@ -100,7 +100,7 @@ public class MyDebtsMenu extends ListScreen<FineDebt> {
     protected @NotNull ListRow row(@NotNull FineDebt debt) {
         Map<String, String> values = new HashMap<>(DebtPlaceholders.of(debt, plugin.payoutService()));
         values.put("%reason%", debt.reason().map(ChatFineNotices::readableReason).orElseGet(ChatFineNotices::noReason));
-        return ListRow.text(text.text(text.settings().rowMiniMessage(), values));
+        return ListRow.text(text.text(text.settings().rowEntry(), values));
     }
 
     /** What they owe in total, and that fines cannot be paid now when the economy is not connected. */

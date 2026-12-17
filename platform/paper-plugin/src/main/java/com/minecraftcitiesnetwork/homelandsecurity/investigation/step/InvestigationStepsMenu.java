@@ -229,7 +229,7 @@ public class InvestigationStepsMenu implements SingleCaseScreen {
             rowPlaceholders.put("%step_status%", config.statusLabel(rowStatus));
 
             buttons.add(MenuDialogs.button(current, ButtonRole.ROW,
-                    config.text(config.settings().stepEntryMiniMessage(), rowPlaceholders),
+                    config.text(config.settings().stepEntry(), rowPlaceholders),
                     (clicking, _) -> StepDetailMenu.open(clicking, plugin, investigation, step)));
         }
 

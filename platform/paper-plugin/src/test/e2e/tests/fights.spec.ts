@@ -37,9 +37,9 @@ test('a second attacker joining in is not a reason to tell the first he may defe
   await hit(server, second.username, victim.username, 2);
 
   // Somebody who only stood there is told, twice: once for each attacker.
-  await until('both notices', () => o.chat.filter(line => /You can step in to defend them/.test(line)).length === 2, o);
+  await until('both notices', () => o.chat.filter(line => /Step in to defend them/.test(line)).length === 2, o);
   await wait(600);
-  expect(first.chat.filter(line => /step in to defend/.test(line))).toEqual([]);
+  expect(first.chat.filter(line => /Step in to defend/.test(line))).toEqual([]);
 });
 
 test('a second blow in the same fight says nothing more', async ({ player, server, createPlayer }) => {
@@ -79,7 +79,7 @@ test('a killing opens one case, stores every blow, and marks only the last as th
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder Suspect`]);
   expect(leaksSeen(v)).toEqual([]);
 });
 
@@ -96,7 +96,7 @@ test('somebody who only stood there is not a suspect', async ({ player, server, 
   await player.makeOp();
   await wait(400);
   expect(await casesInFile(player, bystander.username)).toEqual([]);
-  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 test('a tap is not a share of a killing somebody else did', async ({ player, server, createPlayer }) => {
@@ -113,7 +113,7 @@ test('a tap is not a share of a killing somebody else did', async ({ player, ser
   await player.makeOp();
   await wait(400);
   expect(await casesInFile(player, tapper.username)).toEqual([]);
-  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 test('two who each did their share are both suspects, whoever landed the last blow', async ({ player, server, createPlayer }) => {
@@ -131,8 +131,8 @@ test('two who each did their share are both suspects, whoever landed the last bl
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, first.username)).toEqual([`${victim.username} Murder | Suspect`]);
-  expect(await casesInFile(player, second.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, first.username)).toEqual([`${victim.username} Murder Suspect`]);
+  expect(await casesInFile(player, second.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 test('the one who was attacked first and killed their attacker acted in self-defence', async ({ server, createPlayer }) => {
@@ -216,7 +216,7 @@ test('somebody beaten to their last heart is a murder even when the world finish
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, attacker.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, attacker.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 test('a fall far harder than it needed to be does not clear whoever beat them down', async ({ player, server, createPlayer }) => {
@@ -234,7 +234,7 @@ test('a fall far harder than it needed to be does not clear whoever beat them do
   expect(stored).toEqual([9, 9, 2]);
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, attacker.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, attacker.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 test('a last blow far harder than it needed to be does not clear the other attacker', async ({ player, server, createPlayer }) => {
@@ -250,8 +250,8 @@ test('a last blow far harder than it needed to be does not clear the other attac
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, first.username)).toEqual([`${victim.username} Murder | Suspect`]);
-  expect(await casesInFile(player, second.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, first.username)).toEqual([`${victim.username} Murder Suspect`]);
+  expect(await casesInFile(player, second.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 test('lava straight after a blow is the hitter\'s killing', async ({ player, server, createPlayer }) => {
@@ -267,7 +267,7 @@ test('lava straight after a blow is the hitter\'s killing', async ({ player, ser
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, attacker.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, attacker.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 test('where a region switches murder cases off, a killing opens none', async ({ server, createPlayer }) => {
@@ -310,9 +310,9 @@ test('after a death the survivor is told the fight is over, and the dead player 
   await hit(server, player.username, victim.username, 2);
   await hit(server, player.username, victim.username, 100);
 
-  const told = await chatLine(a, /died\. Your fight with them is over/);
+  const told = await chatLine(a, /died, so your fight is over/);
   expect(told).toContain(victim.username);
-  expect(told).toContain('killing them before they attack you is a crime');
+  expect(told).toContain('Killing them after they respawn is a crime unless they attack you first');
 
   await respawn(victim.bot);
   const back = await chatLine(v, /Your fight with .* is over/);

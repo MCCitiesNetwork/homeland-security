@@ -5,10 +5,10 @@ effect-duration-millis: 4000.0
 cooldown-duration-millis: 8000
 
 # The MiniMessage description of the object
-description-mini-message: '<gray>An electroshock weapon used to temporarily paralyze suspects.</gray>'
+description-mini-message: 'An electroshock weapon used to temporarily paralyze suspects.'
 
 # The MiniMessage name of the object
-name-mini-message: '<yellow>Taser</yellow>'
+name-mini-message: '<#FFC24D>Taser</#FFC24D>'
 
 # The Nexo item to hand out instead of the item described by the item- keys here. When set,
 # those keys are ignored. Leave empty for a plain item.
@@ -30,9 +30,9 @@ item-name-mini-message: '<gradient:yellow:gold><bold>Taser</bold></gradient>'
 # Leave empty for no lore.
 item-lore-mini-message:
   - ''
-  - '<yellow>Effects:</yellow> <white>Severe Paralysis</white>'
+  - '<#9AA4BA>Effects:</#9AA4BA> Severe Paralysis'
   - ''
-  - '<dark_gray>Right-click to fire</dark_gray>'
+  - 'Right-click to fire'
 
 # Whether the item should have an enchanted appearance
 enchanted: false

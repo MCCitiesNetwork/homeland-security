@@ -9,13 +9,15 @@ title-area: 'CASE %case_reference%'
 # The subject part of the title, after the area (MiniMessage). Placeholders: as the area
 title-subject: 'Item clues'
 # Body line above the list (MiniMessage). Placeholders: as the area
-info-minimessage: '<gray>Give Items puts a copy of each item clue in your inventory.'
+info-minimessage: 'Give Items puts a copy of each item clue in your inventory.'
 # How many item clues the case has (MiniMessage). Placeholders: %count%, and those of the area.
-count-minimessage: '<gray>Item clues: <white>%count%'
+count-minimessage: '<#9AA4BA>Item clues:</#9AA4BA> <#FFE44D>%count%'
 # One line per item clue (MiniMessage). Placeholders: %clue_name%, %x%, %y%, %z% (where it lies), and those of the area
-row-minimessage: '<white>%clue_name% <dark_gray>| <gray>%x%, %y%, %z%'
+# Replaces row-minimessage, which is no longer read.
+row-entry: '%clue_name% <#FFE44D>%x% %y% %z%</#FFE44D>'
 # Shown instead of the list when the case has no item clues (MiniMessage).
-empty-minimessage: '<gray><i>No item clues'
+# Replaces empty-minimessage, which is no longer read.
+empty-line: 'This case has no item clues.'
 # Button that gives the player a copy of every item clue on the case (MiniMessage). Shown only when there is at least one.
 give-label: 'Give Items'
 # Status line once the items are given. Placeholders: %count%, and those of the area.

@@ -41,7 +41,7 @@ describe.serial('a death, as the people around it are told', () => {
     expect(notice.clicks).toEqual([{ action: 'run_command', value: `/hs investigation open ${murder.reference}` }]);
     // The link does what the case board's row does for a detective: asks whether to claim it.
     const asked = await open(detective, notice.clicks[0].value);
-    expect(asked.title).toBe(`CASE ${murder.reference} » Claim`);
+    expect(asked.title).toBe(`CASE #${murder.reference} » Claim`);
 
     await wait(1500);
     for (const other of ['bystander', 'killer', 'victim'] as const) {
@@ -54,15 +54,15 @@ describe.serial('a death, as the people around it are told', () => {
     const detective = await createPlayer({ as: 'detective' });
     await claim(detective, who.victim);
 
-    const told = await until('the claim notice', () => lines.detective.lines.find(line => /detective on/.test(line.text)), chat.detective, 8000);
-    expect(told.text).toBe(`POLICE » You're now detective on ${murder.reference}. [Open the case]`);
+    const told = await until('the claim notice', () => lines.detective.lines.find(line => /You.ve taken case/.test(line.text)), chat.detective, 8000);
+    expect(told.text).toBe(`POLICE » You've taken case #${murder.reference}. [Open the case]`);
     expect(told.clicks).toEqual([{ action: 'run_command', value: `/hs investigation open ${murder.reference}` }]);
     // Now that it is theirs, the same link opens the case file.
     const file = await open(detective, told.clicks[0].value);
-    expect(file.title).toBe(`CASE ${murder.reference} » Case file`);
+    expect(file.title).toBe(`CASE #${murder.reference} » Case file`);
 
     for (const other of ['bystander', 'killer', 'victim'] as const) {
-      expect(lines[other].lines.map(line => line.text).filter(text => /detective on/.test(text))).toEqual([]);
+      expect(lines[other].lines.map(line => line.text).filter(text => /You.ve taken case/.test(text))).toEqual([]);
     }
   });
 

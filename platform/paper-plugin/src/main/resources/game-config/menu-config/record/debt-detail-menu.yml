@@ -7,7 +7,7 @@ title-area: 'PLAYER %player_name%'
 # The subject part of the title, after the area. The jailing screen names it on its back button (MiniMessage). Placeholders: every placeholder of the detail.
 title-subject: 'Debt'
 # The debt (MiniMessage). Placeholders: %player_name%, %government%, %date% (when it was levied), %reason%, %fine% (the fine as levied), %paid%, %refunded% (paid back after a case was erased), %left% (still owed), %in_progress% (the payment sent and not yet confirmed, or no-payment-text)
-detail-minimessage: '<gray>Debtor: <white>%player_name%<newline><gray>Owed to: <white>%government%<newline><gray>Levied: <white>%date%<newline><gray>Reason: <white>%reason%<newline><newline><gray>Fine: <white>%fine%<newline><gray>Paid: <white>%paid%<newline><gray>Refunded: <white>%refunded%<newline><gray>Still owed: <white>%left%<newline><gray>Payment in progress: <white>%in_progress%'
+detail-minimessage: '<gray>Debtor:</gray> <#FFC24D>%player_name%</#FFC24D><newline><gray>Owed to:</gray> <#FFC24D>%government%</#FFC24D><newline><gray>Levied:</gray> <#FFE44D>%date%</#FFE44D><newline><gray>Reason:</gray> %reason%<newline><newline><gray>Fine:</gray> <#FFE44D>%fine%</#FFE44D><newline><gray>Paid:</gray> <#FFE44D>%paid%</#FFE44D><newline><gray>Refunded:</gray> <#FFE44D>%refunded%</#FFE44D><newline><gray>Still owed:</gray> <#FFE44D>%left%</#FFE44D><newline><gray>Payment in progress:</gray> %in_progress%'
 # Fills %in_progress% when no payment is in progress (plain text).
 no-payment-text: 'none'
 # Fills %reason% when the fine was given no reason (plain text).

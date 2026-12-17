@@ -15,7 +15,7 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record ClaimCaseConfirmMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-text-minimessage") @Required @NotNull String infoTextMiniMessage,
+        @Setting("info-line") @Required @NotNull String infoLine,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
         @Setting("claimed-status-minimessage") @Required @NotNull String claimedStatusMiniMessage
 ) implements ScreenSettings {

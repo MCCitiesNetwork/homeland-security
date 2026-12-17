@@ -22,7 +22,7 @@ public record MyStatusMenuSettings(
         @Setting("jailing-fines-minimessage") @Required @NotNull String jailingFinesMiniMessage,
         @Setting("unpaid-debt-minimessage") @Required @NotNull String unpaidDebtMiniMessage,
         @Setting("kills-total-minimessage") @Required @NotNull String killsTotalMiniMessage,
-        @Setting("kills-victim-minimessage") @Required @NotNull String killsVictimMiniMessage,
+        @Setting("kills-victim-line") @Required @NotNull String killsVictimLine,
         @Setting("none-text") @Required @NotNull String noneText,
         @Setting("wanted-points-label") @Required @NotNull String wantedPointsLabel,
         @Setting("my-debts-label") @Required @NotNull String myDebtsLabel,

@@ -8,20 +8,20 @@
 title-area: 'PLAYER %player_name%'
 # What this screen is called in its title (MiniMessage). Same placeholders as the area.
 title-subject: 'Void charge'
-# The question (MiniMessage). Same placeholders as the area, plus %effect%: the effect lines below that apply, one per line.
-info-text-minimessage: '<gray>Void <white>%reason%<gray> on <white>%player_name%<gray>?<newline><gray>Case: <white>%case_reference%<newline><gray>Worth: <red>+%points% <gray>wanted, <white>%sentence%<gray> of jail time, <white>%fine%<gray> fine<newline><gray>Filed: <white>%filed%<newline><newline><gray>This takes off:<newline>%effect%'
-# Effect line always shown first (MiniMessage). Same placeholders as the area.
-effect-record-line: '<gray>• The charge itself, off their record'
+# The question (MiniMessage). Replaces info-text-minimessage, which is no longer read. Same placeholders as the area, plus %effect%: the effect lines below that apply, one per line.
+question-line: 'Void the wanted point <#FFC24D>%reason%</#FFC24D> on <#FFC24D>%player_name%</#FFC24D>?<newline><gray>Case:</gray> <#FFC24D>%case_reference%</#FFC24D><newline><gray>Worth:</gray> <#FFE44D>+%points%</#FFE44D> wanted, <#FFE44D>%sentence%</#FFE44D> of jail time, <#FFE44D>%fine%</#FFE44D> fine<newline><gray>Filed:</gray> <#FFE44D>%filed%</#FFE44D><newline><newline>This takes off:<newline>%effect%'
+# Effect line always shown first (MiniMessage). Replaces effect-record-line, which is no longer read. Same placeholders as the area.
+effect-removal-line: '• The wanted point itself comes off their record'
 # Effect line when the charge is still outstanding (MiniMessage). %points_removed% is how many wanted points leave their current level.
-effect-level-line: '<gray>• <red>%points_removed%<gray> wanted point%points_removed_s% off their current level'
+effect-level-line: '• <#FFE44D>%points_removed%</#FFE44D> wanted point%points_removed_s% off their current level'
 # Effect line when a jailing answered for this charge alone and is erased with it (MiniMessage). %jailings% is how many.
-effect-jailing-line: '<gray>• <white>%jailings%<gray> jailing erased, with its release and escapes'
+effect-jailing-line: '• <#FFE44D>%jailings%</#FFE44D> jailing erased, with its release and escapes'
 # Effect line for each jailing that also answered for other charges and stays (MiniMessage). %jailed_at% is when it happened, %minutes% the minutes taken off its sentence.
-effect-kept-entry: '<gray>• <white>%minutes%<gray> minute%minutes_s% off the jailing of <white>%jailed_at%<gray>, which stays'
+effect-kept-entry: '• <#FFE44D>%minutes%</#FFE44D> minute%minutes_s% off the jailing of <#FFE44D>%jailed_at%</#FFE44D>, which stays'
 # Effect line when the void ends a sentence they are serving, so they are released at once (MiniMessage).
-effect-released-line: '<gray>• Their sentence ends, and they are <green>released<gray> at once'
+effect-released-line: '• Their sentence ends, and they are <#44E06A>released</#44E06A> at once'
 # Effect line when the charge's fine was levied (MiniMessage). %fine_cancelled% is the most that is cancelled or refunded.
-effect-fine-line: '<gray>• Up to <white>%fine_cancelled%<gray> in fines cancelled or refunded'
+effect-fine-line: '• Up to <#FFE44D>%fine_cancelled%</#FFE44D> in fines cancelled or refunded'
 # Label of the reason box (MiniMessage). A reason is required, and it is kept with the void.
 reason-input-label-minimessage: '<gray>Why is this charge being voided?'
 # Longest reason that can be typed.
@@ -30,5 +30,5 @@ reason-input-max-length: 128
 missing-reason-minimessage: '<red>A reason is required to void a charge.'
 # Button that voids the charge. The button's role sets its colour.
 confirm-label: 'Void charge'
-# Shown at the top of the wanted points list once the charge is voided (MiniMessage). Placeholders: the area's, plus %wanted_level% (their level now), %jailings% (jailings erased) and %released% (players released, 0 or 1).
-voided-status: 'Voided %reason% on %player_name%. They are now at %wanted_level% wanted. The void is kept for review.'
+# Shown at the top of the wanted points list once the wanted point is voided (MiniMessage). Replaces voided-status, which is no longer read. Placeholders: the area's, plus %wanted_level% (their level now), %jailings% (jailings erased) and %released% (players released, 0 or 1).
+voided-result: 'Voided %reason% on %player_name%. They are now at wanted level %wanted_level%. The void is kept for review.'

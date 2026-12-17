@@ -224,7 +224,7 @@ export async function twoKillerMurder(server: Console, a: Player, b: Player, vic
     await chatLine(seen, /You were killed/);
     await wait(700);
     victim.chat('/911');
-    await chatLine(seen, /Emergency reported/);
+    await chatLine(seen, /You reported .+'s corpse\. Detectives have been notified/);
     seen.stop();
     const { id } = await caseAbout(victim.username);
     return { reference: referenceOf(id), id, victim: victim.username, killer: b.username, spot };
@@ -232,7 +232,7 @@ export async function twoKillerMurder(server: Console, a: Player, b: Player, vic
 
 /** The case's steps, as its detective's steps screen lists them: each step's name and state. */
 export const steps = async (player: Player, murder: Case) =>
-    labels(await follow(player, await open(player, `/hs investigation ${murder.reference}`), 'My steps')).map(label => label.split(' | ').slice(1).join(' | '));
+    labels(await follow(player, await open(player, `/hs investigation ${murder.reference}`), 'My steps')).map(label => label.replace(/^\d+\/\d+ /, ''));
 
 /** The clue count the search's action bar showed last, as "1/2". */
 export const lastCount = (seen: Seen): string | undefined =>

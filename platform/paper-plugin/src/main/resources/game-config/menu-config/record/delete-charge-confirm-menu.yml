@@ -11,15 +11,14 @@
 title-area: 'PLAYER %player_name%'
 # The subject part of the title, after the area (MiniMessage). Same placeholders as the area.
 title-subject: 'Delete charge'
-# What deleting takes off (MiniMessage). Same placeholders as the area, plus %jailings% (jailings
-# erased with it) and %released% (running sentences it ends, 0 or 1).
-info-line: '<gray>This permanently deletes <white>%reason%<gray> (+%points%, filed %date%) from <white>%player_name%<gray>''s record, as if it was never filed. It also erases <white>%jailings%<gray> jailing%jailings_s%, and ends <white>%released%<gray> running sentence%released_s%.'
+# What deleting takes off (MiniMessage). Replaces info-line, which is no longer read. Same placeholders as the area, plus %jailings% (jailings erased with it) and %released% (running sentences it ends, 0 or 1).
+deletion-line: 'Delete the wanted point <#FFC24D>%reason%</#FFC24D> (worth +<#FFE44D>%points%</#FFE44D>, filed <#FFE44D>%date%</#FFE44D>) from the record of <#FFC24D>%player_name%</#FFC24D>? It is erased as if it was never filed, along with <#FFE44D>%jailings%</#FFE44D> jailing%jailings_s%. It also ends <#FFE44D>%released%</#FFE44D> running sentence%released_s%.'
 # Shown when fines were levied for the charge (MiniMessage). Placeholders: %amount% (the most that is cancelled or refunded)
-fines-minimessage: '<yellow>The fines levied for it are cancelled, up to <white>%amount%<yellow>. Whatever was already paid toward them is refunded by the government that received it.'
-# One line per jailing that also answered for other charges and stays (MiniMessage). Placeholders: %jailed_at%, %minutes% (minutes taken off its sentence).
-kept-jailing-entry: '<yellow>Kept: the jailing on <white>%jailed_at%<yellow> also answered for other charges. This charge''s reason comes out of its reason, and its sentence is <white>%minutes%<yellow> minute%minutes_s% shorter.'
+fines-minimessage: 'The fines levied for it are cancelled, up to <#FFE44D>%amount%</#FFE44D>. Whatever was already paid toward them is refunded by the government that received it.'
+# One line per jailing that also answered for other wanted points and stays (MiniMessage). Replaces kept-jailing-entry, which is no longer read. Placeholders: %jailed_at%, %minutes% (minutes taken off its sentence).
+kept-jailing-line: 'Kept: the jailing on <#FFE44D>%jailed_at%</#FFE44D> also answered for other wanted points. This wanted point''s reason comes out of its reason, and its sentence is <#FFE44D>%minutes%</#FFE44D> minute%minutes_s% shorter.'
 # Last line of the body (MiniMessage).
-no-review-minimessage: '<red>A delete leaves no record for review.'
+no-review-minimessage: '<#FF4D4D>A delete leaves no record for review.</#FF4D4D>'
 # Button that deletes the charge (MiniMessage).
 confirm-label: 'Delete charge'
 # Status line on the wanted points list once the charge is deleted. Placeholders: the area's, plus

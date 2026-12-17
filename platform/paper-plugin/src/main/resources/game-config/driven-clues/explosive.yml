@@ -1,12 +1,12 @@
 # Material of the item, e.g., DIAMOND_SWORD
 item-material: "GUNPOWDER"
 # MiniMessage formatted name of the item
-item-name-mini-message: "<gray>Scorched fragments</gray>"
+item-name-mini-message: "<#FFC24D>Scorched fragments</#FFC24D>"
 # List of MiniMessage formatted lore lines for the item
 # Leave empty for no lore.
 item-lore-mini-message:
-  - "<gray> Found near the body</gray>"
-  - "<dark_gray>Burnt powder and splinters from a blast</dark_gray>"
+  - "Found near the body"
+  - "Burnt powder and splinters from a blast"
 # Whether the item should have an enchanted appearance
 enchanted: false
 # The type of attack that triggers this clue.
@@ -16,9 +16,9 @@ namespace: "driven-clues"
 # The key of the object
 key: "explosive"
 # The MiniMessage name of the object
-name-mini-message: "<gray>blast fragments"
+name-mini-message: "blast fragments"
 # The MiniMessage description of the object
-description-mini-message: "<gray>What an explosion left at the scene"
+description-mini-message: "What an explosion left at the scene"
 # Materials that trigger this clue when used in an attack, e.g. IRON_SWORD. Empty lets any material
 # trigger it, which leaves the choice to trigger-attack-type alone.
 trigger-materials: []

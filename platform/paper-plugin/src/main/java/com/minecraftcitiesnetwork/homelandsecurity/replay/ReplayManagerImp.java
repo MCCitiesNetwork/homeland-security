@@ -170,7 +170,7 @@ public class ReplayManagerImp implements ReplayManager {
         }
 
         Messages.send(viewer, MessageKeys.REPLAY_PREPARING,
-                Messages.value("reference", CaseReference.of(investigationUniqueIdentifier)));
+                Messages.value("reference", CaseReference.label(investigationUniqueIdentifier)));
 
         // compute, not computeIfAbsent: a done future is stale by definition - its replay either
         // registered itself (caught by the running-replay check above) or failed - so it is
@@ -394,7 +394,7 @@ public class ReplayManagerImp implements ReplayManager {
             replay.start();
 
             Messages.send(viewer, joinedMessageKey,
-                    Messages.value("reference", CaseReference.of(investigationUniqueIdentifier)));
+                    Messages.value("reference", CaseReference.label(investigationUniqueIdentifier)));
             joined.complete(replay);
         }));
         return joined;

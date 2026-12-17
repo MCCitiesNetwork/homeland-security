@@ -15,8 +15,8 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record RemoveDetectiveConfirmMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-line") @Required @NotNull String infoLine,
-        @Setting("last-detective-text-minimessage") @Required @NotNull String lastDetectiveTextMiniMessage,
+        @Setting("question-line") @Required @NotNull String questionLine,
+        @Setting("last-detective-note") @Required @NotNull String lastDetectiveNote,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
         @Setting("removed-status-minimessage") @Required @NotNull String removedStatusMiniMessage,
         @Setting("removed-none-left-status-minimessage") @Required @NotNull String removedNoneLeftStatusMiniMessage,

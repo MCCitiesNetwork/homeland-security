@@ -14,9 +14,9 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record VoidDetailMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("body-line") @Required @NotNull String bodyLine,
-        @Setting("charge-entry") @Required @NotNull String chargeEntry,
-        @Setting("no-charges-text-minimessage") @Required @NotNull String noChargesTextMiniMessage,
+        @Setting("summary-line") @Required @NotNull String summaryLine,
+        @Setting("taken-off-entry") @Required @NotNull String takenOffEntry,
+        @Setting("no-charges-line") @Required @NotNull String noChargesLine,
         @Setting("records-cleared-text-minimessage") @Required @NotNull String recordsClearedTextMiniMessage,
         @Setting("records-not-cleared-text-minimessage") @Required @NotNull String recordsNotClearedTextMiniMessage,
         @Setting("gone-text-minimessage") @Required @NotNull String goneTextMiniMessage,
@@ -27,7 +27,7 @@ public record VoidDetailMenuSettings(
         @Setting("reinstate-label") @Required @NotNull String reinstateLabel,
         @Setting("clear-records-label") @Required @NotNull String clearRecordsLabel,
         @Setting("delete-label") @Required @NotNull String deleteLabel,
-        @Setting("records-cleared-result") @Required @NotNull String recordsClearedResult,
+        @Setting("records-taken-off-result") @Required @NotNull String recordsTakenOffResult,
         @Setting("mark-upheld-label") @Required @NotNull String markUpheldLabel,
         @Setting("upheld-status") @Required @NotNull String upheldStatus,
         @Setting("upheld-text-minimessage") @Required @NotNull String upheldTextMiniMessage

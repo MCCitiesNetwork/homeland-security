@@ -38,7 +38,7 @@ public class AdminSearchMenuConfig extends ScreenText<AdminSearchMenuSettings> {
     /** The line above the results, naming the type and resolution searched and how many cases matched. */
     public @NotNull Component resultsSummary(@NotNull AdminInvestigationSearch type,
             @NotNull AdminSearchResolution resolution, int matches) {
-        return text(settings().resultsSummaryMiniMessage(), Map.of("%matches%", String.valueOf(matches)),
+        return text(settings().resultsSummaryLine(), Map.of("%matches%", String.valueOf(matches)),
                 Map.of("%type%", typeLabel(type), "%resolution%", resolutionLabel(resolution)));
     }
 }

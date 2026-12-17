@@ -25,7 +25,7 @@ public class DeleteCaseConfirmMenuConfig extends ScreenText<DeleteCaseConfirmMen
      * @param status the case's status, in its configured colour
      */
     public @NotNull Component infoText(@NotNull ComponentLike status, int detectives, int clues) {
-        return text(settings().infoLine(),
+        return text(settings().questionLine(),
                 Map.of("%detective_count%", String.valueOf(detectives), "%clue_count%", String.valueOf(clues)),
                 Map.of("%investigation_status%", status));
     }
@@ -35,6 +35,6 @@ public class DeleteCaseConfirmMenuConfig extends ScreenText<DeleteCaseConfirmMen
      * @param keptJailings the kept-jailing lines, rendered; empty when no jailing is kept
      */
     public @NotNull Component recordsText(@NotNull Map<String, String> counts, @NotNull ComponentLike keptJailings) {
-        return text(settings().recordsLine(), counts, Map.of("%kept_jailings%", keptJailings));
+        return text(settings().recordsErasedLine(), counts, Map.of("%kept_jailings%", keptJailings));
     }
 }

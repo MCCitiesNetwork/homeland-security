@@ -128,7 +128,7 @@ public class DuelChallengeMenu extends ConfirmScreen {
         String name = MenuDialogs.typed(response, NAME_INPUT, NAME_MAX_LENGTH);
         typedName = name;
         if (name.isEmpty()) {
-            return refused(text.text(settings.missingNameStatus()));
+            return refused(text.text(settings.missingNameResult()));
         }
         Optional<DuelActions.Refused> refused = DuelScreens.actions(duelHost).challenge(player, name);
         if (refused.isPresent()) {

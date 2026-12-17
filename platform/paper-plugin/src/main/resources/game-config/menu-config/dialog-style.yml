@@ -2,8 +2,9 @@
 # A colour is a hex colour such as #00AAFF. A value the plugin cannot use is refused with a
 # warning in the console, and the shipped value is used until it is fixed.
 
-# Width of every dialog button, in pixels, from 1 to 1024
-button-width: 300
+# Width of every dialog button, in pixels, from 1 to 1024. About 33 characters fit at 200, the width
+# of vanilla's wide button. This replaces button-width, which is no longer read.
+button-width-px: 200
 
 # Width of every dialog body, in pixels, from 1 to 1024
 body-width: 300
@@ -76,8 +77,8 @@ irreversible-button-colour: '#FF2E2E'
 # Colour of the Back, Cancel and Close buttons. Bold
 exit-button-colour: '#FF4D4D'
 
-# Colour of the buttons that move between pages of a list
-paging-button-colour: '#FFFFFF'
+# Colour of the Previous and Next buttons that move between pages of a list. Bold. Replaces paging-button-colour, which is no longer read
+page-turn-button-colour: '#2EE6A6'
 
 # Colour of the part of a button that says something waits on the player, such as "17 waiting" on the Case Board. Bold
 waiting-colour: '#FFB000'

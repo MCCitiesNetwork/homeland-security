@@ -83,8 +83,8 @@ class FightOverNoticesTest {
         notices.died(Players.BOB, Set.of(Players.ALICE), _ -> true);
 
         Assertions.assertThat(lineSentTo(alice))
-                .contains("Bob died. Your fight with them is over.")
-                .contains("killing them before they attack you is a crime");
+                .contains("Bob died, so your fight is over.")
+                .contains("Killing them after they respawn is a crime");
         Mockito.verify(bob, Mockito.never()).sendMessage(Mockito.any(Component.class));
     }
 

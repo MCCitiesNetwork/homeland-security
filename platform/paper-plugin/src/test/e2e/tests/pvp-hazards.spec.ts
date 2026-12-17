@@ -109,7 +109,7 @@ test('a player knocked off a ledge dies of the fall, and the fall is the hitter\
     // The stick that sent them is kept as what the fall was dealt with.
     expect(fall.hasWeapon).toBe(true);
     await until('the kill counted for the hitter', () => killsCounted(hitter, victim) === 1);
-    expect(await filed(player, hitter.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, hitter.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at);
   }
@@ -130,7 +130,7 @@ test('a tap on a ledge and a step off it straight after is the tapper\'s fall', 
 
     const falls = hazardHitsOf(victim.username);
     expect(falls.map(fall => [fall.damager, fall.answering, fall.wasLethal])).toEqual([['FALL', idOf(tapper), true]]);
-    expect(await filed(player, tapper.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, tapper.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at);
   }
@@ -239,7 +239,7 @@ test('a hit on somebody already falling takes nothing of the fall from whoever s
     const falls = hits.filter(hit => hit.damageType === 'HAZARD');
     expect(falls.map(fall => [fall.damager, fall.answering, fall.wasLethal])).toEqual([['FALL', idOf(sender), true]]);
     expect(await filed(player, tapper.username)).toEqual([]);
-    expect(await casesInFile(player, sender.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await casesInFile(player, sender.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at, 7);
   }
@@ -272,7 +272,7 @@ test('knocked into lava, the lava and the burn it leaves are the hitter\'s, and 
     expect(hazards.some(hit => hit.damager === 'LAVA')).toBe(true);
     const lethal = attacksOf(victim.username).filter(hit => hit.wasLethal);
     expect(lethal.map(hit => [hit.damageType, hit.damager, hit.answering])).toEqual([['HAZARD', 'FIRE', idOf(hitter)]]);
-    expect(await filed(player, hitter.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, hitter.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at);
   }
@@ -304,7 +304,7 @@ test('hit beside lava and stepping on into it, the way the hit sent them, is the
     await intoLava(server, hitter, victim, at.x + 1, at.z, at);
     await casesAboutUntil(victim.username, 1);
     expect(hazardHitsOf(victim.username).some(hit => hit.damager === 'LAVA' && hit.answering === idOf(hitter))).toBe(true);
-    expect(await filed(player, hitter.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, hitter.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at);
   }
@@ -365,7 +365,7 @@ for (const [hazard, health, place] of [
       expect(hazards.every(hit => hit.answering === idOf(hitter))).toBe(true);
       expect(hazards[0].damager).toBe(hazard);
       expect(attacksOf(victim.username).filter(hit => hit.wasLethal).map(hit => hit.damageType)).toEqual(['HAZARD']);
-      expect(await filed(player, hitter.username)).toEqual([`${victim.username} Murder | Suspect`]);
+      expect(await filed(player, hitter.username)).toEqual([`${victim.username} Murder Suspect`]);
     } finally {
       if (at) await clear(server, at);
     }
@@ -490,7 +490,7 @@ test('a wind charge that blasts somebody off a ledge is written as a miss, and t
     expect(hits[0].hasProjectile).toBe(true);
     expect(hits[1].damager).toBe('FALL');
     expect(hits[1].wasLethal).toBe(true);
-    expect(await filed(player, thrower.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, thrower.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at);
   }
@@ -569,7 +569,7 @@ test('a fishing rod reeled in on somebody is written as a miss, and a fall strai
     // The rod is kept as what it was done with.
     expect(hits[0].hasWeapon).toBe(true);
     expect(hits[1].damager).toBe('FALL');
-    expect(await filed(player, fisher.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, fisher.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at, 5);
   }
@@ -607,7 +607,7 @@ test('TNT lit with flint and steel beside somebody is the lighter\'s killing, wi
       .toEqual([['ENTITY', 'TNT', null, idOf(lighter), true]]);
     expect(evidenceOf(victim.username).map(clue => [clue.name, clue.owner])).toEqual([['Scorched fragments', idOf(lighter)]]);
     await until('the kill counted for the lighter', () => killsCounted(lighter, victim) === 1);
-    expect(await filed(player, lighter.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, lighter.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at);
   }
@@ -663,7 +663,7 @@ test('TNT set off by a flaming arrow is the archer\'s killing', async ({ player,
 
     const lethal = attacksOf(victim.username).filter(hit => hit.wasLethal);
     expect(lethal.map(hit => [hit.damager, hit.answering])).toEqual([['TNT', idOf(archer)]]);
-    expect(await filed(player, archer.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, archer.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at, 7);
   }
@@ -686,7 +686,7 @@ test('an end crystal punched beside somebody is the puncher\'s killing', async (
     expect(attacksOf(victim.username).map(hit => [hit.damageType, hit.damager, hit.answering, hit.wasLethal]))
       .toEqual([['ENTITY', 'END_CRYSTAL', idOf(puncher), true]]);
     expect(evidenceOf(victim.username).map(clue => [clue.name, clue.owner])).toEqual([['Scorched fragments', idOf(puncher)]]);
-    expect(await filed(player, puncher.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, puncher.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at);
   }
@@ -707,7 +707,7 @@ test('a respawn anchor set off beside somebody in the overworld is the killing o
     expect(blast.answering).toBe(idOf(user));
     await player.makeOp();
     await wait(400);
-    expect(await casesInFile(player, user.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await casesInFile(player, user.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await clear(server, at);
   }
@@ -761,7 +761,7 @@ test('an anvil a player drops on somebody, by breaking what held it up, is that 
     expect(blow.answering).toBe(idOf(dropper));
     await player.makeOp();
     await wait(400);
-    expect(await casesInFile(player, dropper.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await casesInFile(player, dropper.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await server.execute(`setblock ${at.x - 1} 121 ${at.z} minecraft:air`);
     await server.execute(`fill ${at.x} 100 ${at.z} ${at.x} 126 ${at.z} minecraft:air`);
@@ -805,7 +805,7 @@ test('lightning called down with a Channeling trident, and the fire it lights, a
     expect(struck.length).toBeGreaterThan(0);
     expect(struck.every(hit => hit.answering === idOf(thrower))).toBe(true);
     expect(hits.filter(hit => hit.wasLethal).map(hit => hit.answering)).toEqual([idOf(thrower)]);
-    expect(await filed(player, thrower.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, thrower.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await server.execute('weather clear');
     await clear(server, at, 6);
@@ -836,7 +836,7 @@ test('a wolf that finishes off its owner\'s victim makes it the owner\'s killing
     expect(bites.every(hit => hit.damageType === 'WEAPON' && hit.answering === idOf(owner))).toBe(true);
     expect(hits[hits.length - 1].wasLethal).toBe(true);
     expect(evidenceOf(victim.username).filter(clue => clue.name === 'Tuft of fur').map(clue => clue.owner)).toEqual([idOf(owner)]);
-    expect(await filed(player, owner.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, owner.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await server.execute('kill @e[type=minecraft:wolf,tag=hazardwolf1]');
   }
@@ -933,7 +933,7 @@ test('somebody beaten to their last heart and finished by a husk is the beater\'
 
     const lethal = attacksOf(victim.username).filter(hit => hit.wasLethal);
     expect(lethal.map(hit => [hit.damageType, hit.damager, hit.answering])).toEqual([['ENTITY', 'HUSK', null]]);
-    expect(await filed(player, beater.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await filed(player, beater.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await server.execute('kill @e[type=minecraft:husk,tag=hazardhusk2]');
   }
@@ -1003,7 +1003,7 @@ test('a landing after the duel was interrupted in the middle of the fall is as l
     await strikeFacing(one, two);
     await wait(300);
     await strikeFacing(outsider, one);
-    await chatLine(a, /is over, because .* got involved/);
+    await chatLine(a, /is over because .* got involved/);
     const overAt = Date.now();
     await dead;
     // The duel was over before they landed.

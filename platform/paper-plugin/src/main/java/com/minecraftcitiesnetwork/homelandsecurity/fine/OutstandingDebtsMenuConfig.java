@@ -25,7 +25,7 @@ public class OutstandingDebtsMenuConfig extends ScreenText<OutstandingDebtsMenuS
      */
     public @NotNull Component row(@NotNull Map<String, String> values, boolean inProgress) {
         Component marker = inProgress ? text(settings().inProgressMarker()) : Component.empty();
-        return MiniMessageUtil.parseOrPlain(settings().rowMiniMessage(), values, Map.of("%in_progress%", marker));
+        return MiniMessageUtil.parseOrPlain(settings().rowEntry(), values, Map.of("%in_progress%", marker));
     }
 
     /** Stands in for {@code %government%} when Treasury has no name for the account. */

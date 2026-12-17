@@ -52,7 +52,7 @@ describe.serial('a killing, from the death to the release', () => {
     await hit(server, killer.username, victim.username, 4);
     await hit(server, killer.username, victim.username, 100);
 
-    expect(await chatLine(vSeen, /You were killed/)).toMatch(/within 2m 0s/);
+    expect(await chatLine(vSeen, /You were killed/)).toMatch(/in the next 2m 0s/);
     await respawn(victim.bot);
     const { id } = await caseAbout(victim.username);
     murder.id = id; murder.reference = referenceOf(id);
@@ -61,13 +61,13 @@ describe.serial('a killing, from the death to the release', () => {
     // The kill counts toward the killer's limits, and they can read it.
     const record = await open(killer, '/hs me');
     expect(record.body).toContain('Kills in total: 1 of 15, one fewer every 1h 0m 0s');
-    expect(record.body).toContain(`Kills of ${victim.username}: 1 of 3, one fewer every 1h 0m 0s`);
+    expect(record.body).toContain(`Kills of player ${victim.username}: 1 of 3, one fewer every 1h 0m 0s`);
     expect(leaksSeen(vSeen)).toEqual([]);
   });
 
   test('the victim calls 911, and the call is waiting on the detective\'s Home and on the emergency calls list', async ({ player }) => {
     victim.chat('/911');
-    expect(await chatLine(vSeen, /Emergency reported/)).toMatch(/Reference [0-9A-F]{4}-[0-9A-F]{4}/);
+    expect(await chatLine(vSeen, /You reported .+'s corpse\. Detectives have been notified/)).toMatch(/Your reference is #[0-9A-F]{4}-[0-9A-F]{4}\./);
     await statusUntil(murder.id, 'REPORTED');
 
     expect(await unansweredCalls(player)).toBe(callsBefore + 1);
@@ -83,12 +83,12 @@ describe.serial('a killing, from the death to the release', () => {
     await wait(800);
     const calls = await open(player, '/hs calls');
     const confirm = await follow(player, calls, new RegExp(`^${victim.username}`));
-    expect(confirm.title).toBe(`CASE ${murder.reference} » Claim`);
+    expect(confirm.title).toBe(`CASE #${murder.reference} » Claim`);
     const file = await follow(player, confirm, 'Claim case');
 
     expect(file.body[0]).toBe('✔ You claimed this case.');
     expect(file.body).toContain('Status: Open');
-    expect(await chatLine(dSeen, /You're now detective on/)).toContain(murder.reference);
+    expect(await chatLine(dSeen, /You've taken case/)).toContain(murder.reference);
     await statusUntil(murder.id, 'OPEN');
     expect(await unansweredCalls(player)).toBe(callsBefore);
     expect(await waitingOnHome(player)).toBe(waitingBefore);
@@ -123,7 +123,7 @@ describe.serial('a killing, from the death to the release', () => {
     expect(labels(suspects)).toEqual([killer.username]);
 
     const solved = await follow(player, await open(player, `/hs investigation ${murder.reference}`), 'Solve case');
-    expect(solved.body[0]).toBe(`✔ You solved case ${murder.reference}.`);
+    expect(solved.body[0]).toBe(`✔ You solved case #${murder.reference}.`);
     await statusUntil(murder.id, 'SOLVED');
     expect(await chatLine(dSeen, /is now wanted at level 1/)).toContain(killer.username);
     await dbUntil('the wanted point', `SELECT newWantedLevel - previousWantedLevel, sentenceMinutes FROM WantedLevelHistory WHERE investigationUniqueIdentifier = '${murder.id}'`, rows => rows.length === 1);
@@ -137,7 +137,7 @@ describe.serial('a killing, from the death to the release', () => {
 
     const board = await open(player, '/hs wanted');
     const online = await follow(player, board, /^Online \(\d+\)$/);
-    expect(labels(online)).toContain(`${killer.username} | Wanted 1`);
+    expect(labels(online)).toContain(`${killer.username} Wanted 1`);
     expect(leaksInDialog(status)).toEqual([]);
   });
 
@@ -149,7 +149,7 @@ describe.serial('a killing, from the death to the release', () => {
 
     const board = await open(officer, '/hs wanted');
     const online = await follow(officer, board, /^Online \(\d+\)$/);
-    const file = await follow(officer, online, `${killer.username} | Wanted 1`);
+    const file = await follow(officer, online, `${killer.username} Wanted 1`);
     const landed = await follow(officer, await follow(officer, file, 'Track'), 'Start Tracking');
     expect(landed.body[0]).toBe(`✔ Tracking ${killer.username}.`);
 
@@ -204,8 +204,8 @@ describe.serial('a killing, from the death to the release', () => {
     expect(status.body).toContain('Wanted level: 0');
     expect(status.body).toContain('Outstanding wanted points: 0');
     const sentence = await open(killer, '/hs sentence');
-    expect(sentence.body[0]).toBe('Status: Serving | held at e2ejail');
-    expect(sentence.body[2]).toBe(`Committed to e2ejail | Reason: Journey ${killer.username}`);
+    expect(sentence.body[0]).toBe('Status: Serving, held at e2ejail');
+    expect(sentence.body[2]).toBe(`Committed to e2ejail. Reason: Journey ${killer.username}`);
 
     killer.chat('/hs bail');
     await chatLine(kSeen, /Bail is not available on this server/);
@@ -223,7 +223,7 @@ describe.serial('a killing, from the death to the release', () => {
     await dbUntil('the release', `SELECT eventType FROM JailHistory WHERE reason = 'Journey over'`, rows => rows.length === 1 && rows[0][0] === 'RELEASE');
 
     const history = await follow(player, await open(player, `/hs player ${killer.username}`), 'Jail History');
-    expect(labels(history).map(label => label.split(' | ')[0])).toEqual(['RELEASE', 'JAIL']);
+    expect(labels(history).map(label => label.split(' ')[0])).toEqual(['RELEASE', 'JAIL']);
     const status = await open(killer, '/hs me');
     expect(status.body).toContain('Wanted level: 0');
     expect(status.body).toContain('Sentence if jailed now: None');

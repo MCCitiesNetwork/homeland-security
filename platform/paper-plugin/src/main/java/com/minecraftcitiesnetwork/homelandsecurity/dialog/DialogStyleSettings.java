@@ -12,7 +12,7 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
  */
 @ConfigSerializable
 public record DialogStyleSettings(
-        @Setting("button-width") int buttonWidth,
+        @Setting("button-width-px") int buttonWidthPx,
         @Setting("body-width") int bodyWidth,
         @Setting("list-page-size") int listPageSize,
         @Setting("close-label") @Required @NotNull String closeLabel,
@@ -36,7 +36,7 @@ public record DialogStyleSettings(
         @Setting("setting-button-colour") @Required @NotNull String settingColour,
         @Setting("irreversible-button-colour") @Required @NotNull String irreversibleColour,
         @Setting("exit-button-colour") @Required @NotNull String exitColour,
-        @Setting("paging-button-colour") @Required @NotNull String pagingColour,
+        @Setting("page-turn-button-colour") @Required @NotNull String pageTurnButtonColour,
         @Setting("waiting-colour") @Required @NotNull String waitingColour,
         @Setting("label-colour") @Required @NotNull String labelColour,
         @Setting("value-colour") @Required @NotNull String valueColour,

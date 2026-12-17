@@ -7,7 +7,8 @@ title-area: 'CASE %case_reference%'
 # What this screen is called in its title
 title-subject: '%suspect_name%'
 # Body with everything known about the suspect (MiniMessage, use <newline> for several lines).
-suspect-detail-minimessage: '<gray>Suspect: <blue>%suspect_name%<newline><gray>Weapon: <white>%weapon%<newline><gray>Attacks: <white>%attack_count% <dark_gray>| <gray>Total Damage: <white>%total_damage%<newline><gray>Lethal Blow: <red>%lethal_blow%<newline><gray>Position at Crime: <white>%location_at_crime%<newline><newline><gray>Case: <white>%investigation_title% <dark_gray>| <gray>Victim: <white>%victim_name%'
+# Replaces suspect-detail-minimessage, which is no longer read.
+suspect-summary-line: '<#FFC24D>%suspect_name%</#FFC24D> is a suspect in the death of <#FFC24D>%victim_name%</#FFC24D>.<newline>Weapon: %weapon%.<newline>Attacks: <#FFE44D>%attack_count%</#FFE44D>, total damage <#FFE44D>%total_damage%</#FFE44D>.<newline>Lethal blow: %lethal_blow%.<newline>Position at the crime: <#FFE44D>%location_at_crime%</#FFE44D>.'
 # What %weapon% reads as when none of the suspect's attacks carried a weapon
 no-weapon-text: 'bare hands'
 # The world name in %location_at_crime% when the suspect's world is not loaded

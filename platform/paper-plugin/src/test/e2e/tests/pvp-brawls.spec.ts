@@ -136,7 +136,7 @@ test('A attacks B, B runs and attacks C, C kills B: C is cleared as defending an
   expect(b.bot.health).toBeLessThanOrEqual(8);
   expect(await chatLine(sa, /You started a fight with/)).toContain(b.username);
   expect(await chatLine(sb, /is attacking you/)).toContain(a.username);
-  expect(await chatLine(sc, /near you/)).toContain(`${a.username} attacked ${b.username}`);
+  expect(await chatLine(sc, /is attacking \S+ nearby/)).toContain(`${a.username} is attacking ${b.username}`);
 
   // B runs from A to C and opens on C.
   const [x, y, z] = besides(here, 4).split(' ').map(Number);
@@ -154,7 +154,7 @@ test('A attacks B, B runs and attacks C, C kills B: C is cleared as defending an
   const charged = await solveAndCharge(server, murder.id);
   expect(charged).toEqual([idOf(a)]);
   // A was already fighting B, so A was not told he may step in when B went for C.
-  expect(countOf(sa, /near you/)).toBe(0);
+  expect(countOf(sa, /is attacking \S+ nearby/)).toBe(0);
   expect(leaksOfAll(seen)).toEqual([]);
 });
 
@@ -250,8 +250,8 @@ test('every bystander near an attack is told once that he may step in, and one w
   await armWithSwords(server, [attacker, helper]);
 
   for (let blow = 0; blow < 2; blow++) { await rested(); await strikeInReach(server, attacker, victim); }
-  const notice = new RegExp(`${attacker.username} attacked ${victim.username} near you`);
-  expect(await chatLine(sh, notice)).toContain('step in to defend them');
+  const notice = new RegExp(`${attacker.username} is attacking ${victim.username} nearby`);
+  expect(await chatLine(sh, notice)).toContain('Step in to defend them');
   await chatLine(so, notice);
 
   await beatToDeath(server, helper, attacker);
@@ -282,22 +282,22 @@ test('a told bystander sees the DEFEND bar, and stepping in tells each side what
   await armWithSwords(server, [attacker, helper]);
 
   await strikeInReach(server, attacker, victim);
-  await chatLine(sh, new RegExp(`${attacker.username} attacked ${victim.username} near you`));
+  await chatLine(sh, new RegExp(`${attacker.username} is attacking ${victim.username} nearby`));
   const bar = await until('the DEFEND bar', () => sh.bossBars.find(line => /DEFEND/.test(line) && !/died/.test(line)), sh, 6000);
   expect(bar).toContain(victim.username);
   expect(bar).toContain(attacker.username);
-  await chatLine(so, new RegExp(`${attacker.username} attacked ${victim.username} near you`));
+  await chatLine(so, new RegExp(`${attacker.username} is attacking ${victim.username} nearby`));
 
   // Out of reach of a sword's sweep, which would hit the victim as well and start a fight of its own.
   await server.execute(`tp ${victim.username} ${besides(here, 8)}`);
   await rested();
   await strikeInReach(server, helper, attacker);
   await chatLine(sh, new RegExp(`You stepped in to defend ${victim.username} from ${attacker.username}`));
-  await chatLine(sa, new RegExp(`${helper.username} stepped in to defend ${victim.username} from you. Fighting back is not self-defence`));
+  await chatLine(sa, new RegExp(`${helper.username} stepped in to defend ${victim.username} from you. Fighting back isn't self-defence`));
   await wait(1200);
   expect(sh.chat.filter(line => /started a fight/.test(line))).toEqual([]);
   // Nobody is told they may defend the attacker from the one who stepped in.
-  expect(countOf(so, new RegExp(`${helper.username} attacked ${attacker.username} near you`))).toBe(0);
+  expect(countOf(so, new RegExp(`${helper.username} is attacking ${attacker.username} nearby`))).toBe(0);
   expect(countOf(sa, /You can defend yourself/)).toBe(0);
 });
 
@@ -311,7 +311,7 @@ test('a bystander has ten seconds after the victim is killed to stop the attacke
   await armWithSwords(server, [attacker, helper]);
 
   await strikeInReach(server, attacker, victim);
-  await chatLine(sh, new RegExp(`${attacker.username} attacked ${victim.username} near you`));
+  await chatLine(sh, new RegExp(`${attacker.username} is attacking ${victim.username} nearby`));
   expect(await beatToDeath(server, attacker, victim)).toBe(true);
   const grace = await until('the bar after the death', () => sh.bossBars.find(line => /died\. You can still stop/.test(line)), sh, 6000);
   expect(grace).toContain(victim.username);
@@ -335,7 +335,7 @@ test('a bystander who is too late sees the bar go and is told so', async ({ play
   await armWithSwords(server, [attacker]);
 
   await strikeInReach(server, attacker, victim);
-  await chatLine(sh, new RegExp(`${attacker.username} attacked ${victim.username} near you`));
+  await chatLine(sh, new RegExp(`${attacker.username} is attacking ${victim.username} nearby`));
   expect(await beatToDeath(server, attacker, victim)).toBe(true);
   await until('the grace bar', () => sh.bossBars.some(line => /died\. You can still stop/.test(line)), sh, 6000);
   await until('the bar gone', () => sh.bossBars[sh.bossBars.length - 1] === '(removed)', sh, 14000);
@@ -355,7 +355,7 @@ test('a bystander too far away to be told, who comes over and kills the attacker
 
   for (let blow = 0; blow < 2; blow++) { await rested(); await strikeInReach(server, attacker, victim); }
   await wait(800);
-  expect(countOf(sf, /near you/)).toBe(0);
+  expect(countOf(sf, /is attacking \S+ nearby/)).toBe(0);
 
   await server.execute(`tp ${far.username} ${here}`);
   await wait(400);
@@ -384,7 +384,7 @@ describe.serial('a bystander who steps in long after the attack stopped', () => 
 
     await strikeInReach(server, attacker, victim);
     firstBlowAt = Date.now();
-    await chatLine(sh, new RegExp(`${attacker.username} attacked ${victim.username} near you`));
+    await chatLine(sh, new RegExp(`${attacker.username} is attacking ${victim.username} nearby`));
     // Somebody else goes on hitting the attacker, which keeps the fight open, and the attacker leaves
     // the victim alone. Not the other way round: an attack by the attacker on somebody else would be
     // one the bystander may step in against too. /damage, since only the fight's being open matters.
@@ -439,9 +439,9 @@ describe.serial('a fight that goes quiet for longer than the window and starts a
     const so = watch(opener.bot), st = watch(other.bot);
     await wait(Math.max(0, firstBlowAt + 32000 - Date.now()));
     opener.chat('/hs consent on');
-    await chatLine(so, /You have consented/);
+    await chatLine(so, /Consent on\./);
     opener.chat('/hs consent off');
-    await chatLine(so, /You have withdrawn/);
+    await chatLine(so, /Consent off\./);
 
     await strikeInReach(server, other, opener);
     expect(await chatLine(st, /You started a fight with/)).toContain(opener.username);
@@ -525,7 +525,7 @@ test('a duel fought to the death with swords opens no case, and nobody is told t
   await settle();
   expect(casesAbout(a.username) + casesAbout(b.username)).toBe(0);
   expect([...sa.chat, ...sb.chat].filter(line => /is attacking you|You started a fight/.test(line))).toEqual([]);
-  expect(countOf(sw, /near you/)).toBe(0);
+  expect(countOf(sw, /is attacking \S+ nearby/)).toBe(0);
   expect(leaksOfAll(seen)).toEqual([]);
 });
 
@@ -541,7 +541,7 @@ test('a third player\'s swing ends a duel, and each duellist then has one blow o
   await strikeInReach(server, a, b);
   await rested();
   await strikeInReach(server, c, b);
-  await chatLine(sa, /is over, because .* got involved/);
+  await chatLine(sa, /is over because .* got involved/);
   await wait(600);
   await strikeInReach(server, a, b);   // inside the grace: still the duel
   await wait(700);
@@ -571,7 +571,7 @@ test('a duellist\'s blow after the grace has run out is a crime', async ({ playe
   await strikeInReach(server, a, b);
   await rested();
   await strikeInReach(server, c, b);
-  await chatLine(sb, /is over, because .* got involved/);
+  await chatLine(sb, /is over because .* got involved/);
   await wait(2600);
   await strikeInReach(server, a, b);
   await beatToDeath(server, a, b);
@@ -597,9 +597,9 @@ test('a duellist who swings at a third player ends the duel for all three', asyn
   await armWithSwords(server, [a]);
   await startDuel(a, b, sa, sb);
   await strikeInReach(server, a, c);
-  expect(await chatLine(sa, /is over, because .* got involved/)).toContain(c.username);
-  expect(await chatLine(sb, /is over, because .* got involved/)).toContain(c.username);
-  await chatLine(sc, /is over, because you got involved/);
+  expect(await chatLine(sa, /is over because .* got involved/)).toContain(c.username);
+  expect(await chatLine(sb, /is over because .* got involved/)).toContain(c.username);
+  await chatLine(sc, /is over because you got involved/);
   expect(await chatLine(sc, /is attacking you/)).toContain(a.username);
 });
 
@@ -624,7 +624,7 @@ test('in the middle of a duel\'s fight neither duellist can end it, change conse
   c.chat(`/duel ${a.username}`);
   expect(await chatLine(sc, /is already in a duel/)).toContain(a.username);
   await wait(500);
-  expect(sa.chat.filter(line => /You ended your duel|You have consented/.test(line))).toEqual([]);
+  expect(sa.chat.filter(line => /You ended your duel|Consent on\./.test(line))).toEqual([]);
   expect([...leaksSeen(sa), ...leaksSeen(sb), ...leaksSeen(sc)]).toEqual([]);
 });
 
@@ -640,7 +640,7 @@ test('a duel that runs out mid-fight warns both, and the next killing between th
     await strikeInReach(server, a, b);
     await rested();
     await strikeInReach(server, b, a);
-    expect(await chatLine(sa, /ends in/, 9000)).toContain('Stop fighting before then');
+    expect(await chatLine(sa, /ends in/, 9000)).toContain('Killing them after that is a crime');
     await chatLine(sa, /Your duel with .* is over/, 9000);
     await chatLine(sb, /Your duel with .* is over/, 3000);
     await beatToDeath(server, a, b);
@@ -667,14 +667,14 @@ test('killing somebody who consented, sword in hand, opens no case, and opens a 
   await gather(server, [watcher.username], besides(here, 4));
   await armWithSwords(server, [killer]);
   victim.chat('/hs consent on');
-  await chatLine(sv, /You have consented/);
+  await chatLine(sv, /Consent on\./);
   await beatToDeath(server, killer, victim);
   await settle();
   expect(casesAbout(victim.username)).toBe(0);
   // A consent hit opens a fight like any but a duel's: the one struck may defend himself, and the one near may step in.
   expect(sk.chat.filter(line => /You started a fight/.test(line)).length).toBe(1);
   expect(sv.chat.filter(line => /is attacking you/.test(line)).length).toBe(1);
-  expect(sw.chat.filter(line => /near you/.test(line)).length).toBe(1);
+  expect(sw.chat.filter(line => /is attacking \S+ nearby/.test(line)).length).toBe(1);
 });
 
 test('consent cannot be withdrawn in the middle of a fight, so the killing stays no crime', async ({ player, server, createPlayer }) => {
@@ -684,7 +684,7 @@ test('consent cannot be withdrawn in the middle of a fight, so the killing stays
   await gather(server, [killer.username, victim.username], innerSpot());
   await armWithSwords(server, [killer, victim]);
   victim.chat('/hs consent on');
-  await chatLine(sv, /You have consented/);
+  await chatLine(sv, /Consent on\./);
   await strikeInReach(server, killer, victim);
   await rested();
   await strikeInReach(server, victim, killer);
@@ -702,14 +702,14 @@ test('in one brawl, the player who consented dies without a case and the one who
   await gather(server, [killer.username, willing.username, unwilling.username], innerSpot());
   await armWithSwords(server, [killer]);
   willing.chat('/hs consent on');
-  await chatLine(sw, /You have consented/);
+  await chatLine(sw, /Consent on\./);
 
   await strikeInReach(server, killer, willing);
   await rested();
   await strikeInReach(server, killer, unwilling);
   expect(await chatLine(su, /is attacking you/)).toContain(killer.username);
   await beatToDeath(server, killer, willing);
-  await chatLine(sw, /You were killed|consented/);
+  await chatLine(sw, /Your fight with .+ is over/);
   await beatToDeath(server, killer, unwilling);
   await chatLine(su, /You were killed/);
   await settle();
@@ -766,7 +766,7 @@ test('past the kill limit a killer\'s sword deals the victim nothing, he is told
     await hit(server, player.username, victim.username, 100);
     await casesAboutUntil(victim.username, kill);
   }
-  expect(await chatLine(sk, /You have reached the kill limit against/)).toContain(victim.username);
+  expect(await chatLine(sk, /You've reached the kill limit against/)).toContain(victim.username);
 
   await gather(server, [player.username, victim.username, other.username], innerSpot());
   await give(server, player, 'minecraft:iron_sword');
@@ -775,7 +775,7 @@ test('past the kill limit a killer\'s sword deals the victim nothing, he is told
   for (let blow = 0; blow < 2; blow++) { await rested(); await strikeInReach(server, player, victim); }
   await wait(500);
   expect(victim.bot.health).toBe(20);
-  expect(await chatLine(sk, /You can't hurt .* yet/)).toContain(victim.username);
+  expect(await chatLine(sk, /You can't hurt .* for another/)).toContain(victim.username);
   expect(sv.chat.slice(seenBefore).filter(line => /attacking you/.test(line))).toEqual([]);
 
   await rested();
@@ -808,9 +808,9 @@ describe.serial('what a player in a fight may not do, and that it ends with the 
     c.chat(`/duel ${a.username}`);
     expect(await chatLine(sc, /is in a fight/)).toContain(a.username);
     c.chat('/hs consent on');
-    await chatLine(sc, /You have consented/);
+    await chatLine(sc, /Consent on\./);
     c.chat('/hs consent off');
-    await chatLine(sc, /You have withdrawn/);
+    await chatLine(sc, /Consent off\./);
     expect([...leaksSeen(sa), ...leaksSeen(sb), ...leaksSeen(sc)]).toEqual([]);
     await wait(15000);
   });
@@ -820,9 +820,9 @@ describe.serial('what a player in a fight may not do, and that it ends with the 
     const sa = watch(a.bot), sb = watch(b.bot);
     await wait(Math.max(0, blowAt + 31500 - Date.now()));
     a.chat('/hs consent on');
-    await chatLine(sa, /You have consented/);
+    await chatLine(sa, /Consent on\./);
     a.chat('/hs consent off');
-    await chatLine(sa, /You have withdrawn/);
+    await chatLine(sa, /Consent off\./);
     b.chat(`/duel ${a.username}`);
     await chatLine(sb, /You challenged/);
     await chatLine(sa, /challenged you to a duel/);

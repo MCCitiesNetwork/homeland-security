@@ -108,7 +108,7 @@ public record WantedEntryPlaceholders(
         placeholders.put("%officer%", officer(entry, resolvedActorNames, text.noneText()));
         placeholders.put("%reason%", MiniMessageUtil.valueOr(entry.reason().orElse(""), text.noReasonText()));
         placeholders.put("%investigation%", caseId.map(id -> caseTitle(plugin, id, text)).orElse(text.noneText()));
-        placeholders.put("%case_reference%", caseId.map(CaseReference::of).orElse(text.noneText()));
+        placeholders.put("%case_reference%", caseId.map(CaseReference::label).orElse(text.noneText()));
         placeholders.put("%metadata%", note(entry, text));
 
         // What the status line fills in. Blank where its outcome has nothing to say.

@@ -16,7 +16,7 @@ public record AdminSearchMenuSettings(
         @Setting("title-subject") @Required @NotNull String titleSubject,
         @Setting("results-title-area") @Required @NotNull String resultsTitleArea,
         @Setting("results-title-subject") @Required @NotNull String resultsTitleSubject,
-        @Setting("results-summary-minimessage") @Required @NotNull String resultsSummaryMiniMessage,
+        @Setting("results-summary-line") @Required @NotNull String resultsSummaryLine,
         @Setting("player-input-label-minimessage") @Required @NotNull String playerInputLabelMiniMessage,
         @Setting("player-input-max-length") int playerInputMaxLength,
         @Setting("type-input-label-minimessage") @Required @NotNull String typeInputLabelMiniMessage,

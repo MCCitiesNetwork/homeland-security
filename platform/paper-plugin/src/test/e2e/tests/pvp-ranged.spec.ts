@@ -45,7 +45,7 @@ test('an arrow from a full draw is stored as a shot with the bow and the arrow, 
   expect(hits.map(h => h.wasLethal)).toEqual([...hits.slice(1).map(() => false), true]);
 
   expect(await chatLine(a, /You started a fight with/)).toMatch(new RegExp(`${victim.username} using your bow from 9\\.\\d blocks away`));
-  expect(await chatLine(v, /is attacking you/)).toMatch(/using their bow from 9\.\d blocks away! You may defend yourself/);
+  expect(await chatLine(v, /is attacking you/)).toMatch(/with their bow from 9\.\d blocks away! You may defend yourself/);
   expect([...leaksSeen(a), ...leaksSeen(v)]).toEqual([]);
   await sweep(server);
 });
@@ -64,7 +64,7 @@ test('a killing by arrow names the shooter and leaves the bow and the arrow at t
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, archer.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, archer.username)).toEqual([`${victim.username} Murder Suspect`]);
   // One clue for the bow and one for the arrow, each laid as the arrow clue the server ships, and
   // each the archer's.
   const clues = await until('the clues laid at the scene', () => { const c = cluesOf(victim.username); return c.length >= 2 ? c : undefined; });
@@ -113,7 +113,7 @@ test('an arrow that passes close beside a player is a missed shot, and no share 
 
   await shootAt(archer, victim, 22, { x: 0, y: 0, z: -1.2 });
   expect(await chatLine(a, /You started a fight with/)).toContain(`${victim.username} using your bow from`);
-  expect(await chatLine(v, /is attacking you/)).toContain(`${archer.username} is attacking you using their bow`);
+  expect(await chatLine(v, /is attacking you/)).toContain(`${archer.username} is attacking you with their bow`);
   expect(victim.bot.health).toBe(20);
 
   await hit(server, killer.username, victim.username, 100);
@@ -131,7 +131,7 @@ test('an arrow that passes close beside a player is a missed shot, and no share 
   await player.makeOp();
   await wait(400);
   expect(await casesInFile(player, archer.username)).toEqual([]);
-  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder Suspect`]);
   expect([...leaksSeen(a), ...leaksSeen(v)]).toEqual([]);
   await sweep(server);
 });
@@ -227,7 +227,7 @@ test('the missed shots screen and command count the shots judged', async ({ play
   await wait(1500);
   const after = await judged();
   expect(after).toBeGreaterThan(before);
-  expect(staff.chat.join('\n')).toMatch(/Dropped - cooldown: \d+, tick cap: \d+, queue full: \d+/);
+  expect(staff.chat.join('\n')).toMatch(/Dropped: cooldown \d+, tick cap \d+, queue full \d+/);
 
   const screen = await follow(player, await follow(player, await open(player, '/hs'), 'Admin Tools'), 'Missed Shots');
   expect(screen.title).toMatch(/Missed Shots/);
@@ -266,7 +266,7 @@ test('a flaming arrow\'s burn is the shooter\'s until it ends, and a death in it
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, archer.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, archer.username)).toEqual([`${victim.username} Murder Suspect`]);
   await sweep(server);
 });
 
@@ -555,7 +555,7 @@ test('an arrow that hits a bystander in the way is the shooter\'s hit on the bys
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, archer.username)).toEqual([`${inTheWay.username} Murder | Suspect`]);
+  expect(await casesInFile(player, archer.username)).toEqual([`${inTheWay.username} Murder Suspect`]);
   expect(await casesInFile(player, aimedAt.username)).toEqual([]);
   expect([...leaksSeen(a), ...leaksSeen(t), ...leaksSeen(w)]).toEqual([]);
   await sweep(server);
@@ -729,8 +729,8 @@ test('a duellist\'s arrow that hits a third player ends the duel', async ({ play
   await shootAt(archer, outsider);
   await hurtBelow(outsider, 20, 'the arrow on the outsider');
 
-  expect(await chatLine(a, /is over, because .* got involved/)).toContain(outsider.username);
-  expect(await chatLine(b, /is over, because .* got involved/)).toContain(outsider.username);
+  expect(await chatLine(a, /is over because .* got involved/)).toContain(outsider.username);
+  expect(await chatLine(b, /is over because .* got involved/)).toContain(outsider.username);
   expect(await chatLine(o, /is attacking you/)).toContain(archer.username);
   expect([...leaksSeen(a), ...leaksSeen(b), ...leaksSeen(o)]).toEqual([]);
   await sweep(server);

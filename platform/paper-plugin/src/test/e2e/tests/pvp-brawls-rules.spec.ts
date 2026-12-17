@@ -65,8 +65,8 @@ test('a death in a brawl leaves the survivors still in combat with each other', 
   await wait(1000);
   expect(countOf(sa, /You're in a fight/)).toBe(1);
   expect(countOf(sc, /You're in a fight/)).toBe(1);
-  if (countOf(sa, /You have consented/) > 0) a.chat('/hs consent off');
-  if (countOf(sc, /You have consented/) > 0) c.chat('/hs consent off');
+  if (countOf(sa, /Consent on\./) > 0) a.chat('/hs consent off');
+  if (countOf(sc, /Consent on\./) > 0) c.chat('/hs consent off');
   await wait(400);
 });
 
@@ -89,14 +89,14 @@ test('after an interrupted duel, the first blow that is a crime tells its victim
   await strikeInReach(server, a, b);
   await rested();
   await strikeInReach(server, outsider, b);
-  await chatLine(sb, /is over, because .* got involved/);
+  await chatLine(sb, /is over because .* got involved/);
   await wait(2600);
   const before = sb.chat.length;
   await strikeInReach(server, a, b);
 
   await wait(1500);
   expect(sb.chat.slice(before).filter(line => new RegExp(`${a.username} is attacking you`).test(line)).length).toBe(1);
-  expect(sw.chat.filter(line => new RegExp(`${a.username} attacked ${b.username} near you`).test(line)).length).toBe(1);
+  expect(sw.chat.filter(line => new RegExp(`${a.username} is attacking ${b.username} nearby`).test(line)).length).toBe(1);
 });
 
 /**
@@ -112,11 +112,11 @@ test('a player killed under consent can withdraw it once he has respawned', asyn
   await gather(server, [killer.username, victim.username], innerSpot());
   await armWithSwords(server, [killer]);
   victim.chat('/hs consent on');
-  await chatLine(sv, /You have consented/);
+  await chatLine(sv, /Consent on\./);
   await beatToDeath(server, killer, victim);
   await wait(1500);
   victim.chat('/hs consent off');
   await wait(1000);
   expect(countOf(sv, /You're in a fight/)).toBe(0);
-  expect(countOf(sv, /You have withdrawn/)).toBe(1);
+  expect(countOf(sv, /Consent off\./)).toBe(1);
 });

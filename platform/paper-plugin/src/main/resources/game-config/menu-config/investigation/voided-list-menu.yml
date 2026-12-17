@@ -11,17 +11,17 @@ title-area: 'VOIDED'
 # The list's subject in its title, after the ». The back button of a void opened from it names it too (MiniMessage)
 title-subject: 'Voided List'
 # Shown above the rows instead of the page information when nothing has been voided (MiniMessage).
-empty-text-minimessage: '<gray><i>Nothing has been voided'
-# One row's label (MiniMessage). Placeholders: %kind% (the kind of void), %case_reference% (or filed by hand), %date% (when it was voided), %not_cleared% (not-cleared-marker when its records were not cleared, otherwise nothing)
-row-label-minimessage: '<white>%kind% <dark_gray>| <white>%case_reference% <dark_gray>| <gray>%date%%not_cleared%'
+empty-text-minimessage: 'Nothing has been voided'
+# One row's label (MiniMessage). A row is one button line, so keep it short. It replaces row-label-minimessage, which is no longer read. Placeholders: %kind% (the kind of void), %case_reference% (or filed by hand), %date% (when it was voided), %not_cleared% (not-cleared-note when its records were not cleared, otherwise nothing)
+row-entry: '<white>%kind% <#FFC24D>%case_reference% <#FFE44D>%date%%not_cleared%'
 # One row's tooltip (MiniMessage). Placeholders: %players% (the players whose wanted points it took off, or no-players-text), %voided_by%, %reason%, %charges% (how many wanted entries it took off)
-row-tooltip-minimessage: '<gray>Players: <white>%players%<newline><gray>Voided by: <white>%voided_by%<newline><gray>Reason: <white>%reason%<newline><gray>Wanted entries taken off: <white>%charges%'
-# Fills %not_cleared% when the void stands but the records still carry its wanted points (MiniMessage). Clear them from the review screen.
-not-cleared-marker: ' <red>(records not cleared)'
+row-tooltip-minimessage: '<#9AA4BA>Players:</#9AA4BA> <#FFC24D>%players%</#FFC24D><newline><#9AA4BA>Voided by:</#9AA4BA> <#FFC24D>%voided_by%</#FFC24D><newline><#9AA4BA>Reason:</#9AA4BA> %reason%<newline><#9AA4BA>Wanted entries taken off:</#9AA4BA> <#FFE44D>%charges%</#FFE44D>'
+# Fills %not_cleared% when the void stands but the records still carry its wanted points (MiniMessage). Clear them from the review screen. It replaces not-cleared-marker, which is no longer read.
+not-cleared-note: ' <#FF4D4D>(not cleared)'
 # Fills %players% when the void took wanted points off nobody. Plain text, not MiniMessage.
 no-players-text: 'nobody'
 # Label of the find box (MiniMessage). It finds a case reference, a player the void named, or who voided it.
-find-input-label: 'Find <gray>(case, player or who voided)'
+find-input-label: 'Find <#9AA4BA>(case, player or who voided)'
 # Label of the Showing option, which chooses which voids the list shows (MiniMessage)
 showing-input-label: 'Showing'
 # The Showing option for voids nobody has marked upheld. The list opens on it (MiniMessage).
@@ -33,8 +33,8 @@ showing-records-not-cleared-label: 'Records not cleared'
 # The Showing option for every void (MiniMessage)
 showing-all-label: 'All'
 # How many voids the list shows, above the rows (MiniMessage). Placeholders: %matches% (the voids that match), %voids% (how many voids there are)
-matches-line: '<gray>Showing <white>%matches%<gray> of <white>%voids%<gray> void%voids_s%'
+matches-line: 'Showing <#FFE44D>%matches%</#FFE44D> of <#FFE44D>%voids%</#FFE44D> void%voids_s%'
 # Shown above the rows when there are voids but none match the find box and the Showing option (MiniMessage).
-no-matches-text-minimessage: '<gray><i>No voids match'
+no-matches-text-minimessage: 'No voids match'
 # Added to the end of a row's label for a void a reviewer marked upheld (MiniMessage).
-upheld-marker: ' <green>(upheld)'
+upheld-marker: ' <#44E06A>(upheld)'

@@ -9,9 +9,11 @@ title-area: 'CASE %case_reference%'
 # What this screen is called in its title (MiniMessage). Placeholders: as the area
 title-subject: 'Remove %detective_name%'
 # What removing does (MiniMessage). Placeholders: as the area, %progress% (their progress points on this case), %last_detective% (last-detective-text when this is the last detective of an open case, otherwise nothing)
-info-line: '<gray>Take <white>%detective_name%<gray> off case <white>%case_reference%<gray>?<newline><gray>Their progress on it, <white>%progress%<gray> point%progress_s%, is lost.%last_detective%'
+# Replaces info-line, which is no longer read.
+question-line: 'Take <#FFC24D>%detective_name%</#FFC24D> off case <#FFC24D>%case_reference%</#FFC24D>?<newline>Their progress on it, <#FFE44D>%progress%</#FFE44D> point%progress_s%, is lost.%last_detective%'
 # Fills %last_detective% when this is the last detective of an open case (MiniMessage). Start it with <newline>.
-last-detective-text-minimessage: '<newline><yellow>No detective would be left, so the case goes back to reported and its report is issued again.'
+# Replaces last-detective-text-minimessage, which is no longer read.
+last-detective-note: '<newline><#FFB000>No detective would be left, so the case goes back to reported and its report is issued again.</#FFB000>'
 # Button that removes the detective (MiniMessage).
 confirm-label: 'Remove detective'
 # Shown at the top of Case Admin once the detective is removed (MiniMessage). Placeholders: as the area

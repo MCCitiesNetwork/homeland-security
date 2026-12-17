@@ -3,15 +3,15 @@ title-area: 'SURRENDER'
 # The subject after the area in the title (MiniMessage). Same placeholders as the area.
 title-subject: 'Turn yourself in'
 # Opening body line explaining what confirming does. Placeholders: %player_name%, %jail_name%, %wanted_level%, %wanted_reasons%, %sentence%, %arrest_sentence%
-info-line-minimessage: '<gray>You are wanted at level <white>%wanted_level%<gray>.'
+info-line-minimessage: 'You are wanted at level <#FFE44D>%wanted_level%</#FFE44D>.'
 # Body line listing what they are answering for (MiniMessage). Same placeholders as the header.
-charges-line-minimessage: '<gray>Outstanding: <white>%wanted_reasons%'
+charges-line-minimessage: '<gray>Outstanding:</gray> %wanted_reasons%'
 # Body line with the sentence a surrender files (MiniMessage). Same placeholders as the title.
-sentence-line-minimessage: '<gray>You will serve <yellow>%sentence%<gray>.'
+sentence-line-minimessage: 'You will serve <#FFE44D>%sentence%</#FFE44D>.'
 # Body line contrasting the surrender sentence with what an arrest would have cost. Only rendered when the surrender is actually shorter, so it never claims a discount that is not there. Leave empty to never show it.
-comparison-line-minimessage: '<dark_gray>Being brought in would have cost you <red>%arrest_sentence%<dark_gray>.'
+comparison-line-minimessage: 'Being brought in would have cost you <#FFE44D>%arrest_sentence%</#FFE44D>.'
 # Body line naming the jail they will be taken to (MiniMessage). Same placeholders as the title.
-destination-line-minimessage: '<gray>You will be held at <white>%jail_name%<gray>.'
+destination-line-minimessage: 'You will be held at <#FFC24D>%jail_name%</#FFC24D>.'
 # Label of the button that turns you in (MiniMessage). The button sets the colour.
 confirm-button-label: 'Turn yourself in'
 # Label of the exit button (MiniMessage). This screen has its own, in place of the cancel-label in
@@ -29,4 +29,4 @@ surrender-failed-text: 'Your surrender did not go through.'
 no-jail-text: 'This station has no jail to book you into.'
 # Chat reply to the player once they have been booked in (MiniMessage). Same placeholders as the
 # title. Leave empty for none.
-surrendered-minimessage: '<prefix> <green>You turned yourself in. Your record is settled.'
+surrendered-minimessage: '<prefix> <#44E06A>You turned yourself in.</#44E06A> Your record is settled.'

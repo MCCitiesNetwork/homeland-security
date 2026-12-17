@@ -5,7 +5,7 @@ solve-sound-volume: 0.7
 # Pitch of the solve sound. A value of 0 or less, or a missing key, falls back to 1.0.
 solve-sound-pitch: 1.0
 # MiniMessage action bar shown to the detective who solved the case. Placeholders: %investigation_title% (plain-text title), %victim_name% (victim player name) and %progress% (that detective's progress). Leave empty to send no action bar.
-solve-actionbar-minimessage: '<gray>Case closed: <blue>%investigation_title% <dark_gray>| <gray>Justice for <white>%victim_name%'
+solve-actionbar-minimessage: 'Case closed: <#FFC24D>%investigation_title%</#FFC24D> | Justice for <#FFC24D>%victim_name%</#FFC24D>'
 # How many fireworks to launch at the detective. 0 or less launches none.
 firework-count: 3
 # Colour of each launched firework, one entry per firework and cycled when there are fewer entries than fireworks. Each entry is either a DyeColor name (RED, LIME, LIGHT_BLUE, ...) or a #RRGGBB hex value. Invalid entries are warned in console and skipped; when none survive, every firework is white.

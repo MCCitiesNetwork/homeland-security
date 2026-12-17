@@ -222,7 +222,7 @@ public class CaseSectionMenu extends ListScreen<Investigation<?, ?>> implements 
 
     private @NotNull Component rowLabel(@NotNull CaseBoardMenuConfig config, @NotNull Investigation<?, ?> investigation) {
         Map<String, String> placeholders = new LinkedHashMap<>();
-        placeholders.put("%reference%", CaseReference.of(investigation.uniqueIdentifier()));
+        placeholders.put("%reference%", CaseReference.label(investigation.uniqueIdentifier()));
         placeholders.put("%title%", InvestigationTitles.display(investigation.title()));
         if (section == CaseSection.OTHERS) {
             placeholders.put("%detectives%", detectiveNames(investigation));

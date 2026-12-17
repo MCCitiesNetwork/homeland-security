@@ -40,7 +40,7 @@ public class InvestigationStepsConfig {
     private final @NotNull String visitSceneNameMiniMessage;
     private final @NotNull String visitSceneDescriptionMiniMessage;
     private final @NotNull String visitSceneMenuInfoMiniMessage;
-    private final @NotNull String visitSceneActionBarMiniMessage;
+    private final @NotNull String visitSceneActionbarLine;
 
     // search-scene
     private final @NotNull String searchSceneNameMiniMessage;
@@ -82,7 +82,7 @@ public class InvestigationStepsConfig {
             @NotNull String visitSceneNameMiniMessage,
             @NotNull String visitSceneDescriptionMiniMessage,
             @NotNull String visitSceneMenuInfoMiniMessage,
-            @NotNull String visitSceneActionBarMiniMessage,
+            @NotNull String visitSceneActionbarLine,
             @NotNull String searchSceneNameMiniMessage,
             @NotNull String searchSceneDescriptionMiniMessage,
             @NotNull String searchSceneMenuInfoMiniMessage,
@@ -103,7 +103,7 @@ public class InvestigationStepsConfig {
         this.visitSceneNameMiniMessage = visitSceneNameMiniMessage;
         this.visitSceneDescriptionMiniMessage = visitSceneDescriptionMiniMessage;
         this.visitSceneMenuInfoMiniMessage = visitSceneMenuInfoMiniMessage;
-        this.visitSceneActionBarMiniMessage = visitSceneActionBarMiniMessage;
+        this.visitSceneActionbarLine = visitSceneActionbarLine;
         this.searchSceneNameMiniMessage = searchSceneNameMiniMessage;
         this.searchSceneDescriptionMiniMessage = searchSceneDescriptionMiniMessage;
         this.searchSceneMenuInfoMiniMessage = searchSceneMenuInfoMiniMessage;
@@ -129,7 +129,7 @@ public class InvestigationStepsConfig {
                 settings.visitSceneNameMiniMessage(),
                 settings.visitSceneDescriptionMiniMessage(),
                 settings.visitSceneMenuInfoMiniMessage(),
-                settings.visitSceneActionBarMiniMessage(),
+                settings.visitSceneActionbarLine(),
                 settings.searchSceneNameMiniMessage(),
                 settings.searchSceneDescriptionMiniMessage(),
                 settings.searchSceneMenuInfoMiniMessage(),
@@ -148,7 +148,7 @@ public class InvestigationStepsConfig {
     private @NotNull Map<String, StepTexts> buildTextIndex() {
         Map<String, StepTexts> index = new HashMap<>();
         index.put("visit-scene", new StepTexts(visitSceneNameMiniMessage, visitSceneDescriptionMiniMessage,
-                visitSceneMenuInfoMiniMessage, visitSceneActionBarMiniMessage));
+                visitSceneMenuInfoMiniMessage, visitSceneActionbarLine));
         index.put("search-scene", new StepTexts(searchSceneNameMiniMessage, searchSceneDescriptionMiniMessage,
                 searchSceneMenuInfoMiniMessage, searchSceneActionBarMiniMessage));
         index.put("analyze-evidence", new StepTexts(analyzeEvidenceNameMiniMessage, analyzeEvidenceDescriptionMiniMessage,

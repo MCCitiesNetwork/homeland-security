@@ -26,10 +26,10 @@ public record JailNotificationSettings(
         @Setting("remaining-on-join-minimessage") @Required @NotNull String remainingOnJoinMiniMessage,
         @Setting("exit-bypassed-minimessage") @Required @NotNull String exitBypassedMiniMessage,
         @Setting("already-jailed-minimessage") @Required @NotNull String alreadyJailedMiniMessage,
-        @Setting("sentence-reduced-minimessage") @Required @NotNull String sentenceReducedMiniMessage,
+        @Setting("sentence-reduced-line") @Required @NotNull String sentenceReducedLine,
         @Setting("bail-paid-minimessage") @Required @NotNull String bailPaidMiniMessage,
         @Setting("belongings-confiscated-line") @Required @NotNull String belongingsConfiscatedLine,
-        @Setting("jail-property-pickup-blocked-minimessage") @Required @NotNull String jailPropertyPickupBlockedMiniMessage,
+        @Setting("jail-property-pickup-blocked-line") @Required @NotNull String jailPropertyPickupBlockedLine,
         @Setting("jail-property-deposit-blocked-minimessage") @Required @NotNull String jailPropertyDepositBlockedMiniMessage,
         @Setting("belongings-returned-line") @Required @NotNull String belongingsReturnedLine,
         @Setting("belongings-forfeited-line") @Required @NotNull String belongingsForfeitedLine,
@@ -125,7 +125,7 @@ public record JailNotificationSettings(
      * @return the resolved message, empty if this notification is disabled
      */
     public @NotNull Optional<Component> getSentenceReducedNotification(@NotNull Map<String, String> placeholders) {
-        return parse(sentenceReducedMiniMessage, placeholders);
+        return parse(sentenceReducedLine, placeholders);
     }
 
     /**
@@ -155,7 +155,7 @@ public record JailNotificationSettings(
      * @return the resolved message, empty if this notification is disabled
      */
     public @NotNull Optional<Component> getJailPropertyPickupBlockedNotification(@NotNull Map<String, String> placeholders) {
-        return parse(jailPropertyPickupBlockedMiniMessage, placeholders);
+        return parse(jailPropertyPickupBlockedLine, placeholders);
     }
 
     /**

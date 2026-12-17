@@ -14,13 +14,13 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record DeleteCaseConfirmMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-line") @Required @NotNull String infoLine,
-        @Setting("records-line") @Required @NotNull String recordsLine,
-        @Setting("kept-jailing-entry") @Required @NotNull String keptJailingEntry,
-        @Setting("fines-text-minimessage") @Required @NotNull String finesTextMiniMessage,
+        @Setting("question-line") @Required @NotNull String questionLine,
+        @Setting("records-erased-line") @Required @NotNull String recordsErasedLine,
+        @Setting("kept-sentence-entry") @Required @NotNull String keptSentenceEntry,
+        @Setting("fines-line") @Required @NotNull String finesLine,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
-        @Setting("deleted-result") @Required @NotNull String deletedResult,
-        @Setting("records-failed-status-minimessage") @Required @NotNull String recordsFailedStatusMiniMessage,
-        @Setting("rows-failed-status-minimessage") @Required @NotNull String rowsFailedStatusMiniMessage
+        @Setting("case-deleted-result") @Required @NotNull String caseDeletedResult,
+        @Setting("records-failed-result") @Required @NotNull String recordsFailedResult,
+        @Setting("rows-failed-result") @Required @NotNull String rowsFailedResult
 ) implements ScreenSettings {
 }

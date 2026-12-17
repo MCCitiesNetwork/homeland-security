@@ -87,7 +87,7 @@ describe.serial('a detective brushes every clue out of the ground', () => {
     expect(await buried(server, clues[1])).toBe(false);
     expect(await searchesListed(server)).toMatch(/No minigames are running/);
     expect(itemCluesBrushed(murder, idOf(player))).toBe(CLUES);
-    expect(await steps(player, murder)).toEqual(['Visit the Scene | Done', 'Search for Clues | Done', 'Analyze Evidence | In Progress', 'Solve the case! | Locked']);
+    expect(await steps(player, murder)).toEqual(['Visit the Scene Done', 'Search for Clues Done', 'Analyze Evidence In Progress', 'Solve the case! Locked']);
   });
 
   test('the brushed evidence is analysed at a scanner and the last step unlocks', async ({ player, server, cleanup }) => {
@@ -119,10 +119,10 @@ describe.serial('a detective brushes every clue out of the ground', () => {
     expect(leaksInDialog(scanner)).toEqual([]);
     await press(bot, scanner.buttons[0]);
 
-    await chatLine(seen, new RegExp(`Logged ${CLUES} for \\+\\d+ progress, already known 0`), 20000);
+    await chatLine(seen, new RegExp(`You analysed ${CLUES} clues? for #[0-9A-F]{4}-[0-9A-F]{4} and earned \\+\\d+ progress\\. 0 had already been analysed\\.`), 20000);
     await until('more progress', () => progressOf(murder, idOf(player)) > before, seen);
     expect(cluesCarried(bot)).toEqual([]);
-    expect(await steps(player, murder)).toEqual(['Visit the Scene | Done', 'Search for Clues | Done', 'Analyze Evidence | Done', 'Solve the case! | In Progress']);
+    expect(await steps(player, murder)).toEqual(['Visit the Scene Done', 'Search for Clues Done', 'Analyze Evidence Done', 'Solve the case! In Progress']);
   });
 
   test('nothing the detective was shown leaks', async () => {
@@ -257,7 +257,7 @@ test('a clue the scene has nowhere to bury is handed straight to the detective',
   await chatLine(v, /You were killed/);
   await wait(700);
   victim.chat('/911');
-  await chatLine(v, /Emergency reported/);
+  await chatLine(v, /You reported .+'s corpse\. Detectives have been notified/);
   const { id } = await caseAbout(victim.username);
   const murder: Case = { reference: referenceOf(id), id, victim: victim.username, killer: b.username, spot: `${p.x} 100 ${p.z}` };
   await claim(player, victim.username);
@@ -313,7 +313,7 @@ describe.serial('a search that runs out of time, and the search after it', () =>
   });
 
   test('a cold case staff open again is searched from the start', async ({ player, server }) => {
-    expect((await server.execute(`hs admin investigation status ${murder.reference} OPEN`)).replace(/§./g, '')).toContain('Status set to Open.');
+    expect((await server.execute(`hs admin investigation status ${murder.reference} OPEN`)).replace(/§./g, '')).toContain(`Case #${murder.reference} is now Open.`);
     // Back into the scene from outside it, which is when a body is shown.
     await server.execute(`tp ${player.username} 45 100 45`);
     await wait(1500);

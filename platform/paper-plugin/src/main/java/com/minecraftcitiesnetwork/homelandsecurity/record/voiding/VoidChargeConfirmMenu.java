@@ -116,7 +116,7 @@ public class VoidChargeConfirmMenu extends ReasonConfirmMenu<VoidChargeConfirmMe
     private @NotNull Component effect() {
         VoidChargeConfirmMenuSettings settings = text.settings();
         List<Component> lines = new ArrayList<>();
-        lines.add(text.text(settings.effectRecordLine()));
+        lines.add(text.text(settings.effectRemovalLine()));
         for (CaseRecordErasure.Plan plan : preview.plans()) {
             if (plan.wantedPointsToRemove() > 0) {
                 lines.add(text.text(settings.effectLevelLine(),

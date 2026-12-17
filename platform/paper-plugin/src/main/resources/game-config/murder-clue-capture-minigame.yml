@@ -14,32 +14,32 @@ announcement-duration-ticks: 40
 duration-seconds: 100
 
 # ActionBar format with placeholders: %time%, %time_seconds%, %total_time%, %progress%
-actionbar-format: '<gray>Search Progress: <blue>%progress%%</blue> | <red>Time Remaining: %time%</red>'
+actionbar-format: 'Search Progress: <#FFE44D>%progress%%</#FFE44D> | Time Remaining: <#FFE44D>%time%</#FFE44D>'
 
 # ActionBar format when paused
-actionbar-paused-format: '<yellow><b>INVESTIGATION PAUSED</b></yellow>'
+actionbar-paused-format: '<#FFB000><b>INVESTIGATION PAUSED</b></#FFB000>'
 
 # Whether to show the ActionBar timer display
 show-actionbar: true
 
 # Message shown when time runs out (MiniMessage format)
-message-timeout: '<prefix> <red>Search failed.<gray> Time expired and the evidence you had gathered is lost.'
+message-timeout: '<prefix> <#FF4D4D>Search failed.</#FF4D4D> Time expired and the evidence you had gathered is lost.'
 
 # Message shown when staff pause the search with /hs admin minigame (MiniMessage format; empty to
 # send nothing). Only staff can resume it. While it is paused, no clue can be brushed out.
-message-paused-by-staff: '<prefix> <yellow>Staff have paused your search.<gray> Wait for them to resume it.'
+message-paused-by-staff: '<prefix> <#FFB000>Staff have paused your search.</#FFB000> Wait for them to resume it.'
 
 # Message shown when the search is resumed (MiniMessage format; empty to send nothing)
-message-resumed: '<prefix> <green>Search resumed.<gray> Secure the perimeter.'
+message-resumed: '<prefix> <#44E06A>Search resumed.</#44E06A> Secure the perimeter.'
 
 # Sound played when time runs out (empty to disable)
 sound-timeout: 'entity.elder_guardian.curse'
 
 # Title displayed to the player (MiniMessage format). Placeholders: %player_name%, %minigame_type%
-title-minimessage: '<red><b>CRIME SCENE</b></red>'
+title-minimessage: '<#FF4D4D><b>CRIME SCENE</b></#FF4D4D>'
 
 # Subtitle displayed below the title (MiniMessage format). Placeholders: %player_name%, %minigame_type%
-subtitle-minimessage: '<gray>Secure all evidence before the timer ends.</gray>'
+subtitle-minimessage: 'Secure all evidence before the timer ends.'
 
 # Title fade in duration in ticks
 title-fade-in-ticks: 10
@@ -51,18 +51,18 @@ title-stay-ticks: 60
 title-fade-out-ticks: 20
 
 # Message shown when the minigame starts (MiniMessage format)
-message-start: '<prefix> <gray>The search has begun.'
+message-start: '<prefix> The search has begun.'
 
 # Message shown on successful completion (MiniMessage format)
-message-complete: '<prefix> <green>Every piece of evidence is secured.'
+message-complete: '<prefix> <#44E06A>Every piece of evidence is secured.</#44E06A>'
 
 # Sent just before message-complete when a search is begun again and the detective already brushed
 # out every clue of the scene and still has them: nothing is buried, and the search ends at once as
 # won (MiniMessage format; empty to send nothing)
-all-found-line: '<prefix> <gray>You already have every clue from this scene.'
+all-found-line: '<prefix> You already have every clue from this scene.'
 
 # Message shown when minigame is cancelled (MiniMessage format)
-message-cancelled: '<prefix> <red>Search aborted.'
+message-cancelled: '<prefix> <#FF4D4D>Search aborted.</#FF4D4D>'
 
 # Sound played when minigame starts (empty to disable)
 sound-start: 'entity.experience_orb.pickup'
@@ -71,13 +71,13 @@ sound-start: 'entity.experience_orb.pickup'
 sound-complete: 'ui.toast.challenge_complete'
 
 # ActionBar format. Placeholders: %time%, %collected%, %total%, %remaining%, %announcement%
-clue-actionbar-format: '<gray>Time: <red>%time%</red> | Clues: <gold>%collected%/%total%</gold> %announcement%'
+clue-actionbar-format: 'Time: <#FFE44D>%time%</#FFE44D> | Clues: <#FFE44D>%collected%/%total%</#FFE44D> %announcement%'
 
 # Announcement shown in ActionBar when clue collected. Placeholders: %clue_name%, %collected%, %total%, %remaining%
-announcement-clue-collected: '<gold><b>NEW CLUE FOUND</b></gold>'
+announcement-clue-collected: '<#44E06A><b>NEW CLUE FOUND</b></#44E06A>'
 
 # Message shown when a clue is collected (MiniMessage format)
-message-clue-collected: '<prefix> <gray>Recovered <white>%clue_name%<gray>.'
+message-clue-collected: '<prefix> Recovered <#FFC24D>%clue_name%</#FFC24D>.'
 
 # Sound played when a clue is collected (empty to disable)
 sound-clue-collected: 'item.armor.equip_chain'
@@ -91,7 +91,7 @@ show-crime-scene-borders: true
 # would have without the check.
 
 # ActionBar shown while the clue positions are being verified, before the search opens
-actionbar-verifying-format: '<gray>Verifying clue positioning...'
+actionbar-verifying-format: 'Verifying clue positioning...'
 
 # How long to wait for the clue reachability answer before opening the search anyway, in ticks (20 = 1 second)
 verification-timeout-ticks: 60

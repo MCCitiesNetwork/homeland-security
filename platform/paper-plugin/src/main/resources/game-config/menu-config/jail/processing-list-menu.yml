@@ -7,10 +7,10 @@ title-area-alone: 'PROCESSING'
 # The subject after the area in the title (MiniMessage). Placeholders: %player_name%
 title-subject: 'Processing rooms'
 # One row per processing room, nearest first; picking one starts the compass guide towards it (MiniMessage). Placeholders: %room_name%, %distance% (the distance text below)
-room-row-label: '<white>%room_name% <dark_gray>| <aqua>%distance%'
+room-row-label: '<#FFC24D>%room_name%</#FFC24D> <#FFE44D>%distance%</#FFE44D>'
 # How a distance reads in a room row. Placeholders: %blocks% (horizontal blocks from you to the room center)
 distance-entry: '%blocks% block%blocks_s%'
 # What a room row shows for the distance when the room is in another world or cannot be found
 distance-unknown-text: 'distance unknown'
 # message shown when there are no processing rooms to display (MiniMessage)
-no-rooms-minimessage: '<gray><i>No processing rooms are set up on this server'
+no-rooms-minimessage: 'No processing rooms are set up on this server'

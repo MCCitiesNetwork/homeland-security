@@ -14,6 +14,6 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record LockedFeatureNotificationDialogSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("body-text") @Required @NotNull String bodyText
+        @Setting("locked-line") @Required @NotNull String lockedLine
 ) implements ScreenSettings {
 }

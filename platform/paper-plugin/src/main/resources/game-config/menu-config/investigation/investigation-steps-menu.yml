@@ -6,14 +6,15 @@ title-area: 'CASE %case_reference%'
 # What this screen is called in its title, and on the Back button of a step opened from it.
 # It is read by every screen opened from this one, so it takes only: %case_reference%, %investigation_title%
 title-subject: 'My steps'
-# One row per step (MiniMessage). Placeholders: %step_number%, %total_steps%, %step_name%, %step_status%
-step-entry-minimessage: '<dark_gray>%step_number%<dark_gray>/<dark_gray>%total_steps% <gray>| <white>%step_name% <dark_gray>| %step_status%'
+# One row per step, a button line, so keep it short (MiniMessage). Placeholders: %step_number%, %total_steps%, %step_name%, %step_status%
+# Replaces step-entry-minimessage, which is no longer read.
+step-entry: '<#FFE44D>%step_number%/%total_steps%</#FFE44D> %step_name% %step_status%'
 # What %step_status% reads as for a finished step (MiniMessage).
-status-completed-minimessage: '<green>Done'
+status-completed-minimessage: '<#44E06A>Done'
 # What %step_status% reads as for the step the detective is on (MiniMessage).
-status-current-minimessage: '<aqua>In Progress'
+status-current-minimessage: '<#FFB000>In Progress'
 # What %step_status% reads as for a step not reached yet (MiniMessage).
-status-pending-minimessage: '<dark_gray>Locked'
+status-pending-minimessage: 'Locked'
 # Button that pins this case to your action bar. The button's role sets its colour.
 track-label: 'Track this case'
 # Shown at the top of this screen once the action bar follows this case

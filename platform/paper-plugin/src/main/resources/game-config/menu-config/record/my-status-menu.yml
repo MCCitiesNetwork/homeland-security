@@ -5,27 +5,27 @@ title-subject: '%player_name%'
 # What the screens opened from here name on their back button. Placeholders: %player_name%
 back-subject: 'My Status'
 # Body line with the player's wanted level. Placeholders: %wanted_level%
-wanted-level-minimessage: '<gray>Wanted level: <yellow>%wanted_level%'
+wanted-level-minimessage: '<gray>Wanted level:</gray> <#FFE44D>%wanted_level%</#FFE44D>'
 # Body line with the wanted points the player still answers for, added up. Placeholders: %outstanding_points%
-outstanding-points-minimessage: '<gray>Outstanding wanted points: <yellow>%outstanding_points%'
+outstanding-points-minimessage: '<gray>Outstanding wanted points:</gray> <#FFE44D>%outstanding_points%</#FFE44D>'
 # Body line with the sentence a jailing would give now: the time of every outstanding wanted point,
 # or for a fugitive the sentence they ran from plus the time at large. Placeholders: %sentence%
 # (none-text when there is no sentence)
-next-sentence-minimessage: '<gray>Sentence if jailed now: <white>%sentence%'
+next-sentence-minimessage: '<gray>Sentence if jailed now:</gray> <#FFE44D>%sentence%</#FFE44D>'
 # Body line with the fines the outstanding wanted points carry. They are charged at the next jailing.
 # Placeholders: %fines%
-jailing-fines-minimessage: '<gray>Fines charged at jailing: <white>%fines%'
+jailing-fines-minimessage: '<gray>Fines charged at jailing:</gray> <#FFE44D>%fines%</#FFE44D>'
 # Body line with the fines charged at an earlier jailing and not yet paid. Placeholders: %debt%
 # (zero when nothing is owed)
-unpaid-debt-minimessage: '<gray>Unpaid fines: <red>%debt%'
+unpaid-debt-minimessage: '<gray>Unpaid fines:</gray> <#FFE44D>%debt%</#FFE44D>'
 # Body line with the kills counted against the player across every victim, from
 # kill-limit-config.yml. Left out when total-kill-limit is off. Placeholders: %kills%,
 # %limit% (total-kill-limit), %decay% (total-decay-minutes)
-kills-total-minimessage: '<gray>Kills in total: <white>%kills%<gray> of <white>%limit%<gray>, one fewer every <white>%decay%'
+kills-total-minimessage: '<gray>Kills in total:</gray> <#FFE44D>%kills%</#FFE44D> of <#FFE44D>%limit%</#FFE44D>, one fewer every <#FFE44D>%decay%</#FFE44D>'
 # Body line for each victim the player has kills of, from kill-limit-config.yml. Left out when
-# per-victim-kill-limit is off. Placeholders: %victim%, %kills%, %limit% (per-victim-kill-limit),
-# %decay% (per-victim-decay-minutes)
-kills-victim-minimessage: '<gray>Kills of <white>%victim%<gray>: <white>%kills%<gray> of <white>%limit%<gray>, one fewer every <white>%decay%'
+# per-victim-kill-limit is off. Replaces kills-victim-minimessage, which is no longer read. Placeholders: %victim%, %kills%,
+# %limit% (per-victim-kill-limit), %decay% (per-victim-decay-minutes)
+kills-victim-line: '<gray>Kills of player</gray> <#FFC24D>%victim%</#FFC24D><gray>:</gray> <#FFE44D>%kills%</#FFE44D> of <#FFE44D>%limit%</#FFE44D>, one fewer every <#FFE44D>%decay%</#FFE44D>'
 # What a value reads as when there is nothing, such as no sentence.
 none-text: 'None'
 # Button that opens the wanted points this player still answers for

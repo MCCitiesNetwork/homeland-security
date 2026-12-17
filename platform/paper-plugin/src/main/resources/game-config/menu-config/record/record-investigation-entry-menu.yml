@@ -3,6 +3,7 @@ title-area: 'RECORD %player_name%'
 # The subject part of the title, after the area. Screens opened from here name it on their back button. Placeholders: %player_name%, %title%, %reference%
 title-subject: 'Case %reference%'
 # The full entry: what the record says about this case. Placeholders: %title%, %reference%, %status%, %status_color%, %created_at%, %clue_count%
-entry-detail-minimessage: '<gray>Case: %status_color%%title%<newline><gray>Reference: <aqua>%reference%<newline><gray>Status: %status%<newline><gray>Opened: <white>%created_at%<newline><gray>Clues on file: <white>%clue_count%'
+# Replaces entry-detail-minimessage, which is no longer read.
+entry-detail: '<gray>Case: %status_color%%title%<newline><gray>Reference: <#FFC24D>%reference%<newline><gray>Status: %status%<newline><gray>Opened: <white>%created_at%<newline><gray>Clues on file: <white>%clue_count%'
 # Button that opens the investigation itself. Only shown where the viewer's case board would open the case.
 open-investigation-label: 'Open Investigation'

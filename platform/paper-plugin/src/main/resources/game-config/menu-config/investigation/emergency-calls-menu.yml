@@ -7,10 +7,10 @@ title-area: 'CASES'
 # The subject part of the title, after the area. The claim screen names it on its back button (MiniMessage).
 title-subject: 'Emergency calls'
 # How many calls are waiting, above the rows (MiniMessage). Placeholders: %count%
-count-minimessage: '<gray>Unanswered calls: <white>%count%'
+count-minimessage: '<#9AA4BA>Unanswered calls:</#9AA4BA> <#FFE44D>%count%'
 # Shown instead of the rows when no call is waiting (MiniMessage).
-none-minimessage: '<gray><i>No emergency calls are waiting.'
-# One row (MiniMessage). Placeholders: %reporter% (who made the call), %world%, %x%, %y%, %z% (the case's crime scene), %age% (how long ago the call was made), %report% (the report's reference, which /hs emergency view takes), %reference% (the case reference)
-call-row-minimessage: '<white>%reporter% <dark_gray>| <gray>%world% %x%, %y%, %z% <dark_gray>| <gray>%age% <dark_gray>| <gray>%report%'
+none-minimessage: 'No emergency calls are waiting.'
+# One row (MiniMessage). A row is one button line, so keep it to about 30 characters at the default button width. It replaces call-row-minimessage, which is no longer read. Placeholders: %report% (the report's reference, which /hs emergency view takes), %reporter% (who made the call), %world%, %x%, %y%, %z% (the case's crime scene), %age% (how long ago the call was made), %reference% (the case reference)
+call-entry: '<white>%reporter% <#FFC24D>(%report%)'
 # Stands in for %world% when the crime scene's world is not loaded (plain text).
 unknown-world-text: 'unknown world'

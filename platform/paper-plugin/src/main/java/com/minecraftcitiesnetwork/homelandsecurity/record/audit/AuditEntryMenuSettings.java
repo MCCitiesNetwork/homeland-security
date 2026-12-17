@@ -19,10 +19,10 @@ public record AuditEntryMenuSettings(
         @Setting("mode-attack-label") @Required @NotNull String modeAttackLabel,
         @Setting("mode-custom-label") @Required @NotNull String modeCustomLabel,
         @Setting("investigation-row-minimessage") @Required @NotNull String investigationRowMiniMessage,
-        @Setting("attack-row-minimessage") @Required @NotNull String attackRowMiniMessage,
-        @Setting("custom-row-minimessage") @Required @NotNull String customRowMiniMessage,
+        @Setting("attack-entry") @Required @NotNull String attackEntry,
+        @Setting("custom-entry") @Required @NotNull String customEntry,
         @Setting("no-reason-text") @Required @NotNull String noReasonText,
         @Setting("no-results-minimessage") @Required @NotNull String noResultsMiniMessage,
-        @Setting("empty-notice-minimessage") @Required @NotNull String emptyNoticeMiniMessage
+        @Setting("empty-notice-line") @Required @NotNull String emptyNoticeLine
 ) implements ScreenSettings {
 }

@@ -69,7 +69,7 @@ test('a prisoner who is let out by staff while away is put outside the jail and 
   await dbUntil('the sentence paused', `SELECT serving FROM JailHistory WHERE reason = '${reason}'`, rows => rows[0][0] === '0');
   const staff = watch(player.bot);
   player.chat(`/hs admin release ${name} Cleared while away`);
-  await chatLine(staff, /Released .*, waiving/);
+  await chatLine(staff, /Released .* and waived/);
   const seen = await relog(server, crook, 500);
 
   await until('outside the jail', () => !inJail(crook.bot), seen, 8000);
@@ -103,7 +103,7 @@ test('a killer whose case is voided while away is put outside the jail and given
   await dbUntil('the sentence paused', `SELECT serving FROM JailHistory WHERE reason = '${reason}'`, rows => rows[0][0] === '0');
   const form = await follow(player, await open(player, `/hs investigation ${murder.reference}`), 'Void case');
   const after = await follow(player, form, 'Void case', { void_reason: `Wrong person ${name}` });
-  expect(after.body[0]).toBe(`✔ Voided case ${murder.reference}: took 1 wanted charge off 1 player and released 1.`);
+  expect(after.body[0]).toBe(`✔ Voided case #${murder.reference}. It took 1 wanted point off 1 player and released 1 of them.`);
   await dbUntil('the jailing erased', `SELECT COUNT(*) FROM JailHistory WHERE reason = '${reason}'`, rows => rows[0][0] === '0');
   const seen = await relog(server, killer, 500);
 
@@ -150,7 +150,7 @@ test('a player with wanted points and consent set sees the same status and the s
   await server.execute(`hs admin wanted ${player.username} add 2 20 300 ${reason}`);
   const seen = watch(player.bot);
   player.chat('/hs consent on');
-  await chatLine(seen, /You have consented/);
+  await chatLine(seen, /Consent on\./);
   await dbUntil('the stored consent', `SELECT consentToKills FROM PlayerSettings WHERE playerUniqueIdentifier = '${uuidOf(player.bot)}'`, rows => rows[0]?.[0] === '1');
   await dbUntil('the charge', `SELECT newWantedLevel FROM WantedLevelHistory WHERE reason = '${reason}'`, rows => rows.length === 1);
   const levelsBefore = db(`SELECT previousWantedLevel, newWantedLevel FROM WantedLevelHistory WHERE reason = '${reason}'`);

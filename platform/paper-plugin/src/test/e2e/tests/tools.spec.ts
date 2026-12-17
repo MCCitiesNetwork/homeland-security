@@ -82,9 +82,9 @@ test('a tool that does not exist, a key that cannot be one, and the scanner, whi
   await grant(server, player.username, 'tool', 'tool.give');
   const s = watch(player.bot);
   player.chat('/hs tool police nope');
-  expect(await chatLine(s, /No tool named/)).toBe('POLICE » No tool named police:nope.');
+  expect(await chatLine(s, /No tool is named/)).toBe('POLICE » No tool is named police:nope.');
   player.chat('/hs tool police Bad');
-  expect(await chatLine(s, /No tool named police:Bad/)).toBe('POLICE » No tool named police:Bad.');
+  expect(await chatLine(s, /No tool is named police:Bad/)).toBe('POLICE » No tool is named police:Bad.');
   player.chat('/hs tool police scanner');
   expect(await chatLine(s, /isn't an item tool/)).toBe("POLICE » police:scanner isn't an item tool, so it can't be given.");
   await wait(500);
@@ -94,7 +94,7 @@ test('a tool that does not exist, a key that cannot be one, and the scanner, whi
 
 test('the console is told only a player can be given a tool', async ({ server }) => {
   // The console's answer carries its colours as section signs.
-  expect((await server.execute('hs tool police handcuffs')).replace(/§./g, '').trim()).toBe('POLICE » Only a player can be given a tool.');
+  expect((await server.execute('hs tool police handcuffs')).replace(/§./g, '').trim()).toBe('POLICE » Only players can be given a tool.');
 });
 
 // ---------------------------------------------------------------- handcuffs
@@ -153,7 +153,7 @@ test('a cuffed player cannot be teleported away by a command or by an ender pear
   const at = await officerAndSuspect(server, player, suspect);
   await cuff(player, suspect, so);
   await server.execute(`tp ${suspect.username} ${at.x} 100 ${at.z + 6}`);
-  await chatLine(ss, /You can't teleport while handcuffed/);
+  await chatLine(ss, /You can't teleport while you're handcuffed/);
   await wait(400);
   expect(distance(await serverAt(server, suspect.username), at)).toBeLessThan(3);
 
@@ -298,7 +298,7 @@ describe.serial('escaping the cuffs', () => {
       await sneakOnce(suspect);
       expect(await chatLine(ss, /struggle/)).toBe('POLICE » You struggle against the cuffs, but they hold. (0% chance)');
       await server.execute(`tp ${suspect.username} ${at.x} 100 ${at.z + 6}`);
-      await chatLine(ss, /You can't teleport while handcuffed/);
+      await chatLine(ss, /You can't teleport while you're handcuffed/);
     } finally {
       await restoreConfig(server, HANDCUFFS, original);
     }
@@ -557,7 +557,7 @@ test('a killer who reaches the total kill limit is told he cannot hurt anyone fo
     await settle();
     expect(k.chat.filter(line => /kill limit/.test(line))).toEqual([]);
     await killEach(server, player, [two]);
-    expect(await chatLine(k, /reached your kill limit/)).toMatch(/^POLICE » You have reached your kill limit\. You can't hurt anyone for (59m \d+s|1h 0m 0s)\.$/);
+    expect(await chatLine(k, /reached your kill limit/)).toMatch(/^POLICE » You've reached your kill limit\. You can't hurt anyone for (59m \d+s|1h 0m 0s)\.$/);
     await dbUntil('the stored total', `SELECT killCount FROM PlayerKillTotal WHERE killerUniqueIdentifier = '${idOf(player)}'`, rows => rows[0]?.[0] === '2');
     expect(leaksSeen(k)).toEqual([]);
   } finally {
@@ -576,9 +576,9 @@ test('past the total kill limit a killer\'s sword hurts a player he never killed
     for (let blow = 0; blow < 2; blow++) { await rested(); await strikeInReach(server, player, stranger); }
     await wait(500);
     expect(stranger.bot.health).toBe(20);
-    expect(await chatLine(k, /can't hurt anyone yet/)).toMatch(/^POLICE » You can't hurt anyone yet\. (59m \d+s|1h 0m 0s) until you can\.$/);
+    expect(await chatLine(k, /can't hurt anyone for another/)).toMatch(/^POLICE » You can't hurt anyone for another (59m \d+s|1h 0m 0s)\.$/);
     // Rate limited: two blows, one line.
-    expect(k.chat.filter(line => /can't hurt anyone yet/.test(line)).length).toBe(1);
+    expect(k.chat.filter(line => /can't hurt anyone for another/.test(line)).length).toBe(1);
     expect(st.chat.filter(line => /attacking you|attacked you/i.test(line))).toEqual([]);
   } finally {
     await restoreConfig(server, KILL_LIMIT, original);
@@ -597,7 +597,7 @@ test('past the total kill limit a killer may still fight the player he is duelli
     await rested();
     await strikeInReach(server, player, rival);
     await until('the rival hurt', () => rival.bot.health < 20, k, 3000);
-    expect(k.chat.filter(line => /can't hurt anyone yet/.test(line))).toEqual([]);
+    expect(k.chat.filter(line => /can't hurt anyone for another/.test(line))).toEqual([]);
   } finally {
     await restoreConfig(server, KILL_LIMIT, original);
   }
@@ -621,7 +621,7 @@ test('past the total kill limit a killer reeling his fishing rod in on somebody 
       entity.name === 'fishing_bobber' && Object.values<unknown>(entity.metadata ?? {}).includes(stranger.bot.entity.id + 1)));
     await wait(300);
     player.bot.activateItem();
-    expect(await chatLine(k, /can't hurt anyone yet/)).toMatch(/until you can\.$/);
+    expect(await chatLine(k, /can't hurt anyone for another/)).toMatch(/You can't hurt anyone for another (59m \d+s|1h 0m 0s)\.$/);
     await wait(800);
     expect(distance(await serverAt(server, stranger.username), { x: at.x + 1.5, z: at.z + 0.5 })).toBeLessThan(0.3);
   } finally {
@@ -653,7 +653,7 @@ test('past the total kill limit a killer\'s wind charge throws nobody', async ({
     expect(await throwAt(other)).toBeGreaterThan(1);
     await server.execute(`tp ${other.username} ${at.x - 20} 100 ${at.z}`);
     expect(await throwAt(player)).toBeLessThan(0.3);
-    expect(await chatLine(k, /can't hurt anyone yet/)).toMatch(/until you can\.$/);
+    expect(await chatLine(k, /can't hurt anyone for another/)).toMatch(/You can't hurt anyone for another (59m \d+s|1h 0m 0s)\.$/);
   } finally {
     await restoreConfig(server, KILL_LIMIT, original);
   }
@@ -728,7 +728,7 @@ describe.serial('the total kill limit wears off', () => {
       await wait(Math.max(0, reachedAt + 25000 - Date.now()));
       await gather(server, [player.username, stranger.username]);
       await hit(server, player.username, stranger.username, 2);
-      expect(await chatLine(k, /can't hurt anyone yet/)).toMatch(/^POLICE » You can't hurt anyone yet\. \d+s until you can\.$/);
+      expect(await chatLine(k, /can't hurt anyone for another/)).toMatch(/^POLICE » You can't hurt anyone for another \d+s\.$/);
       expect(stranger.bot.health).toBe(20);
     });
   });

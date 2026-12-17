@@ -6,12 +6,12 @@ title-area: 'ADMIN'
 # The subject part of the title, after the area (MiniMessage).
 title-subject: 'Missed Shots'
 # Which firearms plugin is in use (MiniMessage). Placeholders: %plugin%
-firearms-minimessage: '<gray>Firearms plugin: <white>%plugin%'
+firearms-minimessage: '<#9AA4BA>Firearms plugin:</#9AA4BA> <#FFC24D>%plugin%</#FFC24D>'
 # Shots judged since the server started (MiniMessage). Placeholders: %count%
-judged-minimessage: '<gray>Shots judged since boot: <white>%count%'
+judged-minimessage: '<#9AA4BA>Shots judged since boot:</#9AA4BA> <#FFE44D>%count%</#FFE44D>'
 # Shots dropped before they were judged, by reason (MiniMessage). Placeholders: %cooldown%, %cap% (tick cap), %queue% (queue full)
-dropped-minimessage: '<gray>Dropped. Cooldown: <white>%cooldown%<gray>, tick cap: <white>%cap%<gray>, queue full: <white>%queue%'
+dropped-minimessage: '<#9AA4BA>Dropped.</#9AA4BA> Cooldown: <#FFE44D>%cooldown%</#FFE44D>, tick cap: <#FFE44D>%cap%</#FFE44D>, queue full: <#FFE44D>%queue%</#FFE44D>'
 # Work still waiting (MiniMessage). Placeholders: %queued% (shots waiting for the worker), %guns% (gun shots in flight), %hits% (hits awaiting their damage event)
-in-flight-minimessage: '<gray>Waiting for the worker: <white>%queued%<gray>. Gun shots in flight: <white>%guns%<gray>. Hits awaiting their damage event: <white>%hits%'
+in-flight-minimessage: 'Waiting for the worker: <#FFE44D>%queued%</#FFE44D>. Gun shots in flight: <#FFE44D>%guns%</#FFE44D>. Hits awaiting their damage event: <#FFE44D>%hits%</#FFE44D>'
 # Button that reads the counters again (MiniMessage).
 refresh-label: 'Refresh'

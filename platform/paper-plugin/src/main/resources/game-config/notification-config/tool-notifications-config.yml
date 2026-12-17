@@ -1,3 +1,3 @@
 # Chat line, so it opens with <prefix> - the shared prefix out of messages.yml.
 # Sent to a player who tries to use a tool that is still on cooldown. Placeholders: %tool_name% (keeps the tool name formatting) and %remaining_time%. Leave empty to disable.
-cooldown-minimessage: '<prefix> %tool_name% <gray>is on cooldown for <yellow>%remaining_time%<gray>.'
+cooldown-minimessage: '<prefix> %tool_name% is on cooldown for <#FFE44D>%remaining_time%</#FFE44D>.'

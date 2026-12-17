@@ -9,9 +9,9 @@ item-name-mini-message: "<!italic><gradient:#C8D1DA:#6E7F8D><bold>⛓ Handcuffs<
 # List of MiniMessage formatted lore lines for the item
 # Leave empty for no lore.
 item-lore-mini-message:
-  - "<!italic><gray>Standard issue restraints of the</gray>"
-  - "<!italic><dark_gray>                              </dark_gray>"
-  - "<!italic><color:#8FA3B5>▪ Right-click a suspect to cuff them.</color>"
+  - "<!italic><#9AA4BA>Standard issue restraints of the</#9AA4BA>"
+  - "<!italic> "
+  - "<!italic><#9AA4BA>▪ Right-click a suspect to cuff them.</#9AA4BA>"
 # Whether the item should have an enchanted appearance
 enchanted: false
 # List of component strings to be used for custom model data
@@ -61,7 +61,7 @@ particle-period-ticks: 5
 nexo-identifier: 'hs_handcuffs'
 # Action bar shown to the cuffed player while the cuffs last.
 # Placeholders: %officer_name%, %remaining_time%. Leave empty for none.
-cuffed-actionbar-minimessage: "<gray>⛓</gray> <color:#C8D1DA>Cuffed by</color> <white><bold>%officer_name%</bold></white> <dark_gray>│</dark_gray> <color:#8FA3B5>release in</color> <white>%remaining_time%</white> <gray>⛓</gray>"
+cuffed-actionbar-minimessage: "⛓ Cuffed by <#FFC24D><bold>%officer_name%</bold></#FFC24D> │ release in <#FFE44D>%remaining_time%</#FFE44D> ⛓"
 # Sound key played when cuffing, e.g. minecraft:block.chain.place. Leave empty for none.
 cuff-sound: "minecraft:block.chain.place"
 # Volume of the cuff sound; 0 or less falls back to 1.
@@ -77,24 +77,24 @@ uncuff-sound-pitch: 1.2
 # MiniMessage display name of the tool
 name-mini-message: "<gradient:#C8D1DA:#6E7F8D><bold>Handcuffs</bold></gradient>"
 # MiniMessage description of the tool
-description-mini-message: "<gray>Restrains a suspect and drags them along until you reach a processing room.</gray>"
+description-mini-message: "Restrains a suspect and drags them along until you reach a processing room."
 
 # Sent to the cuffed player when a sneak escape attempt succeeds. Placeholders: %officer_name%.
 # Blank uses a plain default.
-escape-success-minimessage: "<prefix> <green>You slipped out of <white>%officer_name%</white><green>'s cuffs."
+escape-success-minimessage: "<prefix> <#44E06A>You slipped out of <#FFC24D>%officer_name%</#FFC24D>'s cuffs.</#44E06A>"
 
 # Sent to the cuffed player when a sneak escape attempt fails. Placeholders: %chance% (the
 # configured percent). Blank uses a plain default.
-escape-fail-minimessage: "<prefix> <red>You struggle against the cuffs<gray>, but they hold. <dark_gray>(<white>%chance%%<dark_gray> chance)"
+escape-fail-minimessage: "<prefix> <#FF4D4D>You struggle against the cuffs,</#FF4D4D> but they hold. (<#FFE44D>%chance%%</#FFE44D> chance)"
 
 # Sent when the cuffed player tries to escape while still on cooldown. Placeholders:
 # %remaining_time%. Blank uses a plain default.
-escape-cooldown-minimessage: "<prefix> <yellow>You can try the cuffs again in <white>%remaining_time%</white><yellow>."
+escape-cooldown-minimessage: "<prefix> <#FFB000>You can try the cuffs again in <#FFE44D>%remaining_time%</#FFE44D>.</#FFB000>"
 
 # Sent to the cuffing officer when their prisoner breaks free. Placeholders: %prisoner_name%. Blank
 # uses a plain default.
-escape-officer-alert-minimessage: "<prefix> <white>%prisoner_name%</white> <red>broke out of your handcuffs."
+escape-officer-alert-minimessage: "<prefix> <#FFC24D>%prisoner_name%</#FFC24D> <#FF4D4D>broke out of your handcuffs.</#FF4D4D>"
 
 # Sent to the cuffed player when their attack is refused. Placeholder: %officer_name%. Blank uses
 # a plain default; a refused hit that says nothing reads as lag.
-cuffed-attack-blocked-minimessage: "<prefix> <red>You cannot fight while cuffed<gray>."
+cuffed-attack-blocked-minimessage: "<prefix> <#FF4D4D>You cannot fight while cuffed.</#FF4D4D>"

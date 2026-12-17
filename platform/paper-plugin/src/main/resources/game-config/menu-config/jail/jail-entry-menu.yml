@@ -3,6 +3,6 @@ title-area: 'PLAYER %player_name%'
 # The subject after the area in the title (MiniMessage). Placeholders: %player_name%, %event_type%, %date%
 title-subject: '%event_type%, %date%'
 # Body showing the full event data. Placeholders: %player_name%, %event_type%, %date%, %actor%, %reason%, %region%, %sentence%, %remaining% (live countdown, or the history screen's finished text)
-entry-detail-minimessage: '<gray>Event: <blue>%event_type%<newline><gray>Date: <white>%date%<newline><gray>Officer: <white>%actor%<newline><gray>Region: <white>%region%<newline><gray>Sentence: <white>%sentence%<newline><gray>Remaining: <aqua>%remaining%<newline><gray>Reason: <white>%reason%'
+entry-detail-minimessage: '<gray>Event:</gray> %event_type%<newline><gray>Date:</gray> <#FFE44D>%date%</#FFE44D><newline><gray>Officer:</gray> <#FFC24D>%actor%</#FFC24D><newline><gray>Region:</gray> <#FFC24D>%region%</#FFC24D><newline><gray>Sentence:</gray> <#FFE44D>%sentence%</#FFE44D><newline><gray>Remaining:</gray> <#FFE44D>%remaining%</#FFE44D><newline><gray>Reason:</gray> %reason%'
 # Button that opens the audit search for this jailing (the cases it answered for, back to the previous jailing, and their attacks). Only shown to the audit permission. The button sets the colour.
 audit-button-label: 'Audit charges'

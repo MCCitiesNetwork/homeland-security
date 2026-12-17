@@ -12,7 +12,7 @@ track:
   # The subject part of the title (MiniMessage).
   title-subject: 'Track'
   # What will happen (MiniMessage).
-  body-line: '<gray>Your action bar shows a compass pointing at the last known position of <white>%player_name%<gray>. It replaces any track you have now. <white>/hs track cancel<gray> ends it.'
+  body-line: 'Your action bar shows a compass pointing at the last known position of <#FFC24D>%player_name%</#FFC24D>. It replaces any track you have now. <#2EE6A6>/hs track cancel</#2EE6A6> ends it.'
   # The one action button (MiniMessage).
   confirm-label: 'Start Tracking'
   # Shown on the file once it is done (MiniMessage).
@@ -23,7 +23,7 @@ stop-track:
   # The subject part of the title (MiniMessage).
   title-subject: 'Stop Tracking'
   # What will happen (MiniMessage).
-  body-line: '<gray>Your compass stops pointing at <white>%player_name%<gray>.'
+  body-line: 'Your compass stops pointing at <#FFC24D>%player_name%</#FFC24D>.'
   # The one action button (MiniMessage).
   confirm-label: 'Stop Tracking'
   # Shown on the file once it is done (MiniMessage).
@@ -36,7 +36,7 @@ clear-wanted:
   # The subject part of the title (MiniMessage).
   title-subject: 'Clear Wanted Points'
   # What will happen (MiniMessage).
-  body-line: '<gray>This takes the wanted level of <white>%player_name%<gray> from <yellow>%wanted_level%<gray> to <yellow>0<gray>, which settles all <white>%outstanding_points%<gray> of their outstanding wanted points.'
+  body-line: 'This takes the wanted level of <#FFC24D>%player_name%</#FFC24D> from <#FFE44D>%wanted_level%</#FFE44D> to <#FFE44D>0</#FFE44D>, which settles all <#FFE44D>%outstanding_points%</#FFE44D> of their outstanding wanted points.'
   # The one action button (MiniMessage).
   confirm-label: 'Clear Wanted Points'
   # Shown on the file once it is done (MiniMessage).
@@ -48,7 +48,7 @@ forgive:
   # The subject part of the title (MiniMessage).
   title-subject: 'Forgive All'
   # What will happen (MiniMessage).
-  body-line: '<gray>This settles all <white>%count%<gray> unpaid fine%count_s% of <white>%player_name%<gray>, <white>%owed%<gray> in all, without collecting them. What they already paid stays paid.'
+  body-line: 'This settles all <#FFE44D>%count%</#FFE44D> unpaid fine%count_s% of <#FFC24D>%player_name%</#FFC24D>, <#FFE44D>%owed%</#FFE44D> in all, without collecting them. What they already paid stays paid.'
   # The one action button (MiniMessage).
   confirm-label: 'Forgive All'
   # Shown on the file once it is done (MiniMessage).
@@ -60,7 +60,7 @@ release:
   # The subject part of the title (MiniMessage).
   title-subject: 'Release'
   # What will happen (MiniMessage).
-  body-line: '<gray>This releases <white>%player_name%<gray> now, waiving <white>%remaining%<gray> of their sentence.'
+  body-line: 'This releases <#FFC24D>%player_name%</#FFC24D> now, waiving <#FFE44D>%remaining%</#FFE44D> of their sentence.'
   # The one action button (MiniMessage).
   confirm-label: 'Release'
   # Shown on the file once it is done (MiniMessage).

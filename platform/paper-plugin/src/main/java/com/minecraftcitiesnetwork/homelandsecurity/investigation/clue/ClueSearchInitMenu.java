@@ -124,7 +124,7 @@ public class ClueSearchInitMenu implements SingleCaseScreen {
                         MenuDialogs.text(current, owner)),
                 List.of(),
                 List.of(refusal.isEmpty() && searchable(viewer) ? MenuDialogs.button(current, ButtonRole.ACTION,
-                        text.text(settings.startSearchLabel()), text.text(settings.startSearchButtonTooltip()),
+                        text.text(settings.startSearchLabel()), text.text(settings.startSearchTooltip()),
                         (player, _) -> startSearch(player)) : MenuButton.none()),
                 MenuDialogs.backExit(current, viewer));
     }

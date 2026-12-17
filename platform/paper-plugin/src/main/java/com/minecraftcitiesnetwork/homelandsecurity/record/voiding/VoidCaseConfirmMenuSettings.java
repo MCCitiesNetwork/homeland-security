@@ -15,14 +15,14 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record VoidCaseConfirmMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-line") @Required @NotNull String infoLine,
-        @Setting("nothing-to-erase-text-minimessage") @Required @NotNull String nothingToEraseTextMiniMessage,
-        @Setting("kept-jailing-entry") @Required @NotNull String keptJailingEntry,
+        @Setting("question-line") @Required @NotNull String questionLine,
+        @Setting("nothing-to-erase-line") @Required @NotNull String nothingToEraseLine,
+        @Setting("kept-sentence-entry") @Required @NotNull String keptSentenceEntry,
         @Setting("missing-reason-minimessage") @Required @NotNull String missingReasonMiniMessage,
         @Setting("reason-input-label-minimessage") @Required @NotNull String reasonInputLabelMiniMessage,
         @Setting("reason-input-max-length") int reasonInputMaxLength,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
-        @Setting("voided-result") @Required @NotNull String voidedResult
+        @Setting("case-voided-result") @Required @NotNull String caseVoidedResult
 ) implements ReasonSettings {
 
     public VoidCaseConfirmMenuSettings {

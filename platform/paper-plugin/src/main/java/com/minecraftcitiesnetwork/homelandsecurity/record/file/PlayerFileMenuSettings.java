@@ -22,7 +22,7 @@ public record PlayerFileMenuSettings(
         @Setting("unpaid-debt-minimessage") @Required @NotNull String unpaidDebtMiniMessage,
         @Setting("cases-minimessage") @Required @NotNull String casesMiniMessage,
         @Setting("kills-total-minimessage") @Required @NotNull String killsTotalMiniMessage,
-        @Setting("kills-victim-minimessage") @Required @NotNull String killsVictimMiniMessage,
+        @Setting("kills-victim-line") @Required @NotNull String killsVictimLine,
         @Setting("cases-label") @Required @NotNull String casesLabel,
         @Setting("wanted-points-label") @Required @NotNull String wantedPointsLabel,
         @Setting("jail-history-label") @Required @NotNull String jailHistoryLabel,

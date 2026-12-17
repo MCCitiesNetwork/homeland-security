@@ -27,15 +27,15 @@ pause-trim-margin-seconds: 0.75
 # Whether a replay starts out playing the fight's quiet stretches in real time. False starts with the dead time skipped, which is what most viewers want - a fight can idle for minutes between exchanges. Either way /hs replay pauses on|off changes it per replay while watching.
 play-fight-pauses: false
 # Floating label over the victim actor. MiniMessage.
-marker-victim-minimessage: '<red><b>Victim</b>'
+marker-victim-minimessage: '<#FF4D4D><b>Victim</b>'
 # Floating label over each suspect actor. MiniMessage.
-marker-suspect-minimessage: '<gold><b>Suspect</b>'
+marker-suspect-minimessage: '<#FFB000><b>Suspect</b>'
 # The name line under the role label - the marker rides as a passenger, which hides the vanilla name tag, so this line stands in for it. MiniMessage; %name% is the player name, bound as plain text.
-marker-name-minimessage: '<gray>%name%'
+marker-name-minimessage: '<#FFC24D>%name%'
 # Extra line under the role label of whoever attacks next. MiniMessage.
-marker-next-attacker-minimessage: '<yellow>Next to attack'
+marker-next-attacker-minimessage: '<#FFE44D>Next to attack'
 # Extra line under the role label of an actor that never attacks again. An attack moves only the two who threw and took it, so an actor out of attacks simply stands where it stopped - this line says the scene is done with them rather than leaving a detective wondering. MiniMessage.
-marker-no-more-actions-minimessage: '<gray><i>No more actions</i>'
+marker-no-more-actions-minimessage: '<i>No more actions</i>'
 # Size multiplier of the floating labels. 1.0 is vanilla text-display size.
 # Zero or less reads as 1.0.
 marker-scale: 0.5

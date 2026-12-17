@@ -18,7 +18,7 @@ public record OutstandingDebtsMenuSettings(
         @Setting("count-minimessage") @Required @NotNull String countMiniMessage,
         @Setting("none-minimessage") @Required @NotNull String noneMiniMessage,
         @Setting("no-matches-minimessage") @Required @NotNull String noMatchesMiniMessage,
-        @Setting("row-minimessage") @Required @NotNull String rowMiniMessage,
+        @Setting("row-entry") @Required @NotNull String rowEntry,
         @Setting("in-progress-marker") @Required @NotNull String inProgressMarker,
         @Setting("unnamed-government-text") @Required @NotNull String unnamedGovernmentText,
         @Setting("find-input-label") @Required @NotNull String findInputLabel,

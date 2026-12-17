@@ -28,14 +28,7 @@
     "exit": "« Back to Admin Tools",
     "inputs": []
   },
-  "AUDIT <crook> » +3 wanted points | Showing: Cases": {
-    "buttons": [
-      "Showing: Cases [setting]"
-    ],
-    "exit": "« Back to Wanted Point",
-    "inputs": []
-  },
-  "CASE <case> » Claim | Claim case": {
+  "CASE #<case> » Claim | Claim case": {
     "buttons": [
       "Claim case [action]"
     ],
@@ -52,16 +45,16 @@
       "find"
     ]
   },
-  "CASES » Emergency calls | <victim> | world -30, 100, 12 | <when> | <case>": {
+  "CASES » Emergency calls | <victim> (#<case>)": {
     "buttons": [
-      "<victim> | world -30, 100, 12 | <when> | <case> [row]"
+      "<victim> (#<case>) [row]"
     ],
     "exit": "Close",
     "inputs": []
   },
-  "CASES » Unclaimed | <victim> Murder  |  <when>  |  CLAIM": {
+  "CASES » Unclaimed | <victim> Murder <when> CLAIM": {
     "buttons": [
-      "<victim> Murder  |  <when>  |  CLAIM [row]"
+      "<victim> Murder <when> CLAIM [action]"
     ],
     "exit": "« Back to Case board",
     "inputs": []
@@ -99,7 +92,7 @@
   },
   "JAIL <crook> » Choose a jail | e2ejail": {
     "buttons": [
-      "e2ejail [open]"
+      "e2ejail [row]"
     ],
     "exit": "Close",
     "inputs": []
@@ -133,9 +126,9 @@
     "exit": "Close",
     "inputs": []
   },
-  "PLAYER <crook> » Cases | <victim> Murder | Suspect ; Show": {
+  "PLAYER <crook> » Cases | <victim> Murder Suspect ; Show": {
     "buttons": [
-      "<victim> Murder | Suspect [row]",
+      "<victim> Murder Suspect [open]",
       "Show [paging]"
     ],
     "exit": "« Back to File",
@@ -185,18 +178,9 @@
       "wanted_fine"
     ]
   },
-  "RECORD <crook> » Wanted Point | Audit Charge ; Void Charge ; Delete Charge": {
-    "buttons": [
-      "Audit Charge [open]",
-      "Void Charge [irreversible]",
-      "Delete Charge [irreversible]"
-    ],
-    "exit": "« Back to Wanted Points",
-    "inputs": []
-  },
   "RECORD <crook> » Wanted Points | Armed robbery +3 <time> ; Track <crook> ; Past Points": {
     "buttons": [
-      "Armed robbery +3 <time> [row]",
+      "Armed robbery +3 <time> [setting]",
       "Track <crook> [action]",
       "Past Points [setting]"
     ],
@@ -250,9 +234,9 @@
     "exit": "Close",
     "inputs": []
   },
-  "WANTED » All (n) | <crook> | Wanted 3": {
+  "WANTED » All (n) | <crook> Wanted 3": {
     "buttons": [
-      "<crook> | Wanted 3 [row]"
+      "<crook> Wanted 3 [setting]"
     ],
     "exit": "« Back to Most Wanted (n)",
     "inputs": []
@@ -265,9 +249,9 @@
     "exit": "Close",
     "inputs": []
   },
-  "WANTED » Online (n) | <crook> | Wanted 3": {
+  "WANTED » Online (n) | <crook> Wanted 3": {
     "buttons": [
-      "<crook> | Wanted 3 [row]"
+      "<crook> Wanted 3 [setting]"
     ],
     "exit": "« Back to Most Wanted (n)",
     "inputs": []

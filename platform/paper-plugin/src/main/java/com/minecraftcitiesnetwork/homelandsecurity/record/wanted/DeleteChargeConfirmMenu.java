@@ -108,7 +108,7 @@ public class DeleteChargeConfirmMenu extends ConfirmScreen {
         ScreenText<DeleteChargeConfirmMenuSettings> text = text();
         DeleteChargeConfirmMenuSettings settings = text.settings();
         List<Component> lines = new ArrayList<>();
-        lines.add(text.text(settings.infoLine(), Map.of(
+        lines.add(text.text(settings.deletionLine(), Map.of(
                 "%jailings%", String.valueOf(preview.jailings()),
                 "%released%", String.valueOf(preview.released()))));
         if (preview.fineCents() > 0L) {
@@ -116,7 +116,7 @@ public class DeleteChargeConfirmMenu extends ConfirmScreen {
                     Map.of("%amount%", Cents.format(recordHost.payoutService(), preview.fineCents()))));
         }
         for (CaseRecordEraser.KeptJailingRow kept : preview.keptJailings()) {
-            lines.add(text.text(settings.keptJailingEntry(), kept.placeholders()));
+            lines.add(text.text(settings.keptJailingLine(), kept.placeholders()));
         }
         lines.add(text.text(settings.noReviewMiniMessage()));
         return List.of(MenuDialogs.text(style, Component.join(JoinConfiguration.newlines(), lines)));

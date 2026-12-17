@@ -9,13 +9,13 @@ title-area: 'PLAYER %player_name%'
 # The subject part of the title, after the area. Screens opened from here name it on their back button (MiniMessage). Placeholders: %player_name%
 title-subject: 'Cases'
 # How many cases match, above the rows (MiniMessage). Placeholders: %matches%, %total%
-count-line: '<gray>Showing <white>%matches%<gray> of <white>%total%<gray> case%total_s%.'
+count-line: 'Showing <#FFE44D>%matches%</#FFE44D> of <#FFE44D>%total%</#FFE44D> case%total_s%.'
 # Shown instead of the rows when no case names the player (MiniMessage).
-none-minimessage: '<gray><i>No cases name this player'
+none-minimessage: 'No cases name this player'
 # Shown when cases exist but none match the find box and the role (MiniMessage).
-no-matches-minimessage: '<gray><i>No cases match'
+no-matches-minimessage: 'No cases match'
 # One case (MiniMessage). Placeholders: %status_color%, %status% (styled), %title%, %reference%, %roles% (literal)
-row-minimessage: '%status_color%%title% <dark_gray>| <gray>%roles%'
+row-minimessage: '%status_color%%title% %roles%'
 # The word for each role in %roles% (plain text).
 suspect-text: 'Suspect'
 # The word for each role in %roles% (plain text).

@@ -14,9 +14,9 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record DeleteChargeConfirmMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-line") @Required @NotNull String infoLine,
+        @Setting("deletion-line") @Required @NotNull String deletionLine,
         @Setting("fines-minimessage") @Required @NotNull String finesMiniMessage,
-        @Setting("kept-jailing-entry") @Required @NotNull String keptJailingEntry,
+        @Setting("kept-jailing-line") @Required @NotNull String keptJailingLine,
         @Setting("no-review-minimessage") @Required @NotNull String noReviewMiniMessage,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
         @Setting("deleted-result") @Required @NotNull String deletedResult,

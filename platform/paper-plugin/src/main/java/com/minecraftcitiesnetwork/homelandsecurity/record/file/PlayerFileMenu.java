@@ -287,7 +287,7 @@ public class PlayerFileMenu implements NavigableMenu {
                     .map(entry -> Map.entry(PlayerNames.displayName(entry.getKey()), entry.getValue()))
                     .sorted(Map.Entry.<String, Integer>comparingByValue(Comparator.reverseOrder())
                             .thenComparing(Map.Entry.comparingByKey()))
-                    .forEach(entry -> lines.add(text.text(settings.killsVictimMiniMessage(), Map.of(
+                    .forEach(entry -> lines.add(text.text(settings.killsVictimLine(), Map.of(
                             "%victim%", entry.getKey(),
                             "%kills%", String.valueOf(entry.getValue()),
                             "%limit%", limit,

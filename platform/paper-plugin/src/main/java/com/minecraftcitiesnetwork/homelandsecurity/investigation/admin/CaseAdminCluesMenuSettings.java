@@ -16,8 +16,8 @@ public record CaseAdminCluesMenuSettings(
         @Setting("title-subject") @Required @NotNull String titleSubject,
         @Setting("info-minimessage") @Required @NotNull String infoMiniMessage,
         @Setting("count-minimessage") @Required @NotNull String countMiniMessage,
-        @Setting("row-minimessage") @Required @NotNull String rowMiniMessage,
-        @Setting("empty-minimessage") @Required @NotNull String emptyMiniMessage,
+        @Setting("row-entry") @Required @NotNull String rowEntry,
+        @Setting("empty-line") @Required @NotNull String emptyLine,
         @Setting("give-label") @Required @NotNull String giveLabel,
         @Setting("given-result") @Required @NotNull String givenResult,
         @Setting("none-status") @Required @NotNull String noneStatus

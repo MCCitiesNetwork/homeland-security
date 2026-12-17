@@ -1,7 +1,7 @@
 # Every line here is chat, so every line opens with <prefix> - the shared prefix out of
 # messages.yml. A notification that arrives without it does not read as the same plugin.
 # Sent to a detective dropped from an investigation for inactivity. Placeholders: %investigation_...% and %reason%. Leave empty to disable.
-inactivity-unassigned-minimessage: '<prefix> <gray>You are no longer detective on <white>%investigation_title%<gray>: <yellow>%reason%'
+inactivity-unassigned-minimessage: '<prefix> You are no longer detective on <#FFC24D>%investigation_title%</#FFC24D>: %reason%'
 # The %reason% above when a detective dropped the case. Every detective on the case is told it, so it
 # names nobody. Plain text. Blank gives no reason.
 dropped-reason: 'the case was handed back to the reports queue'
@@ -12,18 +12,18 @@ last-detective-removed-reason: 'last detective removed by an admin'
 # Blank gives no reason.
 inactivity-reason: 'no case activity for over %duration%'
 # Sent to each detective of a SEARCHED investigation that goes cold. Placeholders: %investigation_...% and %reason%. Leave empty to disable.
-investigation-cold-minimessage: '<prefix> <white>%investigation_title% <gray>has gone <red>cold<gray>: <yellow>%reason%'
+investigation-cold-minimessage: '<prefix> <#FFC24D>%investigation_title%</#FFC24D> has gone <#FF4D4D>cold</#FF4D4D>: %reason%'
 # Broadcast to all online detectives when a dropped investigation returns to the emergency queue. Placeholders: %investigation_...%. Leave empty to disable.
-investigation-available-minimessage: '<prefix> <white>%investigation_title% <gray>is <green>open<gray> for any detective to claim.'
+investigation-available-minimessage: '<prefix> <#FFC24D>%investigation_title%</#FFC24D> is <#44E06A>open</#44E06A> for any detective to claim.'
 # Broadcast to all online detectives when a crime is reported and a case opens for the first time.
 # Placeholders: %investigation_...% and %open% (the clickable link configured at the bottom of
 # this file). Distinct from investigation-available, which is a case somebody else gave up on.
 # Leave empty to disable.
-investigation-reported-minimessage: '<prefix> <gold>New case<gray>: <white>%investigation_title%<gray>. %open%'
+investigation-reported-minimessage: '<prefix> <#FFB000>New case</#FFB000>: <#FFC24D>%investigation_title%</#FFC24D>. %open%'
 # Sent to a player assigned to an investigation by an admin command. Placeholders: %investigation_...%. Leave empty to disable.
-admin-assigned-minimessage: '<prefix> <gray>An administrator assigned you to <white>%investigation_title%<gray>.'
+admin-assigned-minimessage: '<prefix> An administrator assigned you to <#FFC24D>%investigation_title%</#FFC24D>.'
 # Sent to a player removed from an investigation by an admin command. Placeholders: %investigation_...%. Leave empty to disable.
-admin-unassigned-minimessage: '<prefix> <gray>An administrator removed you from <white>%investigation_title%<gray>.'
+admin-unassigned-minimessage: '<prefix> An administrator removed you from <#FFC24D>%investigation_title%</#FFC24D>.'
 # Sent once to a detective when an award unlocks new investigation sections. Placeholders:
 # %investigation_...%, %sections% (the unlocked sections by name, comma separated),
 # %section_count% and %progress%. Off by default: a section opening is not something a detective
@@ -38,7 +38,7 @@ section-unlocked-minimessage: ''
 # step and the way to it: step names are imperative and some carry their own punctuation, so
 # reading one into a sentence only ever worked for the steps that happen to be noun phrases. Leave
 # empty to disable.
-step-changed-minimessage: '<prefix> <yellow>%step% %open%'
+step-changed-minimessage: '<prefix> %step% %open%'
 # Sound played with the step-changed message, e.g. minecraft:block.note_block.pling. This is what
 # makes a detective look up at the action bar. Leave empty to play no sound.
 step-changed-sound: 'minecraft:block.note_block.pling'
@@ -48,13 +48,13 @@ step-changed-sound-volume: 0.5
 step-changed-sound-pitch: 1.6
 # Sent to a detective when every step is done. Placeholders: %investigation_...%. There is no
 # %open% here - the link is only bound for the step-changed message. Leave empty to disable.
-all-steps-complete-minimessage: '<prefix> <green>Every step is done. <gray>Close the case when you are ready.'
+all-steps-complete-minimessage: '<prefix> <#44E06A>Every step is done.</#44E06A> Close the case when you are ready.'
 
 # Substituted for %open% in the step-changed message, for the steps listed below. Plain MiniMessage,
 # so the click is yours to write - change the command, the label, add a hover, or drop the click
 # entirely. %investigation_id% here is the case the message is about, and works inside the click
 # argument. Leave empty for no link, in which case %open% renders as nothing.
-open-case-link-minimessage: '<click:run_command:"/hs investigation open %investigation_id%"><aqua>[Click here]</aqua></click>'
+open-case-link-minimessage: '<click:run_command:"/hs investigation open %investigation_id%"><#2EE6A6>[Click here]</#2EE6A6></click>'
 
 # Step keys whose message carries that link, e.g. solve-case. Most steps are worked out in the
 # world - you walk to the scene, you brush it - and a link to a menu there is one more thing to

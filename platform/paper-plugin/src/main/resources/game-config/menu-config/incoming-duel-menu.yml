@@ -7,11 +7,11 @@ title-area: 'DUEL %challenger_name%'
 # The subject part of the title, after the area (MiniMessage). Same placeholders as title-area.
 title-subject: 'Challenge'
 # First body line (MiniMessage). Same placeholders as title-area.
-challenged-minimessage: '<white>%challenger_name%<gray> challenged you to a duel.'
+challenged-minimessage: '<#FFC24D>%challenger_name%</#FFC24D> challenged you to a duel.'
 # Second body line (MiniMessage). Placeholders: %duration% (how long a duel lasts), and those of title-area
-info-minimessage: '<gray>It lasts <white>%duration%<gray>. While it lasts, a kill between the two of you opens no case. Neither of you can be in a fight when it starts.'
+info-minimessage: 'It lasts <#FFE44D>%duration%</#FFE44D>. While it lasts, a kill between the two of you opens no case. Neither of you can be in a fight when it starts.'
 # Third body line (MiniMessage). Placeholders: %expires_in% (how long the challenge had left when the screen opened), and those of title-area
-expiry-minimessage: '<gray>The challenge runs out in <white>%expires_in%<gray>.'
+expiry-minimessage: 'The challenge runs out in <#FFE44D>%expires_in%</#FFE44D>.'
 # Text of the button that accepts the challenge and starts the duel. The button's role sets its colour (MiniMessage).
 accept-label: 'Accept'
 # Text of the exit button, which declines the challenge (MiniMessage).

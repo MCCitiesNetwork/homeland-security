@@ -124,7 +124,7 @@ public class CaseFindResultsMenu extends ListScreen<CaseFind.Entry<Investigation
             }
         }
         Map<String, String> values = new LinkedHashMap<>();
-        values.put("%reference%", CaseReference.of(investigation.uniqueIdentifier()));
+        values.put("%reference%", CaseReference.label(investigation.uniqueIdentifier()));
         values.put("%title%", InvestigationTitles.display(investigation.title()));
         values.put("%roles%", roles.toString());
         // Styled inlays are composed into the row before it is parsed; bound as values their tags

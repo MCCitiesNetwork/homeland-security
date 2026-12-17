@@ -7,8 +7,8 @@ title-subject: '%player_name%'
 # What the screens opened from here name on their back button. Placeholders: %player_name%
 back-subject: 'Home'
 # Body line with the player's wanted level and the fines they have not paid.
-# Placeholders: %player_name%, %wanted_level%, %debt% (zero when nothing is owed)
-summary-minimessage: '<gray>Wanted level: <yellow>%wanted_level% <dark_gray>| <gray>Unpaid fines: <red>%debt%'
+# Placeholders: %player_name%, %wanted_level%, %debt% (zero when nothing is owed). Replaces summary-minimessage, which is no longer read.
+summary-line: 'Your wanted level is <#FFE44D>%wanted_level%</#FFE44D> and you owe <#FFE44D>%debt%</#FFE44D> in unpaid fines.'
 # Button that opens My Status. Needs homelandsecurity.record.criminal.self.
 my-status-label: 'My Status'
 # Button that opens My Debts. Needs homelandsecurity.debt.

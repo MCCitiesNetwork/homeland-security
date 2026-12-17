@@ -7,8 +7,10 @@ title-area: 'CASE %case_reference%'
 # It is read by every screen opened from this one, so it takes only: %case_reference%, %investigation_title%
 title-subject: 'Attacks'
 # How many attacks the log holds, above the rows
-count-minimessage: '<#9AA4BA>Attacks: <#EEF1F8>%attack_count%'
-# Format for each attack entry. Placeholders: %attack_time%, %attack_damage%, %attack_was_lethal%
-attack-entry-minimessage: '<dark_aqua>%attack_time% <gray>| Damage: <red>%attack_damage% <gray>| Lethal: <white>%attack_was_lethal%'
-# Message shown in place of the rows when no attacks exist
-no-attacks-minimessage: '<gray><i>No criminal evidence found in records'
+count-minimessage: '<#9AA4BA>Attacks:</#9AA4BA> <#FFE44D>%attack_count%'
+# One attack, a row of one button line, so keep it short. Placeholders: %attack_time%, %attack_damage%, %attack_was_lethal%
+# Replaces attack-entry-minimessage, which is no longer read.
+attack-entry: '%attack_time% <#FFE44D>%attack_damage%</#FFE44D> damage %attack_was_lethal%'
+# Shown in place of the rows when the case holds no attacks
+# Replaces no-attacks-minimessage, which is no longer read.
+no-attacks-line: 'No attacks are on record for this case.'

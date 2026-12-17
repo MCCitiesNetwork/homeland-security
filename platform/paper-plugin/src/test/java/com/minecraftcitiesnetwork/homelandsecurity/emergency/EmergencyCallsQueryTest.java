@@ -73,7 +73,7 @@ class EmergencyCallsQueryTest {
                         Assertions.entry("%y%", "81"),
                         Assertions.entry("%z%", "3310"),
                         Assertions.entry("%age%", "4 minutes ago"),
-                        Assertions.entry("%report%", CaseReference.of(DOGWOOD.reportId())),
-                        Assertions.entry("%reference%", CaseReference.of(DOGWOOD.caseId())));
+                        Assertions.entry("%report%", CaseReference.label(DOGWOOD.reportId())),
+                        Assertions.entry("%reference%", CaseReference.label(DOGWOOD.caseId())));
     }
 }

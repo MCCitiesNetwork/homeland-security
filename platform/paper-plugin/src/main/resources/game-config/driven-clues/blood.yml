@@ -1,12 +1,12 @@
 # Material of the item, e.g., DIAMOND_SWORD
 item-material: "RED_DYE"
 # MiniMessage formatted name of the item
-item-name-mini-message: "<red>Blood</red>"
+item-name-mini-message: "<#FF4D4D>Blood</#FF4D4D>"
 # List of MiniMessage formatted lore lines for the item
 # Leave empty for no lore.
 item-lore-mini-message:
-  - "<gray> Found Near the body</gray>"
-  - "<dark_gray>It has dried a bit</dark_gray>"
+  - "Found near the body"
+  - "It has dried a bit"
 # Whether the item should have an enchanted appearance
 enchanted: true
 # The type of attack that triggers this clue.
@@ -16,9 +16,9 @@ namespace: "driven-clues"
 # The key of the object
 key: "blood"
 # The MiniMessage name of the object
-name-mini-message: "<red>blood"
+name-mini-message: "blood"
 # The MiniMessage description of the object
-description-mini-message: "<gray>Blood from the murder victim"
+description-mini-message: "Blood from the murder victim"
 # Materials that trigger this clue when used in an attack, e.g. IRON_SWORD. Empty lets any material
 # trigger it, which leaves the choice to trigger-attack-type alone.
 trigger-materials: []

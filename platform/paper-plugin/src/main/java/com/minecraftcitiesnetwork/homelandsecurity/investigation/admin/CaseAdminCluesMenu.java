@@ -72,7 +72,7 @@ public class CaseAdminCluesMenu extends ListScreen<ItemClue> implements SingleCa
 
     @Override
     protected @NotNull Component emptyLine() {
-        return text.text(text.settings().emptyMiniMessage());
+        return text.text(text.settings().emptyLine());
     }
 
     /** What Give Items does, above the count. Only while there is something to give. */
@@ -91,7 +91,7 @@ public class CaseAdminCluesMenu extends ListScreen<ItemClue> implements SingleCa
     @Override
     protected @NotNull ListRow row(@NotNull ItemClue clue) {
         Location location = clue.location();
-        return ListRow.text(text.text(text.settings().rowMiniMessage(), Map.of(
+        return ListRow.text(text.text(text.settings().rowEntry(), Map.of(
                 "%clue_name%", PlainTextComponentSerializer.plainText().serialize(clue.keyedDescribable().name()),
                 "%x%", String.valueOf(location.getBlockX()),
                 "%y%", String.valueOf(location.getBlockY()),

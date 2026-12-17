@@ -47,7 +47,7 @@ public class AuditEntryMenuConfig extends ScreenText<AuditEntryMenuSettings> {
                 settings().noReasonText()));
         values.put("%points%", String.valueOf(charge.newWantedLevel() - charge.previousWantedLevel()));
         values.put("%date%", DisplayValues.since(charge.changedAtEpochMs()));
-        return text(settings().customRowMiniMessage(), values);
+        return text(settings().customEntry(), values);
     }
 
     /** One attack row, its case name and the attack's facts bound as literal values. */
@@ -56,7 +56,7 @@ public class AuditEntryMenuConfig extends ScreenText<AuditEntryMenuSettings> {
         values.put("%title%", InvestigationTitles.display(investigation.title()));
         values.put("%damage%", String.format("%.1f", attack.damage()));
         values.put("%attack_type%", attackType(attack));
-        return text(settings().attackRowMiniMessage(), values);
+        return text(settings().attackEntry(), values);
     }
 
     /** The kind of an attack, with a gun told from a bow by its weapon, as the clue collector tells it. */

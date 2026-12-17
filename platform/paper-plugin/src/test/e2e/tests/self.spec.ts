@@ -46,7 +46,7 @@ test('consent ticked on the settings screen is the same consent the command sets
   const seen = watch(player.bot);
   await follow(player, await open(player, '/hs settings'), 'Save', { consent: true, performance_mode: false });
   player.chat('/hs consent');
-  await chatLine(seen, /You have consented to being killed/);
+  await chatLine(seen, /Consent is on\./);
 
   await gather(server, [killer.username, player.username]);
   await hit(server, killer.username, player.username, 100);
@@ -115,7 +115,7 @@ test('a config file that is not valid YAML fails the reload, keeps the settings 
     const broken = sha(file);
 
     player.chat('/hs reload');
-    await chatLine(seen, /Reload failed because a config file could not be read\. Nothing was changed/, 15000);
+    await chatLine(seen, /Reload failed because a config file couldn't be read\. Nothing changed/, 15000);
     expect(await chatLine(seen, /game-config\/duel-config\.yml: The file is not valid YAML/)).toContain('duel-config.yml');
     // Nothing was fixed for the operator, and nothing was reset to a default.
     expect(sha(file)).toBe(broken);
@@ -194,7 +194,7 @@ test('emergency reports are listed and read by reference, and an unknown referen
   await chatLine(v, /You were killed/);
   await wait(700);
   victim.chat('/911');
-  const report = (await chatLine(v, /Emergency reported/)).match(/Reference ([0-9A-F]{4}-[0-9A-F]{4})/)![1];
+  const report = (await chatLine(v, /You reported .+'s corpse\. Detectives have been notified/)).match(/Your reference is #([0-9A-F]{4}-[0-9A-F]{4})/)![1];
   await player.makeOp();
   await wait(400);
   const seen = watch(player.bot);

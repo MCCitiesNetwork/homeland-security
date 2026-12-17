@@ -12,10 +12,10 @@ back-subject: 'Settings'
 step-action-bar-label: 'Step action bar'
 # Checkbox for consent to being killed, the same switch as /hs consent on and off. While it is on,
 # the player's death opens no case.
-consent-label: 'Consent to being killed <gray>(your death opens no case)'
+consent-label: 'Consent to being killed (your death opens no case)'
 # Checkbox for performance mode, the same switch as /hs performance on and off. While it is on,
 # scene corpses render only while the player is inside the scene.
-performance-mode-label: 'Performance mode <gray>(corpses render only inside the scene)'
+performance-mode-label: 'Performance mode (corpses render only inside the scene)'
 # Button that saves every checkbox that was changed
 save-label: 'Save'
 # Part of the status line after Save switches the step action bar on.

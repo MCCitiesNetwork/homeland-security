@@ -127,7 +127,7 @@ public class PlayerFileCasesMenu extends ListScreen<CaseFind.Entry<Investigation
     protected @NotNull String searchText(@NotNull CaseFind.Entry<Investigation<?, ?>> entry) {
         Investigation<?, ?> investigation = entry.item();
         return InvestigationTitles.display(investigation.title()) + " "
-                + CaseReference.of(investigation.uniqueIdentifier());
+                + CaseReference.label(investigation.uniqueIdentifier());
     }
 
     @Override

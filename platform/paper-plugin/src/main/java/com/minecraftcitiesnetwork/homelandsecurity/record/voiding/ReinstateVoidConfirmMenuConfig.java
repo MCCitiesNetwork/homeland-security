@@ -58,8 +58,8 @@ public class ReinstateVoidConfirmMenuConfig extends ScreenText<ReinstateVoidConf
         Map<String, Component> slots = new HashMap<>();
         slots.put("%case_note%", caseNote);
         slots.put("%charge_lines%", chargeLines.isEmpty()
-                ? MiniMessageUtil.parseOrPlain(settings().noChargesTextMiniMessage()) : VoidLines.joined(chargeLines));
-        return MiniMessageUtil.parseOrPlain(settings().infoLine(), values, slots);
+                ? MiniMessageUtil.parseOrPlain(settings().noChargesLine()) : VoidLines.joined(chargeLines));
+        return MiniMessageUtil.parseOrPlain(settings().questionLine(), values, slots);
     }
 
     /**
@@ -73,16 +73,16 @@ public class ReinstateVoidConfirmMenuConfig extends ScreenText<ReinstateVoidConf
         }
         InvestigationStatus comesBackAs = VoidRules.reinstatedStatus(statusBeforeVoid);
         if (comesBackAs != statusBeforeVoid) {
-            return MiniMessageUtil.parseOrPlain(settings().caseBackColdTextMiniMessage());
+            return MiniMessageUtil.parseOrPlain(settings().caseBackColdNote());
         }
-        return MiniMessageUtil.parseOrPlain(settings().caseBackAsTextMiniMessage(), Map.of(),
+        return MiniMessageUtil.parseOrPlain(settings().caseBackAsNote(), Map.of(),
                 Map.of("%status%", DisplayValues.statusComponent(comesBackAs)));
     }
 
     /** What reinstating does to the case, when its stored status could not be read: the general rule. */
     public @NotNull Component caseNoteNotKnown() {
         return kind == VoidKind.CASE
-                ? MiniMessageUtil.parseOrPlain(settings().caseNoteTextMiniMessage()) : Component.empty();
+                ? MiniMessageUtil.parseOrPlain(settings().caseBackGeneralNote()) : Component.empty();
     }
 
     /**
@@ -94,6 +94,6 @@ public class ReinstateVoidConfirmMenuConfig extends ScreenText<ReinstateVoidConf
     public @NotNull Component chargeLine(@NotNull Map<String, String> line, @NotNull String reason) {
         Map<String, String> values = new HashMap<>(line);
         values.put("%reason%", MiniMessageUtil.valueOr(reason, settings().noReasonText()));
-        return text(settings().chargeEntry(), values);
+        return text(settings().filedAgainEntry(), values);
     }
 }

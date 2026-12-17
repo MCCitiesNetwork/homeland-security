@@ -134,7 +134,7 @@ public class ReinstateVoidConfirmMenu extends ConfirmScreen {
             if (failure != null) {
                 return Outcome.done(StatusLine.error(VoidReplies.failureText(failure)));
             }
-            return Outcome.ok(text.text(text.settings().reinstatedResult(),
+            return Outcome.ok(text.text(text.settings().voidReinstatedResult(),
                     Map.of("%charges%", String.valueOf(charges.size()))), VoidedListMenu.class);
         });
     }

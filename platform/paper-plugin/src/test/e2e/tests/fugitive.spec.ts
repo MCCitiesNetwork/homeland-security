@@ -16,7 +16,7 @@ const inSolitary = (bot: Bot): boolean => { const p = at(bot); return p.x >= 60 
 
 /** Every count the action bar has shown, in seconds left of the sixty. */
 const countdown = (seen: Seen): number[] => seen.actionBars
-    .map(line => Number(/Return to your cell \| (\d+)s of 60s/.exec(line)?.[1]))
+    .map(line => Number(/Return to your cell\. You are marked a fugitive in (\d+) of 60 seconds\./.exec(line)?.[1]))
     .filter(count => !Number.isNaN(count));
 
 describe.serial('three prisoners who walk out and stay out', () => {
@@ -54,7 +54,7 @@ describe.serial('three prisoners who walk out and stay out', () => {
     }
     // Each of the three, so an escape the plugin did not see fails here, where it happened.
     for (const who of ['turnsIn', 'caught', 'dies'] as const) {
-      await until(`the countdown of ${who}`, () => seen[who].actionBars.some(line => /Return to your cell \| \d+s of 60s before you are marked a fugitive/.test(line)), seen[who]);
+      await until(`the countdown of ${who}`, () => seen[who].actionBars.some(line => /Return to your cell\. You are marked a fugitive in \d+ of 60 seconds\./.test(line)), seen[who]);
     }
   });
 
@@ -160,7 +160,7 @@ describe.serial('three prisoners who walk out and stay out', () => {
   test('every recapture is in the jail history', async ({ player }) => {
     for (const name of [names.turnsIn, names.caught, names.dies]) {
       const history = await follow(player, await open(player, `/hs player ${name}`), 'Jail History');
-      const events = labels(history).map(label => label.split(' | ')[0]);
+      const events = labels(history).map(label => label.split(' ')[0]);
       expect(events).toContain('RECAPTURE');
       expect(events).toContain('JAIL');
       expect(leaksInDialog(history)).toEqual([]);

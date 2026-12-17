@@ -6,5 +6,6 @@ title-area: 'CASE %case_reference%'
 # What this screen is called in its title. Placeholders: %section%
 title-subject: '%section% locked'
 
-# body/help text. placeholders (%current-progress%, %required-progress%, %section%)
-body-text: '<gray>You have not unlocked the <yellow>%section%</yellow> yet. Your current progress is <red>%current-progress%</red> out of <green>%required-progress%</green> required.</gray>'
+# What the dialog says. Placeholders: %current-progress%, %required-progress%, %section%
+# Replaces body-text, which is no longer read.
+locked-line: 'You have not unlocked the <#FFC24D>%section%</#FFC24D> yet. Your progress is <#FFE44D>%current-progress%</#FFE44D> out of the <#FFE44D>%required-progress%</#FFE44D> required.'

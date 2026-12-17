@@ -106,7 +106,7 @@ public class WeaponAttackMenu implements NavigableMenu {
                         attack instanceof ProjectileAttackDto
                                 ? MenuDialogs.text(current, line(settings.shotInfoMiniMessage())) : MenuDialogs.noLine(),
                         MenuDialogs.text(current, line(settings.weaponLabelMiniMessage())),
-                        hasWeapon ? MenuDialogs.noLine() : MenuDialogs.text(current, line(settings.noWeaponMiniMessage())),
+                        hasWeapon ? MenuDialogs.noLine() : MenuDialogs.text(current, line(settings.noWeaponLine())),
                         hasWeapon ? weaponDisplay(settings, weapon) : MenuDialogs.noLine()),
                 List.of(),
                 List.of(),

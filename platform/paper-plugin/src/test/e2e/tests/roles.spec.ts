@@ -67,7 +67,7 @@ test('a detective claims a case, and a second detective is told it is no longer 
   const unclaimed = await pageWith(player, await follow(player, await open(player, '/cases'), /^Unclaimed/), `${victim.username} Murder`);
   const confirm = await follow(player, unclaimed, new RegExp(`^${victim.username} Murder`));
   const file = await follow(player, confirm, 'Claim case');
-  expect(file.title).toBe(`CASE ${murder.reference} » Case file`);
+  expect(file.title).toBe(`CASE #${murder.reference} » Case file`);
   // A detective who is not staff has no admin screen, and cannot void.
   expect(labels(file)).not.toContain('Case admin');
   expect(labels(file)).not.toContain('Void case');
@@ -75,7 +75,7 @@ test('a detective claims a case, and a second detective is told it is no longer 
 
   const seen = watch(second.bot);
   second.chat(`/hs investigation open ${murder.reference}`);
-  await chatLine(seen, /This case is no longer available/);
+  await chatLine(seen, /Another detective already has this case\./);
   second.chat(`/hs investigation ${murder.reference}`);
   await wait(1200);
   expect(seen.dialogs.map(dialog => dialog.title)).toEqual([]);
@@ -90,7 +90,7 @@ test('somebody who may only read the board opens an unclaimed case without being
   const unclaimed = await pageWith(player, await follow(player, await open(player, '/cases'), /^Unclaimed/), `${victim.username} Murder`);
   const opened = await follow(player, unclaimed, new RegExp(`^${victim.username} Murder`));
 
-  expect(opened.title).toBe(`CASE ${murder.reference} » Case file`);
+  expect(opened.title).toBe(`CASE #${murder.reference} » Case file`);
   expect(labels(opened)).not.toContain('Claim case');
   expect(labels(opened)).not.toContain('Drop case');
   expect(labels(opened)).not.toContain('Void case');
@@ -114,7 +114,7 @@ test('Claim pressed after the detective node was taken away claims nothing and s
   // The list it was opened from needs the node too, so the refusal lands on the confirmation itself,
   // shown again without its button and with the reason.
   expect(shown).not.toBeNull();
-  expect(shown!.title).toBe(`CASE ${murder.reference} » Claim`);
+  expect(shown!.title).toBe(`CASE #${murder.reference} » Claim`);
   expect(labels(shown!)).not.toContain('Claim case');
   expect(shown!.body.join(' ')).toMatch(/aren't a detective/);
   expect(dbValue(`SELECT COUNT(*) FROM InvestigationDetective WHERE investigationUniqueIdentifier = '${murder.id}'`)).toBe('0');
@@ -201,7 +201,7 @@ test('the charge form sent after wanted.create was taken away files nothing, and
   // The same form from a player who still has the node is filed, so the press above was refused for the node.
   await grant(server, player.username, 'wanted.create');
   const filed = await follow(player, await open(player, `/hs wanted create ${crook.username}`), 'File Charges', typed);
-  expect(filed.body[0]).toMatch(/^✔ Charges filed/);
+  expect(filed.body[0]).toMatch(/^✔ Filed 1 wanted point against /);
   expect(dbValue(`SELECT COUNT(*) FROM WantedLevelHistory WHERE reason = '${reason}'`)).toBe('1');
 });
 
@@ -432,10 +432,10 @@ test('a detective who has not earned a part of a case is told how far they are, 
   for (const label of locked) {
     const caseFile = await open(player, `/hs investigation ${murder.reference}`);
     const notice = await follow(player, caseFile, label);
-    expect(notice.title).toMatch(new RegExp(`^CASE ${murder.reference} » .+ locked$`));
-    expect(notice.body.join(' ')).toMatch(/You have not unlocked the .+ yet\. Your current progress is \d+ out of \d+ required\./);
+    expect(notice.title).toMatch(new RegExp(`^CASE #${murder.reference} » .+ locked$`));
+    expect(notice.body.join(' ')).toMatch(/You have not unlocked the .+ yet\. Your progress is \d+ out of the \d+ required\./);
     const back = await follow(player, notice, /^« Back to/);
-    expect(back.title).toBe(`CASE ${murder.reference} » Case file`);
+    expect(back.title).toBe(`CASE #${murder.reference} » Case file`);
   }
   expect(seen.chat.filter(line => /unlock|progress|locked/i.test(line))).toEqual([]);
 });

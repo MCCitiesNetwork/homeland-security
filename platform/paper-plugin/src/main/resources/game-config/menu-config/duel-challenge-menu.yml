@@ -6,23 +6,23 @@ title-area: 'DUEL'
 # The subject part of the title, after the area. Screens opened from here name it on their back button (MiniMessage). Same placeholders as title-area.
 title-subject: 'Challenge a Player'
 # First body line (MiniMessage). Placeholders: %duration% (how long a duel lasts), %expiry% (how long a challenge waits for an answer)
-info-minimessage: '<gray>A duel lasts <white>%duration%<gray>. While it lasts, a kill between the two of you opens no case.'
+info-minimessage: 'A duel lasts <#FFE44D>%duration%</#FFE44D>. While it lasts, a kill between the two of you opens no case.'
 # Second body line (MiniMessage). Same placeholders as info-minimessage.
-rule-minimessage: '<gray>Neither of you can be in a fight when it starts. The other player has <white>%expiry%<gray> to accept.'
+rule-minimessage: 'Neither of you can be in a fight when it starts. The other player has <#FFE44D>%expiry%</#FFE44D> to accept.'
 # Body line shown when the player is already in a duel (MiniMessage). Placeholders: %opponent_name%, %time_left%, and those of info-minimessage
-current-duel-minimessage: '<gray>You are in a duel with <white>%opponent_name%<gray> for another <white>%time_left%<gray>.'
+current-duel-minimessage: 'You are in a duel with <#FFC24D>%opponent_name%</#FFC24D> for another <#FFE44D>%time_left%</#FFE44D>.'
 # Label of the name box (MiniMessage).
-name-label: 'Player <gray>(name)'
+name-label: 'Player <#9AA4BA>(name)</#9AA4BA>'
 # Text of the button that sends the challenge. The button's role sets its colour (MiniMessage).
 send-label: 'Send Challenge'
 # Status line once the challenge is sent, on the screen the form was opened from. Placeholders: %player_name% (who was challenged), and those of info-minimessage
 sent-status: 'Challenge sent to %player_name%. They have %expiry% to accept.'
-# Status line when the name box is empty. Same placeholders as info-minimessage.
-missing-name-status: 'Player: write the name of an online player.'
-# Status line when nobody online has the typed name. Placeholders: %player_name% (the name typed), and those of info-minimessage
-offline-status: 'Player: %player_name% is not online.'
-# Status line when the player typed their own name. Same placeholders as info-minimessage.
-self-status: 'Player: you cannot duel yourself.'
+# Status line when the name box is empty. Same placeholders as info-minimessage. Replaces missing-name-status, which is no longer read.
+missing-name-result: 'Write the name of an online player.'
+# Status line when nobody online has the typed name. Placeholders: %player_name% (the name typed), and those of info-minimessage. Replaces offline-status, which is no longer read.
+offline-result: 'Player %player_name% is not online.'
+# Status line when the player typed their own name. Same placeholders as info-minimessage. Replaces self-status, which is no longer read.
+self-result: 'You cannot duel yourself.'
 # Status line when the player is already in a duel. Same placeholders as info-minimessage.
 already-duelling-status: 'You are already in a duel. End it with /duel end first.'
 # Status line when the player is in a fight. Same placeholders as info-minimessage.

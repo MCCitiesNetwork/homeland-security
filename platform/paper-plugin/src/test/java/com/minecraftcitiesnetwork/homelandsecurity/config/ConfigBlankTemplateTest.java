@@ -152,13 +152,13 @@ class ConfigBlankTemplateTest {
         Assertions.assertThat(ConfigBlankSwitchTest.read(GAME + "processing-guide-config.yml", ProcessingGuideSettings.class,
                 "actionbar-minimessage", "").getActionBar(Map.of())).isEmpty();
         Assertions.assertThat(ConfigBlankSwitchTest.read(GAME + "jailing-config.yml", JailingSettings.class,
-                "fugitive-grace-actionbar-minimessage", "").getFugitiveGraceActionBar(Map.of())).isEmpty();
+                "fugitive-grace-line", "").getFugitiveGraceActionBar(Map.of())).isEmpty();
         Assertions.assertThat(ConfigBlankSwitchTest.read(GAME + "jailing-config.yml", JailingSettings.class, Map.of())
                 .getFugitiveGraceActionBar(Map.of())).isPresent();
 
         String steps = GAME + "investigation-steps-config.yml";
         InvestigationStepsConfig noStepBars = new InvestigationStepsConfig(ConfigBlankSwitchTest.read(steps, InvestigationStepsSettings.class,
-                Map.of("visit-scene-actionbar-minimessage", "", "all-steps-complete-actionbar-minimessage", "")));
+                Map.of("visit-scene-actionbar-line", "", "all-steps-complete-actionbar-minimessage", "")));
         Assertions.assertThat(noStepBars.getStepActionBar("visit-scene", Map.of())).isEmpty();
         Assertions.assertThat(noStepBars.getStepActionBar("search-scene", Map.of())).isPresent();
         Assertions.assertThat(noStepBars.getStepActionBar("not-a-step", Map.of())).as("a step with no texts").isEmpty();

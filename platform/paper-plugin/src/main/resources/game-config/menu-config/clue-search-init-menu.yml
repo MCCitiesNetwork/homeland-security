@@ -1,17 +1,17 @@
-# The title's area, before the subject. Placeholder: %investigation_id%, the case reference.
-title-area: 'CASE %investigation_id%'
+# The title's area, before the subject. Placeholder: %case_reference%, the case reference with its #.
+title-area: 'CASE %case_reference%'
 
 # The title's subject, after the area
 title-subject: 'Search the Body'
 
 # The MiniMessage name of the clue, includes %clue_name% placeholder
-clue-name-minimessage: '<yellow><b>%clue_name%</b></yellow>'
+clue-name-minimessage: '<b><#FFC24D>%clue_name%</#FFC24D></b>'
 
 # The MiniMessage description of the clue, includes %clue_description% placeholder
-clue-description-minimessage: '<white>%clue_description%</white>'
+clue-description-minimessage: '%clue_description%'
 
 # The MiniMessage formatted owner info section, includes %owner_name% placeholder
-owner-info-mini-message: '<dark_gray>Owned by: <white>%owner_name%</white></dark_gray>'
+owner-info-mini-message: '<#9AA4BA>Owned by:</#9AA4BA> <#FFC24D>%owner_name%</#FFC24D>'
 
 # The height of the corpse head display in the clue menu
 corpse-head-display-height: 20
@@ -22,8 +22,8 @@ corpse-head-display-width: 20
 # Label of the button that starts the search. Its colour comes from dialog-style.yml.
 start-search-label: 'Start Search'
 
-# The tooltip for the start search button
-start-search-button-tooltip: '<gray>Click to begin tracking this clue'
+# The tooltip for the start search button. Replaces start-search-button-tooltip, which is no longer read.
+start-search-tooltip: 'Click to start searching the body for clues.'
 
 # Shown at the top of the screen when the case has already been searched
 already-searched-status: 'This case has already been searched.'

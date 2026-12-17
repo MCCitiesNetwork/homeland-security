@@ -1,8 +1,8 @@
 # The MiniMessage description of the object
-description-mini-message: '<gray>Scan clues to solve your case!</gray>'
+description-mini-message: 'Scan clues to solve your case!'
 
 # The MiniMessage name of the object
-name-mini-message: '<blue>Forensic Scanner</blue>'
+name-mini-message: '<#FFC24D>Forensic Scanner</#FFC24D>'
 
 # The namespace of the object
 namespace: 'police'

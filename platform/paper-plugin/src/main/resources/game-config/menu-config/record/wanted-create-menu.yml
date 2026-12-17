@@ -2,10 +2,10 @@
 title-area: 'RECORD %player_name%'
 # The subject part of the title, after the area. Same placeholders as title-area.
 title-subject: 'File Charges'
-# Line above the inputs (MiniMessage). Same placeholders as title-area.
-info-text-minimessage: '<gray>Filing against <white>%player_name% <dark_gray>| <gray>Officer: <white>%officer_name%'
+# Line above the inputs (MiniMessage). Replaces info-text-minimessage, which is no longer read. Same placeholders as title-area.
+filing-line: 'Filing wanted points against <#FFC24D>%player_name%</#FFC24D>. Officer: <#FFC24D>%officer_name%</#FFC24D>'
 # Label of the reason box (MiniMessage). Same placeholders as title-area.
-reason-label-minimessage: '<gray>Reason'
+reason-label-minimessage: 'Reason'
 # Longest reason that can be typed.
 reason-input-max-length: 128
 # Lines the reason box holds.
@@ -13,7 +13,7 @@ reason-input-lines: 3
 # Height of the reason box in pixels, about 12 a line. Raise it if the lines look cramped.
 reason-input-height: 36
 # Label of the victim box (MiniMessage). The name typed there has to belong to a real account; it is stored as that account's UUID.
-victim-label-minimessage: '<gray>Victim'
+victim-label-minimessage: 'Victim'
 # Longest victim name that can be typed. A UUID needs 36.
 victim-input-max-length: 36
 # Label of the jail time box (MiniMessage): how much time this charge adds to the sentence the player serves when next jailed. Written as 30m, 2h or 1d, in whole minutes, or 0 for none. Every charge filed here is one wanted point.
@@ -28,10 +28,10 @@ fine-label: 'Fine <gray>(whole dollars)'
 fine-initial: '0'
 # Text of the button that files the charges.
 file-label: 'File Charges'
-# Status line once the charges are filed, on the screen the form was opened from, or on the criminal record of the player when the form was opened by the command. Placeholders: %player_name%, %officer_name%, %victim_name%, %amount% (always 1), %sentence% (the jail time the charge adds), %fine% (what the charge will be fined), %wanted_level%
-filed-status: 'Charges filed against %player_name%: +%amount% wanted point, %sentence% of jail time and a %fine% fine. Now at %wanted_level%.'
-# Shown, as a warning, instead of filed-status when a fine was typed while fines are switched off in fines-config.yml. The charge keeps its fine, and a jailing levies it only if fines are switched on by then. Without Treasury a fine is still owed and is collected once Treasury runs, so filed-status is shown. Same placeholders as filed-status.
-filed-fines-off-result: 'Charges filed against %player_name%: +%amount% wanted point, %sentence% of jail time and a %fine% fine. Now at %wanted_level%. Fines are switched off now, so the fine is levied only if they are switched on before the jailing.'
+# Status line once the wanted point is filed, on the screen the form was opened from, or on the criminal record of the player when the form was opened by the command. Replaces filed-status, which is no longer read. Placeholders: %player_name%, %officer_name%, %victim_name%, %amount% (always 1), %sentence% (the jail time the wanted point adds), %fine% (what the wanted point will be fined), %wanted_level%
+filed-result: 'Filed %amount% wanted point against %player_name%: %sentence% of jail time and a %fine% fine. They are now at wanted level %wanted_level%.'
+# Shown, as a warning, instead of filed-result when a fine was typed while fines are switched off in fines-config.yml. The wanted point keeps its fine, and a jailing levies it only if fines are switched on by then. Without Treasury a fine is still owed and is collected once Treasury runs, so filed-result is shown. Replaces filed-fines-off-result, which is no longer read. Same placeholders as filed-result.
+filed-without-fines-result: 'Filed %amount% wanted point against %player_name%: %sentence% of jail time and a %fine% fine. They are now at wanted level %wanted_level%. Fines are switched off, so the fine is levied only if they are switched on before the jailing.'
 # Status line when the reason box is empty. Same placeholders as title-area.
 missing-reason-status: 'Reason: write what the charges are for.'
 # Status line when the victim box is empty. Same placeholders as title-area.

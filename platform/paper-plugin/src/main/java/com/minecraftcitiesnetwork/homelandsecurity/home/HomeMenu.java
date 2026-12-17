@@ -84,7 +84,7 @@ public class HomeMenu implements NavigableMenu {
                 current,
                 Breadcrumb.title(current, text.area(), text.title()),
                 status,
-                List.of(MenuDialogs.text(current, text.text(text.settings().summaryMiniMessage()))),
+                List.of(MenuDialogs.text(current, text.text(text.settings().summaryLine()))),
                 List.of(),
                 HomeEntry.allowed(viewer::hasPermission).stream()
                         .map(entry -> button(entry, current))

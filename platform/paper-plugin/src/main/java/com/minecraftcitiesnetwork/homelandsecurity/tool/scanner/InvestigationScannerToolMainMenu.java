@@ -148,7 +148,7 @@ public class InvestigationScannerToolMainMenu implements NavigableMenu {
         }
 
         for (InventoryClues.Carried piece : carried) {
-            list = list.append(Component.newline()).append(text.text(settings.carriedEvidenceLineMiniMessage(), Map.of(
+            list = list.append(Component.newline()).append(text.text(settings.carriedEvidenceEntry(), Map.of(
                     "%clue_name%", plainText.serialize(piece.clue().keyedDescribable().name()),
                     "%case%", caseNameOf(piece.investigationId()))));
         }
@@ -159,7 +159,7 @@ public class InvestigationScannerToolMainMenu implements NavigableMenu {
     private @NotNull String caseNameOf(@NotNull UUID investigationId) {
         return investigationManager.getInvestigation(investigationId)
                 .map(investigation -> PlainTextComponentSerializer.plainText().serialize(investigation.title()))
-                .orElseGet(() -> CaseReference.of(investigationId));
+                .orElseGet(() -> CaseReference.label(investigationId));
     }
 
     /**

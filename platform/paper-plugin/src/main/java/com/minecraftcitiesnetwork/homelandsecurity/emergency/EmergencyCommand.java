@@ -147,8 +147,8 @@ public final class EmergencyCommand {
                     Messages.value("count", String.valueOf(reports.size())));
             for (EmergencyReportDto dto : reports) {
                 Messages.send(sender, MessageKeys.EMERGENCY_LIST_ENTRY,
-                        Messages.value("reference", CaseReference.of(dto.id())),
-                        Messages.value("case", CaseReference.of(dto.investigationId())),
+                        Messages.value("reference", CaseReference.label(dto.id())),
+                        Messages.value("case", CaseReference.label(dto.investigationId())),
                         Messages.value("reporter", PlayerNames.displayName(dto.reporterId())));
             }
         });
@@ -205,9 +205,9 @@ public final class EmergencyCommand {
         // milliseconds. CaseReference, PlayerNames and DisplayValues each already exist
         // to keep those off a player's screen.
         Messages.send(sender, MessageKeys.EMERGENCY_REPORT_HEADER,
-                Messages.value("reference", CaseReference.of(dto.id())));
+                Messages.value("reference", CaseReference.label(dto.id())));
         Messages.send(sender, MessageKeys.EMERGENCY_REPORT_CASE,
-                Messages.value("case", CaseReference.of(dto.investigationId())));
+                Messages.value("case", CaseReference.label(dto.investigationId())));
         Messages.send(sender, MessageKeys.EMERGENCY_REPORT_REPORTER,
                 Messages.value("reporter", PlayerNames.displayName(dto.reporterId())));
         Messages.send(sender, MessageKeys.EMERGENCY_REPORT_CREATED,

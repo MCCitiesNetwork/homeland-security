@@ -17,7 +17,7 @@ test('a player who consented to being killed dies without a case, and is told wh
   await gather(server, [player.username, victim.username]);
 
   victim.chat('/hs consent on');
-  expect(await chatLine(v, /You have consented to being killed/)).toContain('Your death will open no case');
+  expect(await chatLine(v, /Consent on\./)).toContain('no case is opened and nobody is charged');
   await hit(server, player.username, victim.username, 100);
   await settle();
 
@@ -31,7 +31,7 @@ test('a player who consented and struck back is not charged', async ({ player, s
   await gather(server, [player.username, victim.username]);
 
   victim.chat('/hs consent on');
-  await chatLine(v, /You have consented/);
+  await chatLine(v, /Consent on\./);
   await hit(server, player.username, victim.username, 2);
   expect(await chatLine(v, /is attacking you/)).toContain('You may defend yourself');
   await hit(server, victim.username, player.username, 100);
@@ -49,9 +49,9 @@ test('withdrawing consent makes the next killing a crime again', async ({ player
   await gather(server, [player.username, victim.username]);
 
   victim.chat('/hs consent on');
-  await chatLine(v, /You have consented/);
+  await chatLine(v, /Consent on\./);
   victim.chat('/hs consent off');
-  expect(await chatLine(v, /You have withdrawn your consent/)).toContain('investigated as a crime again');
+  expect(await chatLine(v, /Consent off\./)).toContain('Your death will be investigated as a crime again');
   await hit(server, player.username, victim.username, 100);
 
   await casesAboutUntil(victim.username, 1);
@@ -63,7 +63,7 @@ test('consent is asked of the one who dies, not the one who kills', async ({ pla
   await gather(server, [player.username, victim.username]);
 
   player.chat('/hs consent on');
-  await chatLine(k, /You have consented/);
+  await chatLine(k, /Consent on\./);
   await hit(server, player.username, victim.username, 100);
 
   await casesAboutUntil(victim.username, 1);
@@ -88,13 +88,13 @@ test('anybody can ask whether another player has consented', async ({ player, cr
   const a = watch(player.bot), o = watch(other.bot);
 
   player.chat(`/hs consent ${other.username}`);
-  expect(await chatLine(a, /hasn't consented to being killed/)).toContain(other.username);
+  expect(await chatLine(a, /has consent off/)).toContain(other.username);
   other.chat('/consent on');
-  await chatLine(o, /You have consented/);
+  await chatLine(o, /Consent on\./);
   player.chat(`/consent ${other.username}`);
-  expect(await chatLine(a, /has consented to being killed/)).toContain('Their death would open no case');
+  expect(await chatLine(a, /has consent on/)).toContain('Their death would open no case');
   player.chat('/hs consent');
-  expect(await chatLine(a, /You haven't consented to being killed/)).toContain('/consent on');
+  expect(await chatLine(a, /Consent is off/)).toContain('/consent on');
   player.chat('/hs consent somebody_not_here');
   expect(await chatLine(a, /isn't online to check/)).toContain('somebody_not_here');
 });
@@ -102,14 +102,14 @@ test('anybody can ask whether another player has consented', async ({ player, cr
 test('consent is kept when the player leaves and comes back', async ({ player }) => {
   const seen = watch(player.bot);
   player.chat('/hs consent on');
-  await chatLine(seen, /You have consented/);
+  await chatLine(seen, /Consent on\./);
   await dbUntil('the stored consent', `SELECT consentToKills FROM PlayerSettings WHERE playerUniqueIdentifier = '${uuidOf(player.bot)}'`, rows => rows[0]?.[0] === '1');
   seen.stop();
 
   await player.rejoin();
   const again = watch(player.bot);
   player.chat('/hs consent');
-  expect(await chatLine(again, /You have consented to being killed/)).toContain('/consent off');
+  expect(await chatLine(again, /Consent is on/)).toContain('/consent off');
 });
 
 // ---------------------------------------------------------------- duels
@@ -132,7 +132,7 @@ test('a challenge tells both, and accepting it starts the duel for both', async 
   expect(await chatLine(a, /You challenged/)).toContain(rival.username);
   const received = await chatLine(b, /challenged you to a duel/);
   expect(received).toContain(player.username);
-  expect(received).toContain('a kill between you two opens no case');
+  expect(received).toContain('Kills between you open no case while it lasts');
   expect(received).toMatch(/\[View\].*\[Accept\].*\[Decline\]/);
 
   rival.chat(`/duel accept ${player.username}`);
@@ -270,9 +270,9 @@ test('an outsider who hits a duellist ends the duel for all three, and the outsi
 
   await hit(server, outsider.username, rival.username, 3);
 
-  expect(await chatLine(a, /is over, because .* got involved/)).toContain(outsider.username);
-  expect(await chatLine(b, /is over, because .* got involved/)).toContain(outsider.username);
-  expect(await chatLine(c, /is over, because you got involved/)).toMatch(/The duel between/);
+  expect(await chatLine(a, /is over because .* got involved/)).toContain(outsider.username);
+  expect(await chatLine(b, /is over because .* got involved/)).toContain(outsider.username);
+  expect(await chatLine(c, /is over because you got involved/)).toMatch(/The duel between/);
   await until('the flashing line above the hotbar', () => a.actionBars.some(line => /DUEL INTERRUPTED/.test(line)), a);
   expect(c.actionBars.some(line => /DUEL INTERRUPTED/.test(line))).toBe(true);
 
@@ -289,8 +289,8 @@ test('a duellist who hits an outsider ends the duel too', async ({ player, serve
 
   await hit(server, player.username, outsider.username, 3);
 
-  expect(await chatLine(a, /is over, because .* got involved/)).toContain(outsider.username);
-  expect(await chatLine(b, /is over, because .* got involved/)).toContain(outsider.username);
+  expect(await chatLine(a, /is over because .* got involved/)).toContain(outsider.username);
+  expect(await chatLine(b, /is over because .* got involved/)).toContain(outsider.username);
 });
 
 test('a duellist who dies to something else ends the duel without a promise about a case', async ({ player, server, createPlayer }) => {
@@ -301,8 +301,8 @@ test('a duellist who dies to something else ends the duel without a promise abou
 
   await server.execute(`kill ${rival.username}`);
 
-  expect(await chatLine(a, /is over, because one of you died/)).toContain(rival.username);
-  await chatLine(b, /is over, because one of you died/);
+  expect(await chatLine(a, /is over because one of you died/)).toContain(rival.username);
+  await chatLine(b, /is over because one of you died/);
   expect(a.chat.filter(line => /no case was opened/.test(line))).toEqual([]);
 });
 
@@ -328,7 +328,7 @@ test('after three kills of one player the killer cannot hurt them again, and is 
     await hit(server, player.username, victim.username, 100);
     await casesAboutUntil(victim.username, kill);
   }
-  expect(await chatLine(k, /You have reached the kill limit against/)).toContain(victim.username);
+  expect(await chatLine(k, /You've reached the kill limit against/)).toContain(victim.username);
 
   await gather(server, [player.username, victim.username]);
   await wait(400);
@@ -338,7 +338,7 @@ test('after three kills of one player the killer cannot hurt them again, and is 
   await hit(server, player.username, victim.username, 100);
   await settle();
 
-  expect(await chatLine(k, /You can't hurt .* yet/)).toContain(victim.username);
+  expect(await chatLine(k, /You can't hurt .* for another/)).toContain(victim.username);
   expect(before).toBeGreaterThan(0);
   expect(victim.bot.health).toBe(before);
   expect(casesAbout(victim.username)).toBe(3);

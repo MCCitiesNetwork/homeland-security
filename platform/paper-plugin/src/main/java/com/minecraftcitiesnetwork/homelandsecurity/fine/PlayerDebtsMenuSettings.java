@@ -16,7 +16,7 @@ public record PlayerDebtsMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
         @Setting("owed-line") @Required @NotNull String owedLine,
-        @Setting("row-minimessage") @Required @NotNull String rowMiniMessage,
+        @Setting("row-entry") @Required @NotNull String rowEntry,
         @Setting("none-minimessage") @Required @NotNull String noneMiniMessage,
         @Setting("unnamed-government-text") @Required @NotNull String unnamedGovernmentText,
         @Setting("gone-status") @Required @NotNull String goneStatus

@@ -7,7 +7,7 @@ title-area: 'PLAYER %player_name%'
 # The subject part of the title, after the area (MiniMessage). Placeholders: %player_name%
 title-subject: 'Adjust Sentence'
 # Body above the inputs (MiniMessage). Placeholders: %player_name%, %remaining% (time left now)
-info-minimessage: '<gray><white>%player_name%<gray> has <white>%remaining%<gray> left. Add takes the time typed onto it, Reduce takes it off, and Set makes it the time left. Taking it to nothing releases them.'
+info-minimessage: '<#FFC24D>%player_name%</#FFC24D> has <#FFE44D>%remaining%</#FFE44D> left. Add takes the time typed onto it, Reduce takes it off, and Set makes it the time left. Taking it to nothing releases them.'
 # Label of the change option (MiniMessage).
 adjustment-input-label: 'Change'
 # The option that adds the time typed (MiniMessage).
@@ -24,8 +24,8 @@ duration-input-max-length: 16
 confirm-label: 'Adjust Sentence'
 # Status line when the duration box is not a length of time.
 duration-refused-status: 'Time takes a length such as 30m, 2h or 1d.'
-# Status line after the change. Placeholders: %player_name%, %from%, %to% (time left before and after)
-adjusted-status: 'Sentence of %player_name%: %from% left, now %to%.'
+# Status line after the change. Replaces adjusted-status, which is no longer read. Placeholders: %player_name%, %from%, %to% (time left before and after)
+adjusted-result: 'Changed the sentence of %player_name%. The time left went from %from% to %to%.'
 # Status line after a change that ended the sentence. Placeholders: %player_name%, %from%
 ended-status: 'Sentence of %player_name% ended with %from% left. They have been released.'
 # Status line when the player is no longer serving a sentence. Placeholders: %player_name%

@@ -346,7 +346,7 @@ class ConfigBlankSwitchTest {
         Assertions.assertThat(blank.getInvestigationReportedNotification(Map.of(), "")).isEmpty();
 
         DetectiveNotificationSettings absent = readWithout(resource, DetectiveNotificationSettings.class, "investigation-cold-minimessage");
-        Assertions.assertThat(absent.investigationColdMiniMessage()).startsWith("<prefix> <white>%investigation_title%");
+        Assertions.assertThat(absent.investigationColdMiniMessage()).startsWith("<prefix> <#FFC24D>%investigation_title%");
         Assertions.assertThat(absent.getInvestigationColdNotification(Map.of())).isPresent();
 
         ToolNotificationSettings tool = read("game-config/notification-config/tool-notifications-config.yml",
@@ -401,7 +401,7 @@ class ConfigBlankSwitchTest {
         BatonToolSettings absent = readWithout(resource, BatonToolSettings.class,
                 "nexo-identifier", "item-lore-mini-message", "custom-model-data-component-tags");
         Assertions.assertThat(absent.nexoIdentifier()).isEqualTo("hs_baton");
-        Assertions.assertThat(absent.itemLoreMiniMessage()).contains("<yellow>Type:</yellow> <white>Melee Weapon</white>");
+        Assertions.assertThat(absent.itemLoreMiniMessage()).contains("<#9AA4BA>Type:</#9AA4BA> Melee Weapon");
         Assertions.assertThat(absent.customModelDataComponentStrings()).containsExactly("baton_model");
 
         BatonToolSettings blank = read(resource, BatonToolSettings.class, Map.of("nexo-identifier", "", "custom-model-data-component-tags", ""));

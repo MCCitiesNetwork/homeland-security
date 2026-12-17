@@ -15,7 +15,7 @@ public record MinigameListMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
         @Setting("count-minimessage") @Required @NotNull String countMiniMessage,
-        @Setting("row-minimessage") @Required @NotNull String rowMiniMessage,
+        @Setting("row-entry") @Required @NotNull String rowEntry,
         @Setting("empty-minimessage") @Required @NotNull String emptyMiniMessage,
         @Setting("pending-state") @Required @NotNull String pendingState,
         @Setting("running-state") @Required @NotNull String runningState,

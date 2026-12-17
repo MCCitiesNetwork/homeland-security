@@ -3,8 +3,8 @@ title-area: 'RECORD %player_name%'
 # The subject part of the title, after the area. Screens opened from here name it on their back button. Placeholders: %player_name%, %investigation_count%
 title-subject: 'Cases (%investigation_count%)'
 # Label showing the player name. Placeholders: %player_name%
-player-name-minimessage: '<gray>Subject Name: <white>%player_name%'
+player-name-minimessage: '<gray>Subject Name:</gray> <#FFC24D>%player_name%</#FFC24D>'
 # Shown in the body when there are no cases on the record
-no-investigations-message-minimessage: '<gray><i>No cases on file for this subject'
+no-investigations-message-minimessage: 'No cases on file for this subject'
 # One investigation row, its name tinted with the status colour. Placeholders: %status_color%, %status% (styled), %title%, %reference% (literal)
 investigation-entry-minimessage: '%status_color%%title%'

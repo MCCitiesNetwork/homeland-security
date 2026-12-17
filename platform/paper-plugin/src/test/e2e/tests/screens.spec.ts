@@ -91,7 +91,7 @@ function crawlSuite(label: string, roots: (name: Record<string, string>) => stri
       await chatLine(seen, /You were killed/);
       await wait(800);
       victim.chat('/911');
-      await chatLine(seen, /Emergency reported/);
+      await chatLine(seen, /You reported .+'s corpse\. Detectives have been notified/);
       seen.stop();
       if (staff) {
         await player.makeOp();

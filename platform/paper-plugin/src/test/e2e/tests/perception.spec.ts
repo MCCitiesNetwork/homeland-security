@@ -91,7 +91,7 @@ describe.serial('a prisoner who walks out is warned by sound as the minute runs 
       await walkPast(server, crook.bot, crook.username, 31.2, true);
       expect(inJail(crook.bot)).toBe(false);
       await until('the bell', () => heard(heardBy, grace.bell, 1, 1), seen, 8000);
-      await until('the countdown on the action bar', () => seen.actionBars.some(line => /of 30s before you are marked a fugitive/.test(line)), seen);
+      await until('the countdown on the action bar', () => seen.actionBars.some(line => /^Return to your cell\. You are marked a fugitive in \d+ of 30 seconds\.$/.test(line)), seen);
     } finally {
       await restoreConfig(server, 'jailing-config.yml', original);
     }

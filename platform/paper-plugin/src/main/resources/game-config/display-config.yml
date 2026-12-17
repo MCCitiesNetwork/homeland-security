@@ -5,29 +5,29 @@
 # cannot take markup - a plain chat line, a dialog title - fall back to the words without it.
 
 # Shown for an investigation a detective has claimed and is working
-status-open: '<green>Open'
+status-open: '<#44E06A>Open'
 # Shown for a closed, solved case
-status-solved: '<green>Solved'
+status-solved: '<#44E06A>Solved'
 # Shown for a reported case no detective has claimed yet
-status-reported: '<yellow>Reported'
+status-reported: '<#FFB000>Reported'
 # Shown for a crime that happened but was never reported
-status-not-reported: '<gray>Not reported'
+status-not-reported: '<#FF4D4D>Not reported'
 # Shown for an archived, cold case
-status-cold: '<blue>Cold case'
+status-cold: '<#9AA4BA>Cold case'
 # Shown once the scene has been searched
-status-searched: '<aqua>Searched'
+status-searched: '<#FFE44D>Searched'
 
 # Cause of death: killed with a held weapon
-death-cause-melee: '<red>Melee attack'
+death-cause-melee: '<#FF4D4D>Melee attack'
 # Cause of death: killed by a projectile
-death-cause-shot: '<red>Shot'
+death-cause-shot: '<#FF4D4D>Shot'
 # Cause of death: killed by a creature
-death-cause-entity: '<gold>Killed by a creature'
+death-cause-entity: '<#FFB000>Killed by a creature'
 # Cause of death: could not be determined
-death-cause-unknown: '<gray>Undetermined'
+death-cause-unknown: '<#9AA4BA>Undetermined'
 # Cause of death: killed by the world - a fall, lava, a cactus - after a player knocked, pulled or
 # launched them into it. Which hazard it was is on the attack's own screen.
-death-cause-hazard: '<red>Knocked into a hazard'
+death-cause-hazard: '<#FF4D4D>Knocked into a hazard'
 
 # What a hazard is called wherever a case names one: a fall, and landing on a dripstone spike
 hazard-fall: 'A fall'
@@ -76,22 +76,22 @@ attack-type-anonymous-melee: 'Unknown blow'
 attack-type-anonymous-projectile: 'Unknown projectile'
 
 # Shown where a yes/no fact is true, e.g. self-defence confirmed. Blank shows Yes.
-yes-text: '<green>Yes'
+yes-text: '<#44E06A>Yes'
 # Shown where a yes/no fact is false. Blank shows No.
-no-text: '<red>No'
+no-text: '<#FF4D4D>No'
 
 # Java date pattern for every timestamp shown to a player.
 # An invalid or blank pattern falls back to yyyy-MM-dd HH:mm
 date-format: 'yyyy-MM-dd HH:mm'
 # Colour tag lists tint a case name with instead of writing the status word, e.g. <green>
-status-color-open: '<green>'
+status-color-open: '<#44E06A>'
 # Colour tag for solved case names in lists
-status-color-solved: '<dark_green>'
+status-color-solved: '<#44E06A>'
 # Colour tag for reported case names in lists
-status-color-reported: '<yellow>'
+status-color-reported: '<#FFB000>'
 # Colour tag for unreported case names in lists
-status-color-not-reported: '<gray>'
+status-color-not-reported: '<#FF4D4D>'
 # Colour tag for cold case names in lists
-status-color-cold: '<red>'
+status-color-cold: '<#9AA4BA>'
 # Colour tag for searched case names in lists
-status-color-searched: '<aqua>'
+status-color-searched: '<#FFE44D>'

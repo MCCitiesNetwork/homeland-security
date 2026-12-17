@@ -156,7 +156,7 @@ public class MurderInvestigationClueListMenu extends ListScreen<Clue<?>> impleme
         ScreenText<InvestigationClueListMenuSettings> text = text();
         PlainTextComponentSerializer plainText = PlainTextComponentSerializer.plainText();
         Component label = text.text(
-                MiniMessageUtil.composeTemplate(text.settings().clueItemButtonMiniMessage(),
+                MiniMessageUtil.composeTemplate(text.settings().clueEntry(),
                         Map.of("%clue_reveal%", revealTemplateFor(text.settings(), clue))),
                 Map.of("%clue_name%", plainText.serialize(clue.keyedDescribable().name()),
                         "%owner_name%", ownerNameFor(clue)));
@@ -183,9 +183,9 @@ public class MurderInvestigationClueListMenu extends ListScreen<Clue<?>> impleme
     private static @NotNull String revealTemplateFor(@NotNull InvestigationClueListMenuSettings settings,
                                                      @NotNull Clue<?> clue) {
         if (!(clue instanceof OwnedClue<?>)) {
-            return settings.clueRevealUnknownMiniMessage();
+            return settings.clueUnknownOwnerEntry();
         }
-        return clue instanceof Corpse<?> ? settings.clueRevealCorpseMiniMessage() : settings.clueRevealItemMiniMessage();
+        return clue instanceof Corpse<?> ? settings.clueCorpseOwnerEntry() : settings.clueItemOwnerEntry();
     }
 
     /** The owner's name, or empty for a clue that has none. */

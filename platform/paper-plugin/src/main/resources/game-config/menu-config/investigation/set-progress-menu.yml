@@ -8,14 +8,16 @@ title-area: 'CASE %case_reference%'
 # The subject part of the title, after the area (MiniMessage). Placeholders: as the area
 title-subject: 'Progress of %detective_name%'
 # Body above the box (MiniMessage). Placeholders: as the area (%progress% is their progress points now)
-info-line: '<gray><white>%detective_name%<gray> has <white>%progress%<gray> progress point%progress_s% on case <white>%case_reference%<gray>. Type the number they should have.'
+# Replaces info-line, which is no longer read.
+progress-line: '<#FFC24D>%detective_name%</#FFC24D> has <#FFE44D>%progress%</#FFE44D> progress point%progress_s% on case <#FFC24D>%case_reference%</#FFC24D>. Type the number they should have.'
 # Label of the box, with its format in grey (MiniMessage).
-progress-input-label: 'Progress points <gray>(0 or more)'
+progress-input-label: 'Progress points <#9AA4BA>(0 or more)'
 # Button that sets the progress (MiniMessage).
 confirm-label: 'Set Progress'
 # Status line when the box is not a whole number of 0 or more.
 refused-status: 'Progress points take a whole number of 0 or more, such as 12.'
 # Status line on Case Admin once the progress is set. Placeholders: %from%, %to%, and those of the area
-updated-status: 'Progress of %detective_name%: %from% to %to%.'
+# Replaces updated-status, which is no longer read.
+updated-result: 'Set the progress of %detective_name% from %from% to %to%.'
 # Status line on Case Admin when the player is no longer a detective on the case. Placeholders: as the area
 not-on-case-status: '%detective_name% is no longer a detective on this case.'

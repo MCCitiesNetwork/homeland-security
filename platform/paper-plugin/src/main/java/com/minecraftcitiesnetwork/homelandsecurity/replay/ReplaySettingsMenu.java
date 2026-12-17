@@ -142,7 +142,7 @@ public class ReplaySettingsMenu implements NavigableMenu {
     /** The case {@code replay} replays, or the replay's own reference for a replay of something else. */
     private static @NotNull String caseReferenceOf(@NotNull Replay replay) {
         if (replay instanceof InvestigationReplayImp<?> investigationReplay) {
-            return CaseReference.of(investigationReplay.investigation().uniqueIdentifier());
+            return CaseReference.label(investigationReplay.investigation().uniqueIdentifier());
         }
         return CaseReference.of(replay.uniqueIdentifier());
     }

@@ -21,7 +21,7 @@ public record ClueSearchInitMenuSettings(
         @Setting("corpse-head-display-height") int corpseHeadDisplayHeight,
         @Setting("corpse-head-display-width") int corpseHeadDisplayWidth,
         @Setting("start-search-label") @Required @NotNull String startSearchLabel,
-        @Setting("start-search-button-tooltip") @Required @NotNull String startSearchButtonTooltip,
+        @Setting("start-search-tooltip") @Required @NotNull String startSearchTooltip,
         @Setting("already-searched-status") @Required @NotNull String alreadySearchedStatus,
         @Setting("in-minigame-status") @Required @NotNull String inMinigameStatus,
         @Setting("search-running-status") @Required @NotNull String searchRunningStatus,

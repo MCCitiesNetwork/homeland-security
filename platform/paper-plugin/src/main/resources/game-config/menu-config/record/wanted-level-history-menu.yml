@@ -5,18 +5,18 @@ title-subject: 'Wanted Points'
 # The subject part of the title on the list of wanted points the player no longer answers for, because they were served, removed or cleared. Placeholders: %player_name%
 past-title-subject: 'Past Wanted Points'
 # Shown in the body when this player has no outstanding wanted points.
-no-history-message-minimessage: '<gray><i>No outstanding wanted points'
+no-history-message-minimessage: 'No outstanding wanted points'
 # One outstanding award: what it was for and what it is worth, which is what tells two of them
 # apart. When it was filed, who filed it and the case behind it are on the screen the row opens.
 # Placeholders: %reason%, %points%,
 # %sentence% (the jail time the charge adds), %fine% (what the charge is fined at jailing), %date%, %wanted_level%, %previous_wanted_level%,
 # %officer%, %investigation%, %case_reference%, %status%, %metadata% (the note recorded with the
 # change, already labelled, e.g. Victim: Steve)
-history-entry-minimessage: '<white>%reason% <red>+%points% <gray>%sentence%'
+history-entry-minimessage: '%reason% <#FFE44D>+%points% %sentence%</#FFE44D>'
 # Shown in the body when the past points list has nothing on it.
-no-past-message-minimessage: '<gray><i>No past wanted points'
+no-past-message-minimessage: 'No past wanted points'
 # One past charge: what it was for and how it ended. Same placeholders as history-entry-minimessage.
-past-entry-minimessage: '<white>%reason% <red>+%points% <dark_gray>| <gray>%status%'
+past-entry-minimessage: '%reason% <#FFE44D>+%points%</#FFE44D> %status%'
 # Button on the outstanding list that switches to the past points list.
 past-label: 'Past Points'
 # Button on the past points list that switches back to the outstanding list.

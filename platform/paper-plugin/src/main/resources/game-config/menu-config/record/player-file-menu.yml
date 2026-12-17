@@ -10,27 +10,27 @@ title-area: 'PLAYER %player_name%'
 title-subject: 'File'
 # Body line with the player's wanted level and the wanted points they still answer for.
 # Placeholders: %wanted_level%, %outstanding_points%
-wanted-minimessage: '<gray>Wanted level: <yellow>%wanted_level% <dark_gray>| <gray>Outstanding wanted points: <yellow>%outstanding_points%'
+wanted-minimessage: '<gray>Wanted level:</gray> <#FFE44D>%wanted_level%</#FFE44D>. <gray>Outstanding wanted points:</gray> <#FFE44D>%outstanding_points%</#FFE44D>'
 # Body line while the player is serving a sentence. Placeholders: %remaining% (time left)
-jail-serving-minimessage: '<gray>Jail: <white>serving, %remaining% left'
+jail-serving-minimessage: '<gray>Jail:</gray> serving, <#FFE44D>%remaining%</#FFE44D> left'
 # Body line while the player is an online fugitive. Placeholders: %remaining% (time left on the sentence they escaped)
-jail-fugitive-minimessage: '<gray>Jail: <red>escaped<gray>, <white>%remaining%<gray> left on the sentence'
+jail-fugitive-minimessage: '<gray>Jail:</gray> <#FF4D4D>escaped</#FF4D4D>, <#FFE44D>%remaining%</#FFE44D> left on the sentence'
 # Body line while the player has no sentence.
-jail-free-minimessage: '<gray>Jail: <white>not in jail'
+jail-free-minimessage: '<gray>Jail:</gray> not in jail'
 # Body line with the fines charged at an earlier jailing and not yet paid. Placeholders: %debt%
 # (zero when nothing is owed)
-unpaid-debt-minimessage: '<gray>Unpaid fines: <red>%debt%'
+unpaid-debt-minimessage: '<gray>Unpaid fines:</gray> <#FFE44D>%debt%</#FFE44D>'
 # Body line with how many cases name the player in each role.
 # Placeholders: %suspect_count%, %victim_count%, %detective_count%
-cases-minimessage: '<gray>Cases: <white>%suspect_count%<gray> as suspect, <white>%victim_count%<gray> as victim, <white>%detective_count%<gray> as detective'
+cases-minimessage: '<gray>Cases:</gray> <#FFE44D>%suspect_count%</#FFE44D> as suspect, <#FFE44D>%victim_count%</#FFE44D> as victim, <#FFE44D>%detective_count%</#FFE44D> as detective'
 # Body line with the kills counted against the player across every victim, from
 # kill-limit-config.yml. Left out when total-kill-limit is off. Placeholders: %kills%,
 # %limit% (total-kill-limit), %decay% (total-decay-minutes)
-kills-total-minimessage: '<gray>Kills in total: <white>%kills%<gray> of <white>%limit%<gray>, one fewer every <white>%decay%'
+kills-total-minimessage: '<gray>Kills in total:</gray> <#FFE44D>%kills%</#FFE44D> of <#FFE44D>%limit%</#FFE44D>, one fewer every <#FFE44D>%decay%</#FFE44D>'
 # Body line for each victim the player has kills of, from kill-limit-config.yml. Left out when
-# per-victim-kill-limit is off. Placeholders: %victim%, %kills%, %limit% (per-victim-kill-limit),
-# %decay% (per-victim-decay-minutes)
-kills-victim-minimessage: '<gray>Kills of <white>%victim%<gray>: <white>%kills%<gray> of <white>%limit%<gray>, one fewer every <white>%decay%'
+# per-victim-kill-limit is off. Replaces kills-victim-minimessage, which is no longer read. Placeholders: %victim%, %kills%,
+# %limit% (per-victim-kill-limit), %decay% (per-victim-decay-minutes)
+kills-victim-line: '<gray>Kills of player</gray> <#FFC24D>%victim%</#FFC24D><gray>:</gray> <#FFE44D>%kills%</#FFE44D> of <#FFE44D>%limit%</#FFE44D>, one fewer every <#FFE44D>%decay%</#FFE44D>'
 # Button that opens every case naming the player. Placeholders: %count% (the cases)
 cases-label: 'Cases (%count%)'
 # Button that opens the wanted points the player still answers for.

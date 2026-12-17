@@ -66,7 +66,7 @@ public record JailingSettings(
         @Setting("release-teleport-yaw") double releaseTeleportYaw,
         @Setting("release-teleport-pitch") double releaseTeleportPitch,
         @Setting("fugitive-grace-seconds") int fugitiveGraceSeconds,
-        @Setting("fugitive-grace-actionbar-minimessage") @Required @NotNull String fugitiveGraceActionBarMiniMessage,
+        @Setting("fugitive-grace-line") @Required @NotNull String fugitiveGraceLine,
         @Setting("fugitive-grace-sound-first") @Required @NotNull String fugitiveGraceSoundFirst,
         @Setting("fugitive-grace-sound-second") @Required @NotNull String fugitiveGraceSoundSecond,
         @Setting("fugitive-grace-sound-third") @Required @NotNull String fugitiveGraceSoundThird,
@@ -114,10 +114,10 @@ public record JailingSettings(
      * The countdown action bar, empty when the template is blank and the bar is disabled.
      */
     public @NotNull Optional<Component> getFugitiveGraceActionBar(@NotNull Map<String, String> placeholders) {
-        if (fugitiveGraceActionBarMiniMessage.isBlank()) {
+        if (fugitiveGraceLine.isBlank()) {
             return Optional.empty();
         }
-        return Optional.of(MiniMessageUtil.parseOrPlain(fugitiveGraceActionBarMiniMessage, placeholders));
+        return Optional.of(MiniMessageUtil.parseOrPlain(fugitiveGraceLine, placeholders));
     }
 
     /** Whether a sound plays when the grace countdown starts: a key is written and it is a valid one. */

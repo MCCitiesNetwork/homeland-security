@@ -68,7 +68,7 @@ class JailRefusalsTest {
     @DisplayName("no solitary says which jail and who, then to ask staff")
     void noRegions() {
         Assertions.assertThat(plain(new JailResult.NoRegionsAvailable(), notifications))
-                .startsWith("Could not jail Steve. Jail cell-block has no solitary confinement free, so Steve can't be jailed there.")
+                .startsWith("Could not jail Steve. Jail cell-block has no free solitary cell, so Steve can't be jailed there.")
                 .endsWith("Ask staff for help.");
     }
 
@@ -76,7 +76,7 @@ class JailRefusalsTest {
     @DisplayName("no teleport location says which jail, then to ask staff")
     void noTeleportLocation() {
         Assertions.assertThat(plain(new JailResult.NoTeleportLocation(), notifications))
-                .isEqualTo("Could not jail Steve. Jail cell-block has no teleport location configured. Ask staff for help.");
+                .isEqualTo("Could not jail Steve. Jail cell-block has no teleport location set. Ask staff for help.");
     }
 
     @Test

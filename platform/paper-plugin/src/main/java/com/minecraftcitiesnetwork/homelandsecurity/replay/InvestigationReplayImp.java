@@ -164,7 +164,7 @@ public abstract class InvestigationReplayImp<InvestigationType extends Investiga
      */
     @Override
     public @NotNull Component name() {
-        return Component.text(CaseReference.of(investigation.uniqueIdentifier()));
+        return Component.text(CaseReference.label(investigation.uniqueIdentifier()));
     }
 
     @Override

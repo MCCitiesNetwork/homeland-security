@@ -16,7 +16,7 @@ public record MyDebtsMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
         @Setting("owed-minimessage") @Required @NotNull String owedMiniMessage,
-        @Setting("row-minimessage") @Required @NotNull String rowMiniMessage,
+        @Setting("row-entry") @Required @NotNull String rowEntry,
         @Setting("none-minimessage") @Required @NotNull String noneMiniMessage,
         @Setting("unavailable-minimessage") @Required @NotNull String unavailableMiniMessage,
         @Setting("pay-all-label") @Required @NotNull String payAllLabel

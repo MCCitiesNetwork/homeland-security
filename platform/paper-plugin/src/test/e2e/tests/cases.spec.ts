@@ -14,17 +14,17 @@ test('a victim can report their own death, once, and is refused once a detective
   const v = watch(victim.bot);
   await gather(server, [killer.username, victim.username]);
   await hit(server, killer.username, victim.username, 100);
-  expect(await chatLine(v, /You were killed/)).toMatch(/within 2m 0s/);
+  expect(await chatLine(v, /You were killed/)).toMatch(/in the next 2m 0s/);
   const { id } = await caseAbout(victim.username);
   expect(statusOf(id)).toBe('NOT_REPORTED');
   await wait(700);
 
   victim.chat('/911');
-  expect(await chatLine(v, /Emergency reported/)).toMatch(/Reference [0-9A-F]{4}-[0-9A-F]{4}/);
+  expect(await chatLine(v, /You reported .+'s corpse\. Detectives have been notified/)).toMatch(/Your reference is #[0-9A-F]{4}-[0-9A-F]{4}\./);
   await statusUntil(id, 'REPORTED');
 
   victim.chat('/911');
-  await chatLine(v, /This case has already been reported, so nothing changes\./);
+  await chatLine(v, /This case has already been reported\. Nothing changed\./);
   expect(statusOf(id)).toBe('REPORTED');
   expect(leaksSeen(v)).toEqual([]);
 });
@@ -32,7 +32,7 @@ test('a victim can report their own death, once, and is refused once a detective
 test('somebody who did not die and is looking at no body has nothing to report', async ({ player }) => {
   const seen = watch(player.bot);
   player.chat('/911');
-  await chatLine(seen, /No body in view/);
+  await chatLine(seen, /You're not looking at a body\. Look at the body and try again/);
 });
 
 test('a reported murder is on the emergency calls list and the case board, for staff', async ({ player, server, createPlayer }) => {
@@ -69,17 +69,17 @@ describe.serial('a murder, worked by a detective', () => {
     const board = await open(player, '/cases');
     const unclaimed = await pageWith(player, await follow(player, board, /^Unclaimed/), `${victim.username} Murder`);
     const confirm = await follow(player, unclaimed, new RegExp(`^${victim.username} Murder`));
-    expect(confirm.title).toBe(`CASE ${murder.reference} » Claim`);
+    expect(confirm.title).toBe(`CASE #${murder.reference} » Claim`);
     expect(confirm.body).toEqual([`Claim case #${murder.reference} for ${victim.username}?`]);
     expect(confirm.exit?.label).toBe('Cancel');
     const file = await follow(player, confirm, 'Claim case');
 
-    expect(file.title).toBe(`CASE ${murder.reference} » Case file`);
+    expect(file.title).toBe(`CASE #${murder.reference} » Case file`);
     expect(file.body[0]).toBe('✔ You claimed this case.');
     expect(file.body).toContain(`Case #${murder.reference} | Victim: ${victim.username}`);
     expect(file.body).toContain('Status: Open');
     expect(file.body).toContain('Cause of Death: Melee attack');
-    expect(await chatLine(seen, /You're now detective on/)).toContain(murder.reference);
+    expect(await chatLine(seen, /You've taken case/)).toContain(murder.reference);
     await statusUntil(murder.id, 'OPEN');
     expect(dbValue(`SELECT COUNT(*) FROM InvestigationDetective WHERE investigationUniqueIdentifier = '${murder.id}'`)).toBe('1');
     expect(leaksInDialog(file)).toEqual([]);
@@ -101,10 +101,10 @@ describe.serial('a murder, worked by a detective', () => {
     expect(labels(suspects)).toEqual([names.killer]);
     const suspect = await follow(player, suspects, names.killer);
     const text = suspect.body.join('\n');
-    expect(text).toContain(`Suspect: ${names.killer}`);
-    expect(text).toContain('Weapon: bare hands');
-    expect(text).toContain('Attacks: 3');
-    expect(text).toContain('Lethal Blow: Yes');
+    expect(text).toContain(`${names.killer} is a suspect in the death of ${names.victim}.`);
+    expect(text).toContain('Weapon: bare hands.');
+    expect(text).toMatch(/Attacks: 3, total damage /);
+    expect(text).toContain('Lethal blow: Yes.');
 
     const again = await open(player, `/hs investigation ${murder.reference}`);
     const attacks = await follow(player, again, 'Attacks (3)');
@@ -121,8 +121,8 @@ describe.serial('a murder, worked by a detective', () => {
     const file = await open(player, `/hs investigation ${murder.reference}`);
     const steps = await follow(player, file, 'My steps');
     expect(labels(steps).length).toBe(4);
-    expect(labels(steps)[0]).toMatch(/^1\/4 \| Visit the Scene/);
-    expect(labels(steps)[3]).toMatch(/^4\/4 \| Solve the case! \| Locked$/);
+    expect(labels(steps)[0]).toMatch(/^1\/4 Visit the Scene/);
+    expect(labels(steps)[3]).toMatch(/^4\/4 Solve the case! Locked$/);
   });
 
   test('a second member of staff is not offered the case to claim, and opens it without becoming its detective', async ({ createPlayer }) => {
@@ -139,7 +139,7 @@ describe.serial('a murder, worked by a detective', () => {
       : [];
     expect(unclaimed.filter(label => label.startsWith(`${names.victim} Murder`))).toEqual([]);
     const file = await open(second, `/hs investigation open ${murder.reference}`);
-    expect(file.title).toBe(`CASE ${murder.reference} » Case file`);
+    expect(file.title).toBe(`CASE #${murder.reference} » Case file`);
     expect(labels(file)).not.toContain('Claim case');
     expect(file.body).not.toContain('✔ You claimed this case.');
     expect(dbValue(`SELECT COUNT(*) FROM InvestigationDetective WHERE investigationUniqueIdentifier = '${murder.id}'`)).toBe('1');
@@ -180,7 +180,7 @@ test('a killing in self-defence can be solved without a wanted point for the def
   await chatLine(a, /You were killed/);
   await wait(700);
   attacker.chat('/911');
-  await chatLine(a, /Emergency reported/);
+  await chatLine(a, /You reported .+'s corpse\. Detectives have been notified/);
   const { id } = await caseAbout(attacker.username);
 
   await server.execute(`hs admin investigation status ${referenceOf(id)} SOLVED`);
@@ -218,7 +218,7 @@ test('an unknown case reference is refused by name, for every command that takes
                          '/hs admin investigation status F000-0000 SOLVED', '/hs admin investigation delete F000-0000']) {
     const before = seen.chat.length;
     player.chat(command);
-    await until(`an answer to ${command}`, () => seen.chat.slice(before).some(line => /No investigation matches F000-0000/.test(line)), seen);
+    await until(`an answer to ${command}`, () => seen.chat.slice(before).some(line => /No case matches F000-0000\./.test(line)), seen);
   }
   expect(leaksSeen(seen)).toEqual([]);
 });
@@ -233,8 +233,8 @@ test('deleting a case shows what it would destroy first, and then takes every ro
   const seen = watch(player.bot);
 
   player.chat(`/hs admin investigation delete ${murder.reference}`);
-  expect(await chatLine(seen, /This permanently deletes .* - scene, clues, corpse, history, everything\./)).toContain(victim.username);
-  await chatLine(seen, /Run it again with confirm on the end to go ahead\./);
+  expect(await chatLine(seen, /This can't be undone\. It removes the scene, clues, corpse and history/)).toContain(victim.username);
+  await chatLine(seen, /run it again with confirm on the end/);
   await settle();
   expect(dbValue(`SELECT COUNT(*) FROM Investigation WHERE investigationUniqueIdentifier = '${murder.id}'`)).toBe('1');
 

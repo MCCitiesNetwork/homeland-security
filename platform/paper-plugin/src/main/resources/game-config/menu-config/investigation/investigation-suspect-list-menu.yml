@@ -8,19 +8,19 @@ title-area: 'CASE %case_reference%'
 title-subject: 'Suspects'
 
 # Label showing investigation name. Placeholders: %investigation_title%
-investigation-name-minimessage: '<gold><b>%investigation_title%</b></gold>'
+investigation-name-minimessage: '<b><#FFC24D>%investigation_title%</#FFC24D></b>'
 
 # Label showing investigation status. Placeholders: %investigation_status%
-investigation-status-minimessage: '<dark_gray>Status: </dark_gray>%investigation_status%'
+investigation-status-minimessage: '<#9AA4BA>Status:</#9AA4BA> %investigation_status%'
 
 # Text for suspect item buttons. Placeholders: %suspect_name%
-suspect-item-button-minimessage: '<white>%suspect_name%'
+suspect-item-button-minimessage: '%suspect_name%'
 
 # How many suspects the case names, above the rows. Placeholders: %count%
-count-minimessage: '<#9AA4BA>Suspects: <#EEF1F8>%count%'
+count-minimessage: '<#9AA4BA>Suspects:</#9AA4BA> <#FFE44D>%count%'
 
 # Message shown in place of the rows when there are no suspects
-no-suspects-minimessage: '<gray><i>No persons of interest have been identified'
+no-suspects-minimessage: 'No persons of interest have been identified'
 
 # Width of suspect head display in pixels
 suspect-head-display-width: 20

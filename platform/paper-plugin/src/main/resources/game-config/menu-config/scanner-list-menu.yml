@@ -9,13 +9,13 @@ title-area: 'ADMIN'
 # The subject part of the title, after the area (MiniMessage).
 title-subject: 'Scanners'
 # How many scanners there are (MiniMessage). Placeholders: %count%
-count-minimessage: '<gray>Scanners: <white>%count%'
+count-minimessage: '<#9AA4BA>Scanners:</#9AA4BA> <#FFE44D>%count%</#FFE44D>'
 # Body line above the list (MiniMessage). Placeholders: %range% (how far away the block may be)
-info-line: '<gray>Add Here places a scanner at the block you are looking at, within %range% block%range_s%. Pick a scanner to remove it.'
+info-line: 'Add Here places a scanner at the block you are looking at, within <#FFE44D>%range%</#FFE44D> block%range_s%. Pick a scanner to remove it.'
 # Shown instead of the list when there are no scanners (MiniMessage).
-empty-minimessage: '<gray><i>No scanners'
-# One row per scanner (MiniMessage). Placeholders: %world%, %x%, %y%, %z%
-row-label: '<white>%world% <dark_gray>| <gray>%x%, %y%, %z%'
+empty-minimessage: 'No scanners'
+# One row per scanner, a button whose label is coloured part by part (MiniMessage). Placeholders: %world%, %x%, %y%, %z%. Replaces row-label, which is no longer read.
+row-entry: '<#FFC24D>%world%</#FFC24D> <#FFE44D>%x%, %y%, %z%</#FFE44D>'
 # Button that adds a scanner at the block the player is looking at (MiniMessage).
 add-label: 'Add Here'
 # Status line when Add Here is pressed without looking at a block in range. Placeholders: %range%

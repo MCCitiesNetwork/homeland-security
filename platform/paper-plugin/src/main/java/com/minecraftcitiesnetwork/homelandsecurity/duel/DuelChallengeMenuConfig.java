@@ -23,8 +23,8 @@ public class DuelChallengeMenuConfig extends ScreenText<DuelChallengeMenuSetting
         DuelChallengeMenuSettings settings = settings();
         String template = switch (refused.reason()) {
             // No challenge is asked for when sending one, so the offline line stands in for it.
-            case OFFLINE, NO_CHALLENGE -> settings.offlineStatus();
-            case SELF -> settings.selfStatus();
+            case OFFLINE, NO_CHALLENGE -> settings.offlineResult();
+            case SELF -> settings.selfResult();
             case ALREADY_DUELLING -> settings.alreadyDuellingStatus();
             case IN_COMBAT -> settings.inCombatStatus();
             case OTHER_DUELLING -> settings.targetDuellingStatus();

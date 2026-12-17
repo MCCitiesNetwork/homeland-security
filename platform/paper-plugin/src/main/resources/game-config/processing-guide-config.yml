@@ -1,5 +1,5 @@
 # The guide action bar (MiniMessage). Placeholders: %processing_room%, %cardinal_direction%, %current_direction%, %distance%, %vertical_indicator%. Leave empty to disable the guide entirely.
-actionbar-minimessage: '<gray>Going to </gray><gold>%processing_room%</gold> <dark_gray>|</dark_gray> <gray>heading:</gray> <aqua>%cardinal_direction%</aqua> <gray>yours:</gray> <white>%current_direction%</white> <dark_gray>|</dark_gray> <yellow>%distance%</yellow> <red>%vertical_indicator%</red>'
+actionbar-minimessage: 'Going to <#FFC24D>%processing_room%</#FFC24D> | heading: <#FFE44D>%cardinal_direction%</#FFE44D> yours: <#FFE44D>%current_direction%</#FFE44D> | <#FFE44D>%distance%</#FFE44D> <#FFB000>%vertical_indicator%</#FFB000>'
 # Ticks between guide updates. A compass has to feel live, so this floors at 2; default 5.
 interval-ticks: 5
 # Blocks of height difference from which the room counts as above or below and the arrow shows. Zero or less reads as 3.0.

@@ -36,8 +36,8 @@ exit-jail-via-exit-bed: false
 exit-jail-via-unknown: false
 # Seconds a serving prisoner may stand outside their jail before being flagged fugitive. 0 or missing flags instantly, and so does a negative value; walking back inside in time cancels the countdown.
 fugitive-grace-seconds: 60
-# Action bar shown each second of the grace countdown. Placeholders: %seconds%, %total%. Leave empty for none.
-fugitive-grace-actionbar-minimessage: '<red>Return to your cell <dark_gray>| <white><bold>%seconds%</bold></white><gray>s of <white>%total%</white><gray>s before you are marked a fugitive'
+# Action bar shown each second of the grace countdown. Placeholders: %seconds%, %total%. Leave empty for none. Replaces fugitive-grace-actionbar-minimessage, which is no longer read.
+fugitive-grace-line: '<#FF4D4D>Return to your cell.</#FF4D4D> You are marked a fugitive in <#FFE44D>%seconds%</#FFE44D> of <#FFE44D>%total%</#FFE44D> seconds.'
 # Sound key played when the grace countdown starts, e.g. minecraft:block.note_block.pling. Leave empty for none; a name that is not a sound key plays nothing.
 fugitive-grace-sound-first: 'minecraft:block.bell.use'
 # Sound key played a third of the way through the grace countdown. Leave empty for none; a name that is not a sound key plays nothing.

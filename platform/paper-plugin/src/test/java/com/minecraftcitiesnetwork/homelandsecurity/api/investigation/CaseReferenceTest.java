@@ -38,6 +38,17 @@ class CaseReferenceTest {
     }
 
     @Test
+    void theLabelIsTheReferenceWithAHashInFront() {
+        Assertions.assertThat(CaseReference.label(CASE)).isEqualTo("#8F14-E45F");
+    }
+
+    @Test
+    void aTypedHashDoesNotStopAMatch() {
+        Assertions.assertThat(CaseReference.matches(CASE, "#8F14-E45F")).isTrue();
+        Assertions.assertThat(CaseReference.matches(CASE, CaseReference.label(CASE))).isTrue();
+    }
+
+    @Test
     void matchesRegardlessOfCaseAndSurroundingSpace() {
         Assertions.assertThat(CaseReference.matches(CASE, "  8f14-e45f  ")).isTrue();
     }

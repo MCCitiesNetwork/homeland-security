@@ -469,7 +469,7 @@ test('a Fire Aspect burn put out in water is over: a fire they walk into later i
   // The swing was still a fair share of it.
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 // ---------------------------------------------------------------- shields and totems
@@ -603,7 +603,7 @@ test('a killing with bare fists leaves the unarmed evidence and still opens a ca
   expect(await chatLine(v, /is attacking you/)).toContain('bare hands');
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, killer.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 test('two attackers with different weapons each have their own weapon on their hits, and both are named', async ({ player, server, createPlayer }) => {
@@ -638,8 +638,8 @@ test('two attackers with different weapons each have their own weapon on their h
   expect(new Set(cluesOf(victim.username).map(clue => clue.owner))).toEqual(new Set([idOf(swordsman), idOf(axeman)]));
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, swordsman.username)).toEqual([`${victim.username} Murder | Suspect`]);
-  expect(await casesInFile(player, axeman.username)).toEqual([`${victim.username} Murder | Suspect`]);
+  expect(await casesInFile(player, swordsman.username)).toEqual([`${victim.username} Murder Suspect`]);
+  expect(await casesInFile(player, axeman.username)).toEqual([`${victim.username} Murder Suspect`]);
 });
 
 test('an attacker who changes weapon mid-fight has each hit stored with what was in hand for it', async ({ server, createPlayer }) => {
@@ -746,7 +746,7 @@ test('a sword fight tells the attacker and the victim how it started, with the s
   expect(toKiller[0]).toMatch(new RegExp(`You started a fight with ${victim.username} using (their|your) iron sword\\.`, 'i'));
   const toVictim = v.chat.filter(line => /started a fight|is attacking you/.test(line));
   expect(toVictim.length).toBe(1);
-  expect(toVictim[0]).toContain(`${killer.username} is attacking you using their iron sword! You may defend yourself.`);
+  expect(toVictim[0]).toContain(`${killer.username} is attacking you with their iron sword! You may defend yourself.`);
   expect(await chatLine(v, /You were killed/)).toMatch(/Report it with \/911/);
   expect([...leaksSeen(k), ...leaksSeen(v)]).toEqual([]);
 });

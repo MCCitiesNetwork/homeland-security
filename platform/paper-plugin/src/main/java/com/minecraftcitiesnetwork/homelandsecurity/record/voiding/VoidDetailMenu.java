@@ -291,7 +291,7 @@ public class VoidDetailMenu implements NavigableMenu {
         // What clearing the records came to is shown at the top of this screen.
         MenuNavigator.act(plugin, reviewer, this, () -> VoidOutcomes.of(voider.clearRecords(recordVoid.voidUuid()),
                 VoidDetailMenu.class::isInstance,
-                cleared -> text.text(text.settings().recordsClearedResult(), Map.of(
+                cleared -> text.text(text.settings().recordsTakenOffResult(), Map.of(
                         "%charges%", String.valueOf(cleared.charges()),
                         "%released%", String.valueOf(cleared.released())))));
     }

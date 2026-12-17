@@ -6,12 +6,12 @@ title-area: 'PLAYER %player_name%'
 # The subject part of the title, after the area. Screens opened from here name it on their back button (MiniMessage). Placeholders: %player_name%
 title-subject: 'My Debts'
 # What the player owes in total, above the fines (MiniMessage). Placeholders: %owed%, %count% (how many fines)
-owed-minimessage: '<gray>You owe <white>%owed%<gray> in fines.'
-# One fine (MiniMessage). Placeholders: %reason%, %left% (what is still owed), %fine% (the fine as levied), %paid% (what has been taken toward it), %date% (when it was levied)
-row-minimessage: '<white>%reason%<newline><gray>Left: <white>%left%<gray> of <white>%fine% <dark_gray>| <gray>Levied: <white>%date%'
+owed-minimessage: 'You owe <#FFE44D>%owed%</#FFE44D> in fines.'
+# One fine (MiniMessage). A row is one button line, so keep it to about 30 characters at the default button width. Replaces row-minimessage, which is no longer read. Placeholders: %reason%, %left% (what is still owed), %fine% (the fine as levied), %paid% (what has been taken toward it), %date% (when it was levied)
+row-entry: '%reason% <#FFE44D>%left%</#FFE44D>'
 # Shown instead of the fines when the player owes nothing (MiniMessage).
-none-minimessage: '<gray><i>You owe no fines'
+none-minimessage: 'You owe no fines'
 # Shown under the total when fines cannot be paid right now, because the server's economy is not connected (MiniMessage).
-unavailable-minimessage: '<red>Fines cannot be paid right now.'
+unavailable-minimessage: '<#FF4D4D>Fines cannot be paid right now.</#FF4D4D>'
 # Button that opens the Pay All confirmation. The button's role sets its colour (MiniMessage).
 pay-all-label: 'Pay All'

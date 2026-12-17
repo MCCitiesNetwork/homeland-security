@@ -8,25 +8,29 @@ title-area: 'CASE %case_reference%'
 title-subject: 'Evidence'
 
 # Label showing investigation name. Placeholders: %investigation_title%
-investigation-name-minimessage: '<yellow><b>%investigation_title%</b></yellow>'
+investigation-name-minimessage: '<b><#FFC24D>%investigation_title%</#FFC24D></b>'
 
 # Label showing investigation status. Placeholders: %investigation_status%
-investigation-status-minimessage: '<gray>Current Status: %investigation_status%'
+investigation-status-minimessage: '<#9AA4BA>Current Status:</#9AA4BA> %investigation_status%'
 
-# Text for clue item buttons. Placeholders: %clue_name%, %clue_reveal%
-clue-item-button-minimessage: '<white>%clue_name%  <dark_gray>|</dark_gray>  %clue_reveal%'
+# One clue, a row of one button line, so keep it short. Placeholders: %clue_name%, %clue_reveal%
+# Replaces clue-item-button-minimessage, which is no longer read.
+clue-entry: '%clue_name% %clue_reveal%'
 
 # What an item clue reveals, shown on its row. Placeholders: %owner_name%
-clue-reveal-item-minimessage: '<gray>Recovered from <white>%owner_name%'
+# Replaces clue-reveal-item-minimessage, which is no longer read.
+clue-item-owner-entry: 'from <#FFC24D>%owner_name%</#FFC24D>'
 
 # What a corpse reveals, shown on its row. Placeholders: %owner_name%
-clue-reveal-corpse-minimessage: '<gray>Identified as <white>%owner_name%'
+# Replaces clue-reveal-corpse-minimessage, which is no longer read.
+clue-corpse-owner-entry: 'is <#FFC24D>%owner_name%</#FFC24D>'
 
 # Shown on the row of a clue that belongs to nobody
-clue-reveal-unknown-minimessage: '<dark_gray>Owner unknown'
+# Replaces clue-reveal-unknown-minimessage, which is no longer read.
+clue-unknown-owner-entry: 'owner unknown'
 
 # How many clues the case holds, above the rows. Placeholders: %count%
-count-minimessage: '<#9AA4BA>Clues: <#EEF1F8>%count%'
+count-minimessage: '<#9AA4BA>Clues:</#9AA4BA> <#FFE44D>%count%'
 
 # Shown in place of the rows when there are no clues
-no-clues-minimessage: '<gray><i>No evidence has been recovered'
+no-clues-minimessage: 'No evidence has been recovered'

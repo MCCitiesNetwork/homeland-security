@@ -112,7 +112,7 @@ public class PlayerDebtsMenu extends ListScreen<FineDebt> {
     protected @NotNull ListRow row(@NotNull FineDebt debt) {
         Map<String, String> values = new HashMap<>(DebtPlaceholders.of(debt, plugin.payoutService()));
         values.put("%government%", governmentName(debt.government()));
-        return ListRow.button(text.text(text.settings().rowMiniMessage(), values), (player, _) -> openDebt(player, debt));
+        return ListRow.button(text.text(text.settings().rowEntry(), values), (player, _) -> openDebt(player, debt));
     }
 
     private @NotNull String governmentName(@NotNull String government) {

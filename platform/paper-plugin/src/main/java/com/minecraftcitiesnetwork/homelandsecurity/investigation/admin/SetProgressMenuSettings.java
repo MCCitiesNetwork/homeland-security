@@ -14,11 +14,11 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record SetProgressMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("info-line") @Required @NotNull String infoLine,
+        @Setting("progress-line") @Required @NotNull String progressLine,
         @Setting("progress-input-label") @Required @NotNull String progressInputLabel,
         @Setting("confirm-label") @Required @NotNull String confirmLabel,
         @Setting("refused-status") @Required @NotNull String refusedStatus,
-        @Setting("updated-status") @Required @NotNull String updatedStatus,
+        @Setting("updated-result") @Required @NotNull String updatedResult,
         @Setting("not-on-case-status") @Required @NotNull String notOnCaseStatus
 ) implements ScreenSettings {
 }

@@ -26,8 +26,8 @@ public class RemoveDetectiveConfirmMenuConfig extends ScreenText<RemoveDetective
      * @param lastDetective whether removing them leaves an open case with nobody on it
      */
     public @NotNull Component infoText(int progress, boolean lastDetective) {
-        Component last = lastDetective ? text(settings().lastDetectiveTextMiniMessage()) : Component.empty();
-        return text(settings().infoLine(), Map.of("%progress%", String.valueOf(progress)),
+        Component last = lastDetective ? text(settings().lastDetectiveNote()) : Component.empty();
+        return text(settings().questionLine(), Map.of("%progress%", String.valueOf(progress)),
                 Map.of(LAST_DETECTIVE, last));
     }
 }

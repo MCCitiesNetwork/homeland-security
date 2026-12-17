@@ -18,9 +18,9 @@ import java.util.Optional;
 
 class WantedCreateMenuTest {
 
-    private static final String FILED = "Charges filed against Steve: +1 wanted point, 30m 0s of jail time"
-            + " and a 100.00 fine. Now at 3.";
-    private static final String FINES_OFF = FILED + " Fines are switched off now, so the fine is levied only"
+    private static final String FILED = "Filed 1 wanted point against Steve: 30m 0s of jail time"
+            + " and a 100.00 fine. They are now at wanted level 3.";
+    private static final String FINES_OFF = FILED + " Fines are switched off, so the fine is levied only"
             + " if they are switched on before the jailing.";
 
     @TempDir

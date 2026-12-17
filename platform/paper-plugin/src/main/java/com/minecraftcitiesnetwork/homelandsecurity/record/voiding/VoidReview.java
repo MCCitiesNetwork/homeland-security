@@ -89,7 +89,7 @@ final class VoidReview {
 
     /** The case's reference; empty for a charge filed by hand. */
     static @NotNull Optional<String> caseReference(@NotNull RecordVoid recordVoid) {
-        return recordVoid.caseId().map(CaseReference::of);
+        return recordVoid.caseId().map(CaseReference::label);
     }
 
     /** The players' names joined; empty when there are none. */

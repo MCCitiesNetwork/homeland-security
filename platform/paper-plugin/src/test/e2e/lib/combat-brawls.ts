@@ -143,7 +143,7 @@ export async function suspectsShown(staff: Player, victim: string, among: Player
 export async function report(victim: Player, seen: Seen): Promise<void> {
     await wait(700);
     victim.chat('/911');
-    await chatLine(seen, /Emergency reported/);
+    await chatLine(seen, /You reported .+'s corpse\. Detectives have been notified/);
 }
 
 /** Solves a case from the console and returns who got a wanted point for it, by account id. */

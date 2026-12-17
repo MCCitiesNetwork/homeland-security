@@ -53,9 +53,9 @@ public class CaseBoardMenuConfig extends ScreenText<CaseBoardMenuSettings> {
                                     @NotNull Map<String, String> styled,
                                     @NotNull Map<String, String> values) {
         String template = switch (section) {
-            case UNCLAIMED -> settings().unclaimedEntryMiniMessage();
-            case YOURS -> settings().yoursEntryMiniMessage();
-            case OTHERS -> settings().othersEntryMiniMessage();
+            case UNCLAIMED -> settings().unclaimedEntry();
+            case YOURS -> settings().yoursEntry();
+            case OTHERS -> settings().othersEntry();
             case CLOSED -> settings().closedEntryMiniMessage();
         };
         return text(MiniMessageUtil.composeTemplate(template, styled), values);
@@ -87,7 +87,7 @@ public class CaseBoardMenuConfig extends ScreenText<CaseBoardMenuSettings> {
 
     /** A case that names the player, as {@link #entry} reads one. */
     public @NotNull Component foundEntry(@NotNull Map<String, String> styled, @NotNull Map<String, String> values) {
-        return text(MiniMessageUtil.composeTemplate(settings().foundEntryMiniMessage(), styled), values);
+        return text(MiniMessageUtil.composeTemplate(settings().foundEntry(), styled), values);
     }
 
     /** What fills {@code %roles%} for one role. */

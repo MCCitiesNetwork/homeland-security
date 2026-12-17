@@ -144,7 +144,7 @@ test('a splash potion of harming that bursts on the floor beside somebody says w
   await casesAboutUntil(victim.username, 1);
   const [splash] = attacksOf(victim.username);
 
-  expect(told).not.toMatch(/using their\s+from/);
+  expect(told).not.toMatch(/with their\s+from/);
   expect(told).not.toContain('from 0.0 blocks away');
   expect(names(splash.weaponText, 'splash_potion')).toBe(true);
   expect(splash.distance ?? 0).toBeGreaterThan(2);

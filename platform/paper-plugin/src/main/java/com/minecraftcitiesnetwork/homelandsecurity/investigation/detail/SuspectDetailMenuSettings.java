@@ -15,7 +15,7 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record SuspectDetailMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("suspect-detail-minimessage") @Required @NotNull String suspectDetailMiniMessage,
+        @Setting("suspect-summary-line") @Required @NotNull String suspectSummaryLine,
         @Setting("no-weapon-text") @Required @NotNull String noWeaponText,
         @Setting("unknown-world-text") @Required @NotNull String unknownWorldText
 ) implements ScreenSettings {

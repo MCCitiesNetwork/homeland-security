@@ -7,13 +7,13 @@ title-area: 'DEBTS'
 # The subject part of the title, after the area. The debt screen names it on its back button (MiniMessage).
 title-subject: 'Outstanding'
 # How many debts match, above the rows (MiniMessage). Placeholders: %matches%, %total% (every outstanding debt), %owed% (what the matching debts still owe in total)
-count-minimessage: '<gray>Debts: <white>%matches%<gray> of <white>%total% <dark_gray>| <gray>Still owed: <white>%owed%'
+count-minimessage: '<gray>Debts:</gray> <#FFE44D>%matches%</#FFE44D> of <#FFE44D>%total%</#FFE44D>. <gray>Still owed:</gray> <#FFE44D>%owed%</#FFE44D>'
 # Shown instead of the rows when nobody owes anything (MiniMessage).
-none-minimessage: '<gray><i>Nobody owes any fines'
+none-minimessage: 'Nobody owes any fines'
 # Shown instead of the rows when debts are owed but none match (MiniMessage).
-no-matches-minimessage: '<gray><i>No debts match'
-# One row (MiniMessage). Placeholders: %player_name%, %government%, %left% (what is still owed), %fine% (the fine as levied), %date% (when it was levied), %in_progress% (in-progress-marker while a payment is being confirmed, otherwise nothing)
-row-minimessage: '<white>%player_name% <dark_gray>| <white>%left% <dark_gray>| <gray>%date%%in_progress%'
+no-matches-minimessage: 'No debts match'
+# One row (MiniMessage). A row is one button line, so keep it to about 30 characters at the default button width. It replaces row-minimessage, which is no longer read. Placeholders: %player_name%, %government%, %left% (what is still owed), %fine% (the fine as levied), %date% (when it was levied, shown on the debt's own screen), %in_progress% (in-progress-marker while a payment is being confirmed, otherwise nothing)
+row-entry: '<#FFC24D>%player_name% <#FFE44D>%left%%in_progress%'
 # Fills %in_progress% while a payment toward the debt is sent and not yet confirmed (MiniMessage).
 in-progress-marker: ' <yellow>(payment in progress)'
 # Stands in for %government% when Treasury has no name for the account (plain text).

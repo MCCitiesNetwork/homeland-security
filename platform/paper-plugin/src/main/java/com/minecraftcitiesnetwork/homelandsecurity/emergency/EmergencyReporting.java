@@ -4,6 +4,7 @@ import java.util.function.Supplier;
 import com.minecraftcitiesnetwork.homelandsecurity.api.emergency.EmergencyManager;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.Investigation;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.CaseReference;
+import com.minecraftcitiesnetwork.homelandsecurity.api.profile.PlayerNames;
 import com.minecraftcitiesnetwork.homelandsecurity.util.Failures;
 import com.minecraftcitiesnetwork.homelandsecurity.text.MessageKeys;
 import com.minecraftcitiesnetwork.homelandsecurity.text.Messages;
@@ -41,7 +42,8 @@ public final class EmergencyReporting {
                 .submitReport(investigation.uniqueIdentifier(), reporter.getUniqueId())
                 .thenAccept(found -> found.ifPresent(dto ->
                         Messages.send(reporter, MessageKeys.EMERGENCY_SUBMITTED,
-                                Messages.value("reference", CaseReference.of(dto.id())))))
+                                Messages.value("victim", PlayerNames.displayName(investigation.victim().uniqueIdentifier())),
+                                Messages.value("reference", CaseReference.label(dto.id())))))
                 .exceptionally(throwable -> {
                     Messages.send(reporter, MessageKeys.EMERGENCY_SUBMIT_FAILED,
                             Messages.value("error", Failures.messageOf(throwable)));

@@ -3,12 +3,12 @@ title-area: 'PLAYER %player_name%'
 # The subject after the area in the title (MiniMessage). Placeholders: %player_name%
 title-subject: 'Jail history'
 # Message shown when there is no jail history
-no-jail-history-message-minimessage: '<gray><i>No jail events on file for this subject'
+no-jail-history-message-minimessage: 'No jail events on file for this subject'
 # One row in the list: enough to tell the events apart and pick one, no more. Everything else is
 # on the screen the row opens, which is what clicking it is for - a row that already says it all
 # is a row nobody has any reason to click. Placeholders: %event_type%, %date%, %actor%, %reason%,
 # %region%, %sentence%, %remaining% (live countdown, or the finished text below)
-jail-event-minimessage: '<blue>%event_type% <dark_gray>| <white>%date%'
+jail-event-minimessage: '%event_type% <#FFE44D>%date%</#FFE44D>'
 # What %actor%, %reason%, %region%, %sentence% and %remaining% read as when the event has no value for them
 missing-value-text: 'N/A'
 # What %remaining% reads as once the sentence is served, ended or replaced, and for a release

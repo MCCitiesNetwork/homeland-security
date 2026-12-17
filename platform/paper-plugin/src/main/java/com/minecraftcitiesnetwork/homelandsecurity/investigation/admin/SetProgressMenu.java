@@ -83,7 +83,7 @@ public class SetProgressMenu extends ConfirmScreen {
     @Override
     protected @NotNull List<? extends DialogBody> details(@NotNull DialogStyle style) {
         ScreenText<SetProgressMenuSettings> text = text();
-        return List.of(MenuDialogs.text(style, text.text(text.settings().infoLine())));
+        return List.of(MenuDialogs.text(style, text.text(text.settings().progressLine())));
     }
 
     @Override
@@ -128,7 +128,7 @@ public class SetProgressMenu extends ConfirmScreen {
                 CaseAdministration.ProgressChange change =
                         new CaseAdministration(investigationHost).setProgress(investigation, detective, progress);
                 yield Outcome.onto(change.onCase()
-                        ? StatusLine.ok(text.text(settings.updatedStatus(), Map.of(
+                        ? StatusLine.ok(text.text(settings.updatedResult(), Map.of(
                                 "%from%", String.valueOf(change.from()),
                                 "%to%", String.valueOf(change.to()))))
                         : StatusLine.error(text.text(settings.notOnCaseStatus())),

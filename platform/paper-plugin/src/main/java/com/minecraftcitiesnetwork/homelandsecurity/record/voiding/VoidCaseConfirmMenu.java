@@ -53,7 +53,7 @@ public class VoidCaseConfirmMenu extends ReasonConfirmMenu<VoidCaseConfirmMenuCo
     ) {
         super(plugin, new VoidCaseConfirmMenuConfig(
                 plugin.voidCaseConfirmMenuConfig(),
-                Map.of("%case_reference%", CaseReference.of(investigation.uniqueIdentifier()),
+                Map.of("%case_reference%", CaseReference.label(investigation.uniqueIdentifier()),
                         "%victim_name%", victimName)));
         this.recordHost = plugin;
         this.voider = voider;
@@ -97,11 +97,11 @@ public class VoidCaseConfirmMenu extends ReasonConfirmMenu<VoidCaseConfirmMenuCo
 
     private @NotNull Component infoText() {
         if (preview.isEmpty()) {
-            return text.text(text.settings().nothingToEraseTextMiniMessage());
+            return text.text(text.settings().nothingToEraseLine());
         }
         Map<String, String> effect = preview.placeholders(Cents.format(recordHost.payoutService(), preview.fineCents()));
         return text.info(effect, preview.keptJailingLines(
-                values -> text.text(text.settings().keptJailingEntry(), values)));
+                values -> text.text(text.settings().keptSentenceEntry(), values)));
     }
 
     @Override
@@ -117,7 +117,7 @@ public class VoidCaseConfirmMenu extends ReasonConfirmMenu<VoidCaseConfirmMenuCo
         // The case leaves gameplay even when its records were not cleared, so the officer lands on the
         // case board, or on the read-only case screen when the board is not on the trail.
         return VoidOutcomes.of(voider.voidCase(officer, investigation, reason), CaseBoardScreen.class::isInstance,
-                erased -> text.text(text.settings().voidedResult(), Map.of(
+                erased -> text.text(text.settings().caseVoidedResult(), Map.of(
                         "%charges%", String.valueOf(erased.charges()),
                         "%players%", String.valueOf(preview.players()),
                         "%released%", String.valueOf(erased.released()))));

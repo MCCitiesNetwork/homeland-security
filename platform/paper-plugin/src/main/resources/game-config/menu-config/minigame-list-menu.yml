@@ -6,12 +6,12 @@ title-area: 'ADMIN'
 # The subject part of the title, after the area (MiniMessage).
 title-subject: 'Minigames'
 # How many minigames there are (MiniMessage). Placeholders: %count%
-count-minimessage: '<gray>Minigames: <white>%count%'
+count-minimessage: '<#9AA4BA>Minigames:</#9AA4BA> <#FFE44D>%count%</#FFE44D>'
 # One line per minigame (MiniMessage). Placeholders: %player_name%, %state% (one of the state labels
-# below), %time% (time left, as minutes:seconds)
-row-minimessage: '<white>%player_name% <dark_gray>| <gray>%state% <dark_gray>| <white>%time%'
+# below), %time% (time left, as minutes:seconds). Replaces row-minimessage, which is no longer read.
+row-entry: '<#FFC24D>%player_name%</#FFC24D>: %state%, <#FFE44D>%time%</#FFE44D> left'
 # Shown instead of the list when no minigame is running (MiniMessage).
-empty-minimessage: '<gray><i>No minigames are running'
+empty-minimessage: 'No minigames are running.'
 # State of a minigame that has not started yet.
 pending-state: 'Pending'
 # State of a minigame being played.

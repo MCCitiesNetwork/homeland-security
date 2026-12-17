@@ -183,7 +183,7 @@ public final class CaseClaim {
                 .clickEvent(ClickEvent.runCommand("/hs investigation open " + reference));
 
         Messages.send(player, MessageKeys.EMERGENCY_CLAIM_ASSIGNED,
-                Messages.value("case", reference),
+                Messages.value("case", CaseReference.label(investigationId)),
                 Messages.markup("open", open));
     }
 }

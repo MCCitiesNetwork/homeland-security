@@ -77,7 +77,7 @@ public class DeleteVoidedCaseConfirmMenu extends ConfirmScreen {
 
     @Override
     protected @NotNull List<? extends DialogBody> details(@NotNull DialogStyle style) {
-        return List.of(MenuDialogs.text(style, text.text(text.settings().infoLine())));
+        return List.of(MenuDialogs.text(style, text.text(text.settings().questionLine())));
     }
 
     @Override

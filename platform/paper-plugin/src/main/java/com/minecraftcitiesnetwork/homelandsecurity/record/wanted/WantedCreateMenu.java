@@ -169,7 +169,7 @@ public class WantedCreateMenu extends ConfirmScreen {
 
     @Override
     protected @NotNull List<? extends DialogBody> details(@NotNull DialogStyle style) {
-        return List.of(MenuDialogs.text(style, text.text(text.settings().infoTextMiniMessage())));
+        return List.of(MenuDialogs.text(style, text.text(text.settings().filingLine())));
     }
 
     @Override
@@ -348,8 +348,8 @@ public class WantedCreateMenu extends ConfirmScreen {
                                          @NotNull Optional<FineDebts> debts) {
         boolean finesOff = fineCents > 0L && !debts.map(FineDebts::levies).orElse(true);
         return finesOff
-                ? StatusLine.warn(text.text(text.settings().filedFinesOffResult(), filed))
-                : StatusLine.ok(text.text(text.settings().filedStatus(), filed));
+                ? StatusLine.warn(text.text(text.settings().filedWithoutFinesResult(), filed))
+                : StatusLine.ok(text.text(text.settings().filedResult(), filed));
     }
 
     /** Lands where {@link #filed} does, under {@code line}. */

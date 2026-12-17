@@ -71,7 +71,7 @@ test('two detectives who both press Claim on one case: one gets it, the other is
   const claimed = seen.filter(s => s.dialogs.some(dialog => dialog.body[0] === '✔ You claimed this case.')).length;
   expect(claimed).toBe(1);
   // The one too late is told on the screen, never in chat: a dialog covers the chat box.
-  const refused = seen.filter(s => s.dialogs.some(dialog => dialog.body.some(line => line.includes('This case is no longer available.')))).length;
+  const refused = seen.filter(s => s.dialogs.some(dialog => dialog.body.some(line => line.includes('Another detective already has this case.')))).length;
   expect(refused).toBe(1);
 });
 
@@ -112,7 +112,7 @@ test('nothing can be changed from a case file left open after the case was delet
   await wait(400);
   const unclaimed = await pageWith(player, await follow(player, await open(player, '/cases'), /^Unclaimed/), `${victim.username} Murder`);
   const file = await follow(player, await follow(player, unclaimed, new RegExp(`^${victim.username} Murder`)), 'Claim case');
-  expect(file.title).toBe(`CASE ${murder.reference} » Case file`);
+  expect(file.title).toBe(`CASE #${murder.reference} » Case file`);
 
   await server.execute(`hs admin investigation delete ${murder.reference} confirm`);
   await dbUntil('the case gone', `SELECT COUNT(*) FROM Investigation WHERE investigationUniqueIdentifier = '${murder.id}'`, rows => rows[0][0] === '0');
@@ -167,7 +167,7 @@ test('text typed to break things is stored as typed and breaks nothing', async (
   for (const reason of hostile) {
     const form = await open(player, `/hs wanted create ${crook.username}`);
     const file = await follow(player, form, 'File Charges', { wanted_reason: reason, wanted_victim: victim.username, wanted_jail_time: '1m', wanted_fine: '0' });
-    expect(file.body[0]).toMatch(/^✔ Charges filed/);
+    expect(file.body[0]).toMatch(/^✔ Filed 1 wanted point against /);
   }
   await settle();
   const stored = db(`SELECT reason FROM WantedLevelHistory WHERE reason LIKE '%${crook.username}' ORDER BY changedAtEpochMs`).map(row => row[0]);
@@ -190,7 +190,7 @@ test('the character that starts a colour code is dropped from what was typed', a
   // The vanilla client refuses this character in a text box. A modified one sends it, and the
   // client would draw what follows it as a colour, or as scrambled text, on every screen.
   const file = await follow(player, form, 'File Charges', { wanted_reason: `\u00a74\u00a7lred \u00a7kmagic ${crook.username}`, wanted_victim: victim.username, wanted_jail_time: '1m', wanted_fine: '0' });
-  expect(file.body[0]).toMatch(/^✔ Charges filed/);
+  expect(file.body[0]).toMatch(/^✔ Filed 1 wanted point against /);
   await settle();
   expect(dbValue(`SELECT reason FROM WantedLevelHistory WHERE reason LIKE '%magic ${crook.username}'`)).toBe(`4lred kmagic ${crook.username}`);
 });
@@ -214,7 +214,7 @@ test('a reason longer than the box allows is cut to the box, never stored whole 
   expect(stored).toEqual([['128']]);
   // Filed, cut to the box: the form lands on the file with its green line.
   expect(shown).not.toBe(null);
-  expect(shown!.body[0]).toMatch(/^✔ Charges filed/);
+  expect(shown!.body[0]).toMatch(/^✔ Filed 1 wanted point against /);
   expect(leaksInDialog(shown!)).toEqual([]);
   const home = await open(player, '/hs');
   expect(home.title).toBe(`HOME » ${player.username}`);
@@ -258,8 +258,8 @@ test('two killings at one spot at one moment are two cases, each naming only its
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, killerOne.username)).toEqual([`${victimOne.username} Murder | Suspect`]);
-  expect(await casesInFile(player, killerTwo.username)).toEqual([`${victimTwo.username} Murder | Suspect`]);
+  expect(await casesInFile(player, killerOne.username)).toEqual([`${victimOne.username} Murder Suspect`]);
+  expect(await casesInFile(player, killerTwo.username)).toEqual([`${victimTwo.username} Murder Suspect`]);
 });
 
 test('a brawl of four where one dies names only those who hit the one who died', async ({ player, server, createPlayer }) => {
@@ -278,7 +278,7 @@ test('a brawl of four where one dies names only those who hit the one who died',
 
   await player.makeOp();
   await wait(400);
-  expect(await casesInFile(player, a.username)).toEqual([`${b.username} Murder | Suspect`]);
+  expect(await casesInFile(player, a.username)).toEqual([`${b.username} Murder Suspect`]);
   expect(await casesInFile(player, c.username)).toEqual([]);
   expect(await casesInFile(player, d.username)).toEqual([]);
 });
@@ -318,10 +318,10 @@ test('of two detectives who press Claim on one emergency call, the loser is told
   expect(dbValue(`SELECT COUNT(*) FROM InvestigationDetective WHERE investigationUniqueIdentifier = '${murder.id}'`)).toBe('1');
   const lines = seen.flatMap(statusLines);
   expect(lines.filter(line => line.startsWith('✔ You claimed this case.'))).toHaveLength(1);
-  expect(lines.filter(line => line === '✘ This case is no longer available.')).toHaveLength(1);
-  const loser = seen.find(s => statusLines(s).includes('✘ This case is no longer available.'))!;
+  expect(lines.filter(line => line === '✘ Another detective already has this case.')).toHaveLength(1);
+  const loser = seen.find(s => statusLines(s).includes('✘ Another detective already has this case.'))!;
   expect(loser.dialogs.at(-1)!.title).toBe('CASES » Emergency calls');
-  expect(seen.flatMap(s => s.chat).filter(line => /no longer available/.test(line))).toEqual([]);
+  expect(seen.flatMap(s => s.chat).filter(line => /already has this case/.test(line))).toEqual([]);
 });
 
 test('two reviewers who both press Mark Upheld: the void is upheld once and the other is told another action is running', async ({ player, createPlayer }) => {
@@ -376,7 +376,7 @@ test('two officers who file charges on one player at once: both are filed, both 
   // A record that was only ever told of one charge would read 1 under a history of two.
   expect(dbValue(`SELECT wantedLevel FROM CriminalRecord WHERE playerUniqueIdentifier = '${uuidOf(crook.bot)}'`)).toBe('2');
   const lines = seen.flatMap(statusLines);
-  expect(lines.filter(line => line.startsWith('✔ Charges filed'))).toHaveLength(2);
+  expect(lines.filter(line => line.startsWith('✔ Filed 1 wanted point against '))).toHaveLength(2);
   expect(lines.filter(line => line.startsWith('✘'))).toEqual([]);
 });
 
@@ -489,7 +489,7 @@ test('a charge form given a time or a fine it cannot read comes back with everyt
   expect(dbValue(`SELECT COUNT(*) FROM WantedLevelHistory WHERE reason = '${reason}'`)).toBe('0');
 
   const filed = await follow(player, badFine, 'File Charges', { ...typed, wanted_jail_time: '5m', wanted_fine: '12' });
-  expect(filed.body[0]).toMatch(/^✔ Charges filed/);
+  expect(filed.body[0]).toMatch(/^✔ Filed 1 wanted point against /);
   await settle();
   expect(dbValue(`SELECT COUNT(*) FROM WantedLevelHistory WHERE reason = '${reason}'`)).toBe('1');
 });

@@ -47,7 +47,7 @@ test('a webhook whose URL is not a Discord one is refused with the fix, nothing 
   await wait(400);
   await jail(player, crook, '10m', `Posted ${crook.username}`);
   player.chat(`/hs admin release ${crook.username} Done`);
-  await chatLine(watch(player.bot), /Released .*, waiving/);
+  await chatLine(watch(player.bot), /Released .* and waived/);
   await wait(3000);
 
   expect(local.posts).toEqual([]);

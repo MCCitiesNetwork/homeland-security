@@ -79,9 +79,9 @@ export async function inAFight(player: Player): Promise<boolean> {
     player.bot.on('message', listener);
     player.chat('/hs consent on');
     const answer = await until(`${player.username}'s answer to consent`,
-        () => lines.find(line => /You're in a fight|You have consented/.test(line)));
+        () => lines.find(line => /You're in a fight|Consent on\./.test(line)));
     player.bot.removeListener('message', listener);
-    if (/You have consented/.test(answer)) {
+    if (/Consent on\./.test(answer)) {
         player.chat('/hs consent off');
         await wait(300);
         return false;

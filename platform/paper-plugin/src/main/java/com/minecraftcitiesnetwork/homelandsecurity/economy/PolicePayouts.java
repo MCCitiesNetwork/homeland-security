@@ -152,7 +152,7 @@ public final class PolicePayouts {
         // Somewhere nobody claims falls to the configured default, which is how a murder outside
         // every town still pays the detectives who worked it.
         Location crimeScene = investigation.crimeLocation();
-        String reference = CaseReference.of(investigation.uniqueIdentifier());
+        String reference = CaseReference.label(investigation.uniqueIdentifier());
 
         Optional<String> government = payingGovernment.get().at(crimeScene)
                 .or(() -> Optional.of(config.defaultSolvedCaseGovernment()).filter(_ -> config.hasDefaultSolvedCaseGovernment()));

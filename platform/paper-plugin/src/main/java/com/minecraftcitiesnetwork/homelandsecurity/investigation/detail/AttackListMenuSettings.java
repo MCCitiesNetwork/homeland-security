@@ -16,7 +16,7 @@ public record AttackListMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
         @Setting("count-minimessage") @Required @NotNull String countMiniMessage,
-        @Setting("attack-entry-minimessage") @Required @NotNull String attackEntryMiniMessage,
-        @Setting("no-attacks-minimessage") @Required @NotNull String noAttacksMiniMessage
+        @Setting("attack-entry") @Required @NotNull String attackEntry,
+        @Setting("no-attacks-line") @Required @NotNull String noAttacksLine
 ) implements ScreenSettings {
 }

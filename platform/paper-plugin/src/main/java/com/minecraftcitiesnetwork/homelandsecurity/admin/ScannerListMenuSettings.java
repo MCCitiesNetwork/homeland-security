@@ -17,7 +17,7 @@ public record ScannerListMenuSettings(
         @Setting("count-minimessage") @Required @NotNull String countMiniMessage,
         @Setting("info-line") @Required @NotNull String infoLine,
         @Setting("empty-minimessage") @Required @NotNull String emptyMiniMessage,
-        @Setting("row-label") @Required @NotNull String rowLabel,
+        @Setting("row-entry") @Required @NotNull String rowEntry,
         @Setting("add-label") @Required @NotNull String addLabel,
         @Setting("look-at-block-result") @Required @NotNull String lookAtBlockResult,
         @Setting("already-there-status") @Required @NotNull String alreadyThereStatus,

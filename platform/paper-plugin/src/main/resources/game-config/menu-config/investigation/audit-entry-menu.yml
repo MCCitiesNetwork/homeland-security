@@ -12,13 +12,16 @@ mode-attack-label: 'Showing: Attacks'
 mode-custom-label: 'Showing: Filed by hand'
 # One investigation row, its name tinted with the status colour. Placeholders: %status_color%, %status% (styled), %title%, %reference% (literal)
 investigation-row-minimessage: '%status_color%%title%'
-# One attack row; a click opens the attack's detail. Placeholders: %title% (its case), %damage%, %attack_type%
-attack-row-minimessage: '<gray>%title% <dark_gray>| <white>%damage% <gray>dmg <dark_gray>(<white>%attack_type%<dark_gray>)'
-# One custom wanted charge row; a click opens the charge. Placeholders: %reason% (or no-reason-text), %points%, %date%
-custom-row-minimessage: '<white>%reason% <dark_gray>| <red>+%points% <gray>wanted <dark_gray>| <gray>%date%'
+# One attack row, a button line, so keep it short; a click opens the attack's detail. Placeholders: %title% (its case), %damage%, %attack_type%
+# Replaces attack-row-minimessage, which is no longer read.
+attack-entry: '%title% <#FFE44D>%damage%</#FFE44D> damage %attack_type%'
+# One wanted point filed by hand, a button line, so keep it short; a click opens it. Placeholders: %reason% (or no-reason-text), %points%, %date%
+# Replaces custom-row-minimessage, which is no longer read.
+custom-entry: '%reason% <#FFE44D>+%points%</#FFE44D> <#FFE44D>%date%'
 # Fills %reason% in a custom row filed without a reason. Plain text, not MiniMessage.
 no-reason-text: 'No reason recorded'
 # Shown when the current mode has nothing to list
-no-results-minimessage: '<gray><i>Nothing to show in this mode.'
-# Shown at the top when the entry answers for nothing at all - for a jailing, a direct staff jailing with no wanted charges behind it.
-empty-notice-minimessage: '<yellow>Direct staff jailing<gray> — no wanted charges on record behind it.'
+no-results-minimessage: 'Nothing to show in this mode.'
+# Shown at the top when the entry answers for nothing at all: for a jailing, a direct staff jailing with no wanted points behind it.
+# Replaces empty-notice-minimessage, which is no longer read.
+empty-notice-line: 'This was a direct staff jailing, with no wanted points behind it.'

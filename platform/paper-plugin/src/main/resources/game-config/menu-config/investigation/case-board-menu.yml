@@ -7,7 +7,7 @@ title-area: 'CASES'
 # What the board is called in its title, and on the Back button of each list
 title-subject: 'Case board'
 # Shown on the board when every list is empty
-nothing-minimessage: '<gray><i>No cases on the board.'
+nothing-minimessage: 'No cases on the board.'
 
 # Board button into the cases nobody has claimed. The button's role sets its colour. Placeholders: %count%
 unclaimed-label: 'Unclaimed (%count%)'
@@ -34,22 +34,25 @@ closed-subject-minimessage: 'Closed cases'
 # A claimable case. %age% is how long the case has been waiting, the only triage signal an
 # unclaimed row can offer. Clicking it asks before claiming.
 # Placeholders: %reference%, %title%, %status%, %status_color%, %age%
-unclaimed-entry-minimessage: '%status_color%%title%  <dark_gray>|  <gray>%age%  <dark_gray>|  <gold><b>CLAIM</b>'
+# Replaces unclaimed-entry-minimessage, which is no longer read. A row is one button line, so keep it short.
+unclaimed-entry: '%status_color%%title% <#FFE44D>%age% <#2EE6A6>CLAIM'
 # One of your cases. %progress% is your earned progress over what solving needs, so the list
 # distinguishes a case that is nearly closed from one you have not started.
 # Placeholders: %reference%, %title%, %status%, %status_color%, %progress%
-yours-entry-minimessage: '%status_color%%title% <dark_gray>| <aqua>%progress%'
+# Replaces yours-entry-minimessage, which is no longer read. A row is one button line, so keep it short.
+yours-entry: '%status_color%%title% <#FFE44D>%progress%'
 # Someone else's open case. It opens the case to read. Changing it needs
 # homelandsecurity.investigation.override.
 # Placeholders: %reference%, %title%, %status%, %status_color%, %detectives%
-others-entry-minimessage: '%status_color%%title% <dark_gray>| <gray>with <white>%detectives%'
+# Replaces others-entry-minimessage, which is no longer read. A row is one button line, so keep it short.
+others-entry: '%status_color%%title% <#FFC24D>%detectives%'
 # A finished case. Placeholders: %reference%, %title%, %status%, %status_color%
 closed-entry-minimessage: '%status_color%%title%'
 
 # How many cases a list holds, above its rows. Placeholders: %count%
-count-minimessage: '<#9AA4BA>Cases: <#EEF1F8>%count%'
+count-minimessage: '<#9AA4BA>Cases:</#9AA4BA> <#FFE44D>%count%'
 # Shown in place of the rows when a list has no cases
-empty-minimessage: '<#9AA4BA><i>No cases in this list.'
+empty-minimessage: 'No cases in this list.'
 
 # Label of the find box on the board. It takes a case reference, such as A3F9-C2B1, with or without
 # its hyphen, or a player's name. A reference opens the case. A name lists every case on the board
@@ -72,7 +75,8 @@ find-no-cases-status-minimessage: 'No cases name %player_name%.'
 found-subject-minimessage: 'Cases naming %player_name%'
 # A case that names the player. %roles% is the player's parts in it, such as "Suspect".
 # Placeholders: %reference%, %title%, %status%, %status_color%, %roles%
-found-entry-minimessage: '%status_color%%title% <dark_gray>| <gray>%roles%'
+# Replaces found-entry-minimessage, which is no longer read. A row is one button line, so keep it short.
+found-entry: '%status_color%%title% %roles%'
 # Fills %roles% for the victim (plain text)
 victim-role-text: 'Victim'
 # Fills %roles% for a suspect (plain text)
@@ -103,9 +107,9 @@ closed-result-cold-label: 'Cold'
 closed-result-all-label: 'All'
 # How many closed cases match, above the rows. Placeholders: %matches%, %total% (every closed case
 # you may see)
-closed-count-minimessage: '<#9AA4BA>Cases: <#EEF1F8>%matches%<#9AA4BA> of <#EEF1F8>%total%'
+closed-count-minimessage: '<#9AA4BA>Cases:</#9AA4BA> <#FFE44D>%matches%</#FFE44D> <#9AA4BA>of</#9AA4BA> <#FFE44D>%total%'
 # Shown instead of the rows when no closed case matches
-closed-no-matches-minimessage: '<#9AA4BA><i>No closed cases match.'
+closed-no-matches-minimessage: 'No closed cases match.'
 # Status line on a section or find list when a clicked row's case has left the board since the list
 # opened, for example claimed by somebody else or deleted. The list is shown again without it.
 gone-status-minimessage: 'That case is no longer on your board.'

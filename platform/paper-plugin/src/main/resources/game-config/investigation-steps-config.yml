@@ -5,37 +5,37 @@ step-refresh-interval-ticks: 40
 # Whether the step action bar starts switched OFF for everyone. Missing or false keeps the default of showing it; each detective toggles their own with /hs steps on and off.
 actionbar-hidden-by-default: false
 # Action bar line once every step of the followed investigation is done. Placeholders: %investigation_title%. Leave empty to show nothing.
-all-steps-complete-actionbar-minimessage: '<green>Case ready to close <dark_gray>| <gray>Return to the station'
+all-steps-complete-actionbar-minimessage: '<#44E06A>Case ready to close</#44E06A> | Return to the station'
 # Name of the visit-scene step (MiniMessage).
-visit-scene-name-minimessage: '<blue>Visit the Scene'
+visit-scene-name-minimessage: '<#FFC24D>Visit the Scene'
 # Description of the visit-scene step (MiniMessage).
-visit-scene-description-minimessage: '<gray>Travel to where the body was found and secure the area.'
+visit-scene-description-minimessage: 'Travel to where the body was found and secure the area.'
 # Info body of the visit-scene step menu. Placeholders: common ones plus %location%, %distance%.
-visit-scene-menu-info-minimessage: '<gray>Crime scene: <white>%location%<newline><gray>Distance: <aqua>%distance%<newline><newline><gray>Head to the marked coordinates to begin the investigation.'
-# Action bar line while on the visit-scene step. Placeholders: common ones plus %location%, %distance%.
-visit-scene-actionbar-minimessage: '<blue>Visit the Scene <dark_gray>| <aqua>%distance% <gray>away <dark_gray>| <green> Use <gold><italic>/hs investigation</italic> <green>to check your current investigations'
+visit-scene-menu-info-minimessage: '<#9AA4BA>Crime scene:</#9AA4BA> <#FFE44D>%location%</#FFE44D><newline><#9AA4BA>Distance:</#9AA4BA> <#FFE44D>%distance%</#FFE44D><newline><newline>Head to the marked coordinates to begin the investigation.'
+# Action bar line while on the visit-scene step. Placeholders: common ones plus %location%, %distance%. Replaces visit-scene-actionbar-minimessage, which is no longer read.
+visit-scene-actionbar-line: '<#FFC24D>Visit the Scene</#FFC24D> | <#FFE44D>%distance%</#FFE44D> away | Run <#2EE6A6>/hs investigation</#2EE6A6> to see your cases'
 # Name of the search-scene step (MiniMessage).
-search-scene-name-minimessage: '<blue>Search for Clues'
+search-scene-name-minimessage: '<#FFC24D>Search for Clues'
 # Description of the search-scene step (MiniMessage).
-search-scene-description-minimessage: '<gray>Click the <red>corpse <gray>to start the brush <gold>minigame!'
+search-scene-description-minimessage: 'Click the corpse to start the brush <#FFC24D>minigame!'
 # Info body of the search-scene step menu. Placeholders: common ones plus %location%, %distance%.
-search-scene-menu-info-minimessage: '<gray>Crime scene: <white>%location%<newline><gray>Distance: <aqua>%distance%<newline><newline><gray>Use a brush on the scene to recover clues.'
+search-scene-menu-info-minimessage: '<#9AA4BA>Crime scene:</#9AA4BA> <#FFE44D>%location%</#FFE44D><newline><#9AA4BA>Distance:</#9AA4BA> <#FFE44D>%distance%</#FFE44D><newline><newline>Use a brush on the scene to recover clues.'
 # Action bar line while on the search-scene step. Placeholders: common ones plus %location%, %distance%.
-search-scene-actionbar-minimessage: '<blue>Start the minigame! <dark_gray>| <aqua>%distance% <gray>away <dark_gray>| <gray>(Click the <red><shadow:gray>corpse</shadow:gray><gray>)'
+search-scene-actionbar-minimessage: '<#FFC24D>Start the minigame!</#FFC24D> | <#FFE44D>%distance%</#FFE44D> away | (Click the corpse)'
 # Name of the analyze-evidence step (MiniMessage).
-analyze-evidence-name-minimessage: '<blue>Analyze Evidence'
+analyze-evidence-name-minimessage: '<#FFC24D>Analyze Evidence'
 # Description of the analyze-evidence step (MiniMessage).
-analyze-evidence-description-minimessage: '<gray>Take the recovered clues to a scanner and process them.'
+analyze-evidence-description-minimessage: 'Take the recovered clues to a scanner and process them.'
 # Info body of the analyze-evidence step menu. Placeholders: common ones plus %location%, %distance% (nearest scanner), %scanner_count%, %clue_count%.
-analyze-evidence-menu-info-minimessage: '<gray>Clues available: <white>%clue_count%<newline><gray>Nearest scanner: <white>%location% <dark_gray>(<aqua>%distance%<dark_gray>)<newline><gray>Scanners available: <white>%scanner_count%<newline><newline><gray>Process every clue to build the case.'
+analyze-evidence-menu-info-minimessage: '<#9AA4BA>Clues available:</#9AA4BA> <#FFE44D>%clue_count%</#FFE44D><newline><#9AA4BA>Nearest scanner:</#9AA4BA> <#FFE44D>%location%</#FFE44D> (<#FFE44D>%distance%</#FFE44D>)<newline><#9AA4BA>Scanners available:</#9AA4BA> <#FFE44D>%scanner_count%</#FFE44D><newline><newline>Process every clue to build the case.'
 # Action bar line while on the analyze-evidence step; the location is always the nearest scanner. Placeholders: common ones plus %location%, %distance%, %scanner_count%, %clue_count%.
-analyze-evidence-actionbar-minimessage: '<blue>Analyze Evidence <dark_gray>| <white>%clue_count% <gray>retrieved <dark_gray>| <gray>scanner <aqua>%distance% <gray>away'
+analyze-evidence-actionbar-minimessage: '<#FFC24D>Analyze Evidence</#FFC24D> | <#FFE44D>%clue_count%</#FFE44D> retrieved | scanner <#FFE44D>%distance%</#FFE44D> away'
 # Name of the solve-case step (MiniMessage).
-solve-case-name-minimessage: '<blue>Solve the case!'
+solve-case-name-minimessage: '<#FFC24D>Solve the case!'
 # Description of the solve-case step (MiniMessage).
-solve-case-description-minimessage: '<gold>Review <gray>the suspects and <green>close <gray>the case.'
+solve-case-description-minimessage: 'Review the suspects and close the case.'
 # Info body of the solve-case step menu. Placeholders: the common ones.
-solve-case-menu-info-minimessage: '<gray>Case: <white>%investigation_title%'
+solve-case-menu-info-minimessage: '<#9AA4BA>Case:</#9AA4BA> <#FFC24D>%investigation_title%</#FFC24D>'
 # Action bar line while on the solve-case step. Placeholders: the common ones, plus %location% and
 # %distance%.
-solve-case-actionbar-minimessage: '<blue>Solve the case! <dark_gray>| <yellow>%investigation_title% <gray>suspects'
+solve-case-actionbar-minimessage: '<#FFC24D>Solve the case!</#FFC24D> | <#FFC24D>%investigation_title%</#FFC24D> suspects'

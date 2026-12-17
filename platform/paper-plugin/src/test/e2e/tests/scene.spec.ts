@@ -18,7 +18,7 @@ const SCANNER_AT = 'xCoordinate = 9 AND yCoordinate = 99 AND zCoordinate = 8';
  * says what is next, and the progress points add up.
  */
 
-const steps = async (player: PlayerWrapper, murder: Case): Promise<string[]> => labels(await follow(player, await open(player, `/hs investigation ${murder.reference}`), 'My steps')).map(label => label.split(' | ').slice(1).join(' | '));
+const steps = async (player: PlayerWrapper, murder: Case): Promise<string[]> => labels(await follow(player, await open(player, `/hs investigation ${murder.reference}`), 'My steps')).map(label => label.replace(/^\d+\/\d+ /, ''));
 /** The scanner the detective stands beside: the block east of the one under their feet. */
 const scannerBeside = (bot: Bot): Block => {
   const block = bot.blockAt(bot.entity.position.offset(1, -1, 0).floored());
@@ -49,7 +49,7 @@ describe.serial('a murder, worked at the scene', () => {
     await claim(player, victim.username);
 
     await until('the way to the scene', () => seen.actionBars.some(line => /^Visit the Scene \| \d+m away/.test(line)), seen, 8000);
-    expect(await steps(player, murder)).toEqual(['Visit the Scene | In Progress', 'Search for Clues | Locked', 'Analyze Evidence | Locked', 'Solve the case! | Locked']);
+    expect(await steps(player, murder)).toEqual(['Visit the Scene In Progress', 'Search for Clues Locked', 'Analyze Evidence Locked', 'Solve the case! Locked']);
     expect(leaksSeen(seen)).toEqual([]);
   });
 
@@ -59,7 +59,7 @@ describe.serial('a murder, worked at the scene', () => {
     corpse = await corpseSeenBy(player.bot, murder.spot);
 
     await until('the call to search', () => seen.actionBars.some(line => /^Start the minigame! \| \d+m away \| \(Click the corpse\)/.test(line)), seen, 8000);
-    expect(await steps(player, murder)).toEqual(['Visit the Scene | Done', 'Search for Clues | In Progress', 'Analyze Evidence | Locked', 'Solve the case! | Locked']);
+    expect(await steps(player, murder)).toEqual(['Visit the Scene Done', 'Search for Clues In Progress', 'Analyze Evidence Locked', 'Solve the case! Locked']);
     expect(progress(murder)).toBeGreaterThan(0);
   });
 
@@ -69,7 +69,7 @@ describe.serial('a murder, worked at the scene', () => {
     const offered = nextDialog(player.bot, 5000);
     clickCorpse(player.bot, corpse);
     const search = await offered;
-    expect(search.title).toBe(`CASE ${murder.reference} » Search the Body`);
+    expect(search.title).toBe(`CASE #${murder.reference} » Search the Body`);
     expect(labels(search)).toEqual(['Start Search']);
     expect(search.body.join(' ')).toContain(names.victim);
     expect(leaksInDialog(search)).toEqual([]);
@@ -88,13 +88,13 @@ describe.serial('a murder, worked at the scene', () => {
 
   test('staff pause and resume the search, and the detective is shown both', async ({ player, server }) => {
     const seen = watch(player.bot);
-    expect((await server.execute(`hs admin minigame pause ${player.username}`)).replace(/§./g, '')).toContain(`Minigame paused for ${player.username}.`);
+    expect((await server.execute(`hs admin minigame pause ${player.username}`)).replace(/§./g, '')).toContain(`Paused the minigame for ${player.username}.`);
     await until('the paused line', () => seen.actionBars.some(line => line === 'INVESTIGATION PAUSED'), seen);
     expect((await server.execute('hs admin minigame list')).replace(/§./g, '')).toMatch(/\[PAUSED\]/);
     expect((await server.execute(`hs admin minigame pause ${player.username}`)).replace(/§./g, '')).toMatch(/isn't running|already/i);
 
     const before = seen.actionBars.length;
-    expect((await server.execute(`hs admin minigame resume ${player.username}`)).replace(/§./g, '')).toContain(`Minigame resumed for ${player.username}.`);
+    expect((await server.execute(`hs admin minigame resume ${player.username}`)).replace(/§./g, '')).toContain(`Resumed the minigame for ${player.username}.`);
     await until('the clock again', () => seen.actionBars.slice(before).some(line => /^Time: \d\d:\d\d/.test(line)), seen);
   });
 
@@ -107,7 +107,7 @@ describe.serial('a murder, worked at the scene', () => {
     await chatLine(seen, /Every piece of evidence is secured\./);
     await statusUntil(murder.id, 'SEARCHED');
     await until('the next step on the action bar', () => seen.actionBars.some(line => /^Analyze Evidence \| 1 retrieved \| scanner/.test(line)), seen, 8000);
-    expect(await steps(player, murder)).toEqual(['Visit the Scene | Done', 'Search for Clues | Done', 'Analyze Evidence | In Progress', 'Solve the case! | Locked']);
+    expect(await steps(player, murder)).toEqual(['Visit the Scene Done', 'Search for Clues Done', 'Analyze Evidence In Progress', 'Solve the case! Locked']);
     // Ended by staff, the search earns the detective nothing: its points are for clues they brushed.
     expect(progress(murder)).toBe(before);
     expect((await server.execute('hs admin minigame list')).replace(/§./g, '')).toMatch(/No minigames are running/);
@@ -132,7 +132,7 @@ describe.serial('a murder, worked at the scene', () => {
 
     const scanners = await follow(player, await follow(player, await open(player, '/hs'), 'Admin Tools'), /^Scanners \(1\)$/);
     expect(scanners.body[0]).toBe('Scanners: 1');
-    expect(labels(scanners)).toContain('world | 9, 99, 8');
+    expect(labels(scanners)).toContain('world 9, 99, 8');
   });
 
   test('a scanner used with nothing to analyse says so', async ({ player, server }) => {
@@ -162,15 +162,15 @@ describe.serial('a murder, worked at the scene', () => {
     const shown = nextDialog(bot, 5000);
     await bot.activateBlock(scannerBeside(bot));
     const scanner = await shown;
-    expect(scanner.body.join(' ')).toContain(`Carrying 1 piece of evidence:\nChipped tooth | ${names.victim} Murder`);
+    expect(scanner.body.join(' ')).toContain(`Carrying 1 piece of evidence:\nChipped tooth from ${names.victim} Murder`);
     expect(labels(scanner)).toEqual(['Analyse All Evidence']);
     await press(bot, scanner.buttons[0]);
 
     await until('the analysis under way', () => seen.actionBars.some(line => /^Analysing 1 item\b/.test(line)), seen);
-    await chatLine(seen, /Logged 1 for \+\d+ progress, already known 0/, 20000);
+    await chatLine(seen, /You analysed 1 clue for .+ and earned \+\d+ progress\. 0 had already been analysed\./, 20000);
     await until('more progress', () => progress(murder) > before, seen);
     expect(carrying(bot)).toEqual([]);
-    expect(await steps(player, murder)).toEqual(['Visit the Scene | Done', 'Search for Clues | Done', 'Analyze Evidence | Done', 'Solve the case! | In Progress']);
+    expect(await steps(player, murder)).toEqual(['Visit the Scene Done', 'Search for Clues Done', 'Analyze Evidence Done', 'Solve the case! In Progress']);
     const found = db(`SELECT c.discoveryType FROM InvestigationSessionClue c JOIN InvestigationProgressSession s ON s.sessionId = c.sessionId WHERE s.investigationId = '${murder.id}'`).map(row => row[0]);
     expect(found).toContain('BRUSHED');
     expect(found).toContain('SCANNED');
@@ -184,7 +184,7 @@ describe.serial('a murder, worked at the scene', () => {
     const after = await follow(player, file, 'Solve case');
 
     expect(after.title).toBe('CASES » Case board');
-    expect(after.body[0]).toBe(`✔ You solved case ${murder.reference}.`);
+    expect(after.body[0]).toBe(`✔ You solved case #${murder.reference}.`);
     await statusUntil(murder.id, 'SOLVED');
     await dbUntil('the charge', `SELECT newWantedLevel - previousWantedLevel, actorIdentifier FROM WantedLevelHistory WHERE investigationUniqueIdentifier = '${murder.id}'`, rows => rows.length === 1);
     expect(await chatLine(seen, /is now wanted at level 1/)).toContain(names.killer);
@@ -219,7 +219,7 @@ test('a search that staff end as lost leaves the case open to search again', asy
   await chatLine(seen, /The search has begun\./);
 
   await server.execute(`hs admin minigame lose ${player.username}`);
-  await chatLine(seen, /An administrator force-lost your minigame\./);
+  await chatLine(seen, /An administrator forced a loss in your minigame\./);
   await wait(1500);
 
   expect(dbValue(`SELECT status FROM Investigation WHERE investigationUniqueIdentifier = '${murder.id}'`)).not.toBe('SEARCHED');
@@ -264,12 +264,12 @@ test('a body nobody has reported is reported by whoever finds it, looks at it an
   // Looking away first: with no body in view there is nothing to report.
   await bot.lookAt(bot.entity.position.offset(5, 1.6, 0), true);
   player.chat('/911');
-  await chatLine(seen, /No body in view/);
+  await chatLine(seen, /You're not looking at a body/);
 
   await bot.lookAt(corpse.position.offset(0, 0.4, 0), true);
   await wait(300);
   player.chat('/911');
-  expect(await chatLine(seen, /Emergency reported/)).toMatch(/Reference [0-9A-F]{4}-[0-9A-F]{4}/);
+  expect(await chatLine(seen, /You reported .+'s corpse\. Detectives have been notified/)).toMatch(/Your reference is #[0-9A-F]{4}-[0-9A-F]{4}/);
   await dbUntil('the report', `SELECT status FROM Investigation WHERE titlePlainText LIKE '${victim.username} %'`, rows => rows[0]?.[0] === 'REPORTED');
 
   player.chat('/911');

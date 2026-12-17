@@ -25,7 +25,7 @@ public record WantedListMenuSettings(
         @Setting("no-wanted-minimessage") @Required @NotNull String noWantedMiniMessage,
         @Setting("charges-header-minimessage") @Required @NotNull String chargesHeaderMiniMessage,
         @Setting("charges-line-minimessage") @Required @NotNull String chargesLineMiniMessage,
-        @Setting("charges-empty-minimessage") @Required @NotNull String chargesEmptyMiniMessage,
+        @Setting("points-empty-line") @Required @NotNull String pointsEmptyLine,
         @Setting("charges-more-minimessage") @Required @NotNull String chargesMoreMiniMessage,
         @Setting("charges-max-lines") int chargesMaxLines
 ) implements ScreenSettings {

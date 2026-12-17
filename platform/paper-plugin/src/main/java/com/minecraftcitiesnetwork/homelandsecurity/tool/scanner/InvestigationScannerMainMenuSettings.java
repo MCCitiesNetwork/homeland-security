@@ -16,7 +16,7 @@ public record InvestigationScannerMainMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
         @Setting("carried-evidence-header-line") @Required @NotNull String carriedEvidenceHeaderLine,
-        @Setting("carried-evidence-line-mini-message") @Required @NotNull String carriedEvidenceLineMiniMessage,
+        @Setting("carried-evidence-entry") @Required @NotNull String carriedEvidenceEntry,
         @Setting("carried-evidence-none-mini-message") @Required @NotNull String carriedEvidenceNoneMiniMessage,
         @Setting("analyse-label") @Required @NotNull String analyseLabel,
         @Setting("nothing-carried-status") @Required @NotNull String nothingCarriedStatus

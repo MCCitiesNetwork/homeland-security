@@ -44,7 +44,6 @@ class SettingComponentNamesTest {
             Map.entry("DialogStyleSettings.settingColour", "setting-button-colour, named on master"),
             Map.entry("DialogStyleSettings.irreversibleColour", "irreversible-button-colour, named on master"),
             Map.entry("DialogStyleSettings.exitColour", "exit-button-colour, named on master"),
-            Map.entry("DialogStyleSettings.pagingColour", "paging-button-colour, named on master"),
             Map.entry("DialogStyleSettings.successColour", "success-status-colour, named on master"),
             Map.entry("DialogStyleSettings.errorColour", "error-status-colour, named on master"),
             Map.entry("PoliceRegionsSettings.jailMineFlag", "jail-mine, named on master"),

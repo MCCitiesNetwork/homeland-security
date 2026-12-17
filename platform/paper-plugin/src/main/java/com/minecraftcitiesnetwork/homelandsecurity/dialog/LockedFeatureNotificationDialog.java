@@ -70,7 +70,7 @@ public class LockedFeatureNotificationDialog implements NavigableMenu {
                 this, current,
                 Breadcrumb.title(current, text.area(), text.title()),
                 status,
-                List.of(MenuDialogs.text(current, text.text(text.settings().bodyText()))),
+                List.of(MenuDialogs.text(current, text.text(text.settings().lockedLine()))),
                 List.of(),
                 List.of(),
                 MenuDialogs.backExit(current, viewer));

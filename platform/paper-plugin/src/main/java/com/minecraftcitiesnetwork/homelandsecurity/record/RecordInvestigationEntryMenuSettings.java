@@ -14,7 +14,7 @@ import org.spongepowered.configurate.objectmapping.meta.Setting;
 public record RecordInvestigationEntryMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
-        @Setting("entry-detail-minimessage") @Required @NotNull String entryDetailMiniMessage,
+        @Setting("entry-detail") @Required @NotNull String entryDetail,
         @Setting("open-investigation-label") @Required @NotNull String openInvestigationLabel
 ) implements ScreenSettings {
 }

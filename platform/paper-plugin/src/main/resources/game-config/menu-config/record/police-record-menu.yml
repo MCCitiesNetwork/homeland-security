@@ -3,10 +3,10 @@ title-area: 'RECORD %player_name%'
 # The subject part of the title, after the area. Screens opened from here name it on their back button. Placeholders: %player_name%
 title-subject: 'Police Record'
 # Label showing the player name. Placeholders: %player_name%
-player-name-minimessage: '<gray>Subject Name: <white>%player_name%'
+player-name-minimessage: '<gray>Subject Name:</gray> <#FFC24D>%player_name%</#FFC24D>'
 # Label showing record creation date. Placeholders: %created_at%
-created-at-minimessage: '<gray>File Created: <white>%created_at%'
+created-at-minimessage: '<gray>File Created:</gray> <#FFE44D>%created_at%</#FFE44D>'
 # Label showing completed investigation count. Placeholders: %completed_count%
-completed-investigations-label-minimessage: '<gray>Closed Cases: <blue>%completed_count%'
+completed-investigations-label-minimessage: '<gray>Closed Cases:</gray> <#FFE44D>%completed_count%</#FFE44D>'
 # Button that opens the cases this officer closed
 case-archive-label: 'Case Archive'

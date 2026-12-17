@@ -28,7 +28,7 @@ public record WeaponAttackMenuSettings(
         @Setting("weapon-label-minimessage") @Required @NotNull String weaponLabelMiniMessage,
         @Setting("weapon-item-height") int weaponItemHeight,
         @Setting("weapon-item-width") int weaponItemWidth,
-        @Setting("no-weapon-minimessage") @Required @NotNull String noWeaponMiniMessage
+        @Setting("no-weapon-line") @Required @NotNull String noWeaponLine
 ) implements ScreenSettings {
 
     private static final int DEFAULT_ITEM_SIZE = 20;

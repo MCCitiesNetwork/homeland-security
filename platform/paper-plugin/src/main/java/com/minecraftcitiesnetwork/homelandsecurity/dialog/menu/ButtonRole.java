@@ -23,7 +23,7 @@ public enum ButtonRole {
     /** Back, Cancel or Close, in the exit slot. */
     EXIT(StyleColour.EXIT, true),
     /** The previous or next page of a list. */
-    PAGING(StyleColour.PAGING, false),
+    PAGING(StyleColour.PAGING, true),
     /** A list row. Its label is already coloured part by part. */
     ROW;
 
@@ -42,7 +42,7 @@ public enum ButtonRole {
     }
 
     /**
-     * The label as the button shows it: the role's colour, and bold for ACTION, IRREVERSIBLE and EXIT. A ROW label is returned as it is.
+     * The label as the button shows it: the role's colour, and bold for ACTION, IRREVERSIBLE, EXIT and PAGING. A ROW label is returned as it is.
      */
     public @NotNull Component render(@NotNull Component label, @NotNull DialogStyle style) {
         if (colour == null) {

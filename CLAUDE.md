@@ -817,15 +817,15 @@ own copy of the suggestion before it existed; use it rather than writing a tenth
 
 A command that takes any player, online, offline or never seen here, resolves the name with
 `CommandPlayers.withTarget(plugin, sender, typed, action)`. It runs `action` on the main thread with
-the target, tells the sender `common.player-not-found` for a name no account owns, and says nothing to
+the target, tells the sender `common.player-not-found-result` for a name no account owns, and says nothing to
 a player who has gone offline. `PlayerTargetResolver.resolve` asks through `AccountLookups`
 (`plugin.accountLookups()`), the profile service's internal side, which fails where the published
 `ProfileService` answers empty: it fails its future when the account lookup could not be made, such as
 when the name service is unreachable, or has not answered within `LOOKUP_TIMEOUT` (15 seconds), and
 keeps an empty `Optional` for nobody by that name, so the two read differently. A lookup that could not be made is
-never remembered as a miss. A failed lookup says `wanted.resolve-failed`; the overload with a
+never remembered as a miss. A failed lookup says `wanted.resolve-failed-result`; the overload with a
 message key after `typed` names another line, as `/hs record`, `/hs bail`, `/hs sentence` and
-`/hs admin wanted` pass `common.player-lookup-failed`. Its `<error>` is `Failures.messageOf`. No command
+`/hs admin wanted` pass `common.player-lookup-failed-result`. Its `<error>` is `Failures.messageOf`. No command
 writes its own resolve and hop, the admin commands included. A command whose target can only be an
 online player, as `/hs admin minigame` is, uses `CommandPlayers.onlineOrTell` and looks nothing up.
 
@@ -857,8 +857,8 @@ as that row would - to claim, to change, or read-only - and runs `otherwise` whe
 nothing. An unclaimed case asks a detective whether to claim it, opens read-only for anybody else who
 passes the board's gate (`CaseBoardRows.Viewer.reader`), and opens nothing for anybody outside it
 (`CaseBoardRows.mayOpen`). So a viewer with only `investigation.list` never sees a claim screen they
-could not use. A case the board would not open is refused in chat (`emergency-claim.case-taken` for
-another detective's open case, `investigation.not-on-board` otherwise). Their argument is
+could not use. A case the board would not open is refused in chat (`emergency-claim.case-taken-result` for
+another detective's open case, `investigation.not-on-board-result` otherwise). Their argument is
 `InvestigationArgument.onBoard`, which reads every case, so the refusal can say why, but
 suggests only the cases `CaseBoardContents.opensFor` the player.
 
@@ -1391,7 +1391,7 @@ wherever the rule asks who opened on whom, so stepping in for the attacker defen
 of step-ins is followed back, each time to an earlier blow. It is asked of both modes, so a fight
 with no earlier death still gets the same verdict from both. With `allow-defending-others` off a
 step-in is an opening blow, and the attacker may defend themselves against it. The blow that steps in
-tells its dealer `fight.stepped-in-line` and the attacker `fight.stepped-in-against-line`, which
+tells its dealer `fight.stepped-in-line` and the attacker `fight.stepped-in-against-notice`, which
 promises nothing, and nobody nearby is told they may step in
 (`SelfDefenceResolver.defendedByOpening`). A wanted point keeps the grace it was filed with
 (`ChargeJudgement.stepInGraceMs`, V14, zero included). A point filed before V14 kept none, an empty
@@ -1511,7 +1511,7 @@ notice told.
 
 **A death tells both sides the fight is over** (`FightOverNotices`, `FightOverListener`). The death
 asks `FightRecorder.died` who the player had an exchange going with (`FightDtoImp.exchangedWith`),
-read before the fights forget them. Each survivor online is told at once (`fight.over-after-death-line`)
+read before the fights forget them. Each survivor online is told at once (`fight.over-after-death-notice`)
 where killing the dead player would be a crime for them (`FightOverNotices.warns`), since the line
 warns that it is: not in a world that makes no cases, nor of somebody who consented, and after a duel
 only when the death ends it (`end-on-death`) and killing them would be a crime once it is over
@@ -2734,9 +2734,9 @@ Configs are read the way Realty reads them: Sponge Configurate, no code generati
   concurrent map that is never empty during a swap, so a line sent from another thread meanwhile
   still finds one.
 - **A failed reload tells the sender.** `/hs reload` says nothing was changed and lists each file
-  with its reason (`reload.failed-kept`, `reload.failed-file`). The Reload button on Admin Tools
+  with its reason (`reload.failed-kept-result`, `reload.failed-file-result`). The Reload button on Admin Tools
   keeps the result on its own screen: the first failed file and how many more there are, the
-  console has them all (`reload.failed-status`, `-more`). `ReloadFailure` is what both use. A failure
+  console has them all (`reload.failed-status-result`, `-more`). `ReloadFailure` is what both use. A failure
   that came after the configs were stored keeps the generic line.
 - **Boot reads three files early, silently, and stops at once if one is unreadable.** `onEnable`
   reads `config.yml` for the log level, for `mysql.enabled` and for the display texts of its first

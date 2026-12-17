@@ -40,8 +40,17 @@ public final class CaseReference {
     }
 
     /**
+     * The reference as a player reads it on a screen or in chat: {@code #8F14-E45F}. Everything a
+     * player sees names a case this way; {@link #of} stays plain for what is typed, completed,
+     * searched or written to a file.
+     */
+    public static @NotNull String label(@NotNull UUID identifier) {
+        return "#" + of(identifier);
+    }
+
+    /**
      * Whether typed input identifies this record. Accepts the reference with or without its
-     * hyphen, in any case, and any prefix of at least {@value #MINIMUM_PREFIX_LENGTH} characters -
+     * hyphen or a leading {@code #}, in any case, and any prefix of at least {@value #MINIMUM_PREFIX_LENGTH} characters -
      * so {@code A3F9} reaches {@code A3F9-C2B1} without typing all of it.
      * <p>
      * Callers must reject input matching more than one record rather than taking the first: a
@@ -56,6 +65,6 @@ public final class CaseReference {
     }
 
     private static @NotNull String normalise(@NotNull String reference) {
-        return reference.replace("-", "").replace(" ", "").toUpperCase(Locale.ROOT);
+        return reference.replace("#", "").replace("-", "").replace(" ", "").toUpperCase(Locale.ROOT);
     }
 }

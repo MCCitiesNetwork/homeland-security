@@ -41,7 +41,7 @@ public final class EmergencyCallsQuery {
                 "%y%", String.valueOf(call.y()),
                 "%z%", String.valueOf(call.z()),
                 "%age%", age,
-                "%report%", CaseReference.of(call.reportId()),
-                "%reference%", CaseReference.of(call.caseId()));
+                "%report%", CaseReference.label(call.reportId()),
+                "%reference%", CaseReference.label(call.caseId()));
     }
 }

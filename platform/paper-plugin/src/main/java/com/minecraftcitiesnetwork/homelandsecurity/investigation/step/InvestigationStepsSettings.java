@@ -19,7 +19,7 @@ public record InvestigationStepsSettings(
         @Setting("visit-scene-name-minimessage") @Required @NotNull String visitSceneNameMiniMessage,
         @Setting("visit-scene-description-minimessage") @Required @NotNull String visitSceneDescriptionMiniMessage,
         @Setting("visit-scene-menu-info-minimessage") @Required @NotNull String visitSceneMenuInfoMiniMessage,
-        @Setting("visit-scene-actionbar-minimessage") @Required @NotNull String visitSceneActionBarMiniMessage,
+        @Setting("visit-scene-actionbar-line") @Required @NotNull String visitSceneActionbarLine,
         @Setting("search-scene-name-minimessage") @Required @NotNull String searchSceneNameMiniMessage,
         @Setting("search-scene-description-minimessage") @Required @NotNull String searchSceneDescriptionMiniMessage,
         @Setting("search-scene-menu-info-minimessage") @Required @NotNull String searchSceneMenuInfoMiniMessage,

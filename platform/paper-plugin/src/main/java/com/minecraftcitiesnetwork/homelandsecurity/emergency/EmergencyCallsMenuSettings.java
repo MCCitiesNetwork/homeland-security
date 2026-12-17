@@ -17,7 +17,7 @@ public record EmergencyCallsMenuSettings(
         @Setting("title-subject") @Required @NotNull String titleSubject,
         @Setting("count-minimessage") @Required @NotNull String countMiniMessage,
         @Setting("none-minimessage") @Required @NotNull String noneMiniMessage,
-        @Setting("call-row-minimessage") @Required @NotNull String callRowMiniMessage,
+        @Setting("call-entry") @Required @NotNull String callEntry,
         @Setting("unknown-world-text") @Required @NotNull String unknownWorldText
 ) implements ScreenSettings {
 }

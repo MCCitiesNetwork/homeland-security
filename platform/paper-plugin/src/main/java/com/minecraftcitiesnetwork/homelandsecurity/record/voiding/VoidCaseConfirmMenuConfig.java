@@ -31,6 +31,6 @@ public class VoidCaseConfirmMenuConfig extends ScreenText<VoidCaseConfirmMenuSet
      * @param keptJailings the kept-jailing lines, rendered; empty when no jailing is kept
      */
     public @NotNull Component info(@NotNull Map<String, String> effect, @NotNull ComponentLike keptJailings) {
-        return text(settings().infoLine(), effect, Map.of(KEPT_JAILINGS, keptJailings));
+        return text(settings().questionLine(), effect, Map.of(KEPT_JAILINGS, keptJailings));
     }
 }

@@ -71,7 +71,7 @@ public class MinigameListMenu extends ListScreen<Minigame> {
 
     @Override
     protected @NotNull ListRow row(@NotNull Minigame minigame) {
-        return ListRow.text(text.text(text.settings().rowMiniMessage(), Map.of(
+        return ListRow.text(text.text(text.settings().rowEntry(), Map.of(
                 "%player_name%", minigame.player().getName(),
                 "%state%", stateLabel(text.settings(), minigame.state()),
                 "%time%", DurationUtil.clock(minigame.remainingTimeSeconds()))));

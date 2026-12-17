@@ -315,7 +315,7 @@ test('a target who logs out holds the track: the bar clears, the officer is told
 
   const name = target.username;
   target.bot.quit();
-  await chatLine(seen, new RegExp(`${name} logged off\\. Your compass waits, and picks up their trail when they're back\\.`));
+  await chatLine(seen, new RegExp(`${name} logged off\\. Your compass waits and picks up their trail when they're back\\.`));
   const goneAt = Date.now();
   await wait(1500);
   expect(compassSince(officerBars, goneAt + 300)).toBeUndefined();
@@ -339,7 +339,7 @@ test('a reload that switches tracking off ends a track held for a target who log
   await chatLine(seen, new RegExp(`${name} logged off\\. Your compass waits`));
   const original = await setTrackingConfig(server, { 'actionbar-minimessage': "''" });
   cleanup(() => restoreTrackingConfig(server, original));
-  await chatLine(seen, new RegExp(`Tracking was switched off\\. You are no longer tracking ${name}\\.`));
+  await chatLine(seen, new RegExp(`Tracking was switched off\\. You're no longer tracking ${name}\\.`));
   player.chat('/hs track cancel');
   await chatLine(seen, /You aren't tracking anyone\./);
   expect(seen.chat.filter(line => line.includes('Tracking was switched off')).length).toBe(1);
@@ -515,6 +515,6 @@ test('being jailed takes the wanted points off, and a point filed after starts a
   await dbUntil('the new level', `SELECT wantedLevel FROM CriminalRecord WHERE playerUniqueIdentifier = '${uuid}'`, rows => rows[0]?.[0] === '1');
   expect(dbValue(`SELECT CONCAT(previousWantedLevel, '>', newWantedLevel) FROM WantedLevelHistory WHERE reason = 'After jail ${crook.username}'`)).toBe('0>1');
   const file = await open(player, `/hs player ${crook.username}`);
-  expect(file.body.join('\n')).toContain('Wanted level: 1 | Outstanding wanted points: 1');
+  expect(file.body.join('\n')).toContain('Wanted level: 1. Outstanding wanted points: 1');
   await server.execute(`hs admin wanted ${crook.username} clear`);
 });

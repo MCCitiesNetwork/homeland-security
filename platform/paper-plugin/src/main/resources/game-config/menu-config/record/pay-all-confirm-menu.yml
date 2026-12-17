@@ -7,11 +7,11 @@ title-area: 'PLAYER %player_name%'
 # The subject part of the title, after the area (MiniMessage). Placeholders: %player_name%
 title-subject: 'Pay All'
 # The question when the balance covers everything owed (MiniMessage). Placeholders: %owed%, %covered%, %left%
-covers-all-minimessage: '<gray>You owe <white>%owed%<gray>. Your balance covers all of it.<newline><gray>Pay <white>%covered%<gray> now?'
+covers-all-minimessage: 'You owe <#FFE44D>%owed%</#FFE44D>. Your balance covers all of it.<newline>Pay <#FFE44D>%covered%</#FFE44D> now?'
 # The question when the balance covers part of what is owed (MiniMessage). Placeholders: %owed%, %covered% (what would be paid), %left% (what would still be owed)
-covers-part-minimessage: '<gray>You owe <white>%owed%<gray>. Your balance covers <white>%covered%<gray> of it.<newline><gray>Pay <white>%covered%<gray> now? You will still owe <white>%left%<gray>.'
+covers-part-minimessage: 'You owe <#FFE44D>%owed%</#FFE44D>. Your balance covers <#FFE44D>%covered%</#FFE44D> of it.<newline>Pay <#FFE44D>%covered%</#FFE44D> now? You will still owe <#FFE44D>%left%</#FFE44D>.'
 # Shown when the balance covers nothing. There is no pay button then (MiniMessage). Placeholders: %owed%
-covers-none-minimessage: '<gray>You owe <white>%owed%<gray>. Your balance covers none of it.'
+covers-none-minimessage: 'You owe <#FFE44D>%owed%</#FFE44D>. Your balance covers none of it.'
 # Button that pays. The button's role sets its colour (MiniMessage). Placeholders: %covered%
 confirm-label: 'Pay %covered%'
 # Shown at the top of My Debts when a payment went through and something is still owed (MiniMessage). Placeholders: %paid%, %owed% (what is still owed)

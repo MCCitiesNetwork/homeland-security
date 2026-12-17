@@ -34,8 +34,8 @@ public class VoidedListMenuConfig extends ScreenText<VoidedListMenuSettings> {
         Map<String, String> values = new HashMap<>(headings.heading(kind, caseReference));
         values.put("%date%", date);
         Component notCleared = recordsErased
-                ? Component.empty() : MiniMessageUtil.parseOrPlain(settings().notClearedMarker());
-        Component label = MiniMessageUtil.parseOrPlain(settings().rowLabelMiniMessage(), values,
+                ? Component.empty() : MiniMessageUtil.parseOrPlain(settings().notClearedNote());
+        Component label = MiniMessageUtil.parseOrPlain(settings().rowEntry(), values,
                 Map.of("%not_cleared%", notCleared));
         return upheld ? label.append(MiniMessageUtil.parseOrPlain(settings().upheldMarker())) : label;
     }

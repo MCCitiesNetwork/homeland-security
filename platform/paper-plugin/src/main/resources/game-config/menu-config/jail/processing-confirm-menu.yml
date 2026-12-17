@@ -7,6 +7,6 @@ title-subject: '%room_name%'
 # Starts the compass guide towards the chosen room. Nobody is teleported (MiniMessage). The button sets the colour.
 confirm-button-label: 'Start guide'
 # MiniMessage for the info line. Placeholders: %player_name% (the player you are escorting), %room_name%
-info-text-minimessage: '<gray>Escorting <white>%player_name% <gray>to <white>%room_name%<newline><gray>Your compass will point the way. Walk them there yourself.'
+info-text-minimessage: 'Escorting <#FFC24D>%player_name%</#FFC24D> to <#FFC24D>%room_name%</#FFC24D><newline>Your compass will point the way. Walk them there yourself.'
 # The info line while you have nobody in handcuffs (MiniMessage). Placeholders: %room_name%
-alone-text: '<gray>Your compass will point the way to <white>%room_name%<gray>.'
+alone-text: 'Your compass will point the way to <#FFC24D>%room_name%</#FFC24D>.'

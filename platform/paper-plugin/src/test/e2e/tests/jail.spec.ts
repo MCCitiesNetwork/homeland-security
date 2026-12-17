@@ -89,13 +89,13 @@ describe.serial('a prisoner', () => {
     for (const [reader, command] of [[crook, '/hs sentence'], [player, `/hs sentence ${name}`]] as const) {
       const sentence = await open(reader, command);
       expect(sentence.title).toBe(`PLAYER ${name} » Sentence`);
-      expect(sentence.body[0]).toBe('Status: Serving | held at e2ejail');
+      expect(sentence.body[0]).toBe('Status: Serving, held at e2ejail');
       const shown = /^Time Remaining: (\d+)m (\d+)s of 10m 0s$/.exec(sentence.body[1]);
       expect(shown).not.toBeNull();
       const left = secondsIn(shown![1], shown![2]);
       expect(left).toBeLessThan(600);
       expect(Math.abs(left - leftOfTenMinutes(jailedAt))).toBeLessThanOrEqual(TOLERANCE_S);
-      expect(sentence.body[2]).toBe(`Committed to e2ejail | Reason: Caught ${name}`);
+      expect(sentence.body[2]).toBe(`Committed to e2ejail. Reason: Caught ${name}`);
       expect(leaksInDialog(sentence)).toEqual([]);
     }
   });
@@ -123,7 +123,7 @@ describe.serial('a prisoner', () => {
     await walk(crook.bot, 20, 0, 1600);
     await walkPast(server, crook.bot, crook.username, 31.2, true);
     expect(inJail(crook.bot)).toBe(false);
-    await until('the countdown', () => c.actionBars.some(line => /Return to your cell \| \d+s of 60s before you are marked a fugitive/.test(line)), c);
+    await until('the countdown', () => c.actionBars.some(line => /Return to your cell\. You are marked a fugitive in \d+ of 60 seconds\./.test(line)), c);
 
     await walk(crook.bot, -20, 0, 1600);
     await walkPast(server, crook.bot, crook.username, 30.5, false);
@@ -155,7 +155,7 @@ describe.serial('a prisoner', () => {
     player.chat(`/hs admin sentence ${name} set 1h`);
     expect(await chatLine(s, /Set the sentence of/)).toMatch(/to 1h 0m 0s/);
     player.chat(`/hs admin sentence ${name} set abc`);
-    await chatLine(s, /abc isn't a length of time\. Write 30m, 2h or 1d\./);
+    await chatLine(s, /abc isn't a length of time\. Try 30m, 2h or 1d\./);
     expect(leaksSeen(s)).toEqual([]);
   });
 
@@ -163,7 +163,7 @@ describe.serial('a prisoner', () => {
     const s = watch(player.bot);
     player.chat(`/hs admin jail ${name}`);
     // Refused before the jail list opens, so the officer is told before filling anything in.
-    expect(await chatLine(s, /to change their current sentence/)).toContain(`Use /hs admin sentence ${name} set`);
+    expect(await chatLine(s, /To change their current sentence/)).toContain(`use /hs admin sentence ${name} set`);
     await settle();
     expect(s.dialogs.map(dialog => dialog.title)).toEqual([]);
     expect(dbValue(`SELECT COUNT(*) FROM JailHistory WHERE eventType = 'JAIL' AND criminalUniqueIdentifier = '${id}'`)).toBe('1');
@@ -175,7 +175,7 @@ describe.serial('a prisoner', () => {
 
     player.chat(`/hs admin release ${name} Served enough`);
 
-    expect(await chatLine(s, /Released .*, waiving/)).toContain(name);
+    expect(await chatLine(s, /Released .* and waived/)).toContain(name);
     await chatLine(c, /Released from e2ejail: Served enough/);
     expect(await chatLine(c, /Signed out of the property room/)).toMatch(/1 stack/);
     await until('the diamonds back', () => carrying(crook.bot).join() === 'diamond x3', c);
@@ -186,7 +186,7 @@ describe.serial('a prisoner', () => {
 
   test('has both events in their jail history, newest first', async ({ player }) => {
     const history = await follow(player, await open(player, `/hs player ${name}`), 'Jail History');
-    expect(labels(history).map(label => label.split(' | ')[0])).toEqual(['RELEASE', 'JAIL']);
+    expect(labels(history).map(label => label.split(' ')[0])).toEqual(['RELEASE', 'JAIL']);
     const release = await follow(player, history, labels(history)[0]);
     const text = release.body.join('\n');
     expect(text).toContain('Event: RELEASE');
@@ -259,11 +259,11 @@ test('staff are told who is not serving, and an offline player cannot be jailed'
   await wait(400);
   const s = watch(player.bot);
   player.chat(`/hs admin sentence ${free.username} add 5m`);
-  expect(await chatLine(s, /isn't serving a sentence, so there's nothing to adjust/)).toContain(free.username);
+  expect(await chatLine(s, /isn't serving a sentence\. Use \/hs admin jail to jail them/)).toContain(free.username);
   player.chat(`/hs admin release ${free.username}`);
   expect(await chatLine(s, /isn't serving a sentence\.$/)).toContain(free.username);
   player.chat('/hs admin jail somebody_not_here');
-  await chatLine(s, /No account named somebody_not_here has played here/);
+  await chatLine(s, /Nobody named somebody_not_here has played here/);
   expect(leaksSeen(s)).toEqual([]);
 });
 

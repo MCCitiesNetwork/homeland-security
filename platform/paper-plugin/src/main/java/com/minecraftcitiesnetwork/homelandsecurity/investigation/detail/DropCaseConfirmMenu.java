@@ -66,7 +66,7 @@ public class DropCaseConfirmMenu extends ConfirmScreen {
     @NotNull Component infoLine() {
         ScreenText<DropCaseConfirmMenuSettings> text = text();
         Map<String, String> extra = Map.of("%detective_count%", String.valueOf(investigation.detectives().size()));
-        return text.text(text.settings().infoTextMiniMessage(), extra);
+        return text.text(text.settings().questionLine(), extra);
     }
 
     @Override

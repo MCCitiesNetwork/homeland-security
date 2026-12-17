@@ -120,7 +120,7 @@ public class AuditEntryMenu extends ListScreen<ListRow> {
         if (!context.investigations().isEmpty() || !context.customEntries().isEmpty()) {
             return List.of();
         }
-        return List.of(MenuDialogs.text(style, text.text(text.settings().emptyNoticeMiniMessage())));
+        return List.of(MenuDialogs.text(style, text.text(text.settings().emptyNoticeLine())));
     }
 
     /** Rotating the lens starts at the first page: the mode changes what the rows are. */

@@ -55,8 +55,8 @@ public class VoidDetailMenuConfig extends ScreenText<VoidDetailMenuSettings> {
         slots.put("%records_status%", MiniMessageUtil.parseOrPlain(recordsErased
                 ? settings().recordsClearedTextMiniMessage() : settings().recordsNotClearedTextMiniMessage()));
         slots.put("%charge_lines%", chargeLines.isEmpty()
-                ? MiniMessageUtil.parseOrPlain(settings().noChargesTextMiniMessage()) : VoidLines.joined(chargeLines));
-        return MiniMessageUtil.parseOrPlain(settings().bodyLine(), values, slots);
+                ? MiniMessageUtil.parseOrPlain(settings().noChargesLine()) : VoidLines.joined(chargeLines));
+        return MiniMessageUtil.parseOrPlain(settings().summaryLine(), values, slots);
     }
 
     /**
@@ -71,6 +71,6 @@ public class VoidDetailMenuConfig extends ScreenText<VoidDetailMenuSettings> {
         Map<String, String> values = new HashMap<>(line);
         values.put("%sentence%", MiniMessageUtil.valueOr(sentence, settings().noSentenceText()));
         values.put("%reason%", MiniMessageUtil.valueOr(reason, settings().noReasonText()));
-        return text(settings().chargeEntry(), values);
+        return text(settings().takenOffEntry(), values);
     }
 }

@@ -251,9 +251,10 @@ public abstract class InvestigationImp<VictimRoleType extends Victim, Perpetrato
         Map<String, String> placeholders = new HashMap<>();
 
         // Base investigation data
+        // Plain: it is what a click runs (/hs investigation open %investigation_id%), and a command cannot take the #.
         placeholders.put("%investigation_id%", CaseReference.of(uniqueIdentifier()));
-        // The same reference, under the name the case screens' titles use.
-        placeholders.put("%case_reference%", CaseReference.of(uniqueIdentifier()));
+        // The reference as a player reads it, with its #: what titles and lines show.
+        placeholders.put("%case_reference%", CaseReference.label(uniqueIdentifier()));
         placeholders.put("%investigation_title%", InvestigationTitles.display(title()));
         // The styled form: the one screen that renders this key composes it rather than binding
         // it, so the status keeps the colour its label carries.

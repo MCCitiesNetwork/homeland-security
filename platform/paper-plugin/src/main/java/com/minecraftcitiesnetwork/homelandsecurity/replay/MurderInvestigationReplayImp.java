@@ -121,7 +121,7 @@ public class MurderInvestigationReplayImp
     @Override
     public @NotNull Component description() {
         return Component.text("A re-enactment of the killing in case "
-                + CaseReference.of(investigation().uniqueIdentifier()));
+                + CaseReference.label(investigation().uniqueIdentifier()));
     }
 
     @Override

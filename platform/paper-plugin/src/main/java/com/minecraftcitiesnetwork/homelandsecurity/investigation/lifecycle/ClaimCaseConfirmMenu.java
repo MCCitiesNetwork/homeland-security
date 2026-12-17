@@ -126,7 +126,7 @@ public class ClaimCaseConfirmMenu extends ConfirmScreen {
 
     @Override
     protected @NotNull List<? extends DialogBody> details(@NotNull DialogStyle style) {
-        return List.of(MenuDialogs.text(style, text.text(text.settings().infoTextMiniMessage())));
+        return List.of(MenuDialogs.text(style, text.text(text.settings().infoLine())));
     }
 
     /**

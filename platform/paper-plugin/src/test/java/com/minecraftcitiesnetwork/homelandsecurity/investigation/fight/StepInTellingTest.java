@@ -202,7 +202,7 @@ class StepInTellingTest {
                         line -> Assertions.assertThat(line).contains("You stepped in to defend"));
         Assertions.assertThat(linesTo(bob)).as("what Bob is told").singleElement().asString()
                 .satisfiesAnyOf(line -> Assertions.assertThat(line).isEqualTo(MessageKeys.FIGHT_STEPPED_IN_AGAINST),
-                        line -> Assertions.assertThat(line).contains("Fighting back is not self-defence"));
+                        line -> Assertions.assertThat(line).contains("Fighting back isn't self-defence"));
         Assertions.assertThat(linesTo(carl)).as("what Carl is told").isEmpty();
         Assertions.assertThat(notices()).extracting(StepInNotice::attacker).containsOnly(Players.BOB);
     }

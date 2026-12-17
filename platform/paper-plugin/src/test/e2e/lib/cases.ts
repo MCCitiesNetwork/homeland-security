@@ -44,7 +44,7 @@ export async function reportedMurder(server: Console, killer: Player, victim: Pl
     await wait(700);
     victim.chat('/911');
     // The reference in that line is the report's, not the case's; the case's is read from its id.
-    await chatLine(seen, /Emergency reported/);
+    await chatLine(seen, /You reported .+'s corpse\. Detectives have been notified/);
     seen.stop();
     const { id } = await caseAbout(victim.username);
     const reference = referenceOf(id);

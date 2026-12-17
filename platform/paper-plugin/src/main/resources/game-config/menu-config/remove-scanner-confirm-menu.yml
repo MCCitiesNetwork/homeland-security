@@ -6,7 +6,7 @@ title-area: 'ADMIN'
 # The subject part of the title, after the area (MiniMessage). Placeholders: as the area
 title-subject: 'Remove Scanner'
 # What removing does (MiniMessage). Placeholders: as the area
-info-minimessage: '<gray>Remove the scanner at <white>%world% %x%, %y%, %z%<gray>?'
+info-minimessage: 'Remove the scanner at <#FFE44D>%world% %x%, %y%, %z%</#FFE44D>?'
 # Button that removes the scanner (MiniMessage).
 confirm-label: 'Remove Scanner'
 # Status line on the Scanners screen once the scanner is removed. Placeholders: as the area

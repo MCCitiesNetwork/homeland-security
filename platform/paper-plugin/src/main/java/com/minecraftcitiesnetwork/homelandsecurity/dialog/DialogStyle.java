@@ -35,7 +35,7 @@ public final class DialogStyle {
     private static final int MIN_WIDTH = 1;
     private static final int MAX_WIDTH = 1024;
 
-    private static final int SHIPPED_BUTTON_WIDTH = 300;
+    private static final int SHIPPED_BUTTON_WIDTH = 200;
     private static final int SHIPPED_BODY_WIDTH = 300;
     private static final int SHIPPED_LIST_PAGE_SIZE = 7;
 
@@ -62,7 +62,7 @@ public final class DialogStyle {
 
     public DialogStyle(@NotNull DialogStyleSettings settings, @NotNull Logger logger) {
         this.logger = logger;
-        this.buttonWidth = width("button-width", settings.buttonWidth(), SHIPPED_BUTTON_WIDTH, logger);
+        this.buttonWidth = width("button-width-px", settings.buttonWidthPx(), SHIPPED_BUTTON_WIDTH, logger);
         this.bodyWidth = width("body-width", settings.bodyWidth(), SHIPPED_BODY_WIDTH, logger);
         this.listPageSize = pageSize(settings.listPageSize(), logger);
         this.closeLabel = parsed("close-label", settings, DialogStyleSettings::closeLabel, "Close", logger);

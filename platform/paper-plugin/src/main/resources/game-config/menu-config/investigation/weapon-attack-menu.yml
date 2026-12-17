@@ -7,28 +7,28 @@ title-area: 'ATTACK %attack_id%'
 title-subject: '%attacker_name%'
 
 # Label showing attacker info. Placeholders: %attacker_name%, %attacker_uuid%
-attacker-info-minimessage: '<dark_gray>Perpetrator:</dark_gray> <white>%attacker_name%</white>'
+attacker-info-minimessage: '<#9AA4BA>Perpetrator:</#9AA4BA> <#FFC24D>%attacker_name%</#FFC24D>'
 
 # Label showing victim info. Placeholders: %victim_name%, %victim_uuid%
-victim-info-minimessage: '<dark_gray>Target:</dark_gray> <white>%victim_name%</white>'
+victim-info-minimessage: '<#9AA4BA>Target:</#9AA4BA> <#FFC24D>%victim_name%</#FFC24D>'
 
 # Label showing damage details. Placeholders: %attack_damage%, %attack_was_hit%, %attack_was_lethal%
-damage-info-minimessage: '<gray>Impact:</gray> <red>%attack_damage% HP</red> <dark_gray>|</dark_gray> <gray>Lethal:</gray> <red>%attack_was_lethal%</red>'
+damage-info-minimessage: '<#9AA4BA>Impact:</#9AA4BA> <#FFE44D>%attack_damage% HP</#FFE44D> <#9AA4BA>Lethal:</#9AA4BA> %attack_was_lethal%'
 
 # Label showing attack time. Placeholders: %attack_time%
-time-info-minimessage: '<gray>Timestamp:</gray> <yellow>%attack_time%</yellow>'
+time-info-minimessage: '<#9AA4BA>Timestamp:</#9AA4BA> <#FFE44D>%attack_time%</#FFE44D>'
 
 # Label showing attack location. Placeholders: %attack_location%
-location-info-minimessage: '<gray>Coordinates:</gray> <white>%attack_location%</white>'
+location-info-minimessage: '<#9AA4BA>Coordinates:</#9AA4BA> <#FFE44D>%attack_location%</#FFE44D>'
 
 # Label showing how the shot was fired, shown only for a projectile attack - an arrow or a gun.
 # Placeholders: %weapon_name%, %shot_distance% in blocks, %shot_direction% as a compass point
-shot-info-minimessage: '<gray>Fired from:</gray> <white>%shot_distance% blocks</white> <dark_gray>|</dark_gray> <gray>Facing:</gray> <white>%shot_direction%</white>'
+shot-info-minimessage: '<#9AA4BA>Fired from:</#9AA4BA> <#FFE44D>%shot_distance% blocks</#FFE44D> <#9AA4BA>Facing:</#9AA4BA> <#FFE44D>%shot_direction%</#FFE44D>'
 
 # Label naming the hazard, shown only for damage the world dealt after the perpetrator knocked,
 # pulled or launched the target into it - a fall, lava, a cactus. The item shown under Weapon on
 # that screen is what they did it with. Placeholders: %hazard%
-hazard-info-minimessage: '<gray>Hurt by:</gray> <white>%hazard%</white>'
+hazard-info-minimessage: '<#9AA4BA>Hurt by:</#9AA4BA> %hazard%'
 
 # The eight compass points %shot_direction% can read as, north first and then clockwise, the same
 # order as the compass lists in the guide configs: N, NE, E, SE, S, SW, W, NW. A list of any other
@@ -44,7 +44,7 @@ compass-points:
   - 'NW'
 
 # Label above the weapon display
-weapon-label-minimessage: '<blue><b>Weapon</b></blue>'
+weapon-label-minimessage: '<b>Weapon</b>'
 
 # Height of weapon item display in pixels
 weapon-item-height: 20
@@ -52,5 +52,6 @@ weapon-item-height: 20
 # Width of weapon item display in pixels
 weapon-item-width: 20
 
-# Message when no weapon data is available
-no-weapon-minimessage: '<gray><i>Inconclusive: no weapon data retrieved'
+# Shown when no weapon data is available
+# Replaces no-weapon-minimessage, which is no longer read.
+no-weapon-line: 'No weapon data was recorded for this attack.'

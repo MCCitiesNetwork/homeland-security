@@ -101,7 +101,7 @@ public class CaseAdminMenu implements SingleCaseScreen {
     static @NotNull Map<String, String> placeholders(@NotNull MurderInvestigation investigation,
                                                      @NotNull String victimName) {
         Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("%case_reference%", CaseReference.of(investigation.uniqueIdentifier()));
+        placeholders.put("%case_reference%", CaseReference.label(investigation.uniqueIdentifier()));
         placeholders.put("%victim_name%", victimName);
         return placeholders;
     }
@@ -195,11 +195,11 @@ public class CaseAdminMenu implements SingleCaseScreen {
         body.add(MenuDialogs.text(current, text.text(settings.detectivesMiniMessage(),
                 Map.of("%detective_count%", String.valueOf(detectives.size())))));
         if (detectives.isEmpty()) {
-            body.add(MenuDialogs.text(current, text.text(settings.noDetectivesMiniMessage())));
+            body.add(MenuDialogs.text(current, text.text(settings.noDetectivesLine())));
         }
         for (PoliceRole detective : detectives) {
             UUID id = detective.uniqueIdentifier();
-            body.add(MenuDialogs.text(current, text.text(settings.detectiveLineMiniMessage(), Map.of(
+            body.add(MenuDialogs.text(current, text.text(settings.detectiveEntry(), Map.of(
                     "%detective_name%", names.get(id),
                     "%progress%", String.valueOf(investigation.getDetectiveProgress(id))))));
         }

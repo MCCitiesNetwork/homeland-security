@@ -1,8 +1,8 @@
 # The MiniMessage description of the object
-description-mini-message: '<gray>A precision tool used by detectives to uncover hidden details at a crime scene.</gray>'
+description-mini-message: 'A precision tool used by detectives to uncover hidden details at a crime scene.'
 
 # The MiniMessage name of the object
-name-mini-message: '<blue>Magnifying Glass</blue>'
+name-mini-message: '<#FFC24D>Magnifying Glass</#FFC24D>'
 
 # The namespace of the object
 namespace: 'police'
@@ -18,14 +18,14 @@ nexo-identifier: 'hs_magnifying_glass'
 item-material: 'SPYGLASS'
 
 # MiniMessage formatted name of the item
-item-name-mini-message: '<gradient:blue:dark_aqua><bold>Magnifying Glass</bold></gradient>'
+item-name-mini-message: '<#FFC24D><bold>Magnifying Glass</bold></#FFC24D>'
 
 # List of MiniMessage formatted lore lines for the item
 # Leave empty for no lore.
 item-lore-mini-message:
-  - '<gray>Essential equipment for any investigator.</gray>'
+  - 'Essential equipment for any investigator.'
   - ''
-  - '<blue>Usage:</blue> <white>Reveal hidden clues</white>'
+  - '<#9AA4BA>Usage:</#9AA4BA> Reveal hidden clues'
 
 # Whether the item should have an enchanted appearance
 enchanted: false

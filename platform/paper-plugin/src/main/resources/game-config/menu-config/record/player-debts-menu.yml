@@ -6,11 +6,11 @@ title-area: 'PLAYER %player_name%'
 # The subject part of the title, after the area. The debt screen names it on its back button (MiniMessage). Placeholders: %player_name%
 title-subject: 'Debts'
 # What the player owes in total, above the rows (MiniMessage). Placeholders: %player_name%, %owed%, %count% (how many fines)
-owed-line: '<gray>%player_name% owes <white>%owed%<gray> in <white>%count%<gray> fine%count_s%.'
-# One fine (MiniMessage). Placeholders: %government%, %left% (still owed), %fine% (as levied), %date% (when it was levied)
-row-minimessage: '<white>%left%<gray> of <white>%fine% <dark_gray>| <gray>%government% <dark_gray>| <gray>%date%'
+owed-line: '<#FFC24D>%player_name%</#FFC24D> owes <#FFE44D>%owed%</#FFE44D> in <#FFE44D>%count%</#FFE44D> fine%count_s%.'
+# One fine (MiniMessage). A row is one button line, so keep it to about 30 characters at the default button width. It replaces row-minimessage, which is no longer read. Placeholders: %government%, %left% (still owed), %fine% (as levied), %date% (when it was levied, shown on the debt's own screen)
+row-entry: '<#FFE44D>%left% <white>of <#FFE44D>%fine% <#FFC24D>%government%'
 # Shown instead of the rows when the player owes nothing (MiniMessage).
-none-minimessage: '<gray><i>This player owes no fines'
+none-minimessage: 'This player owes no fines'
 # Fills %government% when the government's name cannot be found (plain text).
 unnamed-government-text: 'Unknown government'
 # Status line when a row's debt was paid or forgiven since the list opened.

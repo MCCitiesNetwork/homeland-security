@@ -98,11 +98,11 @@ public class DeleteCaseConfirmMenu extends ConfirmScreen {
         if (preview.isEmpty()) {
             return body;
         }
-        Component kept = preview.keptJailingLines(values -> text.text(settings.keptJailingEntry(), values));
+        Component kept = preview.keptJailingLines(values -> text.text(settings.keptSentenceEntry(), values));
         String fines = Cents.format(investigationHost.payoutService(), preview.fineCents());
         body.add(MenuDialogs.text(style, text.recordsText(preview.placeholders(fines), kept)));
         if (preview.fineCents() > 0L) {
-            body.add(MenuDialogs.text(style, text.text(settings.finesTextMiniMessage(), Map.of("%fines%", fines))));
+            body.add(MenuDialogs.text(style, text.text(settings.finesLine(), Map.of("%fines%", fines))));
         }
         return body;
     }
@@ -143,18 +143,18 @@ public class DeleteCaseConfirmMenu extends ConfirmScreen {
         DeleteCaseConfirmMenuSettings settings = text.settings();
         List<Component> failures = new ArrayList<>();
         if (records instanceof RecordsFailed failed) {
-            failures.add(text.text(settings.recordsFailedStatusMiniMessage(),
+            failures.add(text.text(settings.recordsFailedResult(),
                     Map.of("%error%", Failures.messageOf(failed.failure()))));
         }
         for (Throwable rowsFailure : rowsFailures) {
-            failures.add(text.text(settings.rowsFailedStatusMiniMessage(),
+            failures.add(text.text(settings.rowsFailedResult(),
                     Map.of("%error%", Failures.messageOf(rowsFailure))));
         }
         if (!failures.isEmpty()) {
             return StatusLine.error(Component.join(JoinConfiguration.newlines(), failures));
         }
         CaseRecordEraser.Outcome outcome = ((RecordsErased) records).outcome();
-        return StatusLine.ok(text.text(settings.deletedResult(), Map.of(
+        return StatusLine.ok(text.text(settings.caseDeletedResult(), Map.of(
                 "%charges%", String.valueOf(outcome.charges()),
                 "%jailings%", String.valueOf(outcome.jailings()),
                 "%released%", String.valueOf(outcome.released()))));

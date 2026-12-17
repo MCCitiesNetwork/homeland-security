@@ -108,7 +108,7 @@ public final class InvestigationCommand {
             // Reference first: it is what commands and tab completion take, so this listing is
             // where an officer reads it off against the case it belongs to.
             Messages.send(sender, MessageKeys.INVESTIGATION_LIST_ENTRY,
-                    Messages.value("reference", CaseReference.of(investigation.uniqueIdentifier())),
+                    Messages.value("reference", CaseReference.label(investigation.uniqueIdentifier())),
                     Messages.value("title", InvestigationTitles.display(investigation.title())),
                     Messages.markup("status", DisplayValues.statusComponent(investigation.status())));
         }
@@ -140,7 +140,7 @@ public final class InvestigationCommand {
 
         Messages.send(sender, MessageKeys.INVESTIGATION_HEADER, Messages.markup("title", investigation.title()));
         Messages.send(sender, MessageKeys.INVESTIGATION_REFERENCE,
-                Messages.value("reference", CaseReference.of(investigation.uniqueIdentifier())));
+                Messages.value("reference", CaseReference.label(investigation.uniqueIdentifier())));
         Messages.send(sender, MessageKeys.INVESTIGATION_STATUS,
                 Messages.markup("status", DisplayValues.statusComponent(investigation.status())));
         return Command.SINGLE_SUCCESS;
@@ -195,7 +195,7 @@ public final class InvestigationCommand {
         Messages.send(sender, MessageKeys.INVESTIGATION_HEADER, Messages.value(
                 "title", PlainTextComponentSerializer.plainText().serialize(investigation.title())));
         Messages.send(sender, MessageKeys.INVESTIGATION_REFERENCE,
-                Messages.value("reference", CaseReference.of(investigation.uniqueIdentifier())));
+                Messages.value("reference", CaseReference.label(investigation.uniqueIdentifier())));
         Messages.send(sender, MessageKeys.INVESTIGATION_STATUS,
                 Messages.markup("status", DisplayValues.statusComponent(investigation.status())));
         Messages.send(sender, MessageKeys.INVESTIGATION_CLUES,

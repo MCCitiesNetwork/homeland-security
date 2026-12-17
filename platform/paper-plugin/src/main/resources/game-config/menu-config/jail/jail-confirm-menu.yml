@@ -3,11 +3,11 @@ title-area: 'JAIL %player_name%'
 # The subject after the area in the title (MiniMessage). Placeholders: %player_name%, %jail_name%
 title-subject: '%jail_name%'
 # Lines above the form, naming the suspect and the jail (MiniMessage). Placeholders: %player_name%, %jail_name%, %wanted_level%
-summary-text: '<gray>Suspect: <white>%player_name%<newline><gray>Jail: <white>%jail_name%<newline><gray>Wanted points: <white>%wanted_level%'
+summary-text: '<gray>Suspect:</gray> <#FFC24D>%player_name%</#FFC24D><newline><gray>Jail:</gray> <#FFC24D>%jail_name%</#FFC24D><newline><gray>Wanted points:</gray> <#FFE44D>%wanted_level%</#FFE44D>'
 # Label of the button that jails the suspect (MiniMessage). The button sets the colour. Placeholders: %player_name%, %jail_name%
 send-button-label: 'Send to jail'
 # Shown instead of the jail time fields when the player is a fugitive. They go back to the sentence they escaped, plus a minute for each minute they spent at large, and the plugin works that out - there is nothing for the officer to set. Placeholders: %player_name%, %jail_name%, %owed% (left on the sentence they escaped), %at_large% (time at large, counted while online), %total% (what they will serve). Leave empty to show nothing, though the jail time fields stay hidden either way.
-fugitive-return-minimessage: '<gray>Fugitive: back to the sentence they escaped.<newline><white>%owed%</white> left + <white>%at_large%</white> at large = <gold>%total%</gold> to serve'
+fugitive-return-minimessage: 'Fugitive: back to the sentence they escaped.<newline><#FFE44D>%owed%</#FFE44D> left + <#FFE44D>%at_large%</#FFE44D> at large = <#FFE44D>%total%</#FFE44D> to serve'
 # Most characters the jailing reason box accepts, and never more than 2048 whatever is written here
 jailing-reason-input-max-length: 1200
 # Most lines the jailing reason box accepts

@@ -140,12 +140,12 @@ public class MurderInvestigationMenu implements SingleCaseScreen {
                 Breadcrumb.title(current, text.area(), text.title()),
                 status,
                 List.of(
-                        MenuDialogs.text(current, text.text(settings.investigationNameMiniMessage())),
+                        MenuDialogs.text(current, text.text(settings.investigationName())),
                         MenuDialogs.text(current,
                                 CaseScreens.statusLine(text, settings.investigationStatusMiniMessage(), investigation)),
                         MenuDialogs.text(current, text.text(settings.deathCauseMiniMessage())),
                         MenuDialogs.text(current, text.text(settings.crimeLocationMiniMessage())),
-                        MenuDialogs.text(current, text.text(settings.incidentMiniMessage())),
+                        MenuDialogs.text(current, text.text(settings.incidentLine())),
                         selfDefence(current, text)),
                 List.of(),
                 List.of(
@@ -357,7 +357,7 @@ public class MurderInvestigationMenu implements SingleCaseScreen {
             return MenuButton.none();
         }
         return gated(current, ButtonRole.ACTION, text.text(text.settings().solveLabel()),
-                text.text(text.settings().closeInvestigationButtonTooltipMiniMessage()),
+                text.text(text.settings().solveTooltip()),
                 InvestigationSection.SOLVE_CASE, plugin.investigationAccessHelper()::canSolveCase, this::solve);
     }
 

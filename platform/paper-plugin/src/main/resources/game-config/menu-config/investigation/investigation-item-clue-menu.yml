@@ -9,11 +9,11 @@ title-subject: '%clue_name%'
 # What kind of evidence this is, which %clue_type% reads as
 clue-type: 'Item'
 # The MiniMessage name of the clue, includes %clue_name% placeholder
-clue-name-minimessage: '<gray>Item: <white>%clue_name%'
+clue-name-minimessage: '<#9AA4BA>Item:</#9AA4BA> %clue_name%'
 # The MiniMessage description of the clue, includes %clue_description% placeholder
-clue-description-minimessage: '<gray>%clue_description%'
+clue-description-minimessage: '%clue_description%'
 # The MiniMessage formatted owner info section, includes %owner_name% placeholder
-owner-info-mini-message: '<gray>Recovered from: <white>%owner_name%'
+owner-info-mini-message: '<#9AA4BA>Recovered from:</#9AA4BA> <#FFC24D>%owner_name%'
 # The width of the item clue display in the clue menu
 item-clue-display-width: 16
 # The height of the item clue display in the clue menu

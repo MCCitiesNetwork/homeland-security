@@ -29,7 +29,7 @@ public class VoidChargeConfirmMenuConfig extends ScreenText<VoidChargeConfirmMen
      * @param effect the effect lines, already rendered
      */
     public @NotNull Component info(@NotNull Component effect) {
-        return text(settings().infoTextMiniMessage(), Map.of(), Map.of(EFFECT, effect));
+        return text(settings().questionLine(), Map.of(), Map.of(EFFECT, effect));
     }
 
     /**
@@ -41,7 +41,7 @@ public class VoidChargeConfirmMenuConfig extends ScreenText<VoidChargeConfirmMen
      */
     public @NotNull Component voidedStatus(@NotNull String wantedLevel, @NotNull String jailings,
                                            @NotNull String released) {
-        return text(settings().voidedStatus(),
+        return text(settings().voidedResult(),
                 Map.of("%wanted_level%", wantedLevel, "%jailings%", jailings, "%released%", released));
     }
 }

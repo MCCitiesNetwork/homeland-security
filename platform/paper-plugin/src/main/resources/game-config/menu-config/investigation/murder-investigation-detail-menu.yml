@@ -9,22 +9,24 @@ title-area: 'CASE %case_reference%'
 title-subject: 'Case file'
 
 # Label showing investigation name. Placeholders: %investigation_title%
-investigation-name-minimessage: '<gray>Case <white>#%investigation_id% <dark_gray>| <gray>Victim: <white>%victim_name%'
+# Replaces investigation-name-minimessage, which is no longer read. %case_reference% carries its #; %investigation_id% does not.
+investigation-name: '<gray>Case <#FFC24D>%case_reference% <dark_gray>| <gray>Victim: <white>%victim_name%'
 
 # Label showing investigation status. Placeholders: %investigation_status%
-investigation-status-minimessage: '<gray>Status: %investigation_status%'
+investigation-status-minimessage: '<#9AA4BA>Status:</#9AA4BA> %investigation_status%'
 
 # Label showing death cause. Placeholders: %death_cause%
-death-cause-minimessage: '<gray>Cause of Death: <red>%death_cause%'
+death-cause-minimessage: '<#9AA4BA>Cause of Death:</#9AA4BA> %death_cause%'
 
 # Where the crime happened. Placeholders: %crime_location%
-crime-location-minimessage: '<gray>Location: <white>%crime_location%'
+crime-location-minimessage: '<#9AA4BA>Location:</#9AA4BA> <#FFE44D>%crime_location%'
 
 # When the fight happened and who was in it. Placeholders: %fight_start%, %fight_end%, %involved_players%, %attack_count%
-incident-minimessage: '<gray>Incident: <white>%fight_start% <dark_gray>| <gray>Involved: <white>%involved_players%'
+# Replaces incident-minimessage, which is no longer read.
+incident-line: 'The fight began <#FFE44D>%fight_start%</#FFE44D> and involved <#FFC24D>%involved_players%</#FFC24D>.'
 
 # Label showing if it was self defence. Shown only when it was. Placeholders: %self_defence%
-self-defence-minimessage: '<gray>Self-defence: <white>%self_defence%'
+self-defence-minimessage: '<#9AA4BA>Self-defence:</#9AA4BA> %self_defence%'
 
 # Button opening the evidence list. Placeholders: %clue_count%
 evidence-label: 'Evidence (%clue_count%)'
@@ -49,14 +51,15 @@ solve-label: 'Solve case'
 
 # Hover text on the solve button. Solving does not ask first, so this says what it does and that it
 # cannot be undone. Placeholders: %victim_name%, %investigation_id%, %suspect_count%, %clue_count%
-close-investigation-button-tooltip-minimessage: '<gray>Close the case into <white>%victim_name%<gray>.<newline><gray>Files wanted levels against the suspects and clears every detective''s progress.<newline><red>This cannot be undone.'
+# Replaces close-investigation-button-tooltip-minimessage, which is no longer read.
+solve-tooltip: 'Close the case into the death of <#FFC24D>%victim_name%</#FFC24D>.<newline>This files wanted points against the suspects and clears every detective''s progress.<newline><#FF4D4D>This cannot be undone.</#FF4D4D>'
 
 # Button that hands the case back to the reports queue. Shown only to a detective on an open case.
 drop-label: 'Drop case'
 
 # Hover text on the drop button. The button asks first, and drop-case-confirm-menu.yml says the rest.
 # Placeholders: %victim_name%, %investigation_id%, %clue_count%, %suspect_count%
-drop-button-tooltip-minimessage: '<gray>Hand the case back so another detective can take it.<newline><gray>Every detective on it loses it, and their progress on it.'
+drop-button-tooltip-minimessage: 'Hand the case back so another detective can take it.<newline>Every detective on it loses it, and their progress on it.'
 
 # Button that opens the void confirmation, which asks why and says what the void takes off the
 # records. Shown only to holders of homelandsecurity.void, on a case that is in play and not voided.

@@ -2,10 +2,10 @@
 # the shared prefix out of messages.yml. The per-command lines and the footer are the body of that
 # one message and do not repeat it, the same way a list header carries the prefix and its rows do not.
 # Shown once before the command list. Placeholders: %command% (the parent command, e.g. /hs or /hs admin). Leave empty for a plain default.
-header-minimessage: '<prefix> <gold><b>%command%</b> <gray>commands'
+header-minimessage: '<prefix> <#FFC24D><b>%command%</b></#FFC24D> commands'
 # One line per command the sender may use. Placeholders: %command% (the full command), %name% (the command display name), %description%, %permission%. Leave empty for a plain default.
-line-minimessage: '<dark_aqua>%command% <dark_gray>- <gray>%description%'
+line-minimessage: '<#2EE6A6>%command%</#2EE6A6> - %description%'
 # Shown once after the command list. Placeholders: %command%. Leave empty for none.
-footer-minimessage: '<dark_gray>Run <gray>%command% help <dark_gray>for this list again'
+footer-minimessage: 'Run <#2EE6A6>%command% help</#2EE6A6> for this list again'
 # Shown instead of the list when the sender may use none of the commands. Placeholders: %command%. Leave empty for a plain default.
-no-commands-minimessage: '<prefix> <red>You have no permission for any <white>%command%<red> command.'
+no-commands-minimessage: '<prefix> <#FF4D4D>You have no permission for any <#FFC24D>%command%</#FFC24D> command.</#FF4D4D>'

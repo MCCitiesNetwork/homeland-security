@@ -76,7 +76,7 @@ public class AttackListMenu extends ListScreen<AttackDto> implements SingleCaseS
     protected @NotNull ScreenText<AttackListMenuSettings> text() {
         if (text == null) {
             text = new ScreenText<>(settings(), Map.of(
-                    "%case_reference%", CaseReference.of(investigation.uniqueIdentifier()),
+                    "%case_reference%", CaseReference.label(investigation.uniqueIdentifier()),
                     "%fight_id%", CaseReference.of(fight.fightUniqueIdentifier()),
                     "%attack_count%", String.valueOf(attacks.size()),
                     "%investigation_title%",
@@ -92,7 +92,7 @@ public class AttackListMenu extends ListScreen<AttackDto> implements SingleCaseS
 
     @Override
     protected @NotNull Component emptyLine() {
-        return text().text(text().settings().noAttacksMiniMessage());
+        return text().text(text().settings().noAttacksLine());
     }
 
     @Override
@@ -103,7 +103,7 @@ public class AttackListMenu extends ListScreen<AttackDto> implements SingleCaseS
     @Override
     protected @NotNull ListRow row(@NotNull AttackDto attack) {
         Component label = text().text(
-                MiniMessageUtil.composeTemplate(text().settings().attackEntryMiniMessage(),
+                MiniMessageUtil.composeTemplate(text().settings().attackEntry(),
                         AttackDetailMenus.attackBadges(attack)),
                 AttackDetailMenus.attackPlaceholders(attack));
         // A hit with no detail screen would be a button that does nothing.

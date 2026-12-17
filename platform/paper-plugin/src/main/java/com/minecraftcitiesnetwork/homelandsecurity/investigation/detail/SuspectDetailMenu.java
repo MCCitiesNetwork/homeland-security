@@ -75,7 +75,7 @@ public class SuspectDetailMenu implements NavigableMenu {
                 this, current,
                 Breadcrumb.title(current, text.area(), text.title()),
                 status,
-                List.of(suspectHead(), MenuDialogs.text(current, text.text(text.settings().suspectDetailMiniMessage()))),
+                List.of(suspectHead(), MenuDialogs.text(current, text.text(text.settings().suspectSummaryLine()))),
                 List.of(),
                 List.of(),
                 MenuDialogs.backExit(current, viewer));

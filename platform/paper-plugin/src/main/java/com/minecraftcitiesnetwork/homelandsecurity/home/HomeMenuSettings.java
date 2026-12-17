@@ -15,7 +15,7 @@ public record HomeMenuSettings(
         @Setting("title-area") @Required @NotNull String titleArea,
         @Setting("title-subject") @Required @NotNull String titleSubject,
         @Setting("back-subject") @Required @NotNull String backSubject,
-        @Setting("summary-minimessage") @Required @NotNull String summaryMiniMessage,
+        @Setting("summary-line") @Required @NotNull String summaryLine,
         @Setting("my-status-label") @Required @NotNull String myStatusLabel,
         @Setting("my-debts-label") @Required @NotNull String myDebtsLabel,
         @Setting("case-board-button-label") @Required @NotNull String caseBoardButtonLabel,

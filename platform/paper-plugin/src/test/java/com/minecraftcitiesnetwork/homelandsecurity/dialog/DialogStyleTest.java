@@ -69,7 +69,7 @@ class DialogStyleTest {
         Assertions.assertThat(style.colour(StyleColour.AREA)).isEqualTo(TextColor.color(0x00AAFF));
         Assertions.assertThat(style.colour(StyleColour.KEY)).isEqualTo(TextColor.color(0xFFD98C));
         Assertions.assertThat(style.colour(StyleColour.SUCCESS)).isEqualTo(TextColor.color(0x44E06A));
-        Assertions.assertThat(style.buttonWidth()).isEqualTo(300);
+        Assertions.assertThat(style.buttonWidth()).isEqualTo(200);
         Assertions.assertThat(style.bodyWidth()).isEqualTo(300);
         Assertions.assertThat(style.listPageSize()).isEqualTo(7);
         Assertions.assertThat(recorded.messages(Level.WARNING)).isEmpty();
@@ -124,9 +124,9 @@ class DialogStyleTest {
     @Test
     @DisplayName("refuses a width outside 1 to 1024 and a page size below 1, and uses the shipped ones")
     void refusesABadWidth() throws Exception {
-        DialogStyle wide = new DialogStyle(shippedWith("button-width", 5000), logger);
-        Assertions.assertThat(wide.buttonWidth()).isEqualTo(300);
-        Assertions.assertThat(recorded.messages(Level.WARNING)).singleElement().matches(message -> message.contains("button-width")
+        DialogStyle wide = new DialogStyle(shippedWith("button-width-px", 5000), logger);
+        Assertions.assertThat(wide.buttonWidth()).isEqualTo(200);
+        Assertions.assertThat(recorded.messages(Level.WARNING)).singleElement().matches(message -> message.contains("button-width-px")
                 && message.contains("5000")
                 && message.contains("Write a width from 1 to 1024"));
 
@@ -138,7 +138,7 @@ class DialogStyleTest {
     @Test
     @DisplayName("a label or a colour left blank is refused, and the shipped one is used")
     void refusesABlankLabelAndColour() {
-        DialogStyleSettings missing = new DialogStyleSettings(300, 300, 7,
+        DialogStyleSettings missing = new DialogStyleSettings(200, 300, 7,
                 "", "", "", "", "", "", "", "", "", "", "", "", "", "",
                 "", "", "", "", "", "", "", "", "", "", "", "", "", "");
         DialogStyle style = new DialogStyle(missing, logger);

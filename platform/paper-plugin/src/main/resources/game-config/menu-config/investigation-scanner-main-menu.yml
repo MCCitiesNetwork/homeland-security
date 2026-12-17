@@ -7,13 +7,13 @@ title-area: 'SCANNER'
 title-subject: 'Evidence'
 
 # Line above the evidence the detective is carrying. Placeholder: %count%. Leave empty for no header.
-carried-evidence-header-line: '<gray>Carrying <white>%count%<gray> piece%count_s% of evidence:'
+carried-evidence-header-line: 'Carrying <#FFE44D>%count%</#FFE44D> piece%count_s% of evidence:'
 
-# One line per piece of evidence carried. Placeholders: %clue_name% and %case%.
-carried-evidence-line-mini-message: '<white>%clue_name% <dark_gray>|<gray> %case%'
+# One line per piece of evidence carried. Placeholders: %clue_name% and %case% (the case's title). Replaces carried-evidence-line-mini-message, which is no longer read.
+carried-evidence-entry: '<#FFC24D>%clue_name%</#FFC24D> from <#FFC24D>%case%</#FFC24D>'
 
 # Shown instead of the list when nothing on the detective is evidence.
-carried-evidence-none-mini-message: '<gray><i>You are not carrying any evidence to analyse.'
+carried-evidence-none-mini-message: 'You are not carrying any evidence to analyse.'
 
 # Label of the button that analyses every piece of evidence carried, in one batch. The screen
 # closes and the bench works for a time that grows with the number of pieces. Not shown when the

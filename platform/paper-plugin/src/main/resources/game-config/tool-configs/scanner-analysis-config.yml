@@ -36,7 +36,7 @@ complete-sound-pitch: 1.4
 
 # Action bar shown while the analysis runs. Placeholders: %progress% (percent), %total%, %bar%.
 # Leave empty to show no action bar.
-actionbar-line: '<gray>Analysing <white>%total%</white> item%total_s%  <dark_gray>[<aqua>%bar%<dark_gray>]  <aqua>%progress%%'
+actionbar-line: 'Analysing <#FFE44D>%total%</#FFE44D> item%total_s%  [<#2EE6A6>%bar%</#2EE6A6>]  <#FFE44D>%progress%%</#FFE44D>'
 
 # How many characters wide the %bar% placeholder renders.
 # Zero or less reads as 20, and the longest is 64.

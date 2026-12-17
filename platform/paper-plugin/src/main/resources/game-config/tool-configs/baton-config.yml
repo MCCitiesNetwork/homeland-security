@@ -2,10 +2,10 @@
 effect-duration-millis: 15000.0
 
 # The MiniMessage description of the object
-description-mini-message: '<gray>A standard issue police baton used to subdue and slow down suspects.</gray>'
+description-mini-message: 'A standard issue police baton used to subdue and slow down suspects.'
 
 # The MiniMessage name of the object
-name-mini-message: '<blue>Police Baton</blue>'
+name-mini-message: '<#FFC24D>Police Baton</#FFC24D>'
 
 # The namespace of the object
 namespace: 'police'
@@ -27,11 +27,11 @@ item-name-mini-message: '<gradient:dark_gray:black><bold>Baton</bold></gradient>
 # Leave empty for no lore.
 item-lore-mini-message:
   - ''
-  - '<yellow>Type:</yellow> <white>Melee Weapon</white>'
-  - '<yellow>Effects:</yellow> <white>Slowness</white>'
+  - '<#9AA4BA>Type:</#9AA4BA> Melee Weapon'
+  - '<#9AA4BA>Effects:</#9AA4BA> Slowness'
   - ''
-  - '<dark_gray>Hit a suspect to slow them down.</dark_gray>'
-  - '<dark_gray>Successive hits stack the effect.</dark_gray>'
+  - 'Hit a suspect to slow them down.'
+  - 'Successive hits stack the effect.'
 
 # Whether the item should have an enchanted appearance
 enchanted: false

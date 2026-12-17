@@ -33,7 +33,7 @@ test('a player who beat somebody to their last heart and then died is still name
     await casesAboutUntil(victim.username, 1);
     await player.makeOp();
     await wait(400);
-    expect(await casesInFile(player, beater.username)).toEqual([`${victim.username} Murder | Suspect`]);
+    expect(await casesInFile(player, beater.username)).toEqual([`${victim.username} Murder Suspect`]);
   } finally {
     await server.execute('kill @e[type=minecraft:husk,tag=findinghusk]');
     await clear(server, at);
