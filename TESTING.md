@@ -431,7 +431,10 @@ Ordered by consequence. Run 1–4 after any change near boot; the rest before a 
    everything comes back at release. The unit tests stub what the server does with a work station
    as its screen closes, so only this shows it. Release a prisoner while they have a crafting table
    open with a stamped jail-mine item in the grid: the stamped item stays in the prison, and closing
-   the screen afterwards drops nothing.
+   the screen afterwards drops nothing. Cuff a wanted player and have them disconnect: the officer
+   gets the jail list, and sending the form lands on it under `sentenced-in-absentia-result`. Their
+   next login takes them to the jail, searches them and starts the clock. Do it again, but have
+   them log back in before the form is sent: they are taken to the jail at once and the dialog closes.
 7. **Packets and corpses.** Brushable block animation and restore. A player corpse is a mannequin:
    it lies down in the victim's skin with their name and no "NPC" label, it survives walking far
    enough away to unload its chunk and coming back, and it is visible after a relog. Clicking it

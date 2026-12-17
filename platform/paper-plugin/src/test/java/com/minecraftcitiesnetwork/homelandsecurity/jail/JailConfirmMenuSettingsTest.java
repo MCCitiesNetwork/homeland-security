@@ -13,7 +13,7 @@ class JailConfirmMenuSettingsTest {
 
     private static JailConfirmMenuSettings settings(int length, int lines, int height, String separator, String empty) {
         return new JailConfirmMenuSettings("JAIL", "Jail", "summary", "Send", "fugitive",
-                length, lines, height, "Reason", "Time", "Time up to %max%", "bad time", "offline", "failed", "auto",
+                length, lines, height, "Reason", "Time", "Time up to %max%", "bad time", "in absentia", "failed", "auto",
                 separator, empty, 15);
     }
 

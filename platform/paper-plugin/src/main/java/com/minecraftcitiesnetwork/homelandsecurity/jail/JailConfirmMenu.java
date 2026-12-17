@@ -276,12 +276,14 @@ public class JailConfirmMenu extends ConfirmScreen {
             sentenceMs = length.toMillis();
         }
 
-        if (!targetPlayer.isOnline()) {
-            return refused(settings.targetOfflineText());
-        }
+        // A suspect who disconnected is jailed all the same, in absentia: the jail pauses the sentence
+        // and their next login takes them there. One who has logged back in since the form opened is
+        // jailed as they are now, so they are taken there at once.
+        Player target = Optional.ofNullable(jailHost.plugin().getServer().getPlayer(targetPlayer.getUniqueId()))
+                .orElse(targetPlayer);
 
         JailResult result = jailHost.jailingManager().jailPlayer(
-                new JailingEntryImp(officer, targetPlayer, targetJail), reason, sentenceMs);
+                new JailingEntryImp(officer, target, targetJail), reason, sentenceMs);
         switch (result) {
             case JailResult.Refused refusal -> {
                 // Refused before anybody moved: already jailed, a jail with no teleport or solitary, no
@@ -294,7 +296,11 @@ public class JailConfirmMenu extends ConfirmScreen {
             case JailResult.Jailed _ -> {
             }
         }
-        jailHost.jailProcessingManager().stopProcessing(targetPlayer);
+        jailHost.jailProcessingManager().stopProcessing(target);
+        if (!target.isOnline()) {
+            // Nobody was moved, so the officer stays on the trail and is told the sentence waits for them.
+            return Outcome.done(StatusLine.ok(text.text(settings.sentencedInAbsentiaResult()))).now();
+        }
         // The suspect is now in the world, in jail: nothing is left for this trail to show.
         officer.closeDialog();
         return Outcome.inWorld().now();

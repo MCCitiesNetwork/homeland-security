@@ -28,7 +28,7 @@ public record JailConfirmMenuSettings(
         @Setting("time-input-label") @Required @NotNull String timeInputLabel,
         @Setting("time-input-capped-label") @Required @NotNull String timeInputCappedLabel,
         @Setting("time-refused-result") @Required @NotNull String timeRefusedResult,
-        @Setting("target-offline-text") @Required @NotNull String targetOfflineText,
+        @Setting("sentenced-in-absentia-result") @Required @NotNull String sentencedInAbsentiaResult,
         @Setting("jail-failed-text") @Required @NotNull String jailFailedText,
         @Setting("auto-reason") @Required @NotNull String autoReason,
         @Setting("wanted-reasons-separator") @Required @NotNull String wantedReasonsSeparator,

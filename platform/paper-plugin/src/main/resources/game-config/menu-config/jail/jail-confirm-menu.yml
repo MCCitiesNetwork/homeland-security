@@ -22,8 +22,8 @@ time-input-label: 'Jail time <gray>(30m, 2h, 1d)'
 time-input-capped-label: 'Jail time <gray>(30m, 2h, 1d; up to %max%)'
 # Shown at the top of the form when the jail time box does not hold a length of time, or holds more than the officer may send (MiniMessage). Placeholder: %max_note% (max-jail-time-note in jailing-config.yml, or nothing for staff who have no limit)
 time-refused-result: 'Jail time: write 30m for minutes, 2h for hours or 1d for days.%max_note%'
-# Shown at the top of the form when the suspect is offline (MiniMessage). Placeholders: %player_name%, %jail_name%
-target-offline-text: '%player_name% is offline.'
+# Shown at the top of the screen the officer lands on when the suspect disconnected before the form was sent (MiniMessage). They are jailed all the same: the sentence waits, paused, and their next login takes them to the jail. Placeholders: %player_name%, %jail_name%
+sentenced-in-absentia-result: '%player_name% is sentenced in absentia. Their next login takes them to %jail_name%.'
 # Shown at the top of the form when the jail refuses the jailing, followed by the jail's reason; the form stays open with what was typed (MiniMessage). Placeholders: %player_name%, %jail_name%
 jail-failed-text: 'Could not jail %player_name%.'
 # Reason the box starts filled with, which the officer may overwrite. Plain text, NOT MiniMessage: it goes into a text box, not a chat line. Placeholders: %player_name%, %jail_name%, %wanted_level%, %wanted_reasons% (every reason filed since their last jailing; earlier ones were already served for). Leave empty to start with an empty box.
