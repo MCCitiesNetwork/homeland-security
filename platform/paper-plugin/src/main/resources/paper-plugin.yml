@@ -78,8 +78,9 @@ dependencies:
       load: BEFORE
       join-classpath: true
       required: false
-    # Publishes wanted level as %hs_wanted_stars%, %hs_wanted_points% and %hs_wanted%, so a
-    # scoreboard or tab list can show that a player is wanted. Without it nothing is registered.
+    # Publishes wanted level as %hs_wanted_stars%, %hs_wanted_points%, %hs_wanted% and
+    # %hs_wanted_points_last_<days>%, so a scoreboard or tab list can show that a player is wanted.
+    # Without it nothing is registered.
     PlaceholderAPI:
       load: BEFORE
       join-classpath: true

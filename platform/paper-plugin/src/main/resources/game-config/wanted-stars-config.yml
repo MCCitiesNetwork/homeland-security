@@ -8,6 +8,8 @@
 #   %hs_wanted_stars%   the star string built below
 #   %hs_wanted_points%  the raw wanted level, uncapped
 #   %hs_wanted%         yes or no, in the words of display-config.yml
+#   %hs_wanted_points_last_<days>%  the points given in the last that many days, such as
+#                       %hs_wanted_points_last_30%: served or still owed, less any taken back or voided
 #
 # The conversion rounds up: at 2 points per star, 1 point is already one star and 3 points is two.
 

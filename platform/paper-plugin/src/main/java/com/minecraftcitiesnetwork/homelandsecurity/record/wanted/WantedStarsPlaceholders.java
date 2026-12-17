@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Publishes a player's wanted level to everything outside this plugin: scoreboards, tab lists,
@@ -23,6 +24,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   %hs_wanted_stars%   the star string, as configured in wanted-stars-config.yml
  *   %hs_wanted_points%  the raw wanted level, uncapped
  *   %hs_wanted%         yes or no, in the words of display-config.yml
+ *   %hs_wanted_points_last_<days>%  the points filed in the last that many days, served or still
+ *                       owed, less any taken back ({@link RecentWantedPoints})
  * </pre>
  *
  * <h2>It never blocks</h2>
@@ -49,6 +52,9 @@ public class WantedStarsPlaceholders extends PlaceholderExpansion {
     private final @NotNull Plugin plugin;
     private final @NotNull Supplier<PlayerRecordManager> playerRecordManager;
     private final @NotNull Supplier<WantedStarsConfig> wantedStarsConfig;
+
+    /** What starts {@code %hs_wanted_points_last_<days>%}, after the {@code hs_} prefix. */
+    private static final @NotNull String RECENT_PREFIX = "wanted_points_last_";
 
     /** Players a background load has already been fired for, so it is fired at most once each. */
     private final @NotNull Set<UUID> warmed = ConcurrentHashMap.newKeySet();
@@ -101,9 +107,18 @@ public class WantedStarsPlaceholders extends PlaceholderExpansion {
         }
         WantedStarsConfig config = loaded.orElseThrow();
 
+        String asked = params.toLowerCase(Locale.ROOT);
+        if (asked.startsWith(RECENT_PREFIX)) {
+            return RecentWantedPoints.days(asked.substring(RECENT_PREFIX.length()))
+                    .stream()
+                    .mapToObj(days -> String.valueOf(recentWantedPoints(player.getUniqueId(), days)))
+                    .findFirst()
+                    .orElse(null);
+        }
+
         int wantedPoints = wantedPoints(player.getUniqueId());
 
-        return switch (params.toLowerCase(Locale.ROOT)) {
+        return switch (asked) {
             case "wanted_stars" -> config.render(wantedPoints);
             case "wanted_points" -> String.valueOf(wantedPoints);
             case "wanted" -> DisplayValues.yesNo(wantedPoints > 0);
@@ -120,6 +135,23 @@ public class WantedStarsPlaceholders extends PlaceholderExpansion {
         var cached = playerRecordManager.get().getCachedCriminalRecord(playerUniqueIdentifier);
         if (cached.isPresent()) {
             return cached.get().wantedLevel();
+        }
+
+        if (warmed.add(playerUniqueIdentifier)) {
+            playerRecordManager.get().findCriminalRecord(playerUniqueIdentifier);
+        }
+        return 0;
+    }
+
+    /**
+     * The points filed in the last {@code days} days, read off the cached record, and zero when there
+     * is nothing cached to read, as {@link #wantedPoints} is.
+     */
+    private int recentWantedPoints(@NotNull UUID playerUniqueIdentifier, int days) {
+        long since = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days);
+        var cached = playerRecordManager.get().getCachedCriminalRecord(playerUniqueIdentifier);
+        if (cached.isPresent()) {
+            return RecentWantedPoints.filedSince(cached.get().wantedLevelHistory(), since);
         }
 
         if (warmed.add(playerUniqueIdentifier)) {
