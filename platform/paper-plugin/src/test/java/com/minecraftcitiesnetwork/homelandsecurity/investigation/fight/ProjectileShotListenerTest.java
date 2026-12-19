@@ -13,12 +13,15 @@ import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.projectiles.BlockProjectileSource;
 import org.bukkit.projectiles.ProjectileSource;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** What the listener tells the shots in flight of a projectile fired and a projectile landing. */
@@ -59,26 +62,35 @@ class ProjectileShotListenerTest {
     }
 
     @Test
-    @DisplayName("a landing is handed over as the projectile, whether it hit an entity, and the tick")
+    @DisplayName("a landing is handed over as the projectile, the entity it hit, and the tick")
     void aLandingIsHandedOver() {
         ProjectileShots store = Mockito.mock(ProjectileShots.class);
         ProjectileShotListener mapping = new ProjectileShotListener(store, () -> 4_321L);
         Arrow onBlock = Mockito.mock(Arrow.class);
         Arrow onSomebody = Mockito.mock(Arrow.class);
 
-        mapping.onProjectileHit(hit(onBlock, false));
-        mapping.onProjectileHit(hit(onSomebody, true));
+        Player bob = Mockito.mock(Player.class);
 
-        Mockito.verify(store).landed(onBlock, false, 4_321L);
-        Mockito.verify(store).landed(onSomebody, true, 4_321L);
+        mapping.onProjectileHit(hit(onBlock, Optional.empty()));
+        mapping.onProjectileHit(hit(onSomebody, Optional.of(bob)));
+
+        Mockito.verify(store).landed(onBlock, Optional.empty(), 4_321L);
+        Mockito.verify(store).landed(onSomebody, Optional.of(bob), 4_321L);
     }
 
-    private ProjectileHitEvent hit(Projectile projectile, boolean onSomebody) {
+    @Test
+    @DisplayName("a hit another plugin cancelled is never handed over: the projectile flies on")
+    void aCancelledHitIsNotALanding() throws NoSuchMethodException {
+        EventHandler handler = ProjectileShotListener.class.getMethod("onProjectileHit", ProjectileHitEvent.class).getAnnotation(EventHandler.class);
+
+        Assertions.assertThat(handler.ignoreCancelled()).isTrue();
+        Assertions.assertThat(handler.priority()).as("after everybody who may cancel it").isEqualTo(EventPriority.MONITOR);
+    }
+
+    private ProjectileHitEvent hit(Projectile projectile, Optional<Player> onSomebody) {
         ProjectileHitEvent landed = Mockito.mock(ProjectileHitEvent.class);
         Mockito.when(landed.getEntity()).thenReturn(projectile);
-        if (onSomebody) {
-            Mockito.when(landed.getHitEntity()).thenReturn(Mockito.mock(Player.class));
-        }
+        Mockito.when(landed.getHitEntity()).thenReturn(onSomebody.orElse(null));
         return landed;
     }
 

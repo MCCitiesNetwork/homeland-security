@@ -16,6 +16,8 @@ import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.WeaponHit
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotDetails;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotIntentPipeline;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotSegment;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotVolley;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotVolleys;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.weapon.ItemBytes;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -50,7 +52,7 @@ import java.util.function.Supplier;
  *   <li>A shot is remembered by its projectile: launch point, angles, weapon bytes.</li>
  *   <li>A hit stores a {@link WeaponHit} for the damage event WeaponMechanics fires next, so the
  *       one recording path builds the attack with the right item, distance and direction.</li>
- *   <li>A projectile that ends without hitting anybody becomes a {@link ShotSegment} for the
+ *   <li>A projectile that ends without hitting anything becomes a {@link ShotSegment} for the
  *       intent worker, which decides off the main thread who it was aimed at.</li>
  * </ul>
  * Recording from these events directly would write two attacks per bullet. Do not.
@@ -69,6 +71,8 @@ public final class WeaponMechanicsShotListener implements Listener {
 
     /** Weak keys: a projectile has no id, dies on its own, and WeaponMechanics keeps the only strong reference. */
     private final @NotNull Map<WeaponProjectile, ShotOrigin> origins = new WeakHashMap<>();
+    /** The pellets of one blast, each a projectile of its own. */
+    private final @NotNull ShotVolleys volleys = new ShotVolleys();
     private final @NotNull Map<UUID, CachedWeapon> weaponBytesByShooter = new HashMap<>();
 
     public WeaponMechanicsShotListener(@NotNull PendingWeaponHits hits, @NotNull ShotIntentPipeline pipeline,
@@ -95,13 +99,18 @@ public final class WeaponMechanicsShotListener implements Listener {
                 ? weaponBytes(shooter.getUniqueId(), title, tick)
                 : weaponBytes(shooter.getUniqueId(), title, weapon, tick);
         origins.put(projectile, new ShotOrigin(shooter.getUniqueId(), world.getUID(),
-                launch.getX(), launch.getY(), launch.getZ(), eyes.getYaw(), eyes.getPitch(), weaponBytes, tick));
+                launch.getX(), launch.getY(), launch.getZ(), eyes.getYaw(), eyes.getPitch(), weaponBytes, tick,
+                volleys.fired(shooter.getUniqueId(), tick)));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHitEntity(@NotNull ProjectileHitEntityEvent event) {
         ShotOrigin origin = origins.get(event.getProjectile());
-        if (origin != null) origin.hitSomebody = true;
+        if (origin == null) return;
+        origin.hitSomething = true;
+        FightParticipants.sideOf(event.getEntity())
+                .filter(side -> !side.equals(origin.shooter))
+                .ifPresent(origin.volley::touched);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -143,7 +152,10 @@ public final class WeaponMechanicsShotListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onEnd(@NotNull ProjectileEndEvent event) {
         ShotOrigin origin = origins.remove(event.getProjectile());
-        if (origin == null || origin.hitSomebody) return;
+        if (origin == null) return;
+        origin.volley.ended();
+        // Who the rest of its blast reached is asked when the miss is recorded, which waits for the volley.
+        if (origin.hitSomething) return;
 
         Location end = origin.lastBlockHit != null ? origin.lastBlockHit : event.getLocation();
         if (end == null || end.getWorld() == null || !end.getWorld().getUID().equals(origin.world)) return;
@@ -155,7 +167,8 @@ public final class WeaponMechanicsShotListener implements Listener {
                 currentTick.getAsLong(), true,
                 // Fired when it left the muzzle, not when it ended: a slow round still in flight when
                 // its shooter died is a miss of the life that ended, not of the one they came back to.
-                new ShotDetails(origin.weaponBytes, ItemBytes.none(), origin.yaw, origin.pitch, OptionalLong.of(origin.firedTick))));
+                new ShotDetails(origin.weaponBytes, ItemBytes.none(), origin.yaw, origin.pitch, OptionalLong.of(origin.firedTick),
+                        origin.volley)));
     }
 
     /** Shots remembered and not yet ended. */
@@ -211,11 +224,14 @@ public final class WeaponMechanicsShotListener implements Listener {
         final byte @NotNull [] weaponBytes;
         /** The tick it left the muzzle on. */
         final long firedTick;
-        boolean hitSomebody;
+        /** What it was fired together with: the rest of a shotgun's pellets. */
+        final @NotNull ShotVolley volley;
+        /** Whether this one projectile hit any entity, a mob included: then it is no miss of its own. */
+        boolean hitSomething;
         @Nullable Location lastBlockHit;
 
         ShotOrigin(@NotNull UUID shooter, @NotNull UUID world, double x, double y, double z, float yaw, float pitch, byte @NotNull [] weaponBytes,
-                   long firedTick) {
+                   long firedTick, @NotNull ShotVolley volley) {
             this.shooter = shooter;
             this.world = world;
             this.x = x;
@@ -225,6 +241,7 @@ public final class WeaponMechanicsShotListener implements Listener {
             this.pitch = pitch;
             this.weaponBytes = weaponBytes;
             this.firedTick = firedTick;
+            this.volley = volley;
         }
     }
 }

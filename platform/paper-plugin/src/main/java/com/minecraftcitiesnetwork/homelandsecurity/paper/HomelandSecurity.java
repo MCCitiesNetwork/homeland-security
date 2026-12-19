@@ -154,6 +154,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.investigation.detail.WeaponAt
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.BlockKillListener;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.DamageRecordListener;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.FightRecorder;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.JudgedHits;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.SetOffBlasts;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.PlayerLives;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.DroppedBlocks;
@@ -2122,10 +2123,16 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
         LawfulHits lawfulHits = (victim, answeringVictim, answeringAttacker, where) ->
                 crimeScope().judge(victim, answeringVictim, answeringAttacker, where);
 
-        getServer().getScheduler().runTaskTimer(this, new ShotIntentTicker(
+        ShotIntentTicker missedShots = new ShotIntentTicker(
                 fightManager(), fightStartNotifications, shotIntentPipeline(), projectileShots, getServer(),
                 this::investigationLifecycleConfig, this::isMissRecordableWorld, Bukkit::getCurrentTick,
-                lawfulHits, playerLives), 1L, 1L);
+                lawfulHits, playerLives, getLogger());
+        getServer().getScheduler().runTaskTimer(this, missedShots, 1L, 1L);
+        // A near miss waiting to be recorded goes in ahead of the blow that answers it.
+        JudgedHits judgedHits = (attacker, struck, lawful) -> {
+            missedShots.beforeHit(attacker, struck);
+            duelManager().judged(attacker, struck, lawful);
+        };
 
         // The recorder is told of every hit by its listener and tells the hazard rule; the listener
         // beside it sees the pulls and blasts that are not damage, and once a tick looks at whoever
@@ -2133,7 +2140,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
         SetOffBlasts setOffBlasts = new SetOffBlasts(Bukkit::getCurrentTick, SetOffBlasts::damageTypeOf);
         fightRecorderOrNull = new FightRecorder(
                 fightManager(), fightStartNotifications, projectileShots, pendingWeaponHits, Bukkit::getCurrentTick,
-                hazardBlame, Hazards::of, this::investigationLifecycleConfig, lawfulHits, duelManager(),
+                hazardBlame, Hazards::of, this::investigationLifecycleConfig, lawfulHits, judgedHits,
                 lastingHarm, Hazards::lasting,
                 setOffBlasts::blastOf, playerLives);
         DamageRecordListener damageRecordListener = new DamageRecordListener(getServer(), fightRecorder());

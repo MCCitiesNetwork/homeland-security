@@ -37,7 +37,7 @@ class MissedShotsTest {
         ShotSegment shot = new ShotSegment(Players.ALICE, Players.OVERWORLD, 100.0D, 65.6D, 100.0D, 100.0D, 65.6D, 140.0D, 12L, true, details);
         NearMiss miss = new NearMiss(Players.BOB, 22.5D, 0.4D, 100.0D, 65.6D, 122.5D);
 
-        AttackDto recorded = MissedShots.record(fights, () -> FightLimits.DEFAULT, FirstExchangeObserver.NONE, shot, miss, LawfulHits.NONE,
+        AttackDto recorded = MissedShots.record(fights, () -> FightLimits.DEFAULT, FirstExchangeObserver.NONE, shot, miss, Lawfulness.CRIME,
                 new PlayerLives(), 12L);
 
         Assertions.assertThat(recorded).isInstanceOf(ProjectileAttackDto.class);
@@ -65,7 +65,7 @@ class MissedShotsTest {
 
         AttackDto recorded = MissedShots.record(
                 fights, () -> FightLimits.DEFAULT, FirstExchangeObserver.NONE, shot, new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10),
-                LawfulHits.NONE, new PlayerLives(), 12L);
+                Lawfulness.CRIME, new PlayerLives(), 12L);
 
         Assertions.assertThat(((ProjectileAttackDto) recorded).weaponBytes()).isEmpty();
         Assertions.assertThat(fights.getFightsByAttacker(Players.ALICE)).hasSize(1);
@@ -81,9 +81,9 @@ class MissedShotsTest {
         NearMiss past = new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10);
 
         AttackDto before = MissedShots.record(new FightManagerImp(), () -> FightLimits.DEFAULT, FirstExchangeObserver.NONE,
-                new ShotSegment(Players.ALICE, Players.OVERWORLD, 0, 0, 0, 0, 0, 30, 20L, true, firedBefore), past, LawfulHits.NONE, lives, 20L);
+                new ShotSegment(Players.ALICE, Players.OVERWORLD, 0, 0, 0, 0, 0, 30, 20L, true, firedBefore), past, Lawfulness.CRIME, lives, 20L);
         AttackDto after = MissedShots.record(new FightManagerImp(), () -> FightLimits.DEFAULT, FirstExchangeObserver.NONE,
-                new ShotSegment(Players.ALICE, Players.OVERWORLD, 0, 0, 0, 0, 0, 30, 20L, true, firedAfter), past, LawfulHits.NONE, lives, 20L);
+                new ShotSegment(Players.ALICE, Players.OVERWORLD, 0, 0, 0, 0, 0, 30, 20L, true, firedAfter), past, Lawfulness.CRIME, lives, 20L);
 
         Assertions.assertThat(before.attackerLife()).as("the life her death ended").hasValue(0);
         Assertions.assertThat(after.attackerLife()).as("the life she came back to").hasValue(1);
@@ -99,7 +99,7 @@ class MissedShotsTest {
 
         AttackDto miss = MissedShots.record(new FightManagerImp(), () -> FightLimits.DEFAULT, FirstExchangeObserver.NONE,
                 new ShotSegment(Players.ALICE, Players.OVERWORLD, 0, 0, 0, 0, 0, 30, 20L), new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10),
-                LawfulHits.NONE, lives, 20L);
+                Lawfulness.CRIME, lives, 20L);
 
         Assertions.assertThat(miss.attackerLife()).hasValue(1);
         Assertions.assertThat(miss.victimSideLife()).hasValue(2);
@@ -115,7 +115,7 @@ class MissedShotsTest {
 
         AttackDto miss = MissedShots.record(new FightManagerImp(), () -> FightLimits.DEFAULT, FirstExchangeObserver.NONE,
                 new ShotSegment(Players.ALICE, Players.OVERWORLD, 0, 0, 0, 0, 0, 30, 20L, true, firedBefore),
-                new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10), LawfulHits.NONE, lives, 20L);
+                new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10), Lawfulness.CRIME, lives, 20L);
 
         Assertions.assertThat(miss.attackerLife()).hasValue(0);
     }
@@ -142,7 +142,7 @@ class MissedShotsTest {
 
         MissedShots.record(fights, () -> FightLimits.DEFAULT, observer,
                 new ShotSegment(Players.ALICE, Players.OVERWORLD, 0, 0, 0, 0, 0, 30, 20L, true, loosedBefore),
-                new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10), LawfulHits.NONE, lives, 20L);
+                new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10), Lawfulness.CRIME, lives, 20L);
 
         Assertions.assertThat(heard).as("nobody told of a fight with somebody who is dead").isEmpty();
         Server server = Mockito.mock(Server.class);
@@ -169,7 +169,7 @@ class MissedShotsTest {
 
         AttackDto miss = MissedShots.record(new FightManagerImp(), () -> FightLimits.DEFAULT, FirstExchangeObserver.NONE,
                 new ShotSegment(Players.ALICE, Players.OVERWORLD, 0, 0, 0, 0, 0, 30, 12L, true, loosed),
-                new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10), LawfulHits.NONE, lives, 14L);
+                new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10), Lawfulness.CRIME, lives, 14L);
 
         Assertions.assertThat(miss.attackerLife()).hasValue(0);
     }
@@ -182,7 +182,7 @@ class MissedShotsTest {
 
         AttackDto miss = MissedShots.record(new FightManagerImp(), () -> FightLimits.DEFAULT, FirstExchangeObserver.NONE,
                 new ShotSegment(Players.ALICE, Players.OVERWORLD, 0, 0, 0, 0, 0, 30, 12L), new NearMiss(Players.BOB, 10.0D, 0.0D, 0, 0, 10),
-                LawfulHits.NONE, lives, 14L);
+                Lawfulness.CRIME, lives, 14L);
 
         Assertions.assertThat(miss.victimSideLife()).hasValue(0);
     }

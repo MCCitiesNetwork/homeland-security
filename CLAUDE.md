@@ -1702,6 +1702,25 @@ covers. Measured as a shot of its own, each tick's stretch had the muzzle's blin
 misses were lost at random, anything slower than a block a tick could never miss, and a miss said
 the arrow was fired from a block away.
 
+**A shot that reached somebody was a miss at nobody else.** A shotgun's pellets and a multishot
+crossbow's arrows are projectiles of their own, so a `ShotVolley` is everything one player fired on one
+tick, and once any of it reaches somebody, a near miss of it at anybody else is not recorded. Judged a
+pellet at a time, a blast that hit one player opened a fight with a bystander behind them, who then
+read as the one attacked first (case B62E-4DE8). A pellet can end before the next of its blast is
+fired, and one can hit ticks after another has passed somebody, so neither the listener nor the worker
+can tell: `ShotIntentTicker` holds each near miss until nothing of its volley is flying, for at most
+`VOLLEY_WAIT_TICKS`. An arrow that passes somebody and hits another within that wait is the same.
+
+- **Somebody** is a player or a pet (`FightParticipants.sideOf`). A mob or an armour stand behind them
+  excuses nothing, and neither does the shooter's own pet.
+- **Reached, not hurt.** A hit whose damage is refused, by the kill limit or a region, is in no record,
+  so a near miss at that same player still stands.
+- **Waiting costs no order.** The recorder tells `ShotIntentTicker.beforeHit` of each hit before it is
+  written (`JudgedHits`), and a miss of the player struck, past whoever struck them, is written first.
+  Written after, whoever was shot at and answered read as the one who started it.
+- **Who it passed and whether that was lawful are settled as it is found**, never after the wait: a duel
+  can end in between.
+
 **Nothing about a missed shot runs on the main thread except one tick task.** Event
 handlers copy primitives into a `ShotSegment` and submit it to `ShotIntentPipeline`, whose
 single worker thread applies the per-shooter cooldown before any geometry and judges

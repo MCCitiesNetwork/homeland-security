@@ -41,6 +41,7 @@ public final class MissedShots {
      * the archer's in the life the arrow was loosed in, counting every death since up to now, and the
      * target's in the life it passed.
      *
+     * @param lawfulness why it was no crime, or that it was, as it passed them: from {@link #lawfulness}
      * @param now the tick it is recorded on, at or after the tick it passed them
      */
     public static @NotNull AttackDto record(
@@ -49,7 +50,7 @@ public final class MissedShots {
             @NotNull FirstExchangeObserver firstExchanges,
             @NotNull ShotSegment shot,
             @NotNull NearMiss miss,
-            @NotNull LawfulHits lawful,
+            @NotNull Lawfulness lawfulness,
             @NotNull PlayerLives lives,
             long now) {
         ShotDetails details = shot.details();
@@ -69,7 +70,7 @@ public final class MissedShots {
                 details.pitch());
         // A shot is fired by a player at a player, so each answers for themselves.
         if (dto instanceof RecordedAttack recorded) {
-            recorded.answers(shot.shooter(), miss.victim(), lawfulness(lawful, shot, miss, where));
+            recorded.answers(shot.shooter(), miss.victim(), lawfulness);
             // An arrow loosed before its archer died, passing somebody after, is of the life it was
             // loosed in. With no firing known, it is taken as fired on the tick it passed them.
             recorded.inLives(lives.lifeBegun(shot.shooter(), details.firedTick().orElse(shot.tick()), now),
@@ -82,15 +83,15 @@ public final class MissedShots {
     }
 
     /**
-     * Why the shot was lawful where it passed them, or that it was a crime. With nothing to ask, or in
+     * Why the shot was lawful where it passed them, or that it was a crime. Asked as soon as the near
+     * miss is known and kept until it is recorded: a duel can end in between. With nothing to ask, or in
      * a world that has since unloaded, it was a crime: no world is looked up that nobody needs.
      */
-    private static @NotNull Lawfulness lawfulness(@NotNull LawfulHits lawful, @NotNull ShotSegment shot, @NotNull NearMiss miss,
-                                    @NotNull LocationDto where) {
+    static @NotNull Lawfulness lawfulness(@NotNull LawfulHits lawful, @NotNull ShotSegment shot, @NotNull NearMiss miss) {
         if (lawful == LawfulHits.NONE) {
             return Lawfulness.CRIME;
         }
-        return where.asBukkitLocation()
+        return LocationDto.of(shot.world(), miss.closestX(), miss.closestY(), miss.closestZ()).asBukkitLocation()
                 .map(near -> lawful.lawfulness(miss.victim(), miss.victim(), shot.shooter(), near))
                 .orElse(Lawfulness.CRIME);
     }

@@ -10,6 +10,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Firework;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.ThrownPotion;
 import org.junit.jupiter.api.DisplayName;
@@ -96,7 +97,7 @@ class ProjectileShotsTest {
         Mockito.when(arrow.getOwnerUniqueId()).thenReturn(Players.CARL);
 
         Mockito.when(arrow.getLocation()).thenReturn(new Location(world, 0.0D, 65.0D, 5.0D));
-        shots.landed(arrow, false, FIRED_AT + 2L);
+        shots.landed(arrow, Optional.empty(), FIRED_AT + 2L);
 
         Assertions.assertThat(judged).isEmpty();
         Assertions.assertThat(shots.getShotMeta(arrow.getUniqueId())).isEmpty();
@@ -109,7 +110,7 @@ class ProjectileShotsTest {
         Mockito.when(arrow.getOwnerUniqueId()).thenReturn(Players.CARL);
 
         Mockito.when(arrow.getLocation()).thenReturn(new Location(world, 0.0D, 65.0D, 5.0D));
-        shots.landed(arrow, true, FIRED_AT + 2L);
+        shots.landed(arrow, Optional.of(carl()), FIRED_AT + 2L);
 
         Assertions.assertThat(shots.getShotMeta(arrow.getUniqueId())).isEmpty();
     }
@@ -135,7 +136,7 @@ class ProjectileShotsTest {
         Arrow arrow = launch(Arrow.class, Optional.of(Players.ALICE));
 
         Mockito.when(arrow.getLocation()).thenReturn(new Location(world, 0.0D, 65.0D, 5.0D));
-        shots.landed(arrow, false, FIRED_AT + 2L);
+        shots.landed(arrow, Optional.empty(), FIRED_AT + 2L);
 
         Assertions.assertThat(judged).hasSize(1);
         Assertions.assertThat(shots.getShotMeta(arrow.getUniqueId())).isEmpty();
@@ -147,7 +148,7 @@ class ProjectileShotsTest {
         Arrow arrow = launch(Arrow.class, Optional.of(Players.ALICE));
 
         Mockito.when(arrow.getLocation()).thenReturn(new Location(world, 0.0D, 65.0D, 5.0D));
-        shots.landed(arrow, true, FIRED_AT + 2L);
+        shots.landed(arrow, Optional.of(carl()), FIRED_AT + 2L);
 
         Assertions.assertThat(judged).as("a hit is no miss").isEmpty();
         Assertions.assertThat(shots.getShotMeta(arrow.getUniqueId())).isPresent();
@@ -161,7 +162,7 @@ class ProjectileShotsTest {
         ThrownPotion potion = launch(ThrownPotion.class, Optional.of(Players.ALICE));
 
         Mockito.when(potion.getLocation()).thenReturn(new Location(world, 0.0D, 65.0D, 5.0D));
-        shots.landed(potion, false, FIRED_AT + 2L);
+        shots.landed(potion, Optional.empty(), FIRED_AT + 2L);
 
         Assertions.assertThat(shots.getShotMeta(potion.getUniqueId())).isPresent();
         Mockito.when(potion.isValid()).thenReturn(false);
@@ -197,6 +198,12 @@ class ProjectileShotsTest {
         shots.launched(projectile, new ProjectileShots.ShotMeta(archer, archer, ItemBytes.none(), ItemBytes.none(),
                 LocationDto.of(origin), 0.0F, 0.0F, FIRED_AT));
         return projectile;
+    }
+
+    private static Player carl() {
+        Player carl = Mockito.mock(Player.class);
+        Mockito.when(carl.getUniqueId()).thenReturn(Players.CARL);
+        return carl;
     }
 
     private static World world() {

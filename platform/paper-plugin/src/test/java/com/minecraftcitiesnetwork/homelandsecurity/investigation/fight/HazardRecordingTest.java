@@ -149,6 +149,21 @@ class HazardRecordingTest {
             server, blame, recorder, config::get, tick::get, WIND_CHARGE.clone());
 
     @Test
+    @DisplayName("a hit is judged before it is written, so a shot fired first can be written ahead of it")
+    void aHitIsJudgedBeforeItIsWritten() {
+        List<Integer> writtenWhenJudged = new ArrayList<>();
+        FightRecorder heard = new FightRecorder(
+                fights, FirstExchangeObserver.NONE, shots, weaponHits, tick::get, blame, HazardRecordingTest::hazardOf, config::get, lawful,
+                (_, _, _) -> writtenWhenJudged.add(fights.fights().size()),
+                lasting, source -> LastingHarm.Kind.ofDamageType(source.toString()), setOffBlasts::blastOf, lives);
+
+        new DamageRecordListener(server, heard).onEntityDamageByEntity(hit(alice, bob, 4.0D));
+
+        Assertions.assertThat(writtenWhenJudged).containsExactly(0);
+        Assertions.assertThat(attacksOnBob()).hasSize(1);
+    }
+
+    @Test
     @DisplayName("fished into the air and killed by the landing: the fight names the fisher")
     void aLaunchThenTheLandingNamesTheFisher() {
         listener.onFish(pull(alice, bob));

@@ -8,6 +8,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
@@ -58,11 +59,12 @@ public final class ProjectileShotListener implements Listener {
                 LocationDto.of(origin), aim.getYaw(), aim.getPitch(), currentTick.getAsLong()));
     }
 
-    @EventHandler
+    /** At MONITOR and only when nothing refused it: a cancelled hit lets the projectile fly on, and reached nobody. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onProjectileHit(@NotNull ProjectileHitEvent event) {
         Projectile projectile = event.getEntity();
         // A hit on an entity is recorded by the FightRecorder from the damage event that follows,
         // and it reads the weapon, origin, yaw and pitch back out of the shot it was fired from.
-        shots.landed(projectile, event.getHitEntity() != null, currentTick.getAsLong());
+        shots.landed(projectile, Optional.ofNullable(event.getHitEntity()), currentTick.getAsLong());
     }
 }

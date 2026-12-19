@@ -4,6 +4,8 @@ import com.minecraftcitiesnetwork.homelandsecurity.api.data.LocationDto;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotDetails;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotIntentPipeline;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotSegment;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotVolley;
+import com.minecraftcitiesnetwork.homelandsecurity.investigation.intent.ShotVolleys;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.AbstractArrow;
@@ -51,6 +53,7 @@ public final class ProjectileShots {
 
     /** The shots in flight. A plain map: only the main thread touches it, through {@link #shots}. */
     private final @NotNull Map<UUID, TrackedShot> shotsByProjectile = new HashMap<>();
+    private final @NotNull ShotVolleys volleys = new ShotVolleys();
     private final @NotNull ShotIntentPipeline pipeline;
     private final @NotNull BooleanSupplier onMainThread;
 
@@ -80,7 +83,9 @@ public final class ProjectileShots {
      * or has flown longer than {@link #MAX_FLIGHT_TICKS}.
      */
     void launched(@NotNull Projectile projectile, @NotNull ShotMeta meta) {
-        shots().put(projectile.getUniqueId(), new TrackedShot(projectile, meta));
+        // Nobody's shot is never judged as a miss, so it needs no volley to be judged with.
+        ShotVolley volley = meta.attackerId().map(shooter -> volleys.fired(shooter, meta.firedTick())).orElseGet(ShotVolley::new);
+        shots().put(projectile.getUniqueId(), new TrackedShot(projectile, meta, volley));
     }
 
     /**
@@ -92,19 +97,24 @@ public final class ProjectileShots {
      * "using their  from 0.0 blocks away".
      *
      * @param projectile the projectile, read for where it is as it lands and for {@link #hurtsAfterLanding}
-     * @param onEntity   whether it landed on an entity
+     * @param onEntity   the entity it landed on, or empty for a block
      */
-    void landed(@NotNull Projectile projectile, boolean onEntity, long tick) {
+    void landed(@NotNull Projectile projectile, @NotNull Optional<Entity> onEntity, long tick) {
         UUID projectileId = projectile.getUniqueId();
         TrackedShot tracked = notDeflected(projectileId).orElse(null);
         if (tracked == null) return;
-        if (onEntity) return;
+        if (onEntity.isPresent()) {
+            onEntity.flatMap(FightParticipants::sideOf)
+                    .filter(side -> !tracked.meta.attackerId().equals(Optional.of(side)))
+                    .ifPresent(tracked.details.volley()::touched);
+            return;
+        }
 
         submitStretch(tracked, projectile.getLocation(), tick);
         if (hurtsAfterLanding(projectile)) {
             return;
         }
-        shots().remove(projectileId);
+        forget(projectileId);
     }
 
     /**
@@ -118,6 +128,7 @@ public final class ProjectileShots {
             TrackedShot tracked = flying.next();
             if (!tracked.projectile.isValid() || tick - tracked.meta.firedTick() > MAX_FLIGHT_TICKS || tracked.deflected()) {
                 flying.remove();
+                tracked.details.volley().ended();
                 continue;
             }
             // Nobody to credit a miss to - a dispenser's arrow, a skeleton's. Kept only so a hit it
@@ -181,7 +192,7 @@ public final class ProjectileShots {
             return Optional.empty();
         }
         if (tracked.deflected()) {
-            shots().remove(projectileId);
+            forget(projectileId);
             return Optional.empty();
         }
         return Optional.of(tracked);
@@ -189,7 +200,12 @@ public final class ProjectileShots {
 
     /** Forgets a projectile's shot, once the hit it made has been recorded. */
     void consumeShotMeta(@NotNull UUID projectileId) {
-        shots().remove(projectileId);
+        forget(projectileId);
+    }
+
+    private void forget(@NotNull UUID projectileId) {
+        TrackedShot tracked = shots().remove(projectileId);
+        if (tracked != null) tracked.details.volley().ended();
     }
 
     /** The entity that shot a projectile, or empty for a dispenser, or a shooter who has logged out. */
@@ -255,10 +271,11 @@ public final class ProjectileShots {
         double lastY;
         double lastZ;
 
-        TrackedShot(@NotNull Projectile projectile, @NotNull ShotMeta meta) {
+        TrackedShot(@NotNull Projectile projectile, @NotNull ShotMeta meta, @NotNull ShotVolley volley) {
             this.projectile = projectile;
             this.meta = meta;
-            this.details = new ShotDetails(meta.weaponBytes(), meta.projectileBytes(), meta.yaw(), meta.pitch(), OptionalLong.of(meta.firedTick()));
+            this.details = new ShotDetails(meta.weaponBytes(), meta.projectileBytes(), meta.yaw(), meta.pitch(), OptionalLong.of(meta.firedTick()),
+                    volley);
             moveTo(projectile.getLocation());
         }
 
