@@ -111,7 +111,9 @@ How the build is laid out, following the paper-plugin-playbook:
 
 ## Playbook alignment
 
-The plugin was brought in line with the paper-plugin-playbook in eight stages.
+The plugin is being brought in line with the paper-plugin-playbook in eight stages. The list, and
+what each covers, is in `docs/superpowers/specs/2026-11-23-playbook-alignment-build-design.md`.
+Each stage has its own spec and plan beside it.
 
 | # | Stage | State |
 |---|---|---|
