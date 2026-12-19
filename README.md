@@ -100,7 +100,7 @@ These are optional, and each one degrades on its own when it is missing:
    records and sentence, your own bail, and `/911`).
 
 **Upgrading from before 2.0.0 needs an operator.** The first boot renames every table. Back up the
-database and read [docs/RELEASE-NOTES-2.0.0.md](docs/RELEASE-NOTES-2.0.0.md) first. It also covers
+database and read the [2.0.0 upgrade notes](https://github.com/MCCitiesNetwork/homeland-security/blob/2.0.0/docs/RELEASE-NOTES-2.0.0.md) first. It also covers
 the way back.
 
 ## Commands
@@ -160,8 +160,7 @@ file cannot be read, nothing changes and the console names the file and the reas
 ## Using the API
 
 Other plugins compile against the `api` module, published as
-`com.minecraftcitiesnetwork:homelandsecurity-api` on `https://maven.minecraftcitiesnetwork.com/releases`
-(snapshots are under `/snapshots`). The classes are inside the HomelandSecurity jar on the server, so
+`com.minecraftcitiesnetwork:homelandsecurity-api` on `https://maven.minecraftcitiesnetwork.com/releases`. The classes are inside the HomelandSecurity jar on the server, so
 declare it `compileOnly`, never shade it, and name `HomelandSecurity` as a dependency in your plugin's
 descriptor. Its types are under `com.minecraftcitiesnetwork.homelandsecurity.api`.
 
@@ -176,7 +175,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.minecraftcitiesnetwork:homelandsecurity-api:2.0.0")
+    compileOnly("com.minecraftcitiesnetwork:homelandsecurity-api:2.1.0")
 }
 ```
 

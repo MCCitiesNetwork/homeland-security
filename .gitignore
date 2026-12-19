@@ -119,5 +119,11 @@ bin/
 # Avoid ignoring Gradle wrapper jar file (.jar files are usually ignored)
 !gradle-wrapper.jar
 
+# Local database credentials
+.env
+
+# Browser automation output
+.playwright-mcp/
+
 # Claude Code per-machine settings (shared settings.json IS tracked)
 .claude/settings.local.json

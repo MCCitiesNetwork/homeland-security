@@ -105,15 +105,13 @@ How the build is laid out, following the paper-plugin-playbook:
   4. Publish the GitHub release for the tag. `deploy.yml` checks the tag equals the version,
      builds and tests, then publishes the api to `/releases`.
   5. Set the next version, `X.Y.(Z+1)-SNAPSHOT` or whatever comes next, and commit it.
-- **A development build is `-SNAPSHOT`.** The next release is 2.0.0, a major version, because
-  upgrading needs an operator: V10 renames every table, and `/hs admin wanted add` takes its fine
-  as a number before the reason.
+- **A development build is `-SNAPSHOT`.** A release is a major version when upgrading needs an
+  operator, as 2.0.0 did: V10 renames every table, and `/hs admin wanted add` takes its fine as a
+  number before the reason.
 
 ## Playbook alignment
 
-The plugin is being brought in line with the paper-plugin-playbook in eight stages. The list, and
-what each covers, is in `docs/superpowers/specs/2026-11-23-playbook-alignment-build-design.md`.
-Each stage has its own spec and plan beside it.
+The plugin was brought in line with the paper-plugin-playbook in eight stages.
 
 | # | Stage | State |
 |---|---|---|
@@ -2854,8 +2852,4 @@ the mechanics of the edit:
 ## Branches
 
 `master` is trunk: the PR target, and what feature branches come off. The workflow builds every pull
-request, whatever it targets, so each branch of a stack is built, and every push to `master`, once
-GitHub Actions is switched on for the repository (it is off at the moment).
-
-`dev` was the integration branch and is being retired. Anything that still references
-it - a stale local checkout, an open PR targeting it - should be repointed at `master`.
+request, whatever it targets, so each branch of a stack is built, and every push to `master`.
