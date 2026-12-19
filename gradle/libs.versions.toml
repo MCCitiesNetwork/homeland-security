@@ -33,7 +33,7 @@ mybatis = "3.5.19"
 pathetic = "5.5.2"
 
 worldguard = "7.0.20"
-packetevents = "2.14.0"
+packetevents = "2.15.1"
 weaponmechanics = "4.3.1"
 # A commit, through JitPack: the repository has no tags.
 directions = "053ae9552add4ade997eed2bac63a4cd6bd088a6"
@@ -48,7 +48,7 @@ placeholderapi = "2.11.6"
 nexo = "1.21.0"
 
 junit = "5.11.4"
-assertj = "3.27.3"
+assertj = "3.27.7"
 classgraph = "4.8.179"
 asm = "9.9"
 snakeyaml = "2.3"
@@ -59,7 +59,10 @@ testcontainers = "1.21.3"
 # The Docker Engine API level the database tests ask for, not a library.
 docker-api = "1.44"
 mysql-connector = "9.1.0"
-mariadb-client = "3.5.1"
+mariadb-client = "3.5.11"
+# Not used by name: the oldest versions without a known advisory of two libraries the test ones bring.
+commons-compress = "1.26.0"
+protobuf = "4.27.5"
 
 [libraries]
 errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-plugin" }
@@ -107,6 +110,8 @@ testcontainers-mariadb = { module = "org.testcontainers:mariadb", version.ref = 
 testcontainers-junit-jupiter = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers" }
 mysql-connector = { module = "com.mysql:mysql-connector-j", version.ref = "mysql-connector" }
 mariadb-client = { module = "org.mariadb.jdbc:mariadb-java-client", version.ref = "mariadb-client" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
+protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
 
 [plugins]
 run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }

@@ -69,6 +69,11 @@ dependencies {
     testRuntimeOnly(libs.mysql.connector)
     // The container checks it is up through MariaDB's own driver; the plugin connects with MySQL's.
     testRuntimeOnly(libs.mariadb.client)
+    // Testcontainers and the MySQL driver ask for versions with advisories.
+    constraints {
+        testImplementation(libs.commons.compress)
+        testRuntimeOnly(libs.protobuf.java)
+    }
 }
 
 // Live-server tests. A separate task: never wired into test, check or build.
