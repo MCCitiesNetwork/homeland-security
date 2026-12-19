@@ -37,6 +37,8 @@ import org.mockito.Mockito;
  */
 class ShotIntentTickerTest {
 
+    /** Held here because a {@link Location} holds its world weakly: one nothing else holds can be collected mid-test. */
+    private final World world = world();
     private final FightManagerImp fights = new FightManagerImp();
     // Cooldown off: these tests are about what the ticker does with results, not what the worker drops.
     private final ShotIntentPipeline pipeline = new ShotIntentPipeline(() -> ShotIntentRule.DEFAULT.unbudgeted(), Runnable::run);
@@ -208,7 +210,6 @@ class ShotIntentTickerTest {
     void twoMissesKeepTheirOrder() {
         Player bob = bobStandingAt(100.0D, 64.0D, 110.0D);
         Player alice = Mockito.mock(Player.class);
-        World world = world();
         Mockito.when(alice.getUniqueId()).thenReturn(Players.ALICE);
         Mockito.when(alice.getWorld()).thenReturn(world);
         Mockito.when(alice.getLocation()).thenReturn(new Location(world, 100.0D, 64.0D, 100.0D));
@@ -230,8 +231,7 @@ class ShotIntentTickerTest {
         Lawfulness[] now = {Lawfulness.DUEL};
         lawful = (_, _, _, _) -> now[0];
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
-            World world = world();
-            bukkit.when(() -> Bukkit.getWorld(Players.OVERWORLD)).thenReturn(world);
+                bukkit.when(() -> Bukkit.getWorld(Players.OVERWORLD)).thenReturn(world);
             ShotIntentTicker ticker = ticker(true, _ -> true);
             ticker.run();
             flyPastBob(aliceLooses(), ticker);
@@ -285,7 +285,7 @@ class ShotIntentTickerTest {
     /** An arrow Alice looses down range, ten blocks short of Bob. */
     private Arrow aliceLooses() {
         Arrow arrow = Mockito.mock(Arrow.class);
-        Location origin = new Location(world(), 100.0D, 65.6D, 100.0D);
+        Location origin = new Location(world, 100.0D, 65.6D, 100.0D);
         Mockito.when(arrow.getUniqueId()).thenReturn(UUID.randomUUID());
         Mockito.when(arrow.isValid()).thenReturn(true);
         Mockito.when(arrow.getLocation()).thenReturn(origin);
@@ -295,7 +295,7 @@ class ShotIntentTickerTest {
     }
 
     private void flyPastBob(Arrow arrow, ShotIntentTicker ticker) {
-        Location beyond = new Location(world(), 100.0D, 65.6D, 115.0D);
+        Location beyond = new Location(world, 100.0D, 65.6D, 115.0D);
         Mockito.when(arrow.getLocation()).thenReturn(beyond);
         runTicks(ticker, 1);
     }
@@ -311,8 +311,7 @@ class ShotIntentTickerTest {
                 new ShotDetails(new byte[] {1}, new byte[0], 0.0F, 0.0F, OptionalLong.of(0L)));
     }
 
-    private static Player bobStandingAt(double x, double y, double z) {
-        World world = world();
+    private Player bobStandingAt(double x, double y, double z) {
         Player bob = Mockito.mock(Player.class);
         Mockito.when(bob.getUniqueId()).thenReturn(Players.BOB);
         Mockito.when(bob.getWorld()).thenReturn(world);
