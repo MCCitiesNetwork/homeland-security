@@ -69,6 +69,19 @@ class JailingManagerImpTest {
     }
 
     @Test
+    @DisplayName("loading the jail history is done only once its rows have been read, and a failed read ends it too")
+    void theHistoryLoadEndsWithItsRead() {
+        CompletableFuture<List<JailHistoryEntity>> rows = new CompletableFuture<>();
+        Mockito.doReturn(rows).when(database).query(Mockito.eq(JailHistoryMapper.class), Mockito.any());
+
+        CompletableFuture<Void> loaded = jailing.loadHistory();
+        Assertions.assertThat(loaded).isNotDone();
+
+        rows.completeExceptionally(new IllegalStateException("connection closed"));
+        Assertions.assertThat(loaded).isCompleted();
+    }
+
+    @Test
     @DisplayName("a jailing with no reason throws before it touches the prisoner")
     void nullReasonThrowsFirst() {
         Assertions.assertThatNullPointerException()

@@ -1,6 +1,5 @@
 package com.minecraftcitiesnetwork.homelandsecurity.record;
 
-import java.util.function.Supplier;
 import com.minecraftcitiesnetwork.homelandsecurity.api.jail.JailingManager;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.JailHistoryDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.ChargeJudgement;
@@ -53,26 +52,30 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
      * keeps what it loads and every change goes through it, so after that the table has nothing to add.
      */
     private volatile boolean wantedLoaded;
-    private final @NotNull Supplier<JailingManager> jailingManager;
+    /**
+     * The jail, once its history has loaded. A record is built with its owner's jail history and kept for
+     * the session, so a read asked for earlier in the boot waits for it.
+     */
+    private final @NotNull CompletableFuture<JailingManager> jailHistoryLoaded;
 
     /** A manager that keeps its records in memory only. */
     public PlayerRecordManagerImp(
             @NotNull InvestigationManager investigationManager,
-            @NotNull Supplier<JailingManager> jailingManager
+            @NotNull CompletableFuture<JailingManager> jailHistoryLoaded
     ) {
         this.investigationManager = Objects.requireNonNull(investigationManager, "investigationManager");
         this.database = null;
-        this.jailingManager = jailingManager;
+        this.jailHistoryLoaded = Objects.requireNonNull(jailHistoryLoaded, "jailHistoryLoaded");
     }
 
     public PlayerRecordManagerImp(
             @NotNull InvestigationManager investigationManager,
             @NotNull HomelandDatabase database,
-            @NotNull Supplier<JailingManager> jailingManager
+            @NotNull CompletableFuture<JailingManager> jailHistoryLoaded
     ) {
         this.investigationManager = Objects.requireNonNull(investigationManager, "investigationManager");
         this.database = database;
-        this.jailingManager = jailingManager;
+        this.jailHistoryLoaded = Objects.requireNonNull(jailHistoryLoaded, "jailHistoryLoaded");
     }
 
 
@@ -195,13 +198,14 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
         }
 
         // Load from database
-        return database.query(CriminalRecordMapper.class, mapper -> mapper.select(playerUniqueIdentifier))
-                .thenCompose(found -> found
-                        // Load history
-                        .map(row -> getWantedLevelHistory(playerUniqueIdentifier)
-                                .thenApply(history -> Optional.of(cached(
-                                        getCriminalRecord(history, row, jailHistoryOf(playerUniqueIdentifier))))))
-                        .orElseGet(() -> CompletableFuture.completedFuture(Optional.empty())));
+        return jailHistoryLoaded.thenCompose(jailing ->
+                database.query(CriminalRecordMapper.class, mapper -> mapper.select(playerUniqueIdentifier))
+                        .thenCompose(found -> found
+                                // Load history
+                                .map(row -> getWantedLevelHistory(playerUniqueIdentifier)
+                                        .thenApply(history -> Optional.of(cached(
+                                                getCriminalRecord(history, row, jailHistoryOf(jailing, playerUniqueIdentifier))))))
+                                .orElseGet(() -> CompletableFuture.completedFuture(Optional.empty()))));
     }
 
     /**
@@ -241,7 +245,7 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
 
         CompletableFuture<Void> stored = database == null || wantedLoaded
                 ? CompletableFuture.completedFuture(null)
-                : loadWantedRecords(database).thenAccept(wanted -> {
+                : jailHistoryLoaded.thenCompose(jailing -> loadWantedRecords(database, jailing)).thenAccept(wanted -> {
                     candidates.addAll(wanted);
                     wantedLoaded = true;
                 });
@@ -263,7 +267,8 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
      *
      * @return the players whose stored record is wanted
      */
-    private @NotNull CompletableFuture<List<UUID>> loadWantedRecords(@NotNull HomelandDatabase database) {
+    private @NotNull CompletableFuture<List<UUID>> loadWantedRecords(
+            @NotNull HomelandDatabase database, @NotNull JailingManager jailing) {
         return database.query(CriminalRecordMapper.class, CriminalRecordMapper::selectWanted).thenCompose(rows -> {
             List<UUID> wanted = rows.stream().map(CriminalRecordEntity::playerUniqueIdentifier).toList();
             List<CriminalRecordEntity> uncached = rows.stream()
@@ -289,7 +294,7 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
                 loaded.forEach(wantedLevelHistoryCache::putIfAbsent);
 
                 // Grouped once: read per player, the whole jail history was walked once each.
-                Map<UUID, List<JailHistoryDto>> jailHistoryByPlayer = jailingManager.get()
+                Map<UUID, List<JailHistoryDto>> jailHistoryByPlayer = jailing
                         .jailHistoryDtos()
                         .stream()
                         .collect(Collectors.groupingBy(JailHistoryDto::criminalUniqueIdentifier,
@@ -316,8 +321,8 @@ public class PlayerRecordManagerImp implements PlayerRecordManager {
         return earlier != null ? earlier : loaded;
     }
 
-    private @NotNull List<JailHistoryDto> jailHistoryOf(@NotNull UUID player) {
-        return jailingManager.get()
+    private @NotNull List<JailHistoryDto> jailHistoryOf(@NotNull JailingManager jailing, @NotNull UUID player) {
+        return jailing
                 .jailHistoryDtos()
                 .stream()
                 .filter(jailHistoryDto -> jailHistoryDto.criminalUniqueIdentifier().equals(player))

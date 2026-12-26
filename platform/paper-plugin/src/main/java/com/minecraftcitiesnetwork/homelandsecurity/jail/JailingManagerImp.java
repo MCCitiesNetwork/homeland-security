@@ -214,13 +214,22 @@ public final class JailingManagerImp implements JailingManager {
 
     @Override
     public void load() {
+        loadHistory();
+    }
+
+    /**
+     * As {@link #load}, for the boot, whose record reads wait for the history.
+     *
+     * @return done once the history is in memory, or once its load has failed, which is logged here
+     */
+    public @NotNull CompletableFuture<Void> loadHistory() {
             // On a reload there may be live sentences in memory that advanced past the last autosave;
             // flush them first so reading the DB back does not rewind served time.
             CompletableFuture<Void> flushed = activeSentences.isEmpty()
                     ? CompletableFuture.completedFuture(null)
                     : saveAllSentences();
 
-            flushed
+            return flushed
                     .thenCompose(_ -> database.query(JailHistoryMapper.class, JailHistoryMapper::selectAll))
                     .thenAccept(jailHistoryRows -> {
                         jailHistoryDtos.clear(); // clean for re-loading

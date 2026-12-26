@@ -256,6 +256,14 @@ Three kinds, and the middle one is the unusual one:
   Once the cases are read, the other modules' queries run together; their rows are handed to the
   builders afterwards on one thread, in module order, so a builder never sees two writers.
 
+- **A criminal record waits for the jail history.** Players join while the cases are still loading, before
+  the jailing manager is built. A record is built with its owner's jail history and cached for the
+  session, so `PlayerRecordManagerImp` takes a `CompletableFuture<JailingManager>` that completes once
+  that history is in memory, and every read not answered by the cache composes on it. `bootFailed` fails
+  it only when the jail was never built, so no read waits for ever; once the jail is built its history
+  load always ends the wait, and a later stage's failure must not. Nothing the boot chain waits on before
+  the jail is built may wait on a criminal record. `PlayerRecordManagerImpTest` and `FailedBootTest` hold it.
+
 - **Tables are PascalCase and named for one row; columns are camelCase** (`Fight`,
   `fightStartEpochMs`). V10 renamed every one of them from snake_case, changing nothing but names;
   `SchemaRenameIT` holds a migrated database to the schema a new server gets, and

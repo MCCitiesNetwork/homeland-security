@@ -1,6 +1,5 @@
 package com.minecraftcitiesnetwork.homelandsecurity.database;
 
-import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Plugins;
 import com.minecraftcitiesnetwork.homelandsecurity.record.wanted.VictimNoteConversion;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.ChargeJudgement;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.WantedLevelChange;
@@ -28,7 +27,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
-import com.minecraftcitiesnetwork.homelandsecurity.paper.HomelandSecurity;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.WantedLevelHistoryEntryDto;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.InvestigationManager;
 import com.minecraftcitiesnetwork.homelandsecurity.api.jail.JailingManager;
@@ -81,9 +79,8 @@ class RecordPersistenceIT {
 
     /** A manager with empty caches, so every read goes to the table. Nobody is in jail. */
     private static PlayerRecordManagerImp records() {
-        HomelandSecurity plugin = Plugins.mock();
-        Mockito.when(plugin.jailingManager()).thenReturn(Mockito.mock(JailingManager.class));
-        return new PlayerRecordManagerImp(Mockito.mock(InvestigationManager.class), database, plugin::jailingManager);
+        return new PlayerRecordManagerImp(Mockito.mock(InvestigationManager.class), database,
+                CompletableFuture.completedFuture(Mockito.mock(JailingManager.class)));
     }
 
     @Test

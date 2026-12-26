@@ -524,6 +524,12 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
     private final @NotNull AtomicReference<MurderClueCaptureMinigameSettings> murderClueCaptureMinigameConfig = new AtomicReference<>();
 
     private @Nullable JailingManager jailingManagerOrNull;
+    /**
+     * The jail, once its history has loaded, which every criminal record read waits for: players join
+     * while the cases are still loading. Fails when the boot fails before the jail is built, so that no
+     * read waits for ever.
+     */
+    private final @NotNull CompletableFuture<JailingManager> jailHistoryLoaded = new CompletableFuture<>();
 
     private @Nullable BailService bailServiceOrNull;
 
@@ -2337,7 +2343,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
                 this::policeRegionFlagRegister,
                 EventPublisher.bukkit());
         jailingManagerOrNull = createdJailing;
-        createdJailing.load();
+        createdJailing.loadHistory().thenRun(() -> jailHistoryLoaded.complete(createdJailing));
         // The sweep behind the crossings: an escape whose crossing was lost (its handler threw, or the
         // server never agreed with it) is still marked here. Each scan is safe to repeat.
         getServer().getScheduler().runTaskTimer(this, () -> createdJailing.fugitiveManager().scanFugitives(),
@@ -2517,6 +2523,10 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
 
     /** A stage of the boot chain failed: stop for unreadable configs, otherwise start what still can. */
     private void bootFailed(@NotNull Throwable throwable) {
+        // Once the jail is built, its history load ends the wait, whichever later stage failed.
+        if (jailingManagerOrNull == null) {
+            jailHistoryLoaded.completeExceptionally(throwable);
+        }
         if (Failures.unwrap(throwable) instanceof ConfigManager.ConfigLoadException) {
             // No settings is not a state to run a jail in. A half-started plugin
             // is worse than a stopped one.
@@ -2916,7 +2926,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
         playerRecordManagerOrNull = new PlayerRecordManagerImp(
                 investigationManager(),
                 homelandDatabase(),
-                this::jailingManager
+                jailHistoryLoaded
         );
         StyledLog.debug(getLogger(), "Boot", "InvestigationManager created with persistence support.");
 
