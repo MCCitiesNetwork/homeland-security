@@ -160,7 +160,7 @@ public final class MinigameAdminCommand {
 
     private static int executeList(@NotNull AdminHost plugin, @NotNull CommandContext<CommandSourceStack> context) {
         CommandSender sender = CommandArguments.sender(context);
-        var minigames = plugin.minigameManager().allMinigames();
+        List<Minigame> minigames = SeenMinigames.by(sender, plugin);
 
         if (minigames.isEmpty()) {
             Messages.send(sender, MessageKeys.ADMIN_MG_NONE_ACTIVE);

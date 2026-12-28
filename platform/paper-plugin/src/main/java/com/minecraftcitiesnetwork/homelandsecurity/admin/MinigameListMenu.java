@@ -40,7 +40,7 @@ public class MinigameListMenu extends ListScreen<Minigame> {
 
     @Override
     protected @NotNull Collection<Minigame> items() {
-        return List.copyOf(plugin.minigameManager().allMinigames());
+        return SeenMinigames.by(viewer, plugin);
     }
 
     @Override

@@ -9,6 +9,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.api.region.Region;
 import com.minecraftcitiesnetwork.homelandsecurity.dialog.menu.ConfirmScreen;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.DialogStyles;
 import com.minecraftcitiesnetwork.homelandsecurity.fixtures.Players;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.PresenceServer;
 import io.papermc.paper.dialog.DialogResponseView;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.assertj.core.api.Assertions;
@@ -32,7 +33,8 @@ class JailConfirmMenuTest {
 
     private final JailHost host = Mockito.mock(JailHost.class);
     private final JailingManager jailingManager = Mockito.mock(JailingManager.class);
-    private final Server server = Mockito.mock(Server.class);
+    private final PresenceServer here = new PresenceServer();
+    private final Server server = here.server;
     private final Region jail = Mockito.mock(Region.class);
     private final Player officer = Mockito.mock(Player.class);
     private final Player suspect = Mockito.mock(Player.class);
@@ -101,6 +103,21 @@ class JailConfirmMenuTest {
         Mockito.verify(jailingManager).jailPlayer(entry.capture(), Mockito.anyString(), Mockito.anyLong());
         Assertions.assertThat(entry.getValue().processed()).isSameAs(back);
         Assertions.assertThat(outcome.landing()).isEqualTo(ConfirmScreen.Outcome.Landing.IN_WORLD);
+    }
+
+    @Test
+    @DisplayName("a suspect hidden from the officer since the form opened is not jailed, and the form stays")
+    void aHiddenSuspectIsNotJailed() {
+        Mockito.when(suspect.isOnline()).thenReturn(true);
+        Mockito.when(server.getPlayer(Players.BOB)).thenReturn(suspect);
+        here.filter.hide(Players.BOB);
+
+        form().act(officer, response).join();
+        Mockito.verify(jailingManager, Mockito.never()).jailPlayer(Mockito.any(), Mockito.anyString(), Mockito.anyLong());
+
+        here.filter.letSee(Players.ALICE);
+        form().act(officer, response).join();
+        Mockito.verify(jailingManager).jailPlayer(Mockito.any(), Mockito.anyString(), Mockito.anyLong());
     }
 
     @Test

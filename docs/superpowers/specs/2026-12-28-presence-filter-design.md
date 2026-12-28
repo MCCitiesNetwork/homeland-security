@@ -39,8 +39,9 @@ Tab completion does not change: Vanish filters suggestions for every command.
 
 ## Testing
 
-Test-first: `VisibilityTest`, then the test beside each class in the table, each with a viewer who can
-see the player as its control. `PresenceFilter` stands alone in the api, as `ConventionTest` requires.
+Test-first: `VisibilityTest`, then a test beside each class in the table, each with a viewer who can
+see the player as its control. The one-line changes in `HomeMenu`, `PlayerFileMenu`,
+`JailAdminCommand` and `IncomingDuelMenu` have none: they only ask `Visibility`, which is tested. `PresenceFilter` stands alone in the api, as `ConventionTest` requires.
 Vanish's live test proves the two plugins together.
 
 ## Known limitations
@@ -48,3 +49,6 @@ Vanish's live test proves the two plugins together.
 - Officers are not told when a hidden wanted player reappears. The alert is about joining.
 - What a hidden player does in the open is still announced: surrendering, being charged, dying.
 - Becoming wanted is announced for hidden and offline players alike. It does not say who is online.
+- A duel goes on when one of the two is hidden. Their opponent was fighting them and saw them go, and
+  ending it would let a vanish decide a duel.
+- A hidden prisoner's sentence reads as paused, but the time left shown beside it still runs down.

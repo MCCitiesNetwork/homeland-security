@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import com.minecraftcitiesnetwork.homelandsecurity.api.jail.JailingManager;
 import com.minecraftcitiesnetwork.homelandsecurity.api.jail.SentenceSnapshot;
 import com.minecraftcitiesnetwork.homelandsecurity.api.permission.HomelandSecurityPermission;
@@ -18,11 +19,11 @@ import com.minecraftcitiesnetwork.homelandsecurity.command.CommandGates;
 import com.minecraftcitiesnetwork.homelandsecurity.command.CommandPlayers;
 import com.minecraftcitiesnetwork.homelandsecurity.command.CommandRegistration;
 import com.minecraftcitiesnetwork.homelandsecurity.dialog.ScreenText;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.text.MessageKeys;
 import com.minecraftcitiesnetwork.homelandsecurity.text.Messages;
 import com.minecraftcitiesnetwork.homelandsecurity.util.DurationUtil;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -111,7 +112,9 @@ public final class SentenceCommand {
             return;
         }
 
-        JailSentenceMenu.SentenceState state = resolveState(plugin, targetId, Boolean.TRUE.equals(activeSentence.get().serving()));
+        JailSentenceMenu.SentenceState state = resolveState(
+                Visibility.of(plugin.plugin().getServer()), sender, targetId,
+                jailingManager.fugitiveManager()::isFugitive, Boolean.TRUE.equals(activeSentence.get().serving()));
 
         if (sender instanceof Player viewer) {
             JailSentenceMenu.open(plugin, text, state, viewer);
@@ -139,10 +142,19 @@ public final class SentenceCommand {
         });
     }
 
-    private static @NotNull JailSentenceMenu.SentenceState resolveState(@NotNull JailHost plugin, @NotNull UUID targetId, boolean serving) {
-        Player targetOnline = Bukkit.getPlayer(targetId);
-        if (targetOnline != null
-                && plugin.jailingManager().fugitiveManager().isFugitive(targetOnline)) {
+    /** A sentence runs, and an escape counts, only while its prisoner is online, so one hidden from the sender reads as paused. */
+    static @NotNull JailSentenceMenu.SentenceState resolveState(
+            @NotNull Visibility visibility,
+            @NotNull CommandSender sender,
+            @NotNull UUID targetId,
+            @NotNull Predicate<Player> fugitive,
+            boolean serving
+    ) {
+        Optional<Player> online = visibility.find(sender, targetId);
+        if (online.isEmpty()) {
+            return JailSentenceMenu.SentenceState.PAUSED;
+        }
+        if (fugitive.test(online.get())) {
             return JailSentenceMenu.SentenceState.FUGITIVE;
         }
         return serving

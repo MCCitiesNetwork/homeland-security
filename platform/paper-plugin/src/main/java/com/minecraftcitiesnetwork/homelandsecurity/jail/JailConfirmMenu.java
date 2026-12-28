@@ -12,6 +12,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.dialog.menu.MenuDialogs;
 import com.minecraftcitiesnetwork.homelandsecurity.dialog.menu.StatusLine;
 import com.minecraftcitiesnetwork.homelandsecurity.dialog.nav.NavigableMenu;
 import com.minecraftcitiesnetwork.homelandsecurity.jail.escape.RecaptureSentence;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.util.DurationUtil;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
@@ -281,6 +282,10 @@ public class JailConfirmMenu extends ConfirmScreen {
         // jailed as they are now, so they are taken there at once.
         Player target = Optional.ofNullable(jailHost.plugin().getServer().getPlayer(targetPlayer.getUniqueId()))
                 .orElse(targetPlayer);
+        // One hidden since the form opened is offline to this officer, but would be moved all the same.
+        if (target.isOnline() && !Visibility.of(jailHost.plugin().getServer()).canSee(officer, target)) {
+            return refused(settings.jailFailedText());
+        }
 
         JailResult result = jailHost.jailingManager().jailPlayer(
                 new JailingEntryImp(officer, target, targetJail), reason, sentenceMs);
