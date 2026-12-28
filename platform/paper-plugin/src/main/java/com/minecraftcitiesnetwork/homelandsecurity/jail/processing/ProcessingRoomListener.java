@@ -3,6 +3,7 @@ package com.minecraftcitiesnetwork.homelandsecurity.jail.processing;
 import com.minecraftcitiesnetwork.homelandsecurity.jail.JailHost;
 import com.minecraftcitiesnetwork.homelandsecurity.api.util.EventPublisher;
 import com.minecraftcitiesnetwork.homelandsecurity.dialog.nav.MenuNavigator;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.util.Positions;
 import com.minecraftcitiesnetwork.homelandsecurity.text.Messages;
 import com.minecraftcitiesnetwork.homelandsecurity.text.MessageKeys;
@@ -23,6 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import com.minecraftcitiesnetwork.homelandsecurity.jail.JailListMenu;
 import com.minecraftcitiesnetwork.homelandsecurity.jail.Jailers;
 import com.minecraftcitiesnetwork.homelandsecurity.jail.JailingEntryImp;
@@ -116,13 +118,24 @@ public final class ProcessingRoomListener implements Listener {
         }
 
         return plugin.jailProcessingManager().getProcessingEntry(quitter.getUniqueId())
-                .flatMap(entry -> firstJailerInRegion(entry.region(), quitter));
+                .flatMap(entry -> firstJailerInRegion(entry.region(), quitter, _ -> true));
     }
 
-    private @NotNull Optional<Player> firstJailerInRegion(@NotNull Region region, @NotNull Player excluded) {
+    /**
+     * Who in the room books in a suspect whose own officer cannot. Never a hidden player: the suspect
+     * and the Discord channel are told the officer's name.
+     */
+    @NotNull Optional<Player> bookingOfficer(@NotNull Region region, @NotNull Player suspect) {
+        Visibility visibility = Visibility.of(plugin.plugin().getServer());
+        return firstJailerInRegion(region, suspect, candidate -> !visibility.isHidden(candidate.getUniqueId()));
+    }
+
+    private @NotNull Optional<Player> firstJailerInRegion(
+            @NotNull Region region, @NotNull Player excluded, @NotNull Predicate<Player> eligible) {
         for (Player candidate : plugin.plugin().getServer().getOnlinePlayers()) {
             if (candidate.getUniqueId().equals(excluded.getUniqueId())
-                    || !Jailers.mayJail(candidate)) {
+                    || !Jailers.mayJail(candidate)
+                    || !eligible.test(candidate)) {
                 continue;
             }
             var position = Positions.of(candidate);
@@ -166,7 +179,7 @@ public final class ProcessingRoomListener implements Listener {
         HandCuffsImp.getCuffingOfficer(suspect.getUniqueId())
                 .filter(Player::isOnline)
                 .filter(Jailers::mayJail)
-                .or(() -> firstJailerInRegion(region, suspect))
+                .or(() -> bookingOfficer(region, suspect))
                 .ifPresent(officer -> processArrival(suspect, officer, region));
     }
 

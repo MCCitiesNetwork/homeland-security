@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.record.board;
 
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.record.RecordHost;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.CriminalRecord;
 import com.minecraftcitiesnetwork.homelandsecurity.api.profile.PlayerNames;
@@ -79,14 +80,15 @@ public class WantedListMenu extends ListScreen<CriminalRecord> {
             @NotNull WantedGroup group,
             @NotNull List<CriminalRecord> wanted) {
         MenuNavigator.show(plugin, viewer, MenuNavigator.Placement.ON_TOP,
-                named(new WantedListMenu(plugin, viewer, group, members(plugin, group, wanted), new HashMap<>(),
+                named(new WantedListMenu(plugin, viewer, group, members(plugin, viewer, group, wanted), new HashMap<>(),
                         ListView.FIRST)));
     }
 
-    /** The players of {@code group} among {@code wanted}, in the board's order. */
-    private static @NotNull List<CriminalRecord> members(@NotNull RecordHost plugin, @NotNull WantedGroup group,
+    /** The players of {@code group}, as {@code viewer} sees it, among {@code wanted}, in the board's order. */
+    private static @NotNull List<CriminalRecord> members(@NotNull RecordHost plugin, @NotNull Player viewer, @NotNull WantedGroup group,
                                                          @NotNull Collection<CriminalRecord> wanted) {
-        return wanted.stream().filter(record -> group.contains(plugin, record)).toList();
+        Visibility visibility = Visibility.of(plugin.plugin().getServer());
+        return wanted.stream().filter(record -> group.contains(visibility, viewer, record)).toList();
     }
 
     /** {@code menu}, once the names on its page are looked up. Main thread. */
@@ -102,7 +104,7 @@ public class WantedListMenu extends ListScreen<CriminalRecord> {
     public @NotNull Optional<Reload> reload(@NotNull Player player) {
         return Optional.of(Reload.of(plugin, player, new Pending<>(plugin.playerRecordManager().findWantedCriminalRecords(),
                 wanted -> Opening.then(named(new WantedListMenu(plugin, viewer, group,
-                        members(plugin, group, wanted), names, view))))));
+                        members(plugin, viewer, group, wanted), names, view))))));
     }
 
     /**

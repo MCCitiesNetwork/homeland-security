@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.record.file;
 
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.Investigation;
 import com.minecraftcitiesnetwork.homelandsecurity.api.investigation.InvestigationManager;
 import com.minecraftcitiesnetwork.homelandsecurity.api.permission.HomelandSecurityPermission;
@@ -239,12 +240,12 @@ public class PlayerFileMenu implements NavigableMenu {
     /** What the file knows about the player, as the viewer sees it now. */
     private @NotNull PlayerFileActions.Target target(@NotNull Player asking) {
         UUID playerId = criminalRecord.ownerUniqueIdentifier();
-        Player online = plugin.plugin().getServer().getPlayer(playerId);
-        boolean fugitive = online != null && plugin.findJailingManager()
-                .map(jailing -> jailing.fugitiveManager().isFugitive(online)).orElse(false);
+        Optional<Player> online = Visibility.of(plugin.plugin().getServer()).find(asking, playerId);
+        boolean fugitive = online.isPresent() && plugin.findJailingManager()
+                .map(jailing -> jailing.fugitiveManager().isFugitive(online.get())).orElse(false);
         return new PlayerFileActions.Target(
                 asking.getUniqueId().equals(playerId),
-                online != null,
+                online.isPresent(),
                 remainingMs(plugin, playerId) > 0L,
                 fugitive,
                 criminalRecord.wantedLevel() > 0,
@@ -395,8 +396,8 @@ public class PlayerFileMenu implements NavigableMenu {
     /** Opens the jail list on top of the file, as {@code /hs admin jail} opens it. */
     private void sendToJail(@NotNull Player staff, @NotNull UUID playerId) {
         ScreenText<PlayerFileMenuSettings> text = text();
-        Player target = plugin.plugin().getServer().getPlayer(playerId);
-        if (target == null) {
+        Optional<Player> target = Visibility.of(plugin.plugin().getServer()).find(staff, playerId);
+        if (target.isEmpty()) {
             refuse(staff, text.text(text.settings().noLongerAppliesStatus()));
             return;
         }
@@ -405,7 +406,7 @@ public class PlayerFileMenu implements NavigableMenu {
             refuse(staff, text.text(text.settings().noJailsStatus()));
             return;
         }
-        JailListMenu.open(plugin.jailHost(), staff, target, jailRegions, MenuNavigator.Placement.ON_TOP);
+        JailListMenu.open(plugin.jailHost(), staff, target.get(), jailRegions, MenuNavigator.Placement.ON_TOP);
     }
 
     private void refuse(@NotNull Player player, @NotNull Component reason) {

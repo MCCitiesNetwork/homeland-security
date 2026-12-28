@@ -2,9 +2,11 @@ package com.minecraftcitiesnetwork.homelandsecurity.api.notification;
 
 import com.minecraftcitiesnetwork.homelandsecurity.api.permission.HomelandSecurityPermission;
 import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Generic player notification delivery.
@@ -37,4 +39,14 @@ public interface NotificationService {
      * @param message    the resolved message
      */
     void broadcast(@NotNull HomelandSecurityPermission permission, @NotNull Component message);
+
+    /**
+     * {@link #broadcast(HomelandSecurityPermission, Component)}, only to those {@code readers} accepts:
+     * for a line about a player whom some of them may not know to be online.
+     *
+     * @param permission the permission gating who receives the broadcast
+     * @param readers    which of the players holding it are sent the line
+     * @param message    the resolved message
+     */
+    void broadcast(@NotNull HomelandSecurityPermission permission, @NotNull Predicate<Player> readers, @NotNull Component message);
 }

@@ -7,6 +7,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.guide.ProcessingGuideSettings
 import java.util.function.Supplier;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.PlayerTrackingManager;
 import com.minecraftcitiesnetwork.homelandsecurity.guide.AbstractCompassGuideManager;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.util.Positions;
 import com.minecraftcitiesnetwork.homelandsecurity.text.MessageKeys;
 import com.minecraftcitiesnetwork.homelandsecurity.text.Messages;
@@ -45,7 +46,7 @@ public class PlayerTrackingManagerImp
         private @Nullable Location snapshot;
         private long lastRefreshTick;
         /**
-         * Whether the officer was last told the track is held. The live check, {@code isOnline},
+         * Whether the officer was last told the track is held. The live check, {@code isOnlineTo},
          * decides whether the target is offline; this only lets the off and back lines go once.
          */
         private boolean waiting;
@@ -56,9 +57,13 @@ public class PlayerTrackingManagerImp
         }
     }
 
+    private final @NotNull Visibility visibility;
+
     public PlayerTrackingManagerImp(@NotNull Plugin plugin, @NotNull Supplier<PlayerTrackingSettings> playerTrackingConfig,
-            @NotNull Supplier<ProcessingGuideSettings> processingGuideConfig, @NotNull Supplier<DirectionService> directionService) {
+            @NotNull Supplier<ProcessingGuideSettings> processingGuideConfig, @NotNull Supplier<DirectionService> directionService,
+            @NotNull Visibility visibility) {
         super(plugin, playerTrackingConfig, processingGuideConfig, directionService);
+        this.visibility = Objects.requireNonNull(visibility, "visibility");
     }
 
     @Override
@@ -73,7 +78,7 @@ public class PlayerTrackingManagerImp
         }
         // A track is held while its target is offline, but none starts on somebody already gone:
         // the officer would get a compass that has never pointed anywhere.
-        if (plugin.getServer().getPlayer(targetUniqueIdentifier) == null) {
+        if (visibility.find(officer, targetUniqueIdentifier).isEmpty()) {
             return StartResult.OFFLINE;
         }
         return StartResult.STARTED;
@@ -108,7 +113,7 @@ public class PlayerTrackingManagerImp
      */
     @Override
     public boolean isDrawing(@NotNull UUID officerUniqueIdentifier) {
-        return getSession(officerUniqueIdentifier).filter(this::isOnline).isPresent();
+        return getSession(officerUniqueIdentifier).filter(session -> isOnlineTo(officerUniqueIdentifier, session)).isPresent();
     }
 
     @Override
@@ -124,7 +129,7 @@ public class PlayerTrackingManagerImp
     @Override
     protected @NotNull Optional<Location> currentTarget(@NotNull Player officer, @NotNull TrackingSession session) {
         Player target = plugin.getServer().getPlayer(session.targetUniqueIdentifier);
-        if (target == null || !target.isOnline()) {
+        if (target == null || !isOnlineTo(officer.getUniqueId(), session)) {
             // Gone between the wait check and here: nothing to point at this tick.
             return Optional.empty();
         }
@@ -167,7 +172,7 @@ public class PlayerTrackingManagerImp
      */
     @Override
     protected boolean isWaiting(@NotNull Player officer, @NotNull TrackingSession session) {
-        boolean offline = !isOnline(session);
+        boolean offline = !isOnlineTo(officer.getUniqueId(), session);
         if (offline && !session.waiting) {
             session.waiting = true;
             officer.sendActionBar(Component.empty());
@@ -237,9 +242,10 @@ public class PlayerTrackingManagerImp
                 && (target.isSneaking() || target.hasPotionEffect(PotionEffectType.INVISIBILITY));
     }
 
-    private boolean isOnline(@NotNull TrackingSession session) {
+    /** Whether the officer may know the target is here: one who is hidden from them has logged off, to them. */
+    private boolean isOnlineTo(@NotNull UUID officerUniqueIdentifier, @NotNull TrackingSession session) {
         Player target = plugin.getServer().getPlayer(session.targetUniqueIdentifier);
-        return target != null && target.isOnline();
+        return target != null && target.isOnline() && visibility.canSee(officerUniqueIdentifier, session.targetUniqueIdentifier);
     }
 
     private @NotNull Optional<PlayerTrackingSettings> trackingConfig() {

@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.home;
 
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.admin.AdminToolsMenu;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.CriminalRecord;
 import com.minecraftcitiesnetwork.homelandsecurity.dialog.DialogStyle;
@@ -165,11 +166,12 @@ public class HomeMenu implements NavigableMenu {
                 .orElse(0);
     }
 
-    /** Online players who are wanted. Their records are loaded when they join. */
+    /** Players online to the viewer who are wanted. Their records are loaded when they join. */
     private int onlineWanted() {
         int count = 0;
+        Visibility visibility = Visibility.of(plugin.plugin().getServer());
         for (Player online : plugin.plugin().getServer().getOnlinePlayers()) {
-            if (plugin.playerRecordManager().getCachedCriminalRecord(online.getUniqueId())
+            if (visibility.canSee(viewer, online) && plugin.playerRecordManager().getCachedCriminalRecord(online.getUniqueId())
                     .filter(record -> record.wantedLevel() > 0).isPresent()) {
                 count++;
             }

@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.tool.item;
 
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.text.MessageKeys;
 import com.minecraftcitiesnetwork.homelandsecurity.tool.OfficerTool;
 import com.minecraftcitiesnetwork.homelandsecurity.tool.ToolHost;
@@ -120,8 +121,10 @@ public class PepperSprayToolImp extends ItemToolImp<PepperSprayToolConfig, Playe
             world.spawnParticle(particle.orElseThrow(), playerEyeLocation, 0, randomX, randomY, randomZ, config.particleSpeed());
         }
 
-        RayTraceResult result = world.rayTraceEntities(
-                playerEyeLocation, lookDirection, config.sprayDistance(), 0.5, entity -> entity != player);
+        // The spray goes through somebody its user cannot see, rather than giving them away.
+        Visibility visibility = Visibility.of(plugin.plugin().getServer());
+        RayTraceResult result = world.rayTraceEntities(playerEyeLocation, lookDirection, config.sprayDistance(), 0.5,
+                entity -> entity != player && !(entity instanceof Player other && !visibility.canSee(player, other)));
         return result == null ? Optional.empty() : Optional.ofNullable(result.getHitEntity());
     }
 

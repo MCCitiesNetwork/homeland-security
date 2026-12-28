@@ -86,7 +86,7 @@ public class AdminToolsMenu implements NavigableMenu {
             case SCANNERS -> text.text(settings.scannersLabel(), Map.of("%count%",
                     String.valueOf(plugin.investigationScannerLocations().loadedCount())));
             case MINIGAMES -> text.text(settings.minigamesLabel(), Map.of("%count%",
-                    String.valueOf(plugin.minigameManager().allMinigames().size())));
+                    String.valueOf(SeenMinigames.by(viewer, plugin).size())));
             case SHOTS -> text.text(settings.shotsLabel());
             case RELOAD -> text.text(settings.reloadLabel());
         };

@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.command.CommandArguments;
 import com.minecraftcitiesnetwork.homelandsecurity.command.CommandRegistration;
 import com.minecraftcitiesnetwork.homelandsecurity.api.region.Region;
@@ -15,7 +16,6 @@ import com.minecraftcitiesnetwork.homelandsecurity.jail.JailListMenu;
 import com.minecraftcitiesnetwork.homelandsecurity.dialog.nav.MenuNavigator;
 import com.minecraftcitiesnetwork.homelandsecurity.text.MessageKeys;
 import com.minecraftcitiesnetwork.homelandsecurity.text.Messages;
-import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -69,11 +69,12 @@ public final class JailAdminCommand {
         JailingManager jailingManager = readyManager.orElseThrow();
 
         CommandPlayers.withTarget(plugin, sender, CommandArguments.string(context, PLAYER), target -> {
-            Player onlineTarget = Bukkit.getPlayer(target.uniqueIdentifier());
-            if (onlineTarget == null) {
+            Optional<Player> found = Visibility.of(plugin.plugin().getServer()).find(staff, target.uniqueIdentifier());
+            if (found.isEmpty()) {
                 Messages.send(sender, MessageKeys.ADMIN_JAIL_TARGET_OFFLINE, Messages.value("player", target.name()));
                 return;
             }
+            Player onlineTarget = found.get();
 
             // Checked here as well as inside jailPlayer so the staff member is told before picking a
             // jail, instead of after filling in the whole dialog.

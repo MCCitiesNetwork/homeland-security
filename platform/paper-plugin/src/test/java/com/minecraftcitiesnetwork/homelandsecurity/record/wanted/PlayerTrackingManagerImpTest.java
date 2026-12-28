@@ -2,9 +2,12 @@ package com.minecraftcitiesnetwork.homelandsecurity.record.wanted;
 
 import com.minecraftcitiesnetwork.homelandsecurity.api.guide.DirectionService;
 import com.minecraftcitiesnetwork.homelandsecurity.api.permission.HomelandSecurityPermission;
+import com.minecraftcitiesnetwork.homelandsecurity.api.presence.PresenceFilter;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.PlayerTrackingManager.StartResult;
 import com.minecraftcitiesnetwork.homelandsecurity.config.yaml.ConfigYaml;
 import com.minecraftcitiesnetwork.homelandsecurity.guide.ProcessingGuideSettings;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.HidingFilter;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.text.Messages;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -70,7 +73,16 @@ class PlayerTrackingManagerImpTest {
     /** Reaches the protected steps the tick asks of each track before it draws one. */
     private static final class Drawing extends PlayerTrackingManagerImp {
         Drawing(@NotNull Plugin plugin, @NotNull AtomicReference<PlayerTrackingSettings> config) {
-            super(plugin, config::get, () -> Mockito.mock(ProcessingGuideSettings.class), () -> Mockito.mock(DirectionService.class));
+            this(plugin, config, List.of());
+        }
+
+        Drawing(@NotNull Plugin plugin, @NotNull AtomicReference<PlayerTrackingSettings> config, @NotNull List<PresenceFilter> filters) {
+            super(plugin, config::get, () -> Mockito.mock(ProcessingGuideSettings.class), () -> Mockito.mock(DirectionService.class),
+                    new Visibility(plugin.getServer(), () -> filters));
+        }
+
+        TrackingSession sessionOf(@NotNull Player officer) {
+            return getSession(officer.getUniqueId()).orElseThrow();
         }
 
         /** Whether the tick passes the track over, drawing nothing, asked in the tick's order. */
@@ -124,7 +136,8 @@ class PlayerTrackingManagerImpTest {
         Mockito.when(server.getPlayer(targetId)).thenReturn(target);
         AtomicReference<PlayerTrackingSettings> config = new AtomicReference<>(settings("%distance%"));
         PlayerTrackingManagerImp manager = new PlayerTrackingManagerImp(plugin, config::get,
-                () -> Mockito.mock(ProcessingGuideSettings.class), () -> Mockito.mock(DirectionService.class));
+                () -> Mockito.mock(ProcessingGuideSettings.class), () -> Mockito.mock(DirectionService.class),
+                new Visibility(server, List::of));
         Runnable tick = started(manager, plugin);
         Assertions.assertThat(manager.startTracking(officer, targetId, "Morgan")).isEqualTo(StartResult.STARTED);
 
@@ -264,5 +277,48 @@ class PlayerTrackingManagerImpTest {
 
         Assertions.assertThat(manager.isTracking(officerId)).isFalse();
         Mockito.verify(officer, Mockito.times(2)).sendMessage(Mockito.any(Component.class));
+    }
+
+    @Test
+    @DisplayName("a hidden target is offline to an officer who cannot see them: no track starts, and a running one is held until they are back")
+    void aHiddenTargetIsOffline() {
+        Plugin plugin = Mockito.mock(Plugin.class);
+        Server server = Mockito.mock(Server.class);
+        Mockito.when(plugin.getServer()).thenReturn(server);
+        HidingFilter filter = new HidingFilter();
+        Drawing manager = new Drawing(plugin, new AtomicReference<>(settings("%distance%")), List.of(filter));
+        Player officer = officer();
+        Player seeing = officer();
+        filter.letSee(seeing.getUniqueId());
+        UUID targetId = UUID.randomUUID();
+        Player target = Mockito.mock(Player.class);
+        Mockito.when(target.getUniqueId()).thenReturn(targetId);
+        Mockito.when(target.isOnline()).thenReturn(true);
+        Mockito.when(server.getPlayer(targetId)).thenReturn(target);
+        Assertions.assertThat(manager.startTracking(officer, targetId, "Morgan")).isEqualTo(StartResult.STARTED);
+        Assertions.assertThat(manager.startTracking(seeing, targetId, "Morgan")).isEqualTo(StartResult.STARTED);
+        Assertions.assertThat(manager.passedOver(officer)).isFalse();
+
+        filter.hide(targetId);
+
+        Assertions.assertThat(manager.canStart(officer, targetId)).isEqualTo(StartResult.OFFLINE);
+        Assertions.assertThat(manager.passedOver(officer)).isTrue();
+        Assertions.assertThat(manager.currentTarget(officer, manager.sessionOf(officer))).isEmpty();
+        Assertions.assertThat(lineSentTo(officer)).contains("Morgan logged off");
+        Assertions.assertThat(manager.isTracking(officer.getUniqueId())).isTrue();
+        Assertions.assertThat(manager.canStart(seeing, targetId)).isEqualTo(StartResult.STARTED);
+        Assertions.assertThat(manager.passedOver(seeing)).isFalse();
+
+        filter.show(targetId);
+
+        Assertions.assertThat(manager.passedOver(officer)).isFalse();
+    }
+
+    private static Player officer() {
+        Player officer = Mockito.mock(Player.class);
+        UUID id = UUID.randomUUID();
+        Mockito.when(officer.getUniqueId()).thenReturn(id);
+        Mockito.when(officer.hasPermission(HomelandSecurityPermission.OFFICER.permission())).thenReturn(true);
+        return officer;
     }
 }

@@ -14,7 +14,6 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -40,7 +39,7 @@ public class MinigameListMenu extends ListScreen<Minigame> {
 
     @Override
     protected @NotNull Collection<Minigame> items() {
-        return List.copyOf(plugin.minigameManager().allMinigames());
+        return SeenMinigames.by(viewer, plugin);
     }
 
     @Override
