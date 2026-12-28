@@ -275,6 +275,7 @@ import com.minecraftcitiesnetwork.homelandsecurity.profile.NameSource;
 import com.minecraftcitiesnetwork.homelandsecurity.profile.NamebookNameSource;
 import com.minecraftcitiesnetwork.homelandsecurity.profile.PaperProfileNameSource;
 import com.minecraftcitiesnetwork.homelandsecurity.profile.ProfileServiceImp;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.record.CaseRecordEraser;
 import com.minecraftcitiesnetwork.homelandsecurity.record.CriminalRecordMenuSettings;
 import com.minecraftcitiesnetwork.homelandsecurity.record.MyStatusMenuSettings;
@@ -2486,7 +2487,7 @@ public class HomelandSecurity extends JavaPlugin implements HomelandSecurityApi,
         guide.start();
 
         PlayerTrackingManagerImp tracking = new PlayerTrackingManagerImp(this, this::playerTrackingConfig,
-                this::processingGuideConfig, this::directionService);
+                this::processingGuideConfig, this::directionService, Visibility.of(getServer()));
         playerTrackingManagerOrNull = tracking;
         tracking.start();
     }
