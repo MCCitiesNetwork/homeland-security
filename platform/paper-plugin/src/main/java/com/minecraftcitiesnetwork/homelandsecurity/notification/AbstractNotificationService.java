@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Base class for every notification service.
@@ -63,6 +64,11 @@ public abstract class AbstractNotificationService implements NotificationService
 
     @Override
     public void broadcast(@NotNull HomelandSecurityPermission permission, @NotNull Component message) {
+        broadcast(permission, _ -> true, message);
+    }
+
+    @Override
+    public void broadcast(@NotNull HomelandSecurityPermission permission, @NotNull Predicate<Player> readers, @NotNull Component message) {
         Objects.requireNonNull(message, "message");
         // Straight to the people who are here. This was routed through the notification backend so
         // that each reader got it however they preferred, but that backend is a queue: notifications
@@ -71,7 +77,7 @@ public abstract class AbstractNotificationService implements NotificationService
         // officers on duty is worth nothing later, which is the same reason it cannot go through a
         // queue.
         for (Player player : plugin.getServer().getOnlinePlayers()) {
-            if (permission.has(player)) {
+            if (permission.has(player) && readers.test(player)) {
                 player.sendMessage(message);
             }
         }

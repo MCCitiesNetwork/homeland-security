@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.duel;
 
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.api.profile.PlayerNames;
 import com.minecraftcitiesnetwork.homelandsecurity.dialog.DialogStyle;
 import com.minecraftcitiesnetwork.homelandsecurity.dialog.ScreenText;
@@ -110,7 +111,7 @@ public class IncomingDuelMenu extends ConfirmScreen {
     /** Accept, only while the challenge stands and the challenger is online. */
     @Override
     protected boolean canAct(@NotNull Player player) {
-        return duelHost.plugin().getServer().getPlayer(challengerId) != null
+        return Visibility.of(duelHost.plugin().getServer()).find(player, challengerId).isPresent()
                 && duelHost.duelManager().hasChallenge(challengerId, player.getUniqueId());
     }
 

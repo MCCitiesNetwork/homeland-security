@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.duel;
 
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.investigation.fight.CombatState;
 import org.jetbrains.annotations.NotNull;
 
@@ -14,7 +15,7 @@ public final class DuelScreens {
     /** The duel actions, for the command and for the screens. */
     public static @NotNull DuelActions actions(@NotNull DuelHost plugin) {
         return new DuelActions(
-                plugin.plugin().getServer(),
+                Visibility.of(plugin.plugin().getServer()),
                 plugin::duelManager,
                 id -> CombatState.isInCombat(plugin.fightManager(), plugin.fightLimits(), plugin.plugin().getServer(), id));
     }

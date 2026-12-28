@@ -1,7 +1,7 @@
 package com.minecraftcitiesnetwork.homelandsecurity.duel;
 
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.api.profile.PlayerNames;
-import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -26,27 +26,28 @@ public final class DuelActions {
     public record Refused(@NotNull DuelRefusal reason, @NotNull String playerName) {
     }
 
-    private final @NotNull Server server;
+    private final @NotNull Visibility visibility;
     private final @NotNull Supplier<DuelManager> duels;
     private final @NotNull Predicate<UUID> inCombat;
 
     /**
      * @param inCombat     whether a player is in a fight with another person
      */
-    public DuelActions(@NotNull Server server,
+    public DuelActions(@NotNull Visibility visibility,
                        @NotNull Supplier<DuelManager> duels,
                        @NotNull Predicate<UUID> inCombat) {
-        this.server = Objects.requireNonNull(server, "server");
+        this.visibility = Objects.requireNonNull(visibility, "visibility");
         this.duels = Objects.requireNonNull(duels, "duels");
         this.inCombat = Objects.requireNonNull(inCombat, "inCombat");
     }
 
     /** Challenges the online player with this name. */
     public @NotNull Optional<Refused> challenge(@NotNull Player player, @NotNull String targetName) {
-        Player target = server.getPlayerExact(targetName);
-        if (target == null) {
+        Optional<Player> named = visibility.findExact(player, targetName);
+        if (named.isEmpty()) {
             return offline(targetName);
         }
+        Player target = named.get();
         Optional<DuelRefusal> refusal = DuelChecks.challenge(target.equals(player), standing(player), standing(target));
         if (refusal.isPresent()) {
             return refused(refusal.get(), player, target);
@@ -57,10 +58,11 @@ public final class DuelActions {
 
     /** Accepts the challenge from the online player with this name, which starts the duel. */
     public @NotNull Optional<Refused> accept(@NotNull Player player, @NotNull String challengerName) {
-        Player challenger = server.getPlayerExact(challengerName);
-        if (challenger == null) {
+        Optional<Player> named = visibility.findExact(player, challengerName);
+        if (named.isEmpty()) {
             return offline(challengerName);
         }
+        Player challenger = named.get();
         boolean hasChallenge = duels.get().hasChallenge(challenger.getUniqueId(), player.getUniqueId());
         Optional<DuelRefusal> refusal = DuelChecks.accept(hasChallenge, standing(player), standing(challenger));
         if (refusal.isPresent()) {
@@ -72,10 +74,11 @@ public final class DuelActions {
 
     /** Declines the challenge from the online player with this name. */
     public @NotNull Optional<Refused> decline(@NotNull Player player, @NotNull String challengerName) {
-        Player challenger = server.getPlayerExact(challengerName);
-        if (challenger == null) {
+        Optional<Player> named = visibility.findExact(player, challengerName);
+        if (named.isEmpty()) {
             return offline(challengerName);
         }
+        Player challenger = named.get();
         if (!duels.get().decline(player, challenger)) {
             return refused(DuelRefusal.NO_CHALLENGE, player, challenger);
         }

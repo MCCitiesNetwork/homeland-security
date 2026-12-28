@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.tool.item;
 
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.tool.OfficerTool;
 import com.minecraftcitiesnetwork.homelandsecurity.tool.ToolHost;
 import com.minecraftcitiesnetwork.homelandsecurity.util.Positions;
@@ -95,12 +96,14 @@ public class TaserToolImp extends ItemToolImp<TaserToolConfig, PlayerInteractEve
         Vector direction = eyeLocation.getDirection();
 
         double range = clampToFirstBlock(world, eyeLocation, direction, config.sprayDistance());
+        // A wire that stopped at somebody the officer cannot see would give them away.
+        Visibility visibility = Visibility.of(plugin.plugin().getServer());
         RayTraceResult hit = world.rayTraceEntities(
                 eyeLocation,
                 direction,
                 range,
                 TARGET_RAY_SIZE,
-                entity -> entity instanceof Player && !entity.equals(actorPlayer)
+                entity -> entity instanceof Player other && !other.equals(actorPlayer) && visibility.canSee(actorPlayer, other)
         );
 
         Player targetPlayer = hit != null && hit.getHitEntity() instanceof Player hitPlayer ? hitPlayer : null;

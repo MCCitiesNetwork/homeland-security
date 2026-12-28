@@ -387,6 +387,11 @@ values hides exactly that.
 Each module's code is under `src/main/java/com/minecraftcitiesnetwork/homelandsecurity/`, the package
 `com.minecraftcitiesnetwork.homelandsecurity`.
 
+- **Before one player is told another is online, ask `presence.Visibility`, not the server.** A vanish
+  plugin registers an `api.presence.PresenceFilter` with the server's services, and a player it hides
+  is offline to every viewer who cannot see them: `find` and `findExact` answer empty. Where there is
+  no viewer, as for Discord, ask `isHidden`. The filter is a service of its own and not a getter of
+  `HomelandSecurityApi`, since players are announced during the boot, before that api is registered.
 - `api/` (the `api` module) — interfaces and the value types they hand out, such as the record
   `TimestampDto` and the attack classes beside their interfaces. This is the contract other code
   depends on. Another plugin gets `HomelandSecurityApi` from the server's services

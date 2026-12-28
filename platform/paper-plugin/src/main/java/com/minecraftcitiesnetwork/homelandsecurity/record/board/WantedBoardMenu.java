@@ -1,5 +1,6 @@
 package com.minecraftcitiesnetwork.homelandsecurity.record.board;
 
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.record.RecordHost;
 import io.papermc.paper.dialog.Dialog;
 import com.minecraftcitiesnetwork.homelandsecurity.api.record.CriminalRecord;
@@ -104,8 +105,9 @@ public class WantedBoardMenu implements NavigableMenu {
     /** One button per group with somebody in it. */
     private @NotNull List<MenuButton> groupButtons(@NotNull DialogStyle current) {
         List<MenuButton> buttons = new ArrayList<>();
+        Visibility visibility = Visibility.of(plugin.plugin().getServer());
         for (WantedGroup group : WantedGroup.values()) {
-            int count = (int) wanted.stream().filter(record -> group.contains(plugin, record)).count();
+            int count = (int) wanted.stream().filter(record -> group.contains(visibility, viewer, record)).count();
             if (count == 0) {
                 continue;
             }

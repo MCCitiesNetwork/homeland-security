@@ -2,6 +2,7 @@ package com.minecraftcitiesnetwork.homelandsecurity.command;
 
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.api.jail.JailingManager;
 import com.minecraftcitiesnetwork.homelandsecurity.api.permission.HomelandSecurityPermission;
 import com.minecraftcitiesnetwork.homelandsecurity.util.Failures;
@@ -82,17 +83,17 @@ public final class CommandPlayers {
     }
 
     /**
-     * The online player with exactly this name. When there is none, the sender asking is told, and
-     * gets nothing.
+     * The online player with exactly this name. When there is none, or one hidden from the sender
+     * asking, the sender is told so in the same words, and gets nothing.
      *
      * @param offlineKey the message saying that player isn't online, given the name as {@code <player>}
      */
     public static @NotNull Optional<Player> onlineOrTell(@NotNull CommandSender asking, @NotNull String name, @NotNull String offlineKey) {
-        Player target = Bukkit.getPlayerExact(name);
-        if (target == null) {
+        Optional<Player> target = Visibility.of(Bukkit.getServer()).findExact(asking, name);
+        if (target.isEmpty()) {
             Messages.send(asking, offlineKey, Messages.value("player", name));
         }
-        return Optional.ofNullable(target);
+        return target;
     }
 
     /**

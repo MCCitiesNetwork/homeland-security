@@ -1,6 +1,7 @@
 package com.minecraftcitiesnetwork.homelandsecurity.record.wanted;
 
 import java.util.logging.Logger;
+import com.minecraftcitiesnetwork.homelandsecurity.presence.Visibility;
 import com.minecraftcitiesnetwork.homelandsecurity.api.notification.NotificationService;
 import org.bukkit.plugin.Plugin;
 import java.util.function.Supplier;
@@ -40,16 +41,18 @@ public final class WantedAlertListener implements Listener {
     private final @NotNull Supplier<NotificationService> officerNotificationService;
     private final @NotNull Supplier<OfficerNotificationSettings> officerNotificationConfig;
     private final @NotNull EventPublisher events;
+    private final @NotNull Visibility visibility;
 
     public WantedAlertListener(@NotNull Plugin plugin, @NotNull Logger logger, @NotNull Supplier<PlayerRecordManager> playerRecordManager,
             @NotNull Supplier<NotificationService> officerNotificationService, @NotNull Supplier<OfficerNotificationSettings> officerNotificationConfig,
-            @NotNull EventPublisher events) {
+            @NotNull EventPublisher events, @NotNull Visibility visibility) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.logger = logger;
         this.playerRecordManager = playerRecordManager;
         this.officerNotificationService = officerNotificationService;
         this.officerNotificationConfig = officerNotificationConfig;
         this.events = Objects.requireNonNull(events, "events");
+        this.visibility = Objects.requireNonNull(visibility, "visibility");
     }
 
     /**
@@ -79,7 +82,7 @@ public final class WantedAlertListener implements Listener {
     }
 
     /**
-     * Announces a wanted player coming online.
+     * Announces a wanted player coming online, to the officers who may know that they did.
      * <p>
      * The record is fetched rather than read from cache: a player who has just joined has not
      * necessarily had theirs loaded, and unlike cancelling a teleport there is nothing here that
@@ -98,12 +101,16 @@ public final class WantedAlertListener implements Listener {
 
                     // The event goes out whether or not officers are told: the officer line is one
                     // listener's choice, and switching it off must not silence the others.
-                    events.publish(new WantedPlayerJoinedEvent(joining, record.wantedLevel()));
+                    // Not for a hidden player, though: a Discord channel has no viewer to ask about.
+                    if (!visibility.isHidden(joining.getUniqueId())) {
+                        events.publish(new WantedPlayerJoinedEvent(joining, record.wantedLevel()));
+                    }
 
                     // Re-read as well: a reload may have swapped the config out while the lookup ran.
                     config().flatMap(config -> config.getWantedPlayerJoinedNotification(
                                     placeholders(joining.getUniqueId(), record.wantedLevel())))
-                            .ifPresent(this::broadcast);
+                            .ifPresent(message -> officerNotificationService.get().broadcast(HomelandSecurityPermission.OFFICER,
+                                    officer -> visibility.canSee(officer, joining), message));
                 }))
                 .exceptionally(throwable -> {
                     // Said out loud: a failed lookup here publishes nothing, so the officer line and
